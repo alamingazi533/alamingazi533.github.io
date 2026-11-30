@@ -2625,6 +2625,8 @@ function showBlogDetail(postId){
   const safeTitle = blogEscape(post.title);
   const safeContent = blogEscape(post.content)
     .replace(/^## (.+)$/gm, '<h2 class="post-sub">$1</h2>')
+    .replace(/^---\s*$/gm, '<hr class="post-hr">')
+    .replace(/^\*([^*\n]+)\*\s*$/gm, '<em>$1</em>')
     .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(?<!!)\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*|\?[^\s)]*)\)/g, '<a href="$2" rel="noopener">$1</a>')
     .replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)/g, (m, cap, src) => '<figure class="post-fig"><img src="' + src + '" alt="' + cap + '" loading="lazy">' + (cap ? '<figcaption>' + cap + '</figcaption>' : '') + '</figure>');

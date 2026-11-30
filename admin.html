@@ -5537,7 +5537,7 @@ function insertPostImage(id){
   const pub = p => !p.draft && !p.private && !isSched(p);
   const slug = p => String(p.id||'').replace(/[^a-zA-Z0-9]/g,'').slice(0,8).toLowerCase();
   const DISC = /প্রতিনিধি নই|প্রতিনিধি নয়|অফিসিয়াল নই|অফিসিয়াল (প্রতিনিধি )?নই|not (an )?official/i;
-  const DISC_LINE = '\n\n---\n*নোট: এটি একটি স্বাধীন সহায়িকা। আমরা মেটা, ফেসবুক, ইনস্টাগ্রাম বা হোয়াটসঅ্যাপের প্রতিনিধি নই।*';
+  const DISC_LINE = '\n\nনোট: এটি একটি স্বাধীন সহায়িকা। আমরা মেটা, ফেসবুক, ইনস্টাগ্রাম বা হোয়াটসঅ্যাপের প্রতিনিধি নই।';
   const dstr = iso => { try{ return new Date(new Date(iso).getTime() + 6*3600000).toISOString().slice(0,10); }catch(_){ return ''; } };
 
   // সারির ছক: শিরোনাম + তথ্য + বাটন
@@ -5669,7 +5669,7 @@ function insertPostImage(id){
     const w = document.createElement('div'); w.id = 'xExtras';
     w.innerHTML =
       sec('xS1','📊 ভিউ র‍্যাংকিং','<button type="button" id="xViewsBtn" style="' + btn + '">📊 দেখুন</button><div id="xViewsOut"></div>') +
-      sec('xS2','📝 ডিসক্লেইমার যোগ (ধীরে ধীরে)','<div style="font-size:12.5px;color:var(--muted,#666);margin-bottom:6px;">একবারে কতটি দেখবেন: <input id="xDiscN" type="number" min="1" max="15" value="5" style="width:60px;padding:5px;border:1.5px solid var(--line,#ccc);border-radius:7px;"> (দিনে ৫-১০টি যথেষ্ট)</div><button type="button" id="xDiscBtn" style="' + btn + '">📝 তালিকা দেখান</button><div id="xDiscOut"></div>') +
+      sec('xS2','📝 ডিসক্লেইমার যোগ (ধীরে ধীরে)','<div style="font-size:12.5px;color:var(--muted,#666);margin-bottom:6px;">একবারে কতটি দেখবেন: <input id="xDiscN" type="number" min="1" max="15" value="5" style="width:60px;padding:5px;border:1.5px solid var(--line,#ccc);border-radius:7px;"> (দিনে ৫-১০টি যথেষ্ট)</div><button type="button" id="xDiscBtn" style="' + btn + '">📝 তালিকা দেখান</button><button type="button" id="xDiscFix" style="' + btn + '">🔧 আগে যোগ করা লাইনের ফরম্যাট ঠিক করুন</button><div id="xDiscOut"></div>') +
       sec('xS3','🎯 পোস্টের মান-স্কোর','<button type="button" id="xScoreBtn" style="' + btn + '">🎯 নম্বর দেখুন</button><div id="xScoreOut"></div>') +
       sec('xS4','🔍 গুগল ইনডেক্স হিসাব','<button type="button" id="xGoogleBtn" style="' + btn + '">🔍 দেখুন</button><div id="xGoogleOut"></div>') +
       sec('xS5','📅 শিডিউল ক্যালেন্ডার','<button type="button" id="xCalBtn" style="' + btn + '">📅 দেখুন</button><div id="xCalOut"></div>') +
@@ -5678,6 +5678,19 @@ function insertPostImage(id){
     const anchor = document.getElementById('fcS6'); const host = anchor ? anchor.parentNode : null;
     if(host && host.parentNode === c) c.insertBefore(w, host); else c.appendChild(w);
     [].forEach.call(w.querySelectorAll('.xHead'), h => { h.onclick = function(){ const b = document.getElementById(h.getAttribute('data-b')); const o = b.style.display === 'none'; b.style.display = o ? 'block' : 'none'; h.firstChild.textContent = o ? '▾' : '▸'; if(h.getAttribute('data-b') === 'xS7') renderBin(); }; });
+    document.getElementById('xDiscFix').onclick = async function(){
+      const OLD = /\n*---\n\*(নোট: এটি একটি স্বাধীন সহায়িকা[^\n]*?)\*\s*$/;
+      const L = posts().filter(p => OLD.test(String(p.content||'')));
+      const box = document.getElementById('xDiscOut');
+      if(!L.length){ box.innerHTML = '<div style="color:#1e7a3c;font-weight:800;">✅ ঠিক করার মতো কিছু নেই</div>'; return; }
+      if(!confirm(L.length + 'টি পোস্টে আগের ডিসক্লেইমার লাইনের ফরম্যাট ঠিক করবেন? (শুধু ওই শেষ লাইন বদলাবে)')) return;
+      this.disabled = true; let ok = 0, bad = 0;
+      for(let i = 0; i < L.length; i++){ const p = L[i]; box.textContent = '⏳ ' + (i+1) + '/' + L.length + ' (পাতা বন্ধ করবেন না)';
+        try{ const nc = String(p.content).replace(OLD, '\n\n$1');
+          const d = await (await fetch(SCRIPT_URL + '?action=editPost&password=' + encodeURIComponent(pwd()) + '&row=' + p.rowIndex + '&title=' + encodeURIComponent(p.title) + '&content=' + encodeURIComponent(nc) + '&category=' + encodeURIComponent(p.category || 'সাধারণ আপডেট') + '&silent=1&nonotify=1&_=' + Date.now(), {cache:'no-store'})).json();
+          if(d && d.success) ok++; else bad++; }catch(_){ bad++; } }
+      box.innerHTML = (bad ? '⚠️ ' : '✅ ') + ok + 'টি ঠিক হয়েছে' + (bad ? ', ' + bad + 'টি হয়নি' : ''); this.disabled = false; try{ loadAdminPosts(); }catch(_){}
+    };
     document.getElementById('xViewsBtn').onclick = runViews; document.getElementById('xDiscBtn').onclick = runDisc; document.getElementById('xScoreBtn').onclick = runScore;
     document.getElementById('xGoogleBtn').onclick = runGoogle; document.getElementById('xCalBtn').onclick = runCal; document.getElementById('xPrevBtn').onclick = runPrev;
     document.getElementById('xPrevLoad').onclick = function(){ const L = posts().filter(p => pub(p) && slug(p)); if(!L.length) return toast('আগে পোস্ট লোড করুন','err'); document.getElementById('xPrevSel').innerHTML = L.slice(0,60).map(p => '<option value="' + slug(p) + '">' + esc(String(p.title).slice(0,60)) + '</option>').join(''); };
@@ -5702,7 +5715,7 @@ function insertPostImage(id){
   const slug = p => String(p.id||'').replace(/[^a-zA-Z0-9]/g,'').slice(0,8).toLowerCase();
   const today = () => new Date(Date.now() + 6*3600000).toISOString().slice(0,10);
   const SITE = 'https://alamingazi533.github.io/';
-  const DISC_LINE = '\n\n---\n*নোট: এটি একটি স্বাধীন সহায়িকা। আমরা মেটা, ফেসবুক, ইনস্টাগ্রাম বা হোয়াটসঅ্যাপের প্রতিনিধি নই।*';
+  const DISC_LINE = '\n\nনোট: এটি একটি স্বাধীন সহায়িকা। আমরা মেটা, ফেসবুক, ইনস্টাগ্রাম বা হোয়াটসঅ্যাপের প্রতিনিধি নই।';
   const X = () => window.__xExtras || {};
   const STOP = new Set(['facebook','instagram','whatsapp','meta','google','এর','এই','ও','কী','কি','করবেন','করবে','মানে','থেকে','হলে','এলে','না','যদি','কীভাবে','জন্য','the','a','an','to','your','you','is','of','and','in','on','for','this','that','not','be','how','what','করার','নিয়ম','ধাপে','ধাপ']);
   const toks = t => { const s = new Set(); String(t||'').toLowerCase().replace(/[^a-z0-9ঀ-৿\s]/g,' ').split(/\s+/).forEach(w => { if(w.length > 2 && !STOP.has(w)) s.add(w); }); return s; };
