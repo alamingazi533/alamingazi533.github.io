@@ -129,7 +129,7 @@ const I18N_EN = {
   'nav.contact': 'Contact',
   'hero.eyebrow': 'Social Media Problem-Solving Service',
   'hero.tagline': 'Let your dream become your future',
-  'hero.h1': 'Facebook, Instagram, TikTok, YouTube — ID/Page/Channel Hack, Disable, Monetization Problem Solutions',
+  'hero.h1': 'Social Media Problem Solutions',
   'hero.byline': 'Md Alamin Islam &nbsp;•&nbsp; Gopsena, Keshabpur, Jessore',
   'hero.desc': 'If your Facebook, Instagram, TikTok, or YouTube ID/Page/Channel has been hacked, disabled, monetization has stopped, or you have any other social media related problem — fill out the form below and I will review it and contact you.',
   'hero.trustBadge': '✓ Direct contact &nbsp;•&nbsp; ✓ Safe information &nbsp;•&nbsp; ✓ Quick response',
@@ -971,14 +971,14 @@ checkBtn.addEventListener('click', async ()=>{
     const data = await res.json();
     checkResult.className = 'check-result show';
     if(data.found){
-      lastCheckedData = { id: id, name: data.name, date: data.date, status: data.status };
+      lastCheckedData = { id: id, name: data.name, date: formatBnDate(data.date), status: data.status };
       checkResult.innerHTML =
         '<div class="cr-box cr-found">' +
         'নাম: <strong>' + blogEscape(data.name) + '</strong><br>' +
-        'আবেদনের তারিখ: ' + blogEscape(data.date) + '<br>' +
+        'আবেদনের তারিখ: ' + blogEscape(formatBnDate(data.date)) + '<br>' +
         'বর্তমান অবস্থা: <span class="cr-status-badge">' + blogEscape(data.status) + '</span>' +
         renderStatusSteps(data.status) +
-        (data.message ? '<div style="margin-top:12px; padding:10px 12px; border-left:4px solid var(--forest); background:rgba(0,0,0,.04); border-radius:6px; font-size:14px; line-height:1.6;"><strong>📝 আমাদের বার্তা:</strong><br>' + blogEscape(data.message).replace(/\n/g,'<br>') + (data.messageDate ? '<br><small style="opacity:.7;">' + blogEscape(data.messageDate) + '</small>' : '') + '</div>' : '') +
+        (data.message ? '<div style="margin-top:12px; padding:10px 12px; border-left:4px solid var(--forest); background:rgba(0,0,0,.04); border-radius:6px; font-size:14px; line-height:1.6;"><strong>📝 আমাদের বার্তা:</strong><br>' + blogEscape(data.message).replace(/\n/g,'<br>') + (data.messageDate ? '<br><small style="opacity:.7;">' + blogEscape(formatBnDate(data.messageDate)) + '</small>' : '') + '</div>' : '') +
         '<button onclick="printStatusResult()" style="margin-top:12px; padding:8px 14px; border:1px solid var(--forest); border-radius:6px; background:transparent; color:var(--forest); font-size:13px; cursor:pointer;">🖨️ প্রিন্ট / সংরক্ষণ করুন</button>' +
         '</div>';
     }else{
@@ -1011,6 +1011,16 @@ checkBtn.addEventListener('click', async ()=>{
 })();
 
 // ============ আবেদনের অবস্থা প্রিন্ট/PDF হিসেবে সংরক্ষণের জন্য রিসিট তৈরি ============
+// স্ট্যাটাসের ISO তারিখ (2026-11-23T15:58:02Z) সুন্দর বাংলা তারিখে দেখাতে; চেনা ফরম্যাট না হলে যেমন আছে তেমনই রাখে
+function formatBnDate(v){
+  try{
+    const raw = String(v == null ? '' : v).trim();
+    if(!/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw;
+    const d = new Date(raw);
+    if(isNaN(d.getTime())) return raw;
+    return d.toLocaleDateString('bn-BD', {day:'numeric', month:'long', year:'numeric', timeZone:'Asia/Dhaka'});
+  }catch(e){ return String(v == null ? '' : v); }
+}
 let lastCheckedData = null;
 function printStatusResult(){
   if(!lastCheckedData) return;
@@ -1689,18 +1699,13 @@ function loadStats(){
 }
 
 function updateRatingSchema(avgRating, totalCount){
-  // real, লাইভ রিভিউ ডেটা দিয়ে LocalBusiness JSON-LD-তে aggregateRating যোগ করা হয়,
-  // যাতে স্ট্রাকচার্ড ডেটা সবসময় পেজে দেখানো আসল রেটিং-এর সাথে মিলে থাকে
+  // গুগলের নীতি অনুযায়ী নিজের ব্যবসার সাইটে নিজের রিভিউ-স্কিমা (aggregateRating) রিচ রেজাল্টের জন্য অযোগ্য,
+  // তাই এটি আর বসানো হয় না। পেজে দৃশ্যমান রিভিউ ও রেটিং আগের মতোই দেখানো হয়।
   const schemaEl = document.getElementById('localBusinessSchema');
   if(!schemaEl) return;
   try{
     const data = JSON.parse(schemaEl.textContent);
-    data.aggregateRating = {
-      "@type": "AggregateRating",
-      "ratingValue": String(avgRating),
-      "reviewCount": String(totalCount)
-    };
-    schemaEl.textContent = JSON.stringify(data);
+    if(data.aggregateRating){ delete data.aggregateRating; schemaEl.textContent = JSON.stringify(data); }
   }catch(e){}
 }
 
