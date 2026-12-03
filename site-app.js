@@ -3006,8 +3006,15 @@ function renderHelpGuide(){
 // ============ পোস্টের ভিউ/ক্লিক ট্র্যাকিং (অ্যাডমিন প্যানেলে দেখা যায়) ============
 // View: পোস্ট ডিটেইল পেজ যতবার খোলা হয়েছে (সরাসরি লিংক, সার্চ, শেয়ার — যেকোনো উৎস থেকে)
 // Click: তালিকা/কার্ড থেকে সাইটের ভেতরেই কতবার ক্লিক করে পোস্টে ঢোকা হয়েছে
+// ভিজিটর গণনার মতোই: বট/প্রিভিউ-স্ক্যানার এবং মালিকের নিজের ডিভাইস (noTrack) বাদ, যাতে ভিউ আর ভিজিটর মিলে যায়
+function __skipTracking(){
+  try{ if(localStorage.getItem('noTrack') === '1') return true; }catch(e){}
+  var ua = navigator.userAgent || '';
+  if(navigator.webdriver || /bot|crawl|spider|slurp|preview|facebookexternalhit|facebot|headless|lighthouse|pagespeed|gtmetrix|python|curl|wget|httpclient|monitor/i.test(ua)) return true;
+  return false;
+}
 function trackPostView(postId){
-  if(!postId) return;
+  if(!postId || __skipTracking()) return;
   try{
     fetch(SCRIPT_URL, {
       method: 'POST',
@@ -3018,7 +3025,7 @@ function trackPostView(postId){
   }catch(e){}
 }
 function trackPostClick(postId){
-  if(!postId) return;
+  if(!postId || __skipTracking()) return;
   try{
     fetch(SCRIPT_URL, {
       method: 'POST',
