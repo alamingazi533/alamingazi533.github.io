@@ -5899,5 +5899,108 @@ function insertPostImage(id){
   setInterval(function(){ try{ install(); }catch(e){} }, 1300);
 })();
 </script>
+<script>
+// ============ 🩺 সাইট-স্বাস্থ্য, সিঙ্ক বোতাম ও পোস্টের কার্যকারিতা (শুধু অ্যাডমিন প্যানেলে, সাইটের ভিজিটর দেখবে না) ============
+(function(){
+  function esc(v){ var d=document.createElement('div'); d.textContent=String(v==null?'':v); return d.innerHTML; }
+  function pw(){ try{ return sessionStorage.getItem('adminPw')||''; }catch(e){ return ''; } }
+  function get(action, extra){
+    var u=SCRIPT_URL+'?action='+action+'&password='+encodeURIComponent(pw())+'&_='+Date.now();
+    if(extra) Object.keys(extra).forEach(function(k){ u+='&'+k+'='+encodeURIComponent(extra[k]); });
+    return fetch(u,{cache:'no-store'}).then(function(r){ return r.json(); });
+  }
+  function toast(m,k){ try{ __adminToast(m,k||'ok'); }catch(e){} }
+  function when(v, isName){
+    if(!v) return 'জানা নেই';
+    if(isName){ var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(v); return m?(m[3]+'/'+m[2]+'/'+m[1]):v; }
+    try{ var d=new Date(v); if(isNaN(d.getTime())) return v; var mins=Math.round((Date.now()-d.getTime())/60000);
+      var ago=mins<1?'এইমাত্র':mins<60?(mins+' মিনিট আগে'):mins<1440?(Math.round(mins/60)+' ঘণ্টা আগে'):(Math.round(mins/1440)+' দিন আগে');
+      return d.toLocaleString('bn-BD')+' ('+ago+')'; }catch(e){ return v; }
+  }
+  var btn='padding:9px 13px;border:1px solid var(--line,#ddd);border-radius:8px;background:var(--card-bg,#fff);color:var(--ink,#222);font-weight:700;cursor:pointer;font-family:inherit;';
+  var btnOn='padding:9px 13px;border:1px solid var(--forest,#1f4d3a);border-radius:8px;background:var(--forest,#1f4d3a);color:#fff;font-weight:800;cursor:pointer;font-family:inherit;';
+  function row(label, val, bad){ return '<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line,#ddd);font-size:13.5px;line-height:1.5;"><span style="color:var(--muted,#666);">'+label+'</span><b style="text-align:right;color:'+(bad?'#b3261e':'inherit')+';">'+val+'</b></div>'; }
+  function sec(id,title,inner,open){
+    return '<div style="border-top:1px solid var(--line,#ddd);padding-top:8px;margin-top:8px;"><div class="opsHead" data-b="'+id+'" style="font-weight:800;color:var(--forest,#1f4d3a);cursor:pointer;padding:4px 0;"><span class="opsArr">'+(open?'▾':'▸')+'</span> '+title+'</div><div id="'+id+'" style="display:'+(open?'block':'none')+';margin-top:6px;">'+inner+'</div></div>';
+  }
+
+  function renderHealth(d){
+    var box=document.getElementById('opsHealthBox'); if(!box) return;
+    if(!d||!d.success){ box.innerHTML='<span style="color:#b3261e;">তথ্য আনা যায়নি ('+esc((d&&d.error)||'সংযোগ সমস্যা')+')। একটু পরে আবার চাপুন।</span>'; return; }
+    var pend=d.pending;
+    var h='';
+    h+=row('GitHub টোকেন', d.hasToken?'✅ আছে':'⚠️ নেই (আগে সেট করুন)', !d.hasToken);
+    h+=row('স্ট্যাটিক পেজ (মোট)', d.total==null?'জানা নেই':d.total);
+    h+=row('আপডেট বাকি', pend==null?'হিসাব নেই (প্রথমবার সিঙ্ক হলে দেখাবে)':(pend===0?'✅ সব হালনাগাদ':('⏳ '+pend+'টি')), pend>0);
+    h+=row('এখন সিঙ্ক চলছে?', d.running?'হ্যাঁ, চলছে':(d.syncQueued?'পরের ধাপ লাইনে আছে':'না'));
+    h+=row('শেষ snapshot আপডেট', esc(when(d.snapshotLast)));
+    h+=row('আজকের ইমেইল কোটা বাকি', d.mailQuota==null?'জানা নেই':d.mailQuota, d.mailQuota!=null&&d.mailQuota<10);
+    h+=row('শেষ ব্যাকআপ', esc(when(d.backupLast,d.backupLastIsName)), !d.backupLast);
+    h+=row('প্রতিদিনের ব্যাকআপ', d.dailyBackup?'✅ চালু':'⚠️ বন্ধ (সেটিংস থেকে চালু করুন)', !d.dailyBackup);
+    box.innerHTML=h;
+  }
+  function loadHealth(){
+    var box=document.getElementById('opsHealthBox'); if(box) box.textContent='⏳ লোড হচ্ছে…';
+    get('adminHealth').then(renderHealth).catch(function(){ renderHealth(null); });
+  }
+  function runSync(){
+    var b=document.getElementById('opsSyncBtn'), m=document.getElementById('opsSyncMsg');
+    if(!confirm('সব স্ট্যাটিক পেজ এখন GitHub-এ হালনাগাদ করবেন? ১–২ মিনিট লাগতে পারে।')) return;
+    b.disabled=true; b.textContent='⏳ সিঙ্ক চলছে… (বন্ধ করবেন না)'; m.style.color='inherit'; m.textContent='';
+    get('adminSyncAll').then(function(d){
+      b.disabled=false; b.textContent='🔄 সব পেজ আপডেট করুন';
+      if(d&&d.success){
+        m.style.color='#1e6b34';
+        m.textContent=d.pending>0?('✅ এই ধাপ শেষ। এখনো '+d.pending+'টি বাকি, নিজে থেকে চলতে থাকবে। কিছুক্ষণ পরে "নতুন করে দেখুন" চাপুন।'):'✅ সব পেজ হালনাগাদ হয়েছে।';
+        toast(d.pending>0?'আংশিক সিঙ্ক হয়েছে':'সিঙ্ক সম্পূর্ণ','ok');
+      } else { m.style.color='#b3261e'; m.textContent='❌ '+((d&&d.error)||'সিঙ্ক হয়নি'); }
+      loadHealth();
+    }).catch(function(){ b.disabled=false; b.textContent='🔄 সব পেজ আপডেট করুন'; m.style.color='#b3261e'; m.textContent='❌ সংযোগে সমস্যা। একটু পরে "নতুন করে দেখুন" চেপে অবস্থা দেখুন (সিঙ্ক পেছনে চলতে পারে)।'; });
+  }
+
+  function renderPerf(posts){
+    var box=document.getElementById('opsPerfBox'); if(!box) return;
+    var ps=(posts||[]).filter(function(p){ return !p.private && !p.draft && !(p.publishAt && p.published===false); });
+    if(!ps.length){ box.textContent='পাবলিক পোস্ট পাওয়া যায়নি।'; return; }
+    var v=function(p){ return Number(p.views)||0; };
+    var tot=ps.reduce(function(a,p){ a.v+=v(p); a.c+=Number(p.clicks)||0; a.l+=Number(p.likes)||0; return a; },{v:0,c:0,l:0});
+    var zero=ps.filter(function(p){ return v(p)===0; });
+    var sorted=ps.slice().sort(function(a,b){ return v(b)-v(a); });
+    function line(p,i){ return '<div style="padding:7px 0;border-bottom:1px solid var(--line,#ddd);font-size:13px;line-height:1.5;">'+(i!=null?'<b>'+(i+1)+'.</b> ':'')+esc(String(p.title||'').slice(0,85))+'<div style="font-size:12px;color:var(--muted,#666);">👁 '+v(p)+' · 🖱 '+(Number(p.clicks)||0)+' · ❤️ '+(Number(p.likes)||0)+' · 💬 '+(Number(p.commentCount)||0)+' · '+esc(p.category||'')+'</div></div>'; }
+    box.innerHTML='<div style="font-size:13px;margin-bottom:8px;line-height:1.7;">পাবলিক পোস্ট <b>'+ps.length+'</b>টি · মোট 👁 <b>'+tot.v+'</b> · 🖱 <b>'+tot.c+'</b> · ❤️ <b>'+tot.l+'</b> · <span style="color:#b3261e;">শূন্য ভিউ: <b>'+zero.length+'</b>টি</span></div>'
+      +'<div style="font-weight:700;margin:6px 0 2px;">🏆 সবচেয়ে বেশি দেখা (শীর্ষ ১৫)</div>'+sorted.slice(0,15).map(line).join('')
+      +'<div style="font-weight:700;margin:12px 0 2px;color:#b3261e;">⚠️ এখনো কেউ দেখেনি (উন্নত করার তালিকা, সর্বোচ্চ ২৫)</div>'
+      +(zero.length?zero.slice(0,25).map(function(p){ return line(p); }).join(''):'<div style="font-size:13px;">সবগুলোই কেউ না কেউ দেখেছে ✅</div>')
+      +'<div style="font-size:12px;color:var(--muted,#666);margin-top:8px;">ভিউ মানে পোস্ট খুলে পড়া, ক্লিক মানে সাইটের তালিকা থেকে চাপা। শূন্য ভিউয়ের লেখা আগে ঠিক করুন: শিরোনামে মূল সমস্যার বাক্য, ধাপে ধাপে সমাধান, নিজের অভিজ্ঞতা।</div>';
+  }
+  function loadPerf(){
+    var box=document.getElementById('opsPerfBox'); if(box) box.textContent='⏳ লোড হচ্ছে…';
+    get('listPosts').then(function(d){ if(d&&d.success&&d.posts) renderPerf(d.posts); else if(box) box.innerHTML='<span style="color:#b3261e;">পোস্ট আনা যায়নি।</span>'; }).catch(function(){ if(box) box.innerHTML='<span style="color:#b3261e;">সংযোগ সমস্যা।</span>'; });
+  }
+
+  function build(){
+    if(document.getElementById('siteOpsCard')) return;
+    var m=document.querySelector('#panel main'); if(!m||!document.getElementById('adminTabs')) return;
+    var c=document.createElement('div'); c.id='siteOpsCard'; c.setAttribute('data-tab','set');
+    c.style.cssText='background:var(--card-bg,#fff);border:1px solid var(--line,#ddd);border-radius:12px;padding:14px;margin:14px 0;';
+    c.innerHTML='<div style="font-weight:800;font-size:16px;color:var(--forest,#1f4d3a);">🩺 সাইট-স্বাস্থ্য ও কার্যকারিতা</div><div style="font-size:12.5px;color:var(--muted,#666);margin-top:2px;">Apps Script না খুলেই সাইটের অবস্থা দেখুন ও পেজ আপডেট চালান।</div>'
+      +sec('opsS1','🩺 সাইট-স্বাস্থ্য ও সিঙ্ক','<div id="opsHealthBox" style="margin-bottom:8px;">চাপ দিয়ে খুলুন…</div><div style="display:flex;gap:7px;flex-wrap:wrap;"><button type="button" id="opsHealthBtn" style="'+btn+'">🔁 নতুন করে দেখুন</button><button type="button" id="opsSyncBtn" style="'+btnOn+'">🔄 সব পেজ আপডেট করুন</button></div><div id="opsSyncMsg" style="font-size:12.5px;margin-top:8px;line-height:1.6;"></div><div style="font-size:12px;color:var(--muted,#666);margin-top:6px;line-height:1.6;">পোস্ট সেভ করলে সিঙ্ক নিজে থেকেই চলে। এই বোতাম দরকার হয় শুধু "আপডেট বাকি" অনেকক্ষণ শূন্য না হলে।</div>',false)
+      +sec('opsS2','📊 পোস্টের কার্যকারিতা (কোনটা চলছে, কোনটা না)','<div id="opsPerfBox">চাপ দিয়ে খুলুন…</div><div style="margin-top:8px;"><button type="button" id="opsPerfBtn" style="'+btn+'">🔁 নতুন করে দেখুন</button></div>',false);
+    var anchor=document.getElementById('featureCenter')||document.getElementById('fileEditorCard')||document.getElementById('snapshotCard');
+    if(anchor&&anchor.parentNode===m) m.insertBefore(c,anchor); else m.appendChild(c);
+    var loaded={opsS1:false,opsS2:false};
+    [].forEach.call(c.querySelectorAll('.opsHead'),function(h){ h.onclick=function(){
+      var id=h.getAttribute('data-b'), b=document.getElementById(id), o=b.style.display==='none';
+      b.style.display=o?'block':'none'; h.querySelector('.opsArr').textContent=o?'▾':'▸';
+      if(o&&!loaded[id]){ loaded[id]=true; if(id==='opsS1') loadHealth(); else loadPerf(); }
+    }; });
+    document.getElementById('opsHealthBtn').onclick=loadHealth;
+    document.getElementById('opsSyncBtn').onclick=runSync;
+    document.getElementById('opsPerfBtn').onclick=loadPerf;
+  }
+  setInterval(function(){ try{ build(); }catch(e){} }, 1500);
+})();
+</script>
+
 </body>
 </html>
