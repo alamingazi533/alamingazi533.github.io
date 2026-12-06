@@ -6273,7 +6273,7 @@ body.appShell #logoutBtn{display:none}
   function buildProf(){
     var h=document.querySelector('#panel header'); if(!h||$('profBtn')) return;
     var b=document.createElement('button'); b.type='button'; b.id='profBtn'; b.title='প্রোফাইল';
-    b.textContent='👤'; b.style.backgroundImage='url(profile.jpg)';
+    b.style.backgroundImage='url(profile.jpg)'; (function(){var t=new Image(); t.onerror=function(){ b.textContent='👤'; }; t.src='profile.jpg';})();
     b.onclick=function(ev){ ev.stopPropagation(); var m=$('profMenu'); if(m&&m.style.display==='block') closeAll(); else openBox('profMenu'); };
     var lo=$('logoutBtn'); if(lo) h.insertBefore(b,lo); else h.appendChild(b);
     h.style.position='relative';
@@ -6376,6 +6376,54 @@ body.appShell #logoutBtn{display:none}
     };
   }
   setInterval(build,1500);
+})();
+</script>
+
+<script>
+// ============ 🏠 হোমে আজকের সারসংক্ষেপ + ✍️ পোস্ট লেখার সময় লাইভ পরীক্ষা ============
+(function(){
+  function $(i){return document.getElementById(i);}
+  function pw(){ try{ return sessionStorage.getItem('adminPw')||''; }catch(e){ return ''; } }
+  function dashNum(label){
+    try{
+      var d=$('dashboard'); if(!d) return null;
+      var t=(d.innerText||'').split('\n').map(function(x){return x.trim();}).filter(Boolean);
+      var i=t.indexOf(label); if(i>0 && /^\d+$/.test(t[i-1])) return parseInt(t[i-1],10);
+    }catch(e){} return null;
+  }
+  var vs={today:null,live:null,total:null}, lastFetch=0;
+  function fetchVisits(){
+    if(Date.now()-lastFetch<60000) return; lastFetch=Date.now();
+    fetch(SCRIPT_URL+'?action=getVisitStats&password='+encodeURIComponent(pw())).then(function(r){return r.json();}).then(function(d){
+      if(d&&d.success){ vs.today=d.today; vs.live=d.liveNow; vs.total=d.total; paint(); }
+    }).catch(function(){});
+  }
+  function cell(n,l,warn){ return '<div style="flex:1;min-width:70px;text-align:center;padding:10px 4px;border:1.5px solid '+(warn?'#c0392b':'var(--line,#ddd)')+';border-radius:12px;background:var(--card-bg,#fff)"><div style="font-size:22px;font-weight:800;color:'+(warn?'#c0392b':'var(--forest,#1f4d3a)')+'">'+(n==null?'–':n)+'</div><div style="font-size:11.5px;color:var(--muted,#6b6752)">'+l+'</div></div>'; }
+  function paint(){
+    var h=$('simpleHome'); if(!h) return;
+    var s=$('homeToday');
+    if(!s){ s=document.createElement('div'); s.id='homeToday'; s.style.cssText='display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap'; var sub=h.querySelector('.sub'); if(sub) sub.after(s); else h.prepend(s); }
+    var p=dashNum('অপেক্ষমান'), w=dashNum('কাজ চলছে');
+    s.innerHTML=cell(vs.today,'আজ ভিজিট')+cell(vs.live,'এখন অনলাইন')+cell(p,'অপেক্ষমান আবেদন',p>0)+cell(w,'কাজ চলছে');
+  }
+  // ---- পোস্ট লেখার লাইভ পরীক্ষা ----
+  function plain(t){ return String(t||'').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/<[^>]*>/g,' ').replace(/\*\*/g,'').replace(/^#+\s+/gm,'').replace(/\s+/g,' ').trim(); }
+  function check(){
+    var t=$('newPostTitle'), c=$('newPostContent'); if(!t||!c) return;
+    var box=$('postLiveCheck');
+    if(!box){ box=document.createElement('div'); box.id='postLiveCheck'; box.style.cssText='margin:0 0 10px;padding:10px 12px;border:1.5px solid var(--line,#ddd);border-radius:10px;background:var(--card-bg,#fff);font-size:13px;line-height:1.8'; c.after(box); }
+    var txt=plain(c.value), words=txt?txt.split(' ').length:0, bn=/[ঀ-৿]/.test(txt), goal=bn?800:500;
+    var title=t.value.trim(), tl=title.length, img=/!\[[^\]]*\]\([^)]+\)|<img\s/i.test(c.value);
+    function row(ok,msg){ return '<div style="color:'+(ok?'#1e7a3c':'#b3261e')+'">'+(ok?'✅':'⚠️')+' '+msg+'</div>'; }
+    box.innerHTML='<b>📋 লেখা পরীক্ষা (লাইভ)</b>'
+      +row(words>=goal,'শব্দ: '+words+' / লক্ষ্য '+goal+'+')
+      +row(tl>=30&&tl<=75,'শিরোনাম: '+tl+' অক্ষর (৩০–৭৫ ভালো)')
+      +row(img,img?'ছবি আছে':'লেখায় কোনো ছবি নেই')
+      +row(/কী করবেন|করবেন|ধাপ/.test(txt),'"কী করবেন"/ধাপ অংশ আছে কি না');
+  }
+  setInterval(function(){ try{ fetchVisits(); paint(); }catch(e){} },2000);
+  document.addEventListener('input',function(e){ var id=e.target&&e.target.id; if(id==='newPostTitle'||id==='newPostContent') check(); });
+  setInterval(function(){ try{ if($('newPostContent')&&!$('postLiveCheck')) check(); }catch(e){} },2500);
 })();
 </script>
 </body>
