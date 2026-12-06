@@ -6216,6 +6216,7 @@ body.appShell #logoutBtn{display:none}
     go('set');
     setTimeout(function(){
       var c=$(cardId); if(!c) return;
+      if(window.__toolOpen&&(cardId==='siteImgCard'||cardId==='adminSecCard'||cardId==='siteOpsCard')){ window.__toolOpen(cardId); return; }
       if(cardId==='siteImgCard'){ var h=$('siHead'), body=$('siBody'); if(h&&body&&body.style.display==='none') h.click(); }
       try{ c.scrollIntoView({block:'start'}); }catch(e){}
     },250);
@@ -6245,11 +6246,12 @@ body.appShell #logoutBtn{display:none}
     document.body.appendChild(more);
     [].forEach.call(more.querySelectorAll('button'),function(b){ b.onclick=function(){
       var a=b.getAttribute('data-a');
-      if(a==='stats'||a==='set') return go(a);
+      if(a==='set'){ try{ window.__toolClose&&window.__toolClose(); }catch(e){} return go(a); }
+      if(a==='stats') return go(a);
       if(a==='img') return openCard('siteImgCard');
       if(a==='sec') return openCard('adminSecCard');
       if(a==='health') return openCard('siteOpsCard');
-      if(a==='src'){ go('set'); setTimeout(function(){ var c=$('srcCard'); if(c) c.scrollIntoView({block:'start'}); },250); return; }
+      if(a==='src'){ go('set'); setTimeout(function(){ try{ window.__toolOpen('srcCard'); }catch(e){} },250); return; }
       if(a==='theme'){ closeAll(); try{ toggleTheme(); }catch(e){} }
     }; });
     var menu=document.createElement('div'); menu.id='profMenu';
@@ -6424,6 +6426,94 @@ body.appShell #logoutBtn{display:none}
   setInterval(function(){ try{ fetchVisits(); paint(); }catch(e){} },2000);
   document.addEventListener('input',function(e){ var id=e.target&&e.target.id; if(id==='newPostTitle'||id==='newPostContent') check(); });
   setInterval(function(){ try{ if($('newPostContent')&&!$('postLiveCheck')) check(); }catch(e){} },2500);
+})();
+</script>
+
+<style id="toolsHubCss">
+.toolHide{display:none !important}
+#toolsHub{margin:0 0 14px}
+#toolsHub h2{margin:4px 0 4px;font-size:21px}
+#toolsHub .sub{font-size:13.5px;color:var(--muted,#6b6752);margin:0 0 12px}
+#toolsHub .sec{font-size:12.5px;font-weight:800;color:var(--muted,#6b6752);letter-spacing:.2px;margin:14px 2px 8px}
+#toolsHub .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#toolsHub .tile{text-align:left;padding:13px 12px;border:1.5px solid var(--line,#ddd);border-radius:16px;background:var(--card-bg,#fff);color:var(--ink,#222);font-family:inherit;cursor:pointer;display:flex;flex-direction:column;gap:3px;min-height:98px;box-shadow:0 1px 0 rgba(0,0,0,.03)}
+#toolsHub .tile:active{transform:scale(.98)}
+#toolsHub .tile .ic{font-size:28px;line-height:1;margin-bottom:2px}
+#toolsHub .tile b{font-size:14.5px}
+#toolsHub .tile .d{font-size:11.8px;color:var(--muted,#6b6752);line-height:1.35}
+#toolBack{position:sticky;top:0;z-index:70;display:flex;align-items:center;gap:10px;padding:10px 4px;margin:0 0 10px;background:var(--bg,#faf6ee);border-bottom:1px solid var(--line,#ddd)}
+#toolBack button{padding:9px 14px;border:1.5px solid var(--forest,#1f4d3a);border-radius:999px;background:var(--forest,#1f4d3a);color:#fff;font-family:inherit;font-weight:700;font-size:13.5px;cursor:pointer}
+#toolBack span{font-weight:800;font-size:15px;color:var(--forest,#1f4d3a)}
+</style>
+<script>
+// ============ 🧭 সেটিংস ট্যাব: লম্বা তালিকা বদলে টুলের গ্রিড; একটা চাপলে সেই টুলই আলাদা পাতায় ============
+(function(){
+  function $(i){return document.getElementById(i);}
+  var TOOLS=[
+    ['সাইট ও কনটেন্ট',[
+      ['siteImgCard','🖼️','সাইটের ছবি','লোগো, প্রোফাইল, আইকন বদলান'],
+      ['txt:সাইট সেটিংস','⚙️','সাইট সেটিংস','নাম, WhatsApp, লিংক'],
+      ['fileEditorCard','📝','ফাইল সম্পাদক','About, Contact ইত্যাদি পাতা'],
+      ['appsManagerSection','📱','অ্যাপ / ডাউনলোড লিংক','অ্যাপ ও লিংক যোগ করুন'],
+      ['featureCenter','🧰','সুবিধা কেন্দ্র','শিডিউল, গুগল ইনডেক্স, পোস্ট টুল']
+    ]],
+    ['সাইটের অবস্থা',[
+      ['siteOpsCard','🩺','সাইট-স্বাস্থ্য','সিঙ্ক, পেজ, পোস্টের কার্যকারিতা'],
+      ['srcCard','📈','আবেদনের উৎস','কোন লেখা থেকে আবেদন এলো'],
+      ['snapshotCard','📸','সাইট স্ন্যাপশট','নতুন ভিজিটরের জন্য দ্রুত লোড']
+    ]],
+    ['সুরক্ষা ও ব্যাকআপ',[
+      ['adminSecCard','🛡️','সুরক্ষা','ব্লক লিস্ট, ফেরত, 2FA, রিস্টোর'],
+      ['txt:ডেটা ব্যাকআপ','💾','ডেটা ব্যাকআপ','Google Drive-এ কপি'],
+      ['txt:নিরাপত্তা ও রিকভারি','🔁','নিরাপত্তা ও রিকভারি','Daily Backup, Trash, Activity Log'],
+      ['txt:একই ছবি খুঁজুন','🔎','একই ছবি খুঁজুন','পুনরাবৃত্ত ছবি ধরুন']
+    ]]
+  ];
+  var active=null, built=false;
+  function setKids(){ var m=document.querySelector('#panel main'); if(!m) return []; return [].slice.call(m.children).filter(function(e){ return e.getAttribute('data-tab')==='set' && e.id!=='toolsHub' && e.id!=='toolBack'; }); }
+  function resolve(key){
+    var kids=setKids();
+    if(key.indexOf('txt:')===0){ var t=key.slice(4); return kids.filter(function(e){ return !e.id && (e.innerText||'').indexOf(t)>-1 && (e.innerText||'').indexOf(t)<30; })[0]||null; }
+    return $(key);
+  }
+  function curTab(){ var on=document.querySelector('#adminTabs button.on'); return on?on.getAttribute('data-t'):'home'; }
+  function openTool(key,title){
+    var el=resolve(key); if(!el) return;
+    active=el; render(); 
+    var bt=$('toolBackTitle'); if(bt) bt.textContent=title||'';
+    var h=el.querySelector('.collapseHead,summary'); 
+    if(h && /^(appsManagerSection|fileEditorCard|siteImgCard)$/.test(el.id||'') ) { var body=h.nextElementSibling; if(body && body.style.display==='none') h.click(); }
+    if(!el.id){ var hh=el.querySelector('[onclick*="toggle"],.collapseHead'); }
+    try{ window.scrollTo({top:0}); }catch(e){}
+  }
+  function closeTool(){ active=null; render(); try{ window.scrollTo({top:0}); }catch(e){} }
+  window.__toolOpen=function(idOrKey){ var item=null; TOOLS.forEach(function(g){ g[1].forEach(function(t){ if(t[0]===idOrKey) item=t; }); }); openTool(idOrKey,item?item[2]:''); };
+  window.__toolClose=closeTool;
+  function buildHub(){
+    var m=document.querySelector('#panel main'); if(!m||!$('adminTabs')||$('toolsHub')) return;
+    var hub=document.createElement('div'); hub.id='toolsHub'; hub.setAttribute('data-tab','set');
+    var h='<h2>⚙️ টুলস ও সেটিংস</h2><p class="sub">যেটা দরকার সেটা চাপুন।</p>';
+    TOOLS.forEach(function(g,gi){
+      h+='<div class="sec">'+g[0]+'</div><div class="grid">';
+      g[1].forEach(function(t,ti){ h+='<button type="button" class="tile" data-g="'+gi+'" data-t="'+ti+'"><span class="ic">'+t[1]+'</span><b>'+t[2]+'</b><span class="d">'+t[3]+'</span></button>'; });
+      h+='</div>';
+    });
+    hub.innerHTML=h;
+    [].forEach.call(hub.querySelectorAll('.tile'),function(b){ b.onclick=function(){ var t=TOOLS[+b.getAttribute('data-g')][1][+b.getAttribute('data-t')]; openTool(t[0],t[2]); }; });
+    var back=document.createElement('div'); back.id='toolBack'; back.setAttribute('data-tab','set');
+    back.innerHTML='<button type="button" id="toolBackBtn">← সব টুল</button><span id="toolBackTitle"></span>';
+    var first=setKids()[0]; if(first){ m.insertBefore(back,first); m.insertBefore(hub,back); } else { m.appendChild(hub); m.appendChild(back); }
+    $('toolBackBtn').onclick=closeTool;
+    built=true;
+  }
+  function render(){
+    var hub=$('toolsHub'), back=$('toolBack'); if(!hub) return;
+    var onSet=curTab()==='set';
+    hub.classList.toggle('toolHide', !onSet || !!active);
+    back.classList.toggle('toolHide', !onSet || !active);
+    setKids().forEach(function(e){ e.classList.toggle('toolHide', e!==active); });
+  }
+  setInterval(function(){ try{ buildHub(); if(curTab()!=='set') active=null; render(); }catch(e){} },700);
 })();
 </script>
 </body>
