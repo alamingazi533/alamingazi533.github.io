@@ -2322,7 +2322,7 @@ function loadVisitStats(){
         const maxCount = data.topLocations[0].count;
         topLocList.innerHTML = data.topLocations.map(loc => {
           const pct = Math.round((loc.count / maxCount) * 100);
-          const safeLoc = String(loc.location).replace(/</g,'&lt;');
+          const safeLoc = String(bnLoc(loc.location)).replace(/</g,'&lt;');
           return '<div style="margin-bottom:7px;">' +
             '<div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:3px;">' +
               '<span>📍 ' + safeLoc + '</span><span style="color:var(--muted);">' + loc.count + '</span>' +
@@ -2345,7 +2345,7 @@ function loadVisitStats(){
       const deviceIcon = { 'মোবাইল': '📱', 'ট্যাবলেট': '📟', 'ডেস্কটপ': '💻' };
       listEl.innerHTML = data.recent.map(v =>
         '<div style="display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid var(--line); font-size:13px; gap:8px;">' +
-          '<span>' + (deviceIcon[v.device] || '❔') + ' ' + esc(v.device) + (v.location ? ' • 📍 ' + esc(v.location) : '') + (v.source ? ' • 🔗 ' + esc(v.source) : '') + '</span>' +
+          '<span>' + (deviceIcon[v.device] || '❔') + ' ' + esc(v.device) + (v.location ? ' • 📍 ' + esc(bnLoc(v.location)) : ' • 📍 অজানা') + (v.source ? ' • 🔗 ' + esc(v.source) : '') + '</span>' +
           '<span style="color:var(--muted); white-space:nowrap;">' + v.time + (v.duration ? ' • ⏱ ' + fmtDur(v.duration) : '') + '</span>' +
         '</div>'
       ).join('');
@@ -2353,6 +2353,16 @@ function loadVisitStats(){
     .catch(()=>{});
 }
 
+function bnLoc(l){
+  l=String(l||'').trim(); if(!l) return '';
+  const C={'Bangladesh':'বাংলাদেশ','United States':'আমেরিকা','Australia':'অস্ট্রেলিয়া','India':'ভারত','United Kingdom':'যুক্তরাজ্য','Canada':'কানাডা','Singapore':'সিঙ্গাপুর','Saudi Arabia':'সৌদি আরব','United Arab Emirates':'আমিরাত','Malaysia':'মালয়েশিয়া','Ireland':'আয়ারল্যান্ড','Germany':'জার্মানি'};
+  const T={'Dhaka':'ঢাকা','Barishal':'বরিশাল','Khulna':'খুলনা','Chittagong':'চট্টগ্রাম','Chattogram':'চট্টগ্রাম','Sylhet':'সিলেট','Rajshahi':'রাজশাহী','Rangpur':'রংপুর','Jessore':'যশোর','Jashore':'যশোর','Comilla':'কুমিল্লা','Cumilla':'কুমিল্লা','Mymensingh':'ময়মনসিংহ','Gazipur':'গাজীপুর','Narayanganj':'নারায়ণগঞ্জ'};
+  const bots=['San Jose','Council Bluffs','Ashburn','Santa Clara','Menlo Park','Prineville','Mountain View','The Dalles','Boardman','Dallas','Forest City'];
+  const parts=l.split(',').map(x=>x.trim());
+  let out=parts.map(x=>T[x]||C[x]||x).join(', ');
+  if(parts[1]==='United States' && bots.indexOf(parts[0])>-1) out+=' (সম্ভবত বট/সার্ভার)';
+  return out;
+}
 function startVisitStatsAutoRefresh(){
   if(visitStatsTimer) return;
   visitStatsTimer = setInterval(()=>{ if(document.visibilityState === 'visible') loadVisitStats(); }, 25000);
@@ -6130,5 +6140,37 @@ function insertPostImage(id){
 })();
 </script>
 
+
+<script>
+// ============ 📈 আবেদন কোন লেখা থেকে এলো ============
+(function(){
+  function esc(v){ var d=document.createElement('div'); d.textContent=String(v==null?'':v); return d.innerHTML; }
+  function pw(){ try{ return sessionStorage.getItem('adminPw')||''; }catch(e){ return ''; } }
+  function build(){
+    if(document.getElementById('srcCard')) return;
+    var m=document.querySelector('#panel main'); if(!m||!document.getElementById('adminTabs')) return;
+    var c=document.createElement('div'); c.id='srcCard'; c.setAttribute('data-tab','set');
+    c.style.cssText='background:var(--card-bg,#fff);border:1px solid var(--line,#ddd);border-radius:12px;padding:14px;margin:14px 0;';
+    c.innerHTML='<div style="font-weight:800;font-size:16px;color:var(--forest,#1f4d3a);">📈 আবেদন কোন লেখা থেকে এলো</div>'
+      +'<div style="font-size:12.5px;color:var(--muted,#777);margin:4px 0 8px;line-height:1.6;">নতুন আবেদন থেকে হিসাব শুরু হয়। আগের আবেদনের উৎস জানা নেই।</div>'
+      +'<button id="srcBtn" style="padding:8px 14px;border:0;border-radius:8px;background:var(--forest,#1f4d3a);color:#fff;font-weight:700;cursor:pointer;">দেখুন</button>'
+      +'<div id="srcOut" style="margin-top:10px;font-size:13px;"></div>';
+    var a=document.getElementById('adminSecCard')||document.getElementById('siteOpsCard');
+    if(a&&a.parentNode===m) m.insertBefore(c,a); else m.appendChild(c);
+    document.getElementById('srcBtn').onclick=function(){
+      var o=document.getElementById('srcOut'); o.textContent='লোড হচ্ছে…';
+      fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({__get:true,params:{action:'appSources',password:pw()}})})
+      .then(function(r){return r.json();}).then(function(d){
+        if(!d||!d.success){ o.textContent='পাওয়া যায়নি।'; return; }
+        var h='<div style="margin-bottom:8px;">মোট আবেদন: <b>'+d.total+'</b> · উৎস জানা: <b>'+d.tracked+'</b></div>';
+        if(!d.list.length) h+='<div style="color:var(--muted,#777);">এখনো কোনো উৎস জমা হয়নি।</div>';
+        d.list.forEach(function(x){ h+='<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,#ddd);"><span>'+esc(x.title||x.source)+'</span><b>'+x.count+'</b></div>'; });
+        o.innerHTML=h;
+      }).catch(function(){ o.textContent='সংযোগে সমস্যা।'; });
+    };
+  }
+  setInterval(function(){ try{ build(); }catch(e){} }, 1500);
+})();
+</script>
 </body>
 </html>

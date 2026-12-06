@@ -1483,6 +1483,7 @@ form.addEventListener('submit', async (e)=>{
     upazila: document.getElementById('upazila').value.trim(),
     areaDetail: document.getElementById('areaDetail').value.trim(),
     comment: document.getElementById('comment').value.trim(),
+    sourcePost: (function(){ try{ return sessionStorage.getItem('srcPost') || ''; }catch(e){ return ''; } })(),
     paymentMethod: 'ফি নেই',
     txnId: 'FREE-' + appId,
     senderNumber: '',
@@ -3015,8 +3016,22 @@ function __skipTracking(){
   if(navigator.webdriver || /bot|crawl|spider|slurp|preview|facebookexternalhit|facebot|headless|lighthouse|pagespeed|gtmetrix|python|curl|wget|httpclient|monitor/i.test(ua)) return true;
   return false;
 }
+function __onceToday(kind, id){
+  // একই ব্রাউজার একই দিনে একই পোস্ট বারবার খুললে/চাপলে একবারই গোনা হবে
+  try{
+    const k = 'tk_' + kind + '_' + id + '_' + new Date().toISOString().slice(0,10);
+    if(localStorage.getItem(k)) return false;
+    localStorage.setItem(k,'1');
+    try{ // পুরনো কী পরিষ্কার
+      const today = new Date().toISOString().slice(0,10);
+      for(let i=localStorage.length-1;i>=0;i--){ const n=localStorage.key(i); if(n && n.indexOf('tk_')===0 && n.slice(-10)!==today) localStorage.removeItem(n); }
+    }catch(e){}
+  }catch(e){}
+  return true;
+}
 function trackPostView(postId){
-  if(!postId || __skipTracking()) return;
+  try{ if(postId) sessionStorage.setItem('srcPost','post:'+String(postId).slice(0,60)); }catch(e){}
+  if(!postId || __skipTracking() || !__onceToday('v', postId)) return;
   try{
     fetch(SCRIPT_URL, {
       method: 'POST',
@@ -3027,7 +3042,7 @@ function trackPostView(postId){
   }catch(e){}
 }
 function trackPostClick(postId){
-  if(!postId || __skipTracking()) return;
+  if(!postId || __skipTracking() || !__onceToday('c', postId)) return;
   try{
     fetch(SCRIPT_URL, {
       method: 'POST',
@@ -3641,4 +3656,15 @@ function sgQrDataUrl(text, px){
     const q = (document.getElementById('homeSearchInput').value || '').trim().slice(0, 120);
     window.location.href = '?blog=all' + (q ? '&q=' + encodeURIComponent(q) : '');
   });
+})();
+
+
+// আবেদন কোন লেখা থেকে এলো: স্ট্যাটিক /p/ পেজ থেকে এলে রেফারার দেখে মনে রাখা
+(function(){
+  try{
+    const m = (document.referrer || '').match(/\/p\/([a-z0-9]+)\.html/i);
+    if(m && !sessionStorage.getItem('srcPost')) sessionStorage.setItem('srcPost','slug:' + m[1].toLowerCase().slice(0,60));
+    const qp = new URLSearchParams(location.search).get('post');
+    if(qp && !sessionStorage.getItem('srcPost')) sessionStorage.setItem('srcPost','post:' + qp.slice(0,60));
+  }catch(e){}
 })();
