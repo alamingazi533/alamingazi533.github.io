@@ -2491,15 +2491,17 @@ function showBlogArchive(cat){
     ? ('"' + cat + '" বিভাগের সব পোস্ট একসাথে')
     : 'ফেসবুক, ইনস্টাগ্রাম, টিকটক, ইউটিউব সংক্রান্ত সব সমাধান, টিপস ও সর্বশেষ খবর একসাথে';
   updateCanonicalUrl('https://alamingazi533.github.io/?blog=' + encodeURIComponent(cat || 'all'));
+  let __initialQ = '';
+  try{ if(!window.__qConsumed){ __initialQ = (new URLSearchParams(window.location.search).get('q') || '').slice(0, 120); window.__qConsumed = true; } }catch(e){}
   if(searchInput){
-    searchInput.value = '';
+    searchInput.value = __initialQ;
     if(!searchInput.dataset.bound){
       searchInput.dataset.bound = '1';
       searchInput.addEventListener('input', ()=> renderBlogArchiveGrid(searchInput.value, __currentBlogCat));
     }
   }
   __currentBlogCat = isCategory ? cat : 'all';
-  renderBlogArchiveGrid('', __currentBlogCat);
+  renderBlogArchiveGrid(__initialQ, __currentBlogCat);
   renderRecentWidget();
 }
 let __currentBlogCat = 'all';
@@ -3442,7 +3444,7 @@ function submitBlogSubscribe(){
       btn.textContent = 'সাবস্ক্রাইব';
       if(d && d.success){
         msgEl.style.color = 'var(--forest)';
-        msgEl.textContent = d.already ? 'আপনি ইতিমধ্যে সাবস্ক্রাইব করা আছেন।' : 'ধন্যবাদ! আপনি সফলভাবে সাবস্ক্রাইব করেছেন।';
+        msgEl.textContent = d.already ? 'আপনি ইতিমধ্যে সাবস্ক্রাইব করা আছেন।' : (d.pending ? (d.mailed ? 'প্রায় শেষ! আপনার ইমেইলে একটি নিশ্চিতকরণ লিংক পাঠানো হয়েছে। লিংকে চাপ দিলে সাবস্ক্রিপশন চালু হবে (স্প্যাম ফোল্ডারও দেখুন)।' : 'ইমেইল নিশ্চিতকরণ পাঠানো যায়নি, কিছুক্ষণ পরে আবার চেষ্টা করুন।') : 'ধন্যবাদ! আপনি সফলভাবে সাবস্ক্রাইব করেছেন।');
         emailInput.value = '';
         loadBlogSubscriberCount();
       } else {
@@ -3627,3 +3629,16 @@ function sgQrDataUrl(text, px){
   return c.toDataURL('image/png');
 }
 
+
+
+// হোমপেজের সার্চ বক্স: ?blog=all&q=... এ নিয়ে যায়
+(function(){
+  const f = document.getElementById('homeSearchForm');
+  if(!f || f.dataset.bound) return;
+  f.dataset.bound = '1';
+  f.addEventListener('submit', function(e){
+    e.preventDefault();
+    const q = (document.getElementById('homeSearchInput').value || '').trim().slice(0, 120);
+    window.location.href = '?blog=all' + (q ? '&q=' + encodeURIComponent(q) : '');
+  });
+})();

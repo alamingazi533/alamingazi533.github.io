@@ -2631,6 +2631,66 @@
   </div>
 </aside>
 
+<section class="posts-section" id="homeQuick" aria-label="দ্রুত সাহায্য ও পরিচিতি">
+  <style>
+    #homeQuick .hq-search{display:flex;gap:8px;margin:2px 0 14px;}
+    #homeQuick .hq-search input{flex:1;min-width:0;padding:11px 14px;border:1.5px solid var(--line);border-radius:999px;background:var(--card-bg);color:var(--ink);font-family:inherit;font-size:14px;}
+    #homeQuick .hq-search button{padding:0 18px;border:0;border-radius:999px;background:var(--forest);color:#fff;font-weight:700;font-family:inherit;font-size:14px;cursor:pointer;}
+    #homeQuick h2{margin:0 0 4px;}
+    #homeQuick .hq-sub{font-size:13px;color:var(--muted);margin:0 0 8px;}
+    #homeQuick .hq-chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px;}
+    #homeQuick .hq-chips a{display:inline-block;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font-size:13.5px;text-decoration:none;}
+    #homeQuick .hq-chips a:hover{border-color:var(--forest);color:var(--forest);}
+    #homeQuick .hq-btns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+    #homeQuick .hq-btns a,#homeQuick .hq-btns button{display:inline-block;padding:10px 16px;border-radius:9px;font-weight:700;font-size:14px;text-decoration:none;font-family:inherit;cursor:pointer;border:0;}
+    #homeQuick .hq-btns .p{background:var(--forest);color:#fff;}
+    #homeQuick .hq-btns .s{background:var(--card-bg);color:var(--forest);border:1.5px solid var(--forest);}
+    #homeQuick .hq-trust{display:flex;gap:14px;align-items:flex-start;background:var(--card-bg);border:1px solid var(--line);border-radius:14px;padding:14px;}
+    #homeQuick .hq-trust img{width:64px;height:64px;border-radius:50%;object-fit:cover;flex:none;border:2px solid var(--gold,#B8863B);}
+    #homeQuick .hq-trust h3{margin:0 0 2px;font-size:16px;color:var(--forest);}
+    #homeQuick .hq-trust .loc{font-size:12.5px;color:var(--muted);margin:0 0 8px;}
+    #homeQuick .hq-trust ul{list-style:none;margin:0 0 8px;padding:0;font-size:13.5px;line-height:1.7;}
+    #homeQuick .hq-links{font-size:13px;line-height:1.9;}
+    #homeQuick .hq-links a{color:var(--forest);text-decoration:none;margin-right:12px;white-space:nowrap;}
+    #homeQuick .hq-links a:hover{text-decoration:underline;}
+    @media (max-width:420px){ #homeQuick .hq-trust{flex-direction:column;align-items:center;text-align:center;} #homeQuick .hq-links a{margin:0 6px;} }
+  </style>
+  <form class="hq-search" id="homeSearchForm" role="search" action="" method="get">
+    <input type="search" id="homeSearchInput" name="q" placeholder="🔍 সমস্যা বা ত্রুটি বার্তা লিখে খুঁজুন" aria-label="সাইটে খুঁজুন" maxlength="120" autocomplete="off">
+    <button type="submit">খুঁজুন</button>
+  </form>
+  <h2>🧭 আপনার সমস্যা কোনটা?</h2>
+  <p class="hq-sub">একটা বেছে নিলে সংশ্লিষ্ট গাইডগুলো দেখাবে।</p>
+  <nav class="hq-chips" aria-label="সমস্যার ধরন">
+    <a href="?blog=all&amp;q=%E0%A6%B9%E0%A7%8D%E0%A6%AF%E0%A6%BE%E0%A6%95">🔓 আইডি হ্যাক</a>
+    <a href="?blog=all&amp;q=%E0%A6%A1%E0%A6%BF%E0%A6%9C%E0%A7%87%E0%A6%AC%E0%A6%B2">🚫 আইডি/পেজ ডিজেবল</a>
+    <a href="?blog=all&amp;q=%E0%A6%AE%E0%A6%A8%E0%A6%BF%E0%A6%9F%E0%A6%BE%E0%A6%87%E0%A6%9C%E0%A7%87%E0%A6%B6%E0%A6%A8">💰 মনিটাইজেশন</a>
+    <a href="?blog=all&amp;q=%E0%A6%AA%E0%A7%87%E0%A6%9C">📄 পেজ সমস্যা</a>
+    <a href="?blog=all&amp;q=%E0%A6%87%E0%A6%89%E0%A6%9F%E0%A6%BF%E0%A6%89%E0%A6%AC">▶️ ইউটিউব</a>
+    <a href="?blog=all&amp;q=%E0%A6%9F%E0%A6%BF%E0%A6%95%E0%A6%9F%E0%A6%95">🎵 টিকটক</a>
+    <a href="?blog=all&amp;q=%E0%A6%AC%E0%A6%BE%E0%A6%B0%E0%A7%8D%E0%A6%A4%E0%A6%BE">💬 ত্রুটি বার্তার মানে</a>
+  </nav>
+  <div class="hq-btns">
+    <a class="p" href="problem-finder.html">🧭 ধাপে ধাপে সমস্যা বেছে নিন</a>
+    <button type="button" class="s" onclick="revealRegForm()">📝 আবেদন করুন</button>
+  </div>
+  <div class="hq-trust">
+    <img src="profile.jpg" alt="মোঃ আলামিন ইসলাম" loading="lazy" decoding="async" width="64" height="64">
+    <div>
+      <h3>মোঃ আলামিন ইসলাম</h3>
+      <p class="loc">গোপসেনা, কেশবপুর, যশোর · সোশ্যাল মিডিয়া সমস্যা সমাধান সহায়তা</p>
+      <ul>
+        <li>✓ আবেদন আগে যাচাই করে সমাধানের সম্ভাবনা জানানো হয়</li>
+        <li>✓ সমাধান না হলে চার্জ ফেরত (শর্ত প্রযোজ্য)</li>
+        <li>✓ আমি Meta/Facebook বা Google-এর কর্মী নই, স্বাধীন সহায়তাকারী; ফল নিশ্চিত করে বলা হয় না</li>
+      </ul>
+      <div class="hq-links">
+        <a href="author.html">লেখক পরিচিতি</a><a href="how-we-work.html">কাজের ধরন</a><a href="editorial.html">সম্পাদকীয় নীতি</a><a href="terms.html">শর্তাবলী ও ফেরত নীতি</a><a href="contact.html">যোগাযোগ</a>
+      </div>
+    </div>
+  </div>
+</section>
+
 <div class="stats-bar">
   <div class="stat-item">
     <span class="stat-num" id="solvedStatNum">—</span>
@@ -3200,7 +3260,7 @@
   </div>
 </div>
 
-<script src="site-app.js?v=23" defer></script>
+<script src="site-app.js?v=24" defer></script>
 
 <!-- ============ Tawk.to লাইভ চ্যাট উইজেট ============
      নিচের YOUR_PROPERTY_ID এবং YOUR_WIDGET_ID বদলে আপনার নিজের ভ্যালু বসান।

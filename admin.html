@@ -2448,7 +2448,8 @@ function loadAdminActivity(){
   }).catch(()=>{box.innerHTML='✕ সংযোগে সমস্যা হয়েছে। <button type="button" onclick="loadAdminActivity()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';});
 }
 
-function login(){
+function login(otp){
+  if(typeof otp !== 'string') otp = '';
   const pw = document.getElementById('pwInput').value.trim();
   if(!pw){ return; }
   const errEl = document.getElementById('loginErr');
@@ -2459,7 +2460,7 @@ function login(){
     loginBtn.textContent = 'লগইন হচ্ছে...';
     loginBtn.style.opacity = '0.7';
   }
-  fetch(SCRIPT_URL + '?action=login&password=' + encodeURIComponent(pw))
+  fetch(SCRIPT_URL + '?action=login&password=' + encodeURIComponent(pw) + (otp ? ('&otp=' + encodeURIComponent(otp)) : ''))
     .then(r => r.json())
     .then(data => {
       if(data.success && data.token){
@@ -2475,6 +2476,13 @@ function login(){
           loginBtn.disabled = false;
           loginBtn.textContent = 'লগইন';
           loginBtn.style.opacity = '1';
+        }
+        if(data.error === 'otp required' || data.error === 'wrong otp'){
+          const code = prompt((data.error === 'wrong otp' ? 'কোড মেলেনি। ' : '') + 'দুই ধাপের কোড (অথেনটিকেটর অ্যাপের ৬ সংখ্যা) দিন:');
+          if(code && code.trim()){ login(code.trim()); return; }
+          errEl.textContent = 'দুই ধাপের কোড লাগবে।';
+          errEl.style.display = 'block';
+          return;
         }
         errEl.textContent = data.error && data.error !== 'wrong password'
           ? ('লগইন করতে সমস্যা হয়েছে — ' + data.error)
@@ -2956,7 +2964,7 @@ if(sessionStorage.getItem('adminPw')){
  */
 (function(){
   'use strict';
-  const PAYMENTS=['সব','অযাচাইকৃত','যাচাই হচ্ছে','ভেরিফাইড','বাতিল'];
+  const PAYMENTS=['সব','অযাচাইকৃত','যাচাই হচ্ছে','ভেরিফাইড','বাতিল','ফেরত প্রক্রিয়াধীন','ফেরত দেওয়া হয়েছে'];
   let paymentFilter='সব', overdueOnly=false;
   try{ paymentFilter=localStorage.getItem('adminPaymentFilter')||'সব'; overdueOnly=localStorage.getItem('adminOverdueOnly')==='1'; }catch(e){}
   const esc = s => { const d=document.createElement('div'); d.textContent=String(s==null?'':s); return d.innerHTML.replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
@@ -5997,6 +6005,126 @@ function insertPostImage(id){
     document.getElementById('opsHealthBtn').onclick=loadHealth;
     document.getElementById('opsSyncBtn').onclick=runSync;
     document.getElementById('opsPerfBtn').onclick=loadPerf;
+  }
+  setInterval(function(){ try{ build(); }catch(e){} }, 1500);
+})();
+</script>
+
+<script>
+// ============ 🛡️ অ্যাডমিন সুরক্ষা ও ডেটা: ব্লক লিস্ট, আর্কাইভ, দুই ধাপের লগইন, ব্যাকআপ ফেরানো ============
+(function(){
+  function esc(v){ var d=document.createElement('div'); d.textContent=String(v==null?'':v); return d.innerHTML.replace(/"/g,'&quot;'); }
+  function pw(){ try{ return sessionStorage.getItem('adminPw')||''; }catch(e){ return ''; } }
+  function get(action, extra){
+    var u=SCRIPT_URL+'?action='+action+'&password='+encodeURIComponent(pw())+'&_='+Date.now();
+    if(extra) Object.keys(extra).forEach(function(k){ u+='&'+k+'='+encodeURIComponent(extra[k]); });
+    return fetch(u,{cache:'no-store'}).then(function(r){ return r.json(); });
+  }
+  function $(id){ return document.getElementById(id); }
+  var inp='width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line,#ddd);border-radius:8px;background:var(--card-bg,#fff);color:var(--ink,#222);font-family:inherit;font-size:14px;margin-bottom:6px;';
+  var btn='padding:9px 13px;border:1px solid var(--line,#ddd);border-radius:8px;background:var(--card-bg,#fff);color:var(--ink,#222);font-weight:700;cursor:pointer;font-family:inherit;';
+  var btnOn='padding:9px 13px;border:1px solid var(--forest,#1f4d3a);border-radius:8px;background:var(--forest,#1f4d3a);color:#fff;font-weight:800;cursor:pointer;font-family:inherit;';
+  var btnBad='padding:6px 10px;border:1px solid #b3261e;border-radius:8px;background:var(--card-bg,#fff);color:#b3261e;font-weight:700;cursor:pointer;font-family:inherit;font-size:12.5px;';
+  function msg(id,t,ok){ var m=$(id); if(!m) return; m.style.color=ok?'#1e6b34':'#b3261e'; m.textContent=t; }
+  function sec(id,title,inner){
+    return '<div style="border-top:1px solid var(--line,#ddd);padding-top:8px;margin-top:8px;"><div class="secHead" data-b="'+id+'" style="font-weight:800;color:var(--forest,#1f4d3a);cursor:pointer;padding:4px 0;"><span class="secArr">▸</span> '+title+'</div><div id="'+id+'" style="display:none;margin-top:6px;">'+inner+'</div></div>';
+  }
+  var TYPES={phone:'📞 ফোন',email:'✉️ ইমেইল',txn:'🧾 ট্রানজেকশন আইডি'};
+
+  /* ---------- ব্লক লিস্ট ---------- */
+  function loadBlock(){
+    var box=$('secBlkList'); box.textContent='⏳ লোড হচ্ছে…';
+    get('listBlocked').then(function(d){
+      if(!d.success){ box.innerHTML='<span style="color:#b3261e;">'+esc(d.error||'লোড হয়নি')+'</span>'; return; }
+      if(!d.rows.length){ box.textContent='কেউ ব্লক নেই।'; return; }
+      box.innerHTML=d.rows.map(function(r){ return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line,#ddd);font-size:13px;"><div style="min-width:0;word-break:break-all;">'+(TYPES[r.type]||esc(r.type))+' <b>'+esc(String(r.value).replace(/^\'/,''))+'</b><div style="font-size:11.5px;color:var(--muted,#666);">'+esc(r.note||'')+' · '+esc(r.at||'')+'</div></div><button type="button" class="blkDel" data-row="'+r.row+'" style="'+btnBad+'">সরান</button></div>'; }).join('');
+      [].forEach.call(box.querySelectorAll('.blkDel'),function(b){ b.onclick=function(){
+        if(!confirm('এই ব্লক সরাবেন?')) return; b.disabled=true;
+        get('removeBlocked',{row:b.getAttribute('data-row')}).then(function(x){ if(x.success) loadBlock(); else { b.disabled=false; alert(x.error||'হয়নি'); } });
+      }; });
+    }).catch(function(){ box.innerHTML='<span style="color:#b3261e;">সংযোগ সমস্যা।</span>'; });
+  }
+  function addBlock(){
+    var v=$('secBlkVal').value.trim(); if(!v){ msg('secBlkMsg','মান লিখুন',false); return; }
+    msg('secBlkMsg','⏳ যোগ হচ্ছে…',true);
+    get('addBlocked',{type:$('secBlkType').value,value:v,note:$('secBlkNote').value.trim()}).then(function(d){
+      if(d.success){ $('secBlkVal').value=''; $('secBlkNote').value=''; msg('secBlkMsg','✅ ব্লক করা হয়েছে',true); loadBlock(); }
+      else msg('secBlkMsg','❌ '+(d.error||'হয়নি'),false);
+    }).catch(function(){ msg('secBlkMsg','❌ সংযোগ সমস্যা',false); });
+  }
+
+  /* ---------- আর্কাইভ ---------- */
+  function arch(apply){
+    var days=$('secArcDays').value;
+    if(apply && !confirm('"সম্পন্ন/বাতিল" হওয়া '+days+' দিনের পুরোনো আবেদনের ফোন, ইমেইল, ঠিকানা, স্ক্রিনশট, ট্রানজেকশন আইডি মোছা হবে। আসল তথ্যের একটা কপি Trash ট্যাবে থাকবে। এগোবেন?')) return;
+    msg('secArcMsg','⏳ কাজ চলছে…',true); $('secArcDo').disabled=true;
+    get('archiveOldApps',{days:days,apply:apply?'1':'0'}).then(function(d){
+      $('secArcDo').disabled=false;
+      if(!d.success){ msg('secArcMsg','❌ '+(d.error||'হয়নি'),false); return; }
+      if(!apply) msg('secArcMsg',d.count?('আর্কাইভ হওয়ার যোগ্য: '+d.count+'টি আবেদন।'):'যোগ্য আবেদন নেই ✅',true);
+      else msg('secArcMsg','✅ '+d.done+'টি আর্কাইভ হয়েছে'+(d.remaining>0?(', আরও '+d.remaining+'টি বাকি — আবার "আর্কাইভ করুন" চাপুন।'):'। সব শেষ।'),true);
+    }).catch(function(){ $('secArcDo').disabled=false; msg('secArcMsg','❌ সংযোগ সমস্যা',false); });
+  }
+
+  /* ---------- দুই ধাপের লগইন ---------- */
+  function tfaLoad(){
+    var b=$('secTfaBox'); b.textContent='⏳ …';
+    get('totpStatus').then(function(d){
+      if(!d.success){ b.innerHTML='<span style="color:#b3261e;">'+esc(d.error||'লোড হয়নি')+'</span>'; return; }
+      if(d.on){
+        b.innerHTML='<div style="margin-bottom:8px;">অবস্থা: <b style="color:#1e6b34;">✅ চালু</b></div><input id="secTfaOff" inputmode="numeric" maxlength="6" placeholder="বন্ধ করতে বর্তমান ৬ সংখ্যার কোড" style="'+inp+'"><button type="button" id="secTfaOffBtn" style="'+btnBad+'">দুই ধাপ বন্ধ করুন</button>';
+        $('secTfaOffBtn').onclick=function(){ get('totpDisable',{otp:$('secTfaOff').value.trim()}).then(function(x){ if(x.success){ msg('secTfaMsg','বন্ধ করা হয়েছে। আবার লগইন করুন।',true); try{ sessionStorage.removeItem('adminPw'); }catch(e){} setTimeout(function(){ location.reload(); },1200); } else msg('secTfaMsg','❌ '+(x.error||'হয়নি'),false); }); };
+      } else {
+        b.innerHTML='<div style="margin-bottom:8px;">অবস্থা: <b>বন্ধ</b> (শুধু পাসওয়ার্ডে লগইন)</div><button type="button" id="secTfaStart" style="'+btnOn+'">চালু করার ধাপ শুরু করুন</button><div id="secTfaStep" style="margin-top:8px;"></div>';
+        $('secTfaStart').onclick=function(){
+          get('totpSetup').then(function(x){
+            if(!x.success){ msg('secTfaMsg','❌ '+(x.error||'হয়নি'),false); return; }
+            $('secTfaStep').innerHTML='<div style="font-size:13px;line-height:1.7;">১) ফোনে <b>Google Authenticator</b> (বা অন্য অথেনটিকেটর অ্যাপ) খুলুন → <b>+</b> → <b>সেটআপ কী দিন</b>।<br>২) নাম: Facebook Help, কী নিচেরটা:<div style="font-size:16px;font-weight:800;letter-spacing:1px;word-break:break-all;background:var(--cream,#f4f1ea);padding:8px;border-radius:8px;margin:6px 0;user-select:all;">'+esc(x.secret)+'</div>৩) অ্যাপে যে ৬ সংখ্যা দেখাবে সেটা এখানে দিন:</div><input id="secTfaOn" inputmode="numeric" maxlength="6" placeholder="৬ সংখ্যার কোড" style="'+inp+'"><button type="button" id="secTfaOnBtn" style="'+btnOn+'">নিশ্চিত করে চালু করুন</button>';
+            $('secTfaOnBtn').onclick=function(){ get('totpEnable',{otp:$('secTfaOn').value.trim()}).then(function(y){ if(y.success){ msg('secTfaMsg','✅ চালু হয়েছে। এখন থেকে লগইনে কোড লাগবে। আবার লগইন করুন।',true); try{ sessionStorage.removeItem('adminPw'); }catch(e){} setTimeout(function(){ location.reload(); },1800); } else msg('secTfaMsg','❌ '+(y.error||'হয়নি'),false); }); };
+          });
+        };
+      }
+    }).catch(function(){ b.innerHTML='<span style="color:#b3261e;">সংযোগ সমস্যা।</span>'; });
+  }
+
+  /* ---------- ব্যাকআপ ফেরানো ---------- */
+  function bkLoad(){
+    var b=$('secBkBox'); b.textContent='⏳ লোড হচ্ছে…';
+    get('listBackups').then(function(d){
+      if(!d.success){ b.innerHTML='<span style="color:#b3261e;">'+esc(d.error||'লোড হয়নি')+'</span>'; return; }
+      if(!d.backups.length){ b.textContent='কোনো ব্যাকআপ পাওয়া যায়নি।'; return; }
+      b.innerHTML='<label style="font-size:12.5px;">কোন ব্যাকআপ:</label><select id="secBkSel" style="'+inp+'">'+d.backups.map(function(x){ return '<option>'+esc(x)+'</option>'; }).join('')+'</select><label style="font-size:12.5px;">কোন শিট:</label><select id="secBkSheet" style="'+inp+'">'+d.sheets.map(function(x){ return '<option>'+esc(x)+'</option>'; }).join('')+'</select><button type="button" id="secBkGo" style="'+btnOn+'">♻️ নতুন ট্যাবে ফেরান</button>';
+      $('secBkGo').onclick=function(){
+        if(!confirm('ব্যাকআপের ওই শিট Google Sheet-এ নতুন একটা ট্যাবে বসানো হবে। আসল শিট বদলাবে না। এগোবেন?')) return;
+        $('secBkGo').disabled=true; msg('secBkMsg','⏳ ফেরানো হচ্ছে…',true);
+        get('restoreBackupSheet',{backup:$('secBkSel').value,sheet:$('secBkSheet').value}).then(function(x){
+          $('secBkGo').disabled=false;
+          if(x.success) msg('secBkMsg','✅ নতুন ট্যাব "'+x.tab+'" তৈরি হয়েছে ('+x.rows+' সারি)। Google Sheet খুলে দেখুন, দরকারি সারি আসল ট্যাবে কপি করুন।',true);
+          else msg('secBkMsg','❌ '+(x.error||'হয়নি'),false);
+        }).catch(function(){ $('secBkGo').disabled=false; msg('secBkMsg','❌ সংযোগ সমস্যা',false); });
+      };
+    }).catch(function(){ b.innerHTML='<span style="color:#b3261e;">সংযোগ সমস্যা।</span>'; });
+  }
+
+  function build(){
+    if($('adminSecCard')) return;
+    var m=document.querySelector('#panel main'); if(!m||!$('adminTabs')) return;
+    var c=document.createElement('div'); c.id='adminSecCard'; c.setAttribute('data-tab','set');
+    c.style.cssText='background:var(--card-bg,#fff);border:1px solid var(--line,#ddd);border-radius:12px;padding:14px;margin:14px 0;';
+    c.innerHTML='<div style="font-weight:800;font-size:16px;color:var(--forest,#1f4d3a);">🛡️ সুরক্ষা ও ডেটা ব্যবস্থাপনা</div><div style="font-size:12.5px;color:var(--muted,#666);margin-top:2px;">ব্লক লিস্ট, ফেরত, পুরোনো তথ্য আর্কাইভ, দুই ধাপের লগইন, ব্যাকআপ ফেরানো।</div>'
+     +sec('secS1','🚫 ব্লক লিস্ট (স্প্যাম/ভুয়া আবেদন আটকান)','<select id="secBlkType" style="'+inp+'"><option value="phone">📞 ফোন নম্বর</option><option value="email">✉️ ইমেইল</option><option value="txn">🧾 ট্রানজেকশন আইডি</option></select><input id="secBlkVal" placeholder="মান লিখুন" style="'+inp+'"><input id="secBlkNote" placeholder="কারণ (ঐচ্ছিক)" style="'+inp+'"><button type="button" id="secBlkAdd" style="'+btnOn+'">ব্লক করুন</button><div id="secBlkMsg" style="font-size:12.5px;margin:6px 0;"></div><div style="font-size:12px;color:var(--muted,#666);margin-bottom:6px;">ব্লক করা তথ্য দিয়ে আবেদন ফর্ম জমা নেবে না। ফোন নম্বরের শেষ ১০ সংখ্যা মেলানো হয়।</div><div id="secBlkList"></div>')
+     +sec('secS2','💸 ফেরত ও পুরোনো আবেদন আর্কাইভ','<div style="font-size:13px;line-height:1.7;margin-bottom:8px;"><b>ফেরত স্ট্যাটাস:</b> আবেদন কার্ড খুলে "💳 Payment Verification"-এর তালিকায় এখন <b>ফেরত প্রক্রিয়াধীন</b> ও <b>ফেরত দেওয়া হয়েছে</b> আছে। ওপরের ফিল্টারেও বেছে দেখা যাবে।</div><div style="font-weight:700;margin:6px 0;">🗃️ পুরোনো আবেদনের ব্যক্তিগত তথ্য আর্কাইভ</div><div style="font-size:12.5px;color:var(--muted,#666);line-height:1.6;margin-bottom:6px;">শুধু "সম্পন্ন/বাতিল" আবেদন, পেমেন্ট যাচাই বা ফেরত চলমান নয়। সারি, তারিখ ও গণনা থাকে, শুধু ফোন, ইমেইল, ঠিকানা, স্ক্রিনশট ও ট্রানজেকশন আইডি মোছা হয়। আসল তথ্যের কপি Trash ট্যাবে থাকে, পরে নিজে মুছতে পারবেন।</div><select id="secArcDays" style="'+inp+'"><option value="90">৯০ দিনের পুরোনো</option><option value="180" selected>১৮০ দিনের পুরোনো</option><option value="365">১ বছরের পুরোনো</option></select><div style="display:flex;gap:7px;flex-wrap:wrap;"><button type="button" id="secArcCheck" style="'+btn+'">🔍 কতগুলো হবে দেখুন</button><button type="button" id="secArcDo" style="'+btnBad+'">আর্কাইভ করুন</button></div><div id="secArcMsg" style="font-size:12.5px;margin-top:8px;line-height:1.6;"></div>')
+     +sec('secS3','🔐 দুই ধাপের লগইন','<div id="secTfaBox"></div><div id="secTfaMsg" style="font-size:12.5px;margin-top:8px;line-height:1.6;"></div><div style="font-size:12px;color:var(--muted,#666);margin-top:8px;line-height:1.6;">চালু হলে লগইনে পাসওয়ার্ডের পর অথেনটিকেটর অ্যাপের কোড লাগবে। <b>ফোন হারালে:</b> Apps Script এডিটরে <code>disableTwoFactor</code> ফাংশন Run করলে আবার বন্ধ হবে।</div>')
+     +sec('secS4','♻️ ব্যাকআপ থেকে ফেরানো','<div id="secBkBox"></div><div id="secBkMsg" style="font-size:12.5px;margin-top:8px;line-height:1.6;"></div><div style="font-size:12px;color:var(--muted,#666);margin-top:8px;">নিরাপদ নিয়ম: আসল শিট বদলায় না, ব্যাকআপের তথ্য আলাদা নতুন ট্যাবে বসে। দরকারি সারি নিজে কপি করে নেবেন।</div>');
+    var anchor=$('siteOpsCard')||$('featureCenter')||$('fileEditorCard')||$('snapshotCard');
+    if(anchor&&anchor.parentNode===m) m.insertBefore(c,anchor.nextSibling||null); else m.appendChild(c);
+    var fn={secS1:loadBlock,secS3:tfaLoad,secS4:bkLoad}, loaded={};
+    [].forEach.call(c.querySelectorAll('.secHead'),function(h){ h.onclick=function(){
+      var id=h.getAttribute('data-b'), b=$(id), o=b.style.display==='none';
+      b.style.display=o?'block':'none'; h.querySelector('.secArr').textContent=o?'▾':'▸';
+      if(o&&fn[id]&&!loaded[id]){ loaded[id]=true; fn[id](); }
+    }; });
+    $('secBlkAdd').onclick=addBlock; $('secArcCheck').onclick=function(){ arch(false); }; $('secArcDo').onclick=function(){ arch(true); };
   }
   setInterval(function(){ try{ build(); }catch(e){} }, 1500);
 })();
