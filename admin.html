@@ -2404,7 +2404,6 @@ function saveSiteSettings(){const pw=sessionStorage.getItem('adminPw')||'',q=new
 function backupAll(){
   var b=document.getElementById('backupAllBtn'); if(b){b.disabled=true;b.textContent='ব্যাকআপ হচ্ছে...';}
   try{ backupNow(); }catch(e){}
-  setTimeout(function(){ try{ if(typeof window.__backupJson==='function') window.__backupJson(); }catch(e){} },1500);
   setTimeout(function(){ if(b){b.disabled=false;b.textContent='🛡️ সব ব্যাকআপ একসাথে নিন';} },5000);
 }
 function backupNow(){const b=backupNowBtn,m=backupNowMsg;b.disabled=true;b.textContent='ব্যাকআপ তৈরি হচ্ছে...';const pw=sessionStorage.getItem('adminPw')||'';fetch(SCRIPT_URL+'?action=backupNow&password='+encodeURIComponent(pw)).then(r=>r.json()).then(d=>{if(d.success){m.textContent='✓ '+d.folderName+' তৈরি হয়েছে ('+(d.files||[]).length+'টি CSV)। Google Drive-এর “সাইট এর সকল ফাইল” ফোল্ডারে আছে।';m.style.color='var(--ok)';localStorage.setItem('lastCsvExport',String(Date.now()));updateBackupReminder();}else{m.textContent='✕ '+(d.error||'ব্যাকআপ ব্যর্থ হয়েছে।');m.style.color='var(--maroon)';}}).catch(()=>{m.textContent='✕ সংযোগে সমস্যা হয়েছে।';m.style.color='var(--maroon)';}).finally(()=>{b.disabled=false;b.textContent='☁️ এখনই ব্যাকআপ নিন';});}
