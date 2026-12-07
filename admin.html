@@ -6406,6 +6406,9 @@ body.appShell #logoutBtn{display:none}
     var s=$('homeToday');
     if(!s){ s=document.createElement('div'); s.id='homeToday'; s.style.cssText='display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap'; var sub=h.querySelector('.sub'); if(sub) sub.after(s); else h.prepend(s); }
     var p=dashNum('অপেক্ষমান'), w=dashNum('কাজ চলছে');
+    try{ if(typeof allRows!=='undefined' && Array.isArray(allRows) && allRows.length){
+      p=allRows.filter(function(r){return String(r.status||'').trim()==='অপেক্ষমান';}).length;
+      w=allRows.filter(function(r){return String(r.status||'').trim()==='কাজ চলছে';}).length; } }catch(e){}
     s.innerHTML=cell(vs.today,'আজ ভিজিট')+cell(vs.live,'এখন অনলাইন')+cell(p,'অপেক্ষমান আবেদন',p>0)+cell(w,'কাজ চলছে');
   }
   // ---- পোস্ট লেখার লাইভ পরীক্ষা ----
