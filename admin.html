@@ -6460,6 +6460,7 @@ body.appShell #logoutBtn{display:none}
   var TOOLS=[
     ['সাইট ও কনটেন্ট',[
       ['siteImgCard','🖼️','সাইটের ছবি','লোগো, প্রোফাইল, আইকন বদলান'],
+      ['linksEditCard','🔗','লিংক পাতা','যোগাযোগ ও সোশ্যাল লিংক বদলান'],
       ['txt:সাইট সেটিংস','⚙️','সাইট সেটিংস','নাম, WhatsApp, লিংক'],
       ['fileEditorCard','📝','ফাইল সম্পাদক','About, Contact ইত্যাদি পাতা'],
       ['appsManagerSection','📱','অ্যাপ / ডাউনলোড লিংক','অ্যাপ ও লিংক যোগ করুন'],
@@ -6591,6 +6592,133 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
     if(g.getAttribute('data-k')!==txt){ g.innerHTML=txt; g.setAttribute('data-k',txt); }
   }
   setInterval(function(){ try{ build(); }catch(e){} },2000);
+})();
+</script>
+
+<script>
+// ============ 🔗 লিংক পাতা সম্পাদনা (links.html যখন খুশি বদলান) ============
+(function(){
+  var REPO='alamingazi533.github.io/'.replace(/\/$/,''); REPO='alamingazi533/alamingazi533.github.io';
+  var BR='main', FILE='links.html', SITE='https://alamingazi533.github.io/';
+  var CSS=":root{\n  --bg:#f4f7f9; --ink:#10242e; --muted:#51666f; --line:#cfdbe1;\n  --accent:#0b6e75; --row:#ffffff; --row-hover:#e6f1f3;\n}\n@media (prefers-color-scheme: dark){\n  :root{\n    --bg:#0e1a20; --ink:#e8f1f4; --muted:#9bb0b8; --line:#26404a;\n    --accent:#5cc3cb; --row:#14262e; --row-hover:#1b343e;\n  }\n}\n*{box-sizing:border-box}\nhtml{-webkit-text-size-adjust:100%}\nbody{\n  margin:0; background:var(--bg); color:var(--ink);\n  font-family:\"Segoe UI\",\"Noto Sans\",\"Noto Sans Bengali\",system-ui,-apple-system,Roboto,Arial,sans-serif;\n  line-height:1.6; min-height:100vh;\n}\nmain{max-width:34rem; margin:0 auto; padding:3.5rem 1.25rem 3rem}\n.monogram{\n  width:4.5rem; height:4.5rem; border-radius:50%;\n  background:var(--accent); color:var(--bg);\n  display:grid; place-items:center;\n  font-size:1.6rem; font-weight:700; letter-spacing:.02em;\n  margin-bottom:1.25rem;\n}\nh1{font-size:2.4rem; line-height:1.15; margin:0 0 .5rem; font-weight:800; letter-spacing:-.01em}\n.intro{color:var(--muted); margin:0 0 2.25rem; max-width:30rem}\nh2{font-size:1rem; margin:0 0 .75rem; font-weight:700; color:var(--muted)}\nul{list-style:none; margin:0 0 2rem; padding:0; display:grid; gap:.6rem}\na.link{\n  display:flex; justify-content:space-between; align-items:center; gap:1rem;\n  padding:.95rem 1.1rem; border:1px solid var(--line); border-radius:.6rem;\n  background:var(--row); color:var(--ink); text-decoration:none;\n  transition:background .15s, border-color .15s;\n}\na.link:hover{background:var(--row-hover); border-color:var(--accent)}\na.link:focus-visible{outline:3px solid var(--accent); outline-offset:2px}\n.label{font-weight:600}\n.value{color:var(--muted); font-size:.92rem; overflow-wrap:anywhere; text-align:right}\nfooter{color:var(--muted); font-size:.85rem; border-top:1px solid var(--line); padding-top:1rem}\n@media (max-width:30rem){\n  h1{font-size:2rem}\n  a.link{flex-direction:column; align-items:flex-start; gap:.1rem}\n  .value{text-align:left}\n}\n";
+  var DEFAULT={name:'Md Alamin Islam',intro:'This is my official page. You can reach me or find my work through the links below.',groups:[
+    {h:'Contact',items:[{label:'Email',value:'alamingazi533@gmail.com',href:'mailto:alamingazi533@gmail.com'},{label:'WhatsApp',value:'+880 1764 324313',href:'https://wa.me/8801764324313'}]},
+    {h:'Website and social profiles',items:[{label:'Website',value:'alamingazi533.github.io',href:SITE},{label:'Facebook',value:'facebook.com/AlaminIslam13AI',href:'https://www.facebook.com/AlaminIslam13AI'},{label:'WhatsApp Channel',value:'whatsapp.com/channel',href:'https://whatsapp.com/channel/0029Vb9JE6p35fM3f15eOa41'},{label:'Telegram Channel',value:'t.me/AlaminAiOfficial',href:'https://t.me/AlaminAiOfficial'}]}
+  ]};
+  var S={data:null,sha:null,loaded:false};
+  function $(i){return document.getElementById(i);}
+  function tok(){ try{ return sessionStorage.getItem('ghFeTok')||''; }catch(e){ return ''; } }
+  function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function say(t,bad){ var m=$('lkMsg'); if(!m) return; m.style.color=bad?'#b3261e':'#1e6b34'; m.textContent=t; }
+  function api(path,opt){
+    opt=opt||{}; var h={'Accept':'application/vnd.github+json','Authorization':'Bearer '+tok()};
+    if(opt.body) h['Content-Type']='application/json';
+    return fetch('https://api.github.com/repos/'+REPO+path,{method:opt.method||'GET',headers:h,body:opt.body?JSON.stringify(opt.body):undefined,cache:'no-store'})
+      .then(function(r){ return r.json().then(function(j){ if(!r.ok){ var e=new Error((j&&j.message)||('HTTP '+r.status)); e.status=r.status; throw e; } return j; }); });
+  }
+  function errText(e){ if(e.status===401) return 'টোকেন ঠিক নয় বা মেয়াদ শেষ।'; if(e.status===403) return 'অনুমতি নেই (টোকেনে Contents: Read and write লাগবে)।'; if(e.status===409||e.status===422) return 'ফাইল বদলে গেছে। "🔄 আবার লোড" চেপে নতুন করে শুরু করুন।'; return e.message||'সমস্যা হয়েছে'; }
+  function b64dec(b){ var bin=atob(String(b).replace(/\s/g,'')), a=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i); return new TextDecoder('utf-8').decode(a); }
+  function b64enc(s){ var a=new TextEncoder().encode(s), bin=''; for(var i=0;i<a.length;i++) bin+=String.fromCharCode(a[i]); return btoa(bin); }
+  function autoVal(href){ return String(href||'').replace(/^mailto:/i,'').replace(/^https?:\/\/(www\.)?/i,'').replace(/\/$/,''); }
+  function parseHtml(html){
+    try{
+      var d=new DOMParser().parseFromString(html,'text/html'), name=(d.querySelector('h1')||{}).textContent, intro=(d.querySelector('.intro')||{}).textContent, groups=[];
+      [].forEach.call(d.querySelectorAll('main h2'),function(h){
+        var ul=h.nextElementSibling; if(!ul||ul.tagName!=='UL') return;
+        var items=[]; [].forEach.call(ul.querySelectorAll('a.link'),function(a){ items.push({label:(a.querySelector('.label')||{}).textContent||'',value:(a.querySelector('.value')||{}).textContent||'',href:a.getAttribute('href')||''}); });
+        groups.push({h:h.textContent,items:items});
+      });
+      if(name&&groups.length>=2) return {name:name.trim(),intro:(intro||'').trim(),groups:groups};
+    }catch(e){}
+    return JSON.parse(JSON.stringify(DEFAULT));
+  }
+  function gen(d){
+    var title=esc(d.name)+' – Contact, Website and Social Links';
+    var same=[]; (d.groups[1]?d.groups[1].items:[]).forEach(function(it){ if(/^https:\/\//i.test(it.href) && it.href!==SITE) same.push(it.href); });
+    var ld=JSON.stringify({'@context':'https://schema.org','@type':'Person',name:d.name,url:SITE,sameAs:same},null,2).replace(/</g,'\\u003c');
+    function li(it,gi){ var rel=gi===0?(/^https?:/i.test(it.href)?' rel="noopener"':''):(it.href===SITE?' rel="me"':' rel="me noopener"'); var v=it.value||autoVal(it.href);
+      return '    <li><a class="link" href="'+esc(it.href)+'"'+rel+'><span class="label">'+esc(it.label)+'</span><span class="value">'+esc(v)+'</span></a></li>'; }
+    var body=''; d.groups.forEach(function(g,gi){ body+='\n  <h2>'+esc(g.h)+'</h2>\n  <ul>\n'+g.items.map(function(it){return li(it,gi);}).join('\n')+'\n  </ul>\n'; });
+    var ini=esc((d.name||'').split(/\s+/).map(function(w){return w.charAt(0);}).join('').slice(0,2).toUpperCase());
+    return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>'+title+'</title>\n'
+     +'<meta name="description" content="Official page of '+esc(d.name)+'. Find his website, email, WhatsApp number and social media profiles in one place.">\n<meta name="author" content="'+esc(d.name)+'">\n'
+     +'<link rel="canonical" href="'+SITE+'links.html">\n<meta property="og:title" content="'+esc(d.name)+'">\n<meta property="og:description" content="Website, email, WhatsApp and social links of '+esc(d.name)+'.">\n<meta property="og:type" content="profile">\n<meta property="og:url" content="'+SITE+'links.html">\n\n'
+     +'<!-- এই পাতা অ্যাডমিন প্যানেলের "লিংক পাতা" থেকে তৈরি। নিজে হাতে বদলালে প্যানেল থেকে সেভ করার সময় মুছে যেতে পারে। -->\n<script type="application/ld+json">\n'+ld+'\n<\/script>\n\n<style>\n'+CSS+'</style>\n</head>\n<body>\n<main>\n  <div class="monogram" aria-hidden="true">'+ini+'</div>\n  <h1>'+esc(d.name)+'</h1>\n  <p class="intro">'+esc(d.intro)+'</p>\n'+body+'\n  <footer>'+esc(d.name)+'</footer>\n</main>\n</body>\n</html>\n';
+  }
+  function collect(){
+    var d=S.data; d.name=$('lkName').value.trim(); d.intro=$('lkIntro').value.trim();
+    [].forEach.call(document.querySelectorAll('#lkBody .lkRow'),function(r){ var g=+r.getAttribute('data-g'), i=+r.getAttribute('data-i'), it=d.groups[g].items[i];
+      it.label=r.querySelector('.lkL').value.trim(); it.href=r.querySelector('.lkU').value.trim(); it.value=r.querySelector('.lkV').value.trim();
+      if(it.href!==r.getAttribute('data-oh') && it.value===r.getAttribute('data-ov')) it.value=''; });
+  }
+  function validate(){
+    var d=S.data; if(!d.name) return 'নাম লিখুন।';
+    for(var g=0;g<d.groups.length;g++) for(var i=0;i<d.groups[g].items.length;i++){ var it=d.groups[g].items[i];
+      if(!it.label) return d.groups[g].h+': একটা লিংকের নাম খালি।';
+      if(!/^(https?:\/\/|mailto:)/i.test(it.href)) return '"'+it.label+'": ঠিকানা https:// বা mailto: দিয়ে শুরু হতে হবে।'; }
+    return '';
+  }
+  var inp='width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);box-sizing:border-box;background:var(--card-bg);color:var(--ink);font-family:inherit;font-size:13.5px;';
+  var btn='padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card-bg);color:var(--ink);font-weight:700;cursor:pointer;font-family:inherit;font-size:13px;';
+  function render(){
+    var b=$('lkBody'); if(!b||!S.data) return; var d=S.data, h='';
+    h+='<label style="font-size:12px;color:var(--muted)">আপনার নাম</label><input id="lkName" style="'+inp+'margin-bottom:8px" value="'+esc(d.name)+'">';
+    h+='<label style="font-size:12px;color:var(--muted)">ছোট পরিচিতি (পাতার ওপরে)</label><textarea id="lkIntro" rows="2" style="'+inp+'margin-bottom:10px">'+esc(d.intro)+'</textarea>';
+    d.groups.forEach(function(g,gi){
+      h+='<div style="font-weight:800;margin:10px 0 6px;color:var(--forest)">'+esc(g.h)+'</div>';
+      g.items.forEach(function(it,i){
+        h+='<div class="lkRow" data-g="'+gi+'" data-i="'+i+'" data-oh="'+esc(it.href)+'" data-ov="'+esc(it.value)+'" style="border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px">'
+          +'<input class="lkL" placeholder="নাম (যেমন Facebook)" style="'+inp+'margin-bottom:6px" value="'+esc(it.label)+'">'
+          +'<input class="lkU" placeholder="ঠিকানা (https://… বা mailto:…)" style="'+inp+'margin-bottom:6px" value="'+esc(it.href)+'">'
+          +'<input class="lkV" placeholder="পাতায় যা দেখাবে (ফাঁকা রাখলে নিজে বানাবে)" style="'+inp+'margin-bottom:6px" value="'+esc(it.value)+'">'
+          +'<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="lkUp" style="'+btn+'">⬆️</button><button type="button" class="lkDn" style="'+btn+'">⬇️</button><button type="button" class="lkDel" style="'+btn+'color:#b3261e">🗑️ মুছুন</button></div></div>';
+      });
+      h+='<button type="button" class="lkAdd" data-g="'+gi+'" style="'+btn+'margin-bottom:6px">➕ লিংক যোগ করুন</button>';
+    });
+    b.innerHTML=h;
+  }
+  function load(){
+    if(!tok()){ $('lkTokNeed').style.display='block'; say('আগে GitHub টোকেন দিন।',1); return; }
+    $('lkTokNeed').style.display='none'; say('লোড হচ্ছে…');
+    api('/contents/'+FILE+'?ref='+BR).then(function(r){ S.sha=r.sha; S.data=parseHtml(b64dec(r.content)); S.loaded=true; render(); say('লোড হয়েছে। বদলে "সাইটে সেভ করুন" চাপুন।'); })
+    .catch(function(e){ if(e.status===404){ S.sha=null; S.data=JSON.parse(JSON.stringify(DEFAULT)); S.loaded=true; render(); say('পাতাটি এখনও সাইটে নেই। নিচের তালিকা ঠিক করে সেভ করলেই তৈরি হবে।'); } else say(errText(e),1); });
+  }
+  function save(){
+    if(!S.loaded) return say('আগে লোড করুন।',1);
+    collect(); var v=validate(); if(v) return say(v,1);
+    if(!confirm('লিংক পাতা সাইটে বদলাবেন?')) return;
+    say('সেভ হচ্ছে…'); $('lkSave').disabled=true;
+    var body={message:'admin: update links page',content:b64enc(gen(S.data)),branch:BR}; if(S.sha) body.sha=S.sha;
+    api('/contents/'+FILE,{method:'PUT',body:body}).then(function(r){ S.sha=(r.content&&r.content.sha)||S.sha; say('✅ সেভ হয়েছে। সাইটে আসতে ১–১০ মিনিট লাগতে পারে।'); $('lkSave').disabled=false; })
+    .catch(function(e){ say(errText(e),1); $('lkSave').disabled=false; });
+  }
+  function build(){
+    var anchor=$('siteImgCard')||$('fileEditorCard'); if(!anchor||$('linksEditCard')) return;
+    var c=document.createElement('div'); c.id='linksEditCard'; c.setAttribute('data-tab','set');
+    c.style.cssText='background:var(--card-bg);border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0;';
+    c.innerHTML='<div style="font-weight:800;color:var(--forest);margin-bottom:6px">🔗 লিংক পাতা (যোগাযোগ ও সোশ্যাল লিংক)</div>'
+      +'<div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:8px">এখানে লিংক যোগ, বদল বা মুছে "সাইটে সেভ করুন" চাপুন। পাতা: <a href="links.html" target="_blank" rel="noopener">links.html</a>। ইমেইল বা ফোন নম্বর Google-এর তথ্যে যায় না, শুধু পাতায় দেখায়।</div>'
+      +'<div id="lkTokNeed" style="display:none;font-size:12.5px;margin-bottom:8px"><b>আগে টোকেন দিন:</b> "📝 ফাইল সম্পাদক" কার্ডে বা এখানে GitHub টোকেন সেভ করুন।<br><input type="password" id="lkTok" placeholder="GitHub টোকেন" style="'+inp+'margin-top:6px"><button type="button" id="lkTokSave" style="'+btn+'margin-top:6px">টোকেন সেভ</button></div>'
+      +'<div id="lkBody"></div>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" id="lkLoad" style="'+btn+'">🔄 আবার লোড</button><button type="button" id="lkSave" style="padding:8px 12px;border:1px solid var(--forest);border-radius:8px;background:var(--forest);color:#fff;font-weight:800;cursor:pointer;font-family:inherit;font-size:13px">⬆️ সাইটে সেভ করুন</button></div>'
+      +'<div id="lkMsg" style="font-size:12.5px;margin-top:8px;line-height:1.6"></div>';
+    anchor.after(c);
+    $('lkLoad').onclick=load; $('lkSave').onclick=save;
+    $('lkTokSave').onclick=function(){ var v=$('lkTok').value.trim(); if(!v) return say('টোকেন লিখুন।',1); try{ sessionStorage.setItem('ghFeTok',v); }catch(e){ return say('এই ব্রাউজারে সেভ হলো না।',1); } $('lkTok').value=''; load(); };
+    c.addEventListener('click',function(e){
+      var t=e.target; if(!S.data||!t||!t.className||typeof t.className!=='string') return;
+      var row=t.closest('.lkRow'); 
+      if(t.classList.contains('lkAdd')){ collect(); S.data.groups[+t.getAttribute('data-g')].items.push({label:'',value:'',href:'https://'}); render(); return; }
+      if(!row) return; var g=+row.getAttribute('data-g'), i=+row.getAttribute('data-i'), arr=S.data.groups[g].items;
+      collect();
+      if(t.classList.contains('lkDel')){ if(confirm('এই লিংক মুছবেন?')){ arr.splice(i,1); render(); } }
+      else if(t.classList.contains('lkUp')&&i>0){ var x=arr[i]; arr[i]=arr[i-1]; arr[i-1]=x; render(); }
+      else if(t.classList.contains('lkDn')&&i<arr.length-1){ var y=arr[i]; arr[i]=arr[i+1]; arr[i+1]=y; render(); }
+    });
+    var first=true; var obs=setInterval(function(){ if(c.offsetParent!==null && first){ first=false; load(); } },700);
+  }
+  window.__linksGen=gen; window.__linksParse=parseHtml;
+  setInterval(build,1500);
 })();
 </script>
 </body>
