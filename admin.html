@@ -5236,7 +5236,8 @@ function insertPostImage(id){
     const h = document.getElementById('simpleHome'); if(!h) return;
     let n = document.getElementById('homeBackupWarn');
     const old = (ago(LS.get('lastPostsBackup',0)) === null || ago(LS.get('lastPostsBackup',0)) > 7);
-    if(old && !n){ n = document.createElement('div'); n.id = 'homeBackupWarn'; n.style.cssText = 'margin:0 0 12px;padding:10px 12px;border:1.5px solid #e0a800;background:#fff8e1;color:#7a5a00;border-radius:12px;font-size:13.5px;'; n.innerHTML = '💾 ৭ দিনের বেশি হয়ে গেছে পোস্টের ব্যাকআপ নেওয়া হয়নি। <button type="button" id="homeBackupGo" style="margin-left:6px;padding:5px 10px;border:1px solid #7a5a00;border-radius:7px;background:transparent;color:#7a5a00;font-weight:700;cursor:pointer;">এখনই নিন</button>'; const sub = h.querySelector('.sub'); if(sub) sub.after(n); const g = n.querySelector('#homeBackupGo'); g.onclick = function(){ if(typeof window.__backupJson === 'function') window.__backupJson(); }; }
+    if(n) n.remove();
+    if(false && old && !n){ n = document.createElement('div'); n.id = 'homeBackupWarn'; n.style.cssText = 'margin:0 0 12px;padding:10px 12px;border:1.5px solid #e0a800;background:#fff8e1;color:#7a5a00;border-radius:12px;font-size:13.5px;'; n.innerHTML = '💾 ৭ দিনের বেশি হয়ে গেছে পোস্টের ব্যাকআপ নেওয়া হয়নি। <button type="button" id="homeBackupGo" style="margin-left:6px;padding:5px 10px;border:1px solid #7a5a00;border-radius:7px;background:transparent;color:#7a5a00;font-weight:700;cursor:pointer;">এখনই নিন</button>'; const sub = h.querySelector('.sub'); if(sub) sub.after(n); const g = n.querySelector('#homeBackupGo'); g.onclick = function(){ if(typeof window.__backupJson === 'function') window.__backupJson(); }; }
     if(!old && n) n.remove();
   }
 
@@ -5833,7 +5834,8 @@ function insertPostImage(id){
   }
   function renderAllDaily(){ [].forEach.call(document.querySelectorAll('.yDaily'), renderDaily); }
   function installHome(){
-    const h = document.getElementById('simpleHome'); if(!h || h.querySelector('.yDaily')) return;
+    const h = document.getElementById('simpleHome'); if(!h) return;
+    { const ex = h.querySelector('.yDaily'); if(ex) ex.remove(); return; }
     const d = document.createElement('div'); d.className = 'yDaily'; d.style.cssText = 'margin:0 0 12px;padding:10px 12px;border:1.5px solid var(--line,#ddd);background:var(--card-bg,#fff);border-radius:12px;';
     const sub = h.querySelector('.sub'); const warn = document.getElementById('homeBackupWarn'); const anchor = warn || sub;
     if(anchor) anchor.after(d); else h.prepend(d); renderDaily(d);
@@ -5847,7 +5849,6 @@ function insertPostImage(id){
     const y = document.createElement('div'); y.id = 'yExtras';
     const inp = 'padding:7px;border:1.5px solid var(--line,#ccc);border-radius:8px;font-family:inherit;margin:0 6px 6px 0;';
     y.innerHTML =
-      sec('yS1','✅ আজকের কাজের তালিকা','<div class="yDaily" style="padding:4px 0;"></div>') +
       sec('yS2','🔁 আজ কোন ৩টি পোস্ট ঠিক করবেন','<button type="button" id="yFixBtn" style="' + btn + '">🔁 তালিকা দেখান</button><div id="yFixOut"></div>') +
       sec('yS3','📈 Search Console সংখ্যা (তারিখসহ সেভ)','<div style="font-size:12.5px;color:var(--muted,#666);margin-bottom:6px;">Performance পেজ থেকে ক্লিক ও ইম্প্রেশন দেখে এখানে লিখুন। শুধু এই ব্রাউজারে সেভ থাকে।</div><input type="date" id="yScD" value="' + today() + '" style="' + inp + '"><input type="number" id="yScC" placeholder="ক্লিক" style="' + inp + 'width:90px;"><input type="number" id="yScI" placeholder="ইম্প্রেশন" style="' + inp + 'width:110px;"><input type="text" id="yScN" placeholder="নোট (ঐচ্ছিক)" style="' + inp + 'width:100%;"><button type="button" id="yScSave" style="' + btn + '">💾 সেভ</button><div id="yScOut"></div>') +
       sec('yS4','🔗 সম্পর্কিত পোস্টের লিংক (আরও পড়ুন)','<div style="font-size:12.5px;color:var(--muted,#666);margin-bottom:6px;">একটা পোস্ট বাছুন, মিল থাকা ৩টি পোস্টের লিংক বানিয়ে দেবে।</div><select id="yLnkSel" style="width:100%;' + inp + '"></select><button type="button" id="yLnkLoad" style="' + btn + '">📋 তালিকা লোড</button><button type="button" id="yLnkGo" style="' + btn + '">🔗 লিংক বানান</button><div id="yLnkOut"></div>') +
