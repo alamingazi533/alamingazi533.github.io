@@ -473,7 +473,7 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw2FzjW0j1KP9rGUtiRO
   window.fetch = function(input, init){
     try{
       if(typeof input === 'string' && input.indexOf(SCRIPT_URL + '?') === 0 &&
-         /[?&]action=(login|resetPassword|editPost|saveGithubToken)(&|$)/.test(input) &&
+         /[?&]action=(login|resetPassword|editPost|saveGithubToken|adminImage|lockOldUploads)(&|$)/.test(input) &&
          !(init && init.method && String(init.method).toUpperCase() !== 'GET')){
         const params = {};
         new URLSearchParams(input.slice(SCRIPT_URL.length + 1)).forEach(function(v, k){ params[k] = v; });
@@ -640,6 +640,7 @@ function __clearAdminCache(){
 })();
 
 // ছবির ছোট সংস্করণ (লিস্টে ছোট ছবি, ক্লিক করলে বড়টা) — Drive থেকে ১০০০-১২০০px ছবি নামানো লোড ধীর করত
+function drvId(u){ var m=String(u||'').match(/[?&]id=([\w-]+)/)||String(u||'').match(/\/d\/([\w-]+)/); return m?m[1]:''; }
 function thumbSmall(u, w){ u = String(u || ''); return u.replace(/sz=w\d+/, 'sz=w' + w).replace(/=w\d+$/, '=w' + w); }
 
 const origWarmFetch = window.fetch.bind(window);
@@ -2685,7 +2686,7 @@ function renderList(rows){
       '<div class="card-top">' +
         '<div style="display:flex; align-items:center; gap:8px;">' +
           '<input type="checkbox" class="bulkCheck" data-row="' + row.rowIndex + '" style="width:18px; height:18px; flex-shrink:0;">' +
-          (row.photoUrl ? '<img class="applicant-photo" loading="lazy" decoding="async" src="' + thumbSmall(row.photoUrl, 160) + '" alt="ছবি" onclick="window.open(\'' + row.photoUrl + '\', \'_blank\')">' : '') +
+          (row.photoUrl ? '<img class="applicant-photo" loading="lazy" decoding="async" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-drv="' + esc(drvId(row.photoUrl)) + '" data-w="160" alt="ছবি" onclick="window.__drvOpen(this)">' : '') +
           '<div><div class="card-name">' + esc(row.fullName) + '</div><div class="card-id">' + (row.appId === 'N/A' ? 'সারি #' + row.rowIndex : esc(row.appId)) + (/^\d{2}\/\d{2}\/\d{4}/.test(String(row.date || '')) ? ' • ' + esc(row.date) : '') + '</div></div>' +
         '</div>' +
         '<div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">' +
@@ -2712,7 +2713,7 @@ function renderList(rows){
         (row.screenshotUrl ?
           '<div class="screenshot-block">' +
             '<div class="screenshot-label">সমস্যার স্ক্রিনশট</div>' +
-            '<img class="screenshot-img" loading="lazy" decoding="async" src="' + thumbSmall(row.screenshotUrl, 500) + '" alt="সমস্যার স্ক্রিনশট" onclick="window.open(\'' + row.screenshotUrl + '\', \'_blank\')">' +
+            '<img class="screenshot-img" loading="lazy" decoding="async" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-drv="' + esc(drvId(row.screenshotUrl)) + '" data-w="500" alt="সমস্যার স্ক্রিনশট" onclick="window.__drvOpen(this)">' +
           '</div>' : '') +
         '<hr class="card-divider">' +
         '<div class="card-actions">' +
@@ -6462,6 +6463,7 @@ body.appShell #logoutBtn{display:none}
     ['সাইট ও কনটেন্ট',[
       ['siteImgCard','🖼️','সাইটের ছবি','লোগো, প্রোফাইল, আইকন বদলান'],
       ['linksEditCard','🔗','লিংক পাতা','যোগাযোগ ও সোশ্যাল লিংক বদলান'],
+      ['lockImgCard','🔒','ছবি গোপন করুন','আবেদনের ছবি শুধু আপনি দেখবেন'],
       ['txt:সাইট সেটিংস','⚙️','সাইট সেটিংস','নাম, WhatsApp, লিংক'],
       ['fileEditorCard','📝','ফাইল সম্পাদক','About, Contact ইত্যাদি পাতা'],
       ['appsManagerSection','📱','অ্যাপ / ডাউনলোড লিংক','অ্যাপ ও লিংক যোগ করুন'],
@@ -6720,6 +6722,56 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
   }
   window.__linksGen=gen; window.__linksParse=parseHtml;
   setInterval(build,1500);
+})();
+</script>
+<script>
+// ============ 🔒 গোপন ছবি লোড: ছবি Drive-এ "শুধু মালিক" থাকে, প্যানেল অ্যাডমিন টোকেন দিয়ে এনে দেখায় ============
+(function(){
+  var cache={}, q=[], busy=0;
+  function pw(){ try{return sessionStorage.getItem('adminPw')||'';}catch(e){return '';} }
+  function get(id,w){
+    var k=id+'|'+w; if(cache[k]) return cache[k];
+    cache[k]=fetch(SCRIPT_URL+'?action=adminImage&id='+encodeURIComponent(id)+'&w='+w+'&password='+encodeURIComponent(pw()))
+      .then(function(r){return r.json();}).then(function(d){ if(d&&d.success&&d.data) return d.data; delete cache[k]; throw new Error('x'); })
+      .catch(function(e){ delete cache[k]; throw e; });
+    return cache[k];
+  }
+  function pump(){
+    while(busy<3&&q.length){ (function(img){ busy++;
+      get(img.getAttribute('data-drv'),img.getAttribute('data-w')||'300').then(function(u){ img.src=u; img.setAttribute('data-ok','1'); })
+        .catch(function(){ img.alt='ছবি লোড হয়নি (আবার চেষ্টা করুন)'; img.setAttribute('data-ok','0'); })
+        .then(function(){ busy--; pump(); }); })(q.shift()); }
+  }
+  function scan(root){
+    (root.querySelectorAll?root:document).querySelectorAll('img[data-drv]:not([data-q])').forEach(function(img){
+      if(!img.getAttribute('data-drv')) return; img.setAttribute('data-q','1'); q.push(img); });
+    pump();
+  }
+  window.__drvOpen=function(img){
+    var id=img.getAttribute('data-drv'); if(!id) return;
+    var w=window.open('','_blank'); if(w) w.document.write('<title>ছবি</title><body style="margin:0;background:#111;color:#fff;font:16px sans-serif">লোড হচ্ছে…</body>');
+    get(id,'1000').then(function(u){ if(!w) return; w.document.body.innerHTML='<img src="'+u+'" style="max-width:100%;display:block;margin:auto">'; })
+      .catch(function(){ if(w) w.document.body.textContent='ছবি লোড হয়নি।'; });
+  };
+  new MutationObserver(function(m){ for(var i=0;i<m.length;i++){ if(m[i].addedNodes&&m[i].addedNodes.length){ scan(document); break; } } }).observe(document.body,{childList:true,subtree:true});
+  scan(document);
+  // একবারের বাটন: আগের সব ছবি "শুধু মালিক" করা
+  window.__lockOldUploads=function(btn,msg){
+    if(!confirm('আগের সব আবেদনের ছবি/স্ক্রিনশট "শুধু আপনি দেখতে পারবেন" করা হবে। এরপর প্যানেল ছাড়া লিংকে ছবি খুলবে না। করবেন?')) return;
+    btn.disabled=true; msg.textContent='চলছে…';
+    fetch(SCRIPT_URL+'?action=lockOldUploads&password='+encodeURIComponent(pw())).then(function(r){return r.json();})
+      .then(function(d){ msg.textContent=(d&&d.success)?('✅ হয়েছে। বদলেছে: '+d.changed+'টি ফাইল'):'❌ হয়নি (Code.txt নতুন ভার্শনে ডিপ্লয় করেছেন?)'; btn.disabled=false; })
+      .catch(function(){ msg.textContent='❌ সংযোগ সমস্যা'; btn.disabled=false; });
+  };
+  function build(){
+    var anchor=document.getElementById('linksEditCard')||document.getElementById('siteImgCard'); if(!anchor||document.getElementById('lockImgCard')) return;
+    var c=document.createElement('div'); c.id='lockImgCard'; c.setAttribute('data-tab','set');
+    c.style.cssText='background:var(--card-bg);border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0;';
+    c.innerHTML='<div style="font-weight:800;color:var(--forest);margin-bottom:6px">🔒 আবেদনের ছবি গোপন করুন</div><div style="font-size:12.5px;color:var(--muted);line-height:1.7;margin-bottom:8px">নতুন আবেদনের ছবি নিজে থেকেই গোপন থাকে। আগের ছবিগুলোর জন্য একবার এই বাটন চাপুন। প্যানেলে ছবি আগের মতোই দেখা যাবে।</div><button type="button" id="lockImgBtn" style="padding:8px 12px;border:1px solid var(--forest);border-radius:8px;background:var(--forest);color:#fff;font-weight:700">🔒 আগের সব ছবি গোপন করুন</button><div id="lockImgMsg" style="font-size:12.5px;margin-top:8px"></div>';
+    anchor.after(c);
+    document.getElementById('lockImgBtn').onclick=function(){ window.__lockOldUploads(this,document.getElementById('lockImgMsg')); };
+  }
+  var n=0,t=setInterval(function(){ build(); if(document.getElementById('lockImgCard')||++n>40) clearInterval(t); },500);
 })();
 </script>
 </body>
