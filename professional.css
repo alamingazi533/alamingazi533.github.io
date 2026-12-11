@@ -1,0 +1,58 @@
+/* Alamin AI Official — safe visual polish layer.
+   This file only enhances presentation; it does not change content, forms, links, or scripts. */
+:root {
+  --aa-radius: 16px;
+  --aa-shadow: 0 12px 30px rgba(31,59,44,.09);
+}
+html { scroll-behavior: smooth; }
+body { text-rendering: optimizeLegibility; }
+.site-nav {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.profile-pic {
+  box-shadow: 0 8px 24px rgba(31,59,44,.16);
+}
+.home-side-card, .faq-card, .testi-card, .status-card, .site-modal-card {
+  border-radius: var(--aa-radius);
+  box-shadow: var(--aa-shadow);
+}
+.posts-section, .services-section, .howit-section {
+  scroll-margin-top: 84px;
+}
+button, .btn, .cta-fill-btn, .whatsapp-btn, .facebook-btn, .chat-btn,
+.download-btn, .hq-btns a {
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+button:focus-visible, a:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible {
+  outline: 3px solid rgba(184,134,59,.55);
+  outline-offset: 3px;
+}
+input[type=text], input[type=tel], input[type=email], input[type=date],
+select, textarea {
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+input[type=text]:focus, input[type=tel]:focus, input[type=email]:focus,
+input[type=date]:focus, select:focus, textarea:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(184,134,59,.14);
+}
+@media (hover:hover) {
+  button:hover, .btn:hover, .cta-fill-btn:hover, .whatsapp-btn:hover,
+  .facebook-btn:hover, .chat-btn:hover, .download-btn:hover, .hq-btns a:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.03);
+  }
+  .home-side-card:hover, .faq-card:hover, .testi-card:hover {
+    box-shadow: 0 16px 34px rgba(31,59,44,.13);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
