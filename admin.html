@@ -2476,7 +2476,7 @@ function login(otp){
     loginBtn.textContent = 'লগইন হচ্ছে...';
     loginBtn.style.opacity = '0.7';
   }
-  fetch(SCRIPT_URL + '?action=login&password=' + encodeURIComponent(pw) + (otp ? ('&otp=' + encodeURIComponent(otp)) : ''))
+  fetch(SCRIPT_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({__get:true, params:{action:'login', password:pw, otp:otp || ''}})})
     .then(r => r.json())
     .then(data => {
       if(data.success && data.token){
@@ -6731,7 +6731,7 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
   function pw(){ try{return sessionStorage.getItem('adminPw')||'';}catch(e){return '';} }
   function get(id,w){
     var k=id+'|'+w; if(cache[k]) return cache[k];
-    cache[k]=fetch(SCRIPT_URL+'?action=adminImage&id='+encodeURIComponent(id)+'&w='+w+'&password='+encodeURIComponent(pw()))
+    cache[k]=fetch(SCRIPT_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({__get:true, params:{action:'adminImage', id:id, w:w, password:pw()}})})
       .then(function(r){return r.json();}).then(function(d){ if(d&&d.success&&d.data) return d.data; delete cache[k]; throw new Error('x'); })
       .catch(function(e){ delete cache[k]; throw e; });
     return cache[k];
@@ -6759,7 +6759,7 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
   window.__lockOldUploads=function(btn,msg){
     if(!confirm('আগের সব আবেদনের ছবি/স্ক্রিনশট "শুধু আপনি দেখতে পারবেন" করা হবে। এরপর প্যানেল ছাড়া লিংকে ছবি খুলবে না। করবেন?')) return;
     btn.disabled=true; msg.textContent='চলছে…';
-    fetch(SCRIPT_URL+'?action=lockOldUploads&password='+encodeURIComponent(pw())).then(function(r){return r.json();})
+    fetch(SCRIPT_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({__get:true, params:{action:'lockOldUploads', password:pw()}})}).then(function(r){return r.json();})
       .then(function(d){ msg.textContent=(d&&d.success)?('✅ হয়েছে। বদলেছে: '+d.changed+'টি ফাইল'):'❌ হয়নি (Code.txt নতুন ভার্শনে ডিপ্লয় করেছেন?)'; btn.disabled=false; })
       .catch(function(){ msg.textContent='❌ সংযোগ সমস্যা'; btn.disabled=false; });
   };
