@@ -2819,21 +2819,14 @@ document.addEventListener('click', e => {
   applyBlogFontSize();
 });
 
-// ============ পোস্টের শেয়ার লিংক: সব জায়গায় একই ============
-// যথেষ্ট বড় (৩০০+ অক্ষর) পোস্টের জন্য সাইটের নিজের স্ট্যাটিক পেজ (/p/xxxxxxxx.html) —
-// এতে পোস্টের নিজের ছবি/শিরোনামের প্রিভিউ আছে এবং Google-ও এটাই ইনডেক্স করে।
-// ছোট পোস্টের জন্য আগের ?post=ID লিংক।
+// ============ পোস্টের শেয়ার লিংক: সব পোস্টে একই স্ট্যাটিক URL ============
+// প্রতিটি প্রকাশিত পোস্টের /p/xxxxxxxx.html ফাইলে নিজস্ব OG ও canonical metadata আছে।
+// তাই ছোট-বড় সব পোস্টের জন্য একই ধরনের সরাসরি URL ব্যবহার করা হয়।
 function blogPostShareUrl(post){
-  try{
-    const id = String((post && post.id) || '');
-    const plain = String((post && post.content) || '')
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/<[^>]*>/g, ' ')
-      .replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
-    if(id && plain.length >= 300){
-      return 'https://alamingazi533.github.io/p/' + id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toLowerCase() + '.html';
-    }
-  }catch(_){}
-  return 'https://alamingazi533.github.io/?post=' + encodeURIComponent((post && post.id) || '');
+  const id = String((post && post.id) || '').trim();
+  const slug = id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toLowerCase();
+  if(slug) return 'https://alamingazi533.github.io/p/' + slug + '.html';
+  return 'https://alamingazi533.github.io/';
 }
 
 // ============ নিউজ-স্টাইল রঙিন শেয়ার আইকন সারি ============
