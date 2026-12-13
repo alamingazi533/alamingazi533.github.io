@@ -1269,7 +1269,7 @@ if(backToTopBtn){
 
 // ============ ড্রাফট অটো-সেভ ============
 const DRAFT_KEY = 'fbFormDraftV1';
-const draftFieldIds = ['fullName','phone','platform','idLink','dob','gender','email','country','division','district','upazila','areaDetail','comment','paymentMethod','txnId','senderNumber'];
+const draftFieldIds = ['fullName','phone','platform','idLink','country','division','district','upazila','areaDetail','comment'];
 
 function saveDraft(){
   const draft = {};
@@ -1374,17 +1374,16 @@ async function restoreDraft(){
   try{ draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); }catch(err){ draft = null; }
   if(!draft) return;
 
+  // Remove fields from the retired form so old browser drafts cannot restore or submit them.
+  ['dob','gender','email','paymentMethod','txnId','senderNumber'].forEach(key=>delete draft[key]);
+  try{ localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); }catch(err){}
+
   const hasData = Object.values(draft).some(v => v && String(v).trim());
   if(!hasData) return;
 
-  ['fullName','phone','platform','idLink','dob','gender','email','areaDetail','comment','txnId','senderNumber'].forEach(id=>{
+  ['fullName','phone','platform','idLink','areaDetail','comment'].forEach(id=>{
     if(draft[id]) document.getElementById(id).value = draft[id];
   });
-
-  if(draft.paymentMethod){
-    paymentSelect.value = draft.paymentMethod;
-    markFeeMethodSelected(draft.paymentMethod);
-  }
 
   try{
     if(countrySelect.options.length <= 1) loadGlobalCountries();
@@ -1472,9 +1471,9 @@ form.addEventListener('submit', async (e)=>{
     appId: appId,
     fullName: document.getElementById('fullName').value.trim(),
     phone: document.getElementById('phone').value.trim(),
-    dob: document.getElementById('dob').value.trim(),
-    gender: document.getElementById('gender').value.trim(),
-    email: document.getElementById('email').value.trim(),
+    dob: '',
+    gender: '',
+    email: '',
     platform: document.getElementById('platform').value.trim(),
     idLink: document.getElementById('idLink').value.trim(),
     country: countrySelect.value ? (countrySelect.options[countrySelect.selectedIndex]?.text || '') : '',
