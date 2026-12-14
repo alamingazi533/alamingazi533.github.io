@@ -2280,7 +2280,7 @@ function loadPosts(){
       const obj = JSON.parse(cached);
       if(obj && Array.isArray(obj.posts) && obj.posts.length){
         render(obj.posts);
-        if(obj.time && (Date.now()-obj.time) < 24*60*60*1000) return;
+        // ক্যাশ সঙ্গে সঙ্গে দেখাই, তবে প্রতিবার সার্ভার থেকে নতুন পোস্টও যাচাই করি।
       }
     }
   }catch(err){}
@@ -2308,7 +2308,7 @@ function loadPosts(){
       }
       initBlogRouter();
     });
-  }, (new URLSearchParams(window.location.search).get('post') || new URLSearchParams(window.location.search).get('p') || new URLSearchParams(window.location.search).get('blog') || window.location.hash) ? 30000 : 5000);
+  }, (new URLSearchParams(window.location.search).get('post') || new URLSearchParams(window.location.search).get('p') || new URLSearchParams(window.location.search).get('blog') || window.location.hash) ? 30000 : 15000);
 
   fetch(SCRIPT_URL + '?action=getPosts', {cache:'default', signal:controller.signal})
     .then(r=>{
