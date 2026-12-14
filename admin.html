@@ -2411,8 +2411,53 @@ function exportReviewsCsv(){
 }
 
 
-function loadSiteSettings(){const pw=sessionStorage.getItem('adminPw')||'';fetch(SCRIPT_URL+'?action=getSiteSettings&password='+encodeURIComponent(pw)).then(r=>r.json()).then(d=>{if(!d.success){__handleAuthIssue(d.error);return;}const s=d.settings||{};siteSetTitle.value=s.siteTitle||'';siteSetWhatsapp.value=s.whatsapp||'';siteSetFacebook.value=s.facebook||'';siteSetYoutube.value=s.youtube||'';siteSetTelegram.value=s.telegram||'';siteSetWaCh.value=s.waChannel||'';siteSetEmail.value=s.contactEmail||'';}).catch(()=>{});}
-function saveSiteSettings(){const pw=sessionStorage.getItem('adminPw')||'',q=new URLSearchParams({action:'saveSiteSettings',password:pw,siteTitle:siteSetTitle.value.trim(),whatsapp:siteSetWhatsapp.value.trim(),facebook:siteSetFacebook.value.trim(),youtube:siteSetYoutube.value.trim(),telegram:siteSetTelegram.value.trim(),waChannel:siteSetWaCh.value.trim(),contactEmail:siteSetEmail.value.trim()});fetch(SCRIPT_URL+'?'+q.toString()).then(r=>r.json()).then(d=>{siteSettingsMsg.textContent=d.success?'✓ সেটিংস সেভ হয়েছে।':'✕ '+(d.error||'সেভ করা যায়নি।');siteSettingsMsg.style.color=d.success?'var(--ok)':'var(--maroon)';});}
+function setSiteSettingsMessage(message, success){
+  const el = document.getElementById('siteSettingsMsg');
+  if(!el) return;
+  el.textContent = message;
+  el.style.color = success ? 'var(--ok)' : 'var(--maroon)';
+}
+function loadSiteSettings(){
+  const pw = sessionStorage.getItem('adminPw') || '';
+  setSiteSettingsMessage('সাইটের সেটিংস লোড হচ্ছে...', true);
+  fetch(SCRIPT_URL + '?action=getSiteSettings&password=' + encodeURIComponent(pw))
+    .then(r => { if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(d => {
+      if(!d.success){ __handleAuthIssue(d.error); setSiteSettingsMessage(d.error || 'সেটিংস লোড করা যায়নি।', false); return; }
+      const s = d.settings || {};
+      siteSetTitle.value = s.siteTitle || '';
+      siteSetWhatsapp.value = s.whatsapp || '';
+      siteSetFacebook.value = s.facebook || '';
+      siteSetYoutube.value = s.youtube || '';
+      siteSetTelegram.value = s.telegram || '';
+      siteSetWaCh.value = s.waChannel || '';
+      siteSetEmail.value = s.contactEmail || '';
+      setSiteSettingsMessage('সেটিংস লোড হয়েছে।', true);
+    })
+    .catch(() => setSiteSettingsMessage('সংযোগে সমস্যা হয়েছে। আবার সেটিংস খুলে চেষ্টা করুন।', false));
+}
+function saveSiteSettings(){
+  const button = document.querySelector('button[onclick="saveSiteSettings()"]');
+  const pw = sessionStorage.getItem('adminPw') || '';
+  if(!pw){ setSiteSettingsMessage('সেশন শেষ হয়েছে। আবার লগইন করুন।', false); __handleAuthIssue('session expired'); return; }
+  const q = new URLSearchParams({
+    action:'saveSiteSettings', password:pw,
+    siteTitle:siteSetTitle.value.trim(), whatsapp:siteSetWhatsapp.value.trim(),
+    facebook:siteSetFacebook.value.trim(), youtube:siteSetYoutube.value.trim(),
+    telegram:siteSetTelegram.value.trim(), waChannel:siteSetWaCh.value.trim(),
+    contactEmail:siteSetEmail.value.trim()
+  });
+  if(button){ button.disabled = true; button.textContent = 'সেভ হচ্ছে...'; }
+  setSiteSettingsMessage('সেটিংস সেভ হচ্ছে...', true);
+  fetch(SCRIPT_URL + '?' + q.toString())
+    .then(r => { if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(d => {
+      if(!d.success){ setSiteSettingsMessage('✕ ' + (d.error || 'সেভ করা যায়নি।'), false); if(d.error) __handleAuthIssue(d.error); return; }
+      setSiteSettingsMessage('✓ সেটিংস সেভ হয়েছে।', true);
+    })
+    .catch(() => setSiteSettingsMessage('✕ সংযোগে সমস্যা হয়েছে; সেভ হয়েছে কি না নিশ্চিত নয়। আবার পরীক্ষা করুন।', false))
+    .finally(() => { if(button){ button.disabled = false; button.textContent = '💾 সেটিংস সেভ করুন'; } });
+}
 function backupAll(){
   var b=document.getElementById('backupAllBtn'); if(b){b.disabled=true;b.textContent='ব্যাকআপ হচ্ছে...';}
   try{ backupNow(); }catch(e){}
