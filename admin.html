@@ -416,7 +416,7 @@
 
 
     <div style="background:var(--card-bg); border:1px solid var(--line); border-radius:12px; padding:14px; margin:14px 0;">
-      <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="toggleSection('settingsBody', this)"><div style="font-weight:700; color:var(--forest);"><span class="secArrow">▸</span> ⚙️ সাইট সেটিংস</div><button onclick="event.stopPropagation(); loadSiteSettings();" style="padding:6px 12px;">লোড</button></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="toggleSection('settingsBody', this)"><div style="font-weight:700; color:var(--forest);"><span class="secArrow">▸</span> ⚙️ সাইট সেটিংস</div><span style="font-size:12px;color:var(--muted);">খুলুন</span></div>
       <div id="settingsBody" style="display:none; margin-top:10px;">
         <label>সাইটের নাম</label><input id="siteSetTitle" style="width:100%;padding:9px;margin:4px 0 8px;">
         <label>WhatsApp নম্বর</label><input id="siteSetWhatsapp" style="width:100%;padding:9px;margin:4px 0 8px;" placeholder="017xxxxxxxx">
@@ -699,8 +699,10 @@ function toggleSection(id, headerEl){
   const opening = body.style.display === 'none';
   body.style.display = opening ? 'block' : 'none';
   if(arrow) arrow.textContent = opening ? '▾' : '▸';
-  if(opening) loadAdminSection(id);
-  else if(id === 'visitAnalyticsBody') stopVisitStatsAutoRefresh();
+  if(opening){
+    if(id === 'settingsBody') loadSiteSettings();
+    else loadAdminSection(id);
+  } else if(id === 'visitAnalyticsBody') stopVisitStatsAutoRefresh();
   saveOpenSections();
 }
 
