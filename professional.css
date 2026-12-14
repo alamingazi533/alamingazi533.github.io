@@ -10,6 +10,12 @@ body { text-rendering: optimizeLegibility; }
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
+@media (max-width: 768px) {
+  .site-nav {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
 .profile-pic {
   box-shadow: 0 8px 24px rgba(31,59,44,.16);
 }
