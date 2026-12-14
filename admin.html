@@ -4853,12 +4853,10 @@ function insertPostImage(id){
     ['📋','নতুন আবেদন','ক্লায়েন্টদের আবেদন দেখুন ও উত্তর দিন',function(){ homeGo('apps'); },'cntApps'],
     ['💬','গ্রাহকের মেসেজ','রিভিউ, কমেন্ট ও সাবস্ক্রাইবার',function(){ homeGo('inbox'); }],
     ['✍️','নতুন পোস্ট লিখুন','নিজে লিখে পোস্ট দিন',function(){ homeGo('posts',function(){ var f=document.getElementById('postFormBody'); if(!f) return; if(f.style.display==='none'){ var h=f.parentElement.querySelector('div[onclick*="postFormBody"]'); if(h) h.click(); } f.parentElement.scrollIntoView({behavior:'smooth',block:'start'}); }); }],
-    ['📥','ফাইল থেকে পোস্ট আনুন','একসাথে অনেক পোস্ট জমা দিন (ছবিসহ)',function(){ homeGo('posts',function(){ var b=document.getElementById('xtImp'); if(b){ b.click(); try{ b.scrollIntoView({block:'center'}); }catch(e){} } }); }],
     ['⏰','শিডিউল করা পোস্ট','কোন পোস্ট কবে যাবে দেখুন বা বদলান',function(){ homeGo('posts',function(){ var b=qa(2); if(b) b.click(); }); },'cntSched'],
-    ['🔒','আনপাবলিক পোস্ট','শুধু আপনি দেখেন; খুঁজুন ও প্রকাশ করুন',function(){ homeGo('posts',function(){ var w=document.getElementById('privatePostsStandaloneWrap'); if(w && w.style.display==='none'){ var h=w.previousElementSibling; if(h) h.click(); } var el=document.getElementById('privatePostsStandalone'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); }); }],
     ['📚','সব পোস্ট','খুঁজুন, এডিট করুন বা মুছুন',function(){ homeGo('posts',function(){ var b=qa(1); if(b) b.click(); }); }],
     ['📊','ভিজিট ও আয়','কতজন এলো, কত আয় হলো',function(){ homeGo('stats'); }],
-    ['⚙️','সব টুল / সেটিংস','ব্যাকআপ, সেটিংস ও অন্য সব',function(){ homeGo('set'); }]
+    ['⚙️','সেটিংস ও ব্যাকআপ','সাইটের সেটিংস, নিরাপত্তা ও ব্যাকআপ',function(){ homeGo('set'); }]
   ];
   var HOME_CSS='#simpleHome{margin:0 0 14px}#simpleHome h2{margin:4px 0 4px;font-size:21px}#simpleHome .sub{font-size:13.5px;color:var(--muted,#666);margin:0 0 12px}'+
     '#simpleHome .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}'+
