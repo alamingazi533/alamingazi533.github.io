@@ -4820,7 +4820,12 @@ function insertPostImage(id){
 // অ্যাডমিন প্যানেলকে ৫টা ট্যাবে ভাগ করা (কোনো টুল বা ডেটা বদলায়নি, শুধু কোনটা কখন দেখা যাবে)
 (function(){
   var TABS=[['home','🏠 হোম'],['apps','📋 আবেদন'],['posts','✍️ পোস্ট'],['inbox','💬 গ্রাহক'],['stats','📊 আয় ও রিপোর্ট'],['set','⚙️ সেটিংস']];
-  var cur='home';  // প্যানেল খুললে সবসময় সহজ "হোম" পর্দা দিয়ে শুরু
+  // Refresh-এর পর আগের নির্বাচিত অ্যাডমিন ট্যাব ফিরিয়ে আনুন।
+  var cur='home';
+  try{
+    var savedTab=localStorage.getItem('adminTab');
+    if(savedTab && TABS.some(function(t){return t[0]===savedTab;})) cur=savedTab;
+  }catch(e){}
   var byId={dashboard:'apps',filterRow:'apps',dateFilterRow:'apps',workflowPatchFilters:'apps',bulkActionBar:'apps',qrCard:'apps',summary:'apps',lastUpdated:'apps',loadingMsg:'apps',emptyMsg:'apps',list:'apps',
     postQuickActions:'hide',postsListStandalone:'posts',scheduledPostsStandalone:'posts',privatePostsStandalone:'posts',
     verifiedRevenueCard:'stats',snapshotCard:'set',appsManagerSection:'set'};
