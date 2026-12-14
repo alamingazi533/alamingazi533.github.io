@@ -4,21 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>পেজ পাওয়া যায়নি</title>
+<meta name="theme-color" content="#16201a">
+<title>পেজ পাওয়া যায়নি | সোশ্যাল মিডিয়া সমস্যা সমাধান</title>
 <script>
-// আগের /fb-help/ লিংক (যেমন /fb-help/?post=... বা /fb-help/?form=1) এখন মূল সাইটে পাঠিয়ে দেওয়া হয়,
-// প্যারামিটার ও # অংশ অক্ষত রেখে। বাকি সব ভুল ঠিকানায় হোমপেজে পাঠানো হয়।
-(function(){
-  var p = location.pathname;
-  if(p === '/fb-help' || p.indexOf('/fb-help/') === 0){
-    location.replace('/' + location.search + location.hash);
-  }
-})();
+(function(){var p=location.pathname;if(p==='/fb-help'||p.indexOf('/fb-help/')===0){location.replace('/'+location.search+location.hash);}})();
 </script>
-<style>body{font-family:sans-serif;text-align:center;padding:60px 16px;background:#16201a;color:#e8efe9}a{color:#7fd1a0}</style>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font-family:system-ui,sans-serif;text-align:center;background:#16201a;color:#e8efe9}
+main{width:min(100%,520px);padding:36px 24px;border:1px solid #ffffff24;border-radius:20px;background:#1e2b23;box-shadow:0 18px 50px #0004}
+.code{font-size:clamp(64px,18vw,104px);line-height:1;font-weight:800;letter-spacing:-.06em;color:#7fd1a0}
+h1{font-size:clamp(22px,5vw,30px);margin:18px 0 10px}p{color:#c4d1c8;line-height:1.7;margin:0 0 24px}
+.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}a,button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 18px;text-decoration:none;cursor:pointer}
+.primary{background:#7fd1a0;color:#16201a}.secondary{background:#ffffff14;color:#e8efe9;border:1px solid #ffffff30}
+a:focus-visible,button:focus-visible{outline:3px solid #f5d98a;outline-offset:3px}small{display:block;margin-top:22px;color:#9eafa4}
+</style>
 </head>
-<body>
-<h2>পেজটি পাওয়া যায়নি</h2>
-<p><a href="/">হোমপেজে যান</a></p>
-</body>
-</html>
+<body><main><div class="code" aria-label="Error 404">404</div><h1>পেজটি খুঁজে পাওয়া যায়নি</h1>
+<p>লিংকটি পুরোনো, ভুল অথবা পোস্টটি সরানো হয়ে থাকতে পারে। নিচের যেকোনো উপায়ে আবার এগিয়ে যান।</p>
+<div class="actions"><a class="primary" href="/">হোমপেজে যান</a><a class="secondary" href="/posts.html">সব পোস্ট দেখুন</a>
+<button class="secondary" type="button" onclick="if(history.length>1)history.back();else location.href='/'">আগের পেজে ফিরুন</button></div>
+<small>সোশ্যাল মিডিয়া সমস্যা সমাধান</small></main></body></html>
