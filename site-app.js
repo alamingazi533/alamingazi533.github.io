@@ -3524,7 +3524,8 @@ if(reviewSubmitBtn){
     if(phone.replace(/\D/g, '').length < 10){ say('আবেদনের সময় দেওয়া সঠিক মোবাইল নম্বর লিখুন।', true); return; }
     btn.disabled = true; say('⏳ আবেদন কপি আনা হচ্ছে…');
     try{
-      const receiptRes = await fetch(SCRIPT_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({__get:true, params:{action:'getReceipt', id:id, phone:phone}})});\n      const d = await receiptRes.json();
+      const receiptRes = await fetch(SCRIPT_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({__get:true, params:{action:'getReceipt', id:id, phone:phone}})});
+      const d = await receiptRes.json();
       if(!d || !d.success){ say(d && d.error === 'too many' ? 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' : 'নম্বর বা মোবাইল মিলছে না। দুটোই আবার দেখে নিন।', true); return; }
       const r = d.receipt, dt = new Date(r.date);
       set('r-id', r.id);
