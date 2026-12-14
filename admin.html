@@ -2411,10 +2411,12 @@ function loadTrash(){
   fetch(SCRIPT_URL+'?action=listTrash&password='+encodeURIComponent(pw)).then(r=>r.json()).then(d=>{
     if(!d.success){box.innerHTML='✕ '+(d.error==='network'?'সার্ভার ধীর আছে।':esc(d.error||'লোড করা যায়নি।'))+' <button type="button" onclick="loadTrash()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';return;}
     if(!d.rows||!d.rows.length){box.innerHTML='<div style="font-size:12.5px;color:var(--muted);">Trash খালি।</div>';return;}
-    box.innerHTML=d.rows.slice(0,50).map(x=>'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0;font-size:12.5px;"><span>🗑️ '+x.type+' · '+x.date+'</span><button onclick="restoreTrash('+x.rowIndex+')" style="padding:5px 9px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);">Restore</button></div>').join('');
+    box.innerHTML=d.rows.slice(0,50).map(x=>{const row=Number(x.rowIndex);const validRow=Number.isInteger(row)&&row>0;return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0;font-size:12.5px;"><span>🗑️ '+esc(x.type)+' · '+esc(x.date)+'</span>'+(validRow?'<button type="button" onclick="restoreTrash('+row+')" style="padding:5px 9px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);">Restore</button>':'<span style="color:var(--muted);font-size:11px;">Restore unavailable</span>')+'</div>';}).join('');
   }).catch(()=>{box.innerHTML='✕ সংযোগে সমস্যা হয়েছে। <button type="button" onclick="loadTrash()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';});
 }
 function restoreTrash(row){
+  row=Number(row);
+  if(!Number.isInteger(row)||row<=0){alert('এই আইটেমটি ফিরিয়ে আনা যাচ্ছে না।');return;}
   if(!confirm('এই আইটেমটি আবার পোস্ট তালিকায় ফিরিয়ে আনবেন?')) return;
   const pw=sessionStorage.getItem('adminPw')||'';
   fetch(SCRIPT_URL+'?action=restoreTrash&password='+encodeURIComponent(pw)+'&row='+encodeURIComponent(row)).then(r=>r.json()).then(d=>{
@@ -2426,8 +2428,8 @@ function loadAdminActivity(){
   const pw=sessionStorage.getItem('adminPw')||'';
   fetch(SCRIPT_URL+'?action=listAdminActivity&password='+encodeURIComponent(pw)).then(r=>r.json()).then(d=>{
     if(!d.success){box.innerHTML='✕ '+(d.error==='network'?'সার্ভার ধীর আছে।':esc(d.error||'লোড করা যায়নি।'))+' <button type="button" onclick="loadAdminActivity()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';return;}
-    if(!d.rows||!d.rows.length){box.innerHTML='<div style="font-size:12.5px;color:var(--muted);">এখনো কোনো activity log নেই।</div>';return;}
-    box.innerHTML='<div style="max-height:280px;overflow:auto;">'+d.rows.map(x=>'<div style="border-bottom:1px solid var(--line);padding:7px 0;font-size:12px;"><b>'+String(x.action||'').replace(/</g,'&lt;')+'</b> · '+String(x.date||'').replace(/</g,'&lt;')+'<div style="color:var(--muted);">'+String(x.details||'').replace(/</g,'&lt;')+'</div></div>').join('')+'</div>';
+    if(!d.rows||!d.rows.length){box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="font-size:12.5px;color:var(--muted);">এখনো কোনো Activity Log নেই।</span><button type="button" onclick="loadAdminActivity()" style="padding:5px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12px;">↻ রিফ্রেশ</button></div>';return;}
+    box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;"><span style="font-size:12px;color:var(--muted);">'+d.rows.length+'টি কার্যক্রম</span><button type="button" onclick="loadAdminActivity()" style="padding:5px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12px;">↻ রিফ্রেশ</button></div><div style="max-height:280px;overflow:auto;">'+d.rows.map(x=>'<div style="border-bottom:1px solid var(--line);padding:7px 0;font-size:12px;"><b>'+esc(x.action||'')+'</b> · '+esc(x.date||'')+'<div style="color:var(--muted);">'+esc(x.details||'')+'</div></div>').join('')+'</div>';
   }).catch(()=>{box.innerHTML='✕ সংযোগে সমস্যা হয়েছে। <button type="button" onclick="loadAdminActivity()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';});
 }
 
