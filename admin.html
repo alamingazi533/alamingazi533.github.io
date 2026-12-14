@@ -2554,14 +2554,20 @@ function verifyAndEnter(){
         // বাকি অংশগুলো (রিভিউ, কমেন্ট, পোস্ট...) সাথে সাথে একসাথে (parallel) লোড হয়, কোনো কৃত্রিম বিলম্ব নেই।
         kickoffSecondaryLoads();
       } else {
-        __secondaryStarted = true; // লগইন ব্যর্থ — বাকি রিকোয়েস্ট পাঠানোর দরকার নেই
+        // সার্ভার স্পষ্টভাবে সেশন বাতিল করলে ক্যাশড ব্যক্তিগত তথ্যও আর দেখানো যাবে না।
+        __secondaryStarted = true;
         sessionStorage.removeItem('adminPw');
-        if(!hadCache){
-          document.getElementById('loginErr').textContent = data.error && data.error !== 'wrong password'
-            ? ('লগইন করতে সমস্যা হয়েছে — ' + data.error)
-            : 'সেশনের মেয়াদ শেষ, আবার লগইন করুন';
-          document.getElementById('loginErr').style.display = 'block';
-        }
+        sessionStorage.removeItem('adminListCacheV2');
+        try{ __clearAdminCache(); }catch(e){}
+        stopAutoRefresh();
+        stopVisitStatsAutoRefresh();
+        document.getElementById('panel').style.display = 'none';
+        document.getElementById('loginBox').style.display = 'block';
+        document.getElementById('pwInput').value = '';
+        document.getElementById('loginErr').textContent = data.error && data.error !== 'wrong password'
+          ? ('লগইন করতে সমস্যা হয়েছে — ' + data.error)
+          : 'সেশনের মেয়াদ শেষ, আবার লগইন করুন';
+        document.getElementById('loginErr').style.display = 'block';
       }
     })
     .catch(() => {
