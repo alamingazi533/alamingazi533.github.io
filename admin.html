@@ -893,7 +893,7 @@ function loadSubscribers(){
   fetch(SCRIPT_URL + '?action=listSubscribers&password=' + encodeURIComponent(pw))
     .then(r => r.json())
     .then(data => {
-      if(!data.success){ list.textContent = 'সাবস্ক্রাইবার লোড করতে সমস্যা হয়েছে।'; return; }
+      if(!data.success){ list.innerHTML = 'সাবস্ক্রাইবার লোড করতে সমস্যা হয়েছে। <button onclick="__sectionLoaded.subscribersBody=false;loadAdminSection(\'subscribersBody\')" style="margin:6px; padding:6px 10px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest);">আবার চেষ্টা করুন</button>'; return; }
       window.__subscribersData = data.subscribers || [];
       if(badge) badge.textContent = '(' + window.__subscribersData.length + ')';
       if(!window.__subscribersData.length){ list.textContent = 'এখনো কোনো সাবস্ক্রাইবার নেই।'; return; }
@@ -905,7 +905,7 @@ function loadSubscribers(){
         '</div>'
       ).join('');
     })
-    .catch(()=>{ list.textContent = 'সংযোগে সমস্যা হয়েছে।'; });
+    .catch(()=>{ list.innerHTML = 'সংযোগে সমস্যা হয়েছে। <button onclick="__sectionLoaded.subscribersBody=false;loadAdminSection(\'subscribersBody\')" style="margin:6px; padding:6px 10px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest);">আবার চেষ্টা করুন</button>'; });
 }
 
 function deleteSubscriber(row){
@@ -1092,7 +1092,7 @@ function loadAdminReviews(){
     .then(r => r.json())
     .then(data => {
       if(!data.success){
-        listEl.textContent = 'রিভিউ লোড করতে সমস্যা হয়েছে।';
+        listEl.innerHTML = 'রিভিউ লোড করতে সমস্যা হয়েছে। <button onclick="__sectionLoaded.reviewsBody=false;loadAdminSection(\'reviewsBody\')" style="margin:6px; padding:6px 10px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest);">আবার চেষ্টা করুন</button>';
         return;
       }
       const pendingCount = data.reviews.filter(r => r.status === 'pending').length;
@@ -1120,7 +1120,7 @@ function loadAdminReviews(){
         '</div>';
       }).join('');
     })
-    .catch(()=>{ listEl.textContent = 'সংযোগে সমস্যা হয়েছে।'; });
+    .catch(()=>{ listEl.innerHTML = 'সংযোগে সমস্যা হয়েছে। <button onclick="__sectionLoaded.reviewsBody=false;loadAdminSection(\'reviewsBody\')" style="margin:6px; padding:6px 10px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest);">আবার চেষ্টা করুন</button>'; });
 }
 
 function reviewAction(row, status){
@@ -1140,7 +1140,7 @@ function loadAdminComments(){
     .then(r => r.json())
     .then(data => {
       if(!data.success){
-        listEl.textContent = 'কমেন্ট লোড করতে সমস্যা হয়েছে।';
+        listEl.innerHTML = 'কমেন্ট লোড করতে সমস্যা হয়েছে। <button onclick="__sectionLoaded.commentsBody=false;loadAdminSection(\'commentsBody\')" style="margin:6px; padding:6px 10px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest);">আবার চেষ্টা করুন</button>';
         return;
       }
       const pendingCount = data.comments.filter(c => c.status === 'pending').length;
@@ -1167,7 +1167,7 @@ function loadAdminComments(){
         '</div>';
       }).join('');
     })
-    .catch(()=>{ listEl.textContent = 'সংযোগে সমস্যা হয়েছে।'; });
+    .catch(()=>{ listEl.innerHTML = 'সংযোগে সমস্যা হয়েছে। <button onclick="__sectionLoaded.commentsBody=false;loadAdminSection(\'commentsBody\')" style="margin:6px; padding:6px 10px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest);">আবার চেষ্টা করুন</button>'; });
 }
 
 function commentAction(row, status){
