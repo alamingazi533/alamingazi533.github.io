@@ -6086,16 +6086,22 @@ function insertPostImage(id){
     var b=$('secBkBox'); b.textContent='⏳ লোড হচ্ছে…';
     get('listBackups').then(function(d){
       if(!d.success){ b.innerHTML='<span style="color:#b3261e;">'+esc(d.error||'লোড হয়নি')+'</span>'; return; }
-      if(!d.backups.length){ b.textContent='কোনো ব্যাকআপ পাওয়া যায়নি।'; return; }
-      b.innerHTML='<label style="font-size:12.5px;">কোন ব্যাকআপ:</label><select id="secBkSel" style="'+inp+'">'+d.backups.map(function(x){ return '<option>'+esc(x)+'</option>'; }).join('')+'</select><label style="font-size:12.5px;">কোন শিট:</label><select id="secBkSheet" style="'+inp+'">'+d.sheets.map(function(x){ return '<option>'+esc(x)+'</option>'; }).join('')+'</select><button type="button" id="secBkGo" style="'+btnOn+'">♻️ নতুন ট্যাবে ফেরান</button>';
+      var backups=Array.isArray(d.backups)?d.backups.filter(function(x){return typeof x==='string'&&x.trim();}):[];
+      var sheets=Array.isArray(d.sheets)?d.sheets.filter(function(x){return typeof x==='string'&&x.trim();}):[];
+      if(!backups.length){ b.textContent='কোনো ব্যাকআপ পাওয়া যায়নি।'; return; }
+      if(!sheets.length){ b.textContent='ব্যাকআপের কোনো শিটের তালিকা পাওয়া যায়নি। আবার লোড করুন।'; return; }
+      b.innerHTML='<label style="font-size:12.5px;">কোন ব্যাকআপ:</label><select id="secBkSel" style="'+inp+'">'+backups.map(function(x){ return '<option value="'+esc(x)+'">'+esc(x)+'</option>'; }).join('')+'</select><label style="font-size:12.5px;">কোন শিট:</label><select id="secBkSheet" style="'+inp+'">'+sheets.map(function(x){ return '<option value="'+esc(x)+'">'+esc(x)+'</option>'; }).join('')+'</select><button type="button" id="secBkGo" style="'+btnOn+'">♻️ নতুন ট্যাবে ফেরান</button><div id="secBkMsg" style="font-size:12.5px;margin-top:6px;"></div>';
       $('secBkGo').onclick=function(){
+        var backup=$('secBkSel').value, sheet=$('secBkSheet').value, go=$('secBkGo');
+        if(backups.indexOf(backup)<0||sheets.indexOf(sheet)<0){ msg('secBkMsg','❌ তালিকার বাইরে কোনো মান নির্বাচন করা হয়েছে। আবার লোড করুন।',false); return; }
+        if(go.disabled)return;
         if(!confirm('ব্যাকআপের ওই শিট Google Sheet-এ নতুন একটা ট্যাবে বসানো হবে। আসল শিট বদলাবে না। এগোবেন?')) return;
-        $('secBkGo').disabled=true; msg('secBkMsg','⏳ ফেরানো হচ্ছে…',true);
-        get('restoreBackupSheet',{backup:$('secBkSel').value,sheet:$('secBkSheet').value}).then(function(x){
-          $('secBkGo').disabled=false;
-          if(x.success) msg('secBkMsg','✅ নতুন ট্যাব "'+x.tab+'" তৈরি হয়েছে ('+x.rows+' সারি)। Google Sheet খুলে দেখুন, দরকারি সারি আসল ট্যাবে কপি করুন।',true);
+        go.disabled=true; msg('secBkMsg','⏳ ফেরত আনা হচ্ছে…',true);
+        get('restoreBackupSheet',{backup:backup,sheet:sheet}).then(function(x){
+          if(x.success) msg('secBkMsg','✅ নতুন ট্যাব "'+String(x.tab||'').slice(0,100)+'" তৈরি হয়েছে ('+Number(x.rows||0)+' সারি)। Google Sheet খুলে দেখুন, দরকারি সারি আসল ট্যাবে কপি করুন।',true);
           else msg('secBkMsg','❌ '+(x.error||'হয়নি'),false);
-        }).catch(function(){ $('secBkGo').disabled=false; msg('secBkMsg','❌ সংযোগ সমস্যা',false); });
+        }).catch(function(){ msg('secBkMsg','❌ সংযোগ সমস্যা',false); })
+        .finally(function(){ go.disabled=false; });
       };
     }).catch(function(){ b.innerHTML='<span style="color:#b3261e;">সংযোগ সমস্যা।</span>'; });
   }
