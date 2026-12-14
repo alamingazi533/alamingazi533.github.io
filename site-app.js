@@ -3509,24 +3509,66 @@ if(reviewSubmitBtn){
 // এখানে আলাদা করে আবার register() ডাকা হলে একই ফাইল দুইবার রেজিস্টার/যাচাই হতো, যা বাড়তি দেরির একটা কারণ ছিল।
 
 
-// ============ আবেদন নম্বর + মোবাইল নম্বর দিয়ে রশিদ আবার ডাউনলোড ============
+// ============ CAPTCHA-সহ আবেদন নম্বর + মোবাইল দিয়ে রশিদ পুনরুদ্ধার ============
 (function(){
   const btn = document.getElementById('rcBtn'); if(!btn) return;
   const msg = document.getElementById('rcMsg');
   const say = (t, bad) => { msg.style.color = bad ? '#b3261e' : '#1F3B2C'; msg.textContent = t; };
   const set = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = (v === undefined || v === null || v === '') ? '-' : String(v); };
+
+  // CAPTCHA controls are inserted here so the existing page layout and receipt/PDF markup stay intact.
+  const captchaBox = document.createElement('div');
+  captchaBox.id = 'rcCaptchaBox';
+  captchaBox.style.cssText = 'margin:10px 0;padding:10px;border:1px solid #DED0AE;border-radius:8px;background:rgba(222,208,174,.12);';
+  captchaBox.innerHTML = '<label for="rcCaptchaAnswer" style="display:block;font-weight:600;margin-bottom:6px;">৩. নিরাপত্তা যাচাই: নিচের যোগফল লিখুন</label><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><strong id="rcCaptchaQuestion" style="font-size:18px;min-width:70px;">লোড হচ্ছে…</strong><input id="rcCaptchaAnswer" type="text" inputmode="numeric" autocomplete="off" placeholder="উত্তর" style="width:100px;box-sizing:border-box;padding:9px;border:1px solid #DED0AE;border-radius:7px;font:inherit;font-size:16px;"><button type="button" id="rcCaptchaRefresh" aria-label="নতুন প্রশ্ন" style="padding:8px 10px;border:1px solid #DED0AE;border-radius:7px;background:transparent;cursor:pointer;">↻ নতুন প্রশ্ন</button></div>';
+  btn.parentNode.insertBefore(captchaBox, btn);
+  let receiptCaptcha = null;
+  const captchaQuestion = document.getElementById('rcCaptchaQuestion');
+  const captchaAnswer = document.getElementById('rcCaptchaAnswer');
+  async function refreshReceiptCaptcha(){
+    receiptCaptcha = null;
+    captchaQuestion.textContent = 'লোড হচ্ছে…';
+    try{
+      const res = await fetch(SCRIPT_URL + '?action=getCaptcha', {cache:'no-store'});
+      const data = await res.json();
+      if(!data || !data.success || !data.token) throw new Error('captcha unavailable');
+      receiptCaptcha = data;
+      captchaQuestion.textContent = data.a + ' + ' + data.b + ' = ?';
+      captchaAnswer.value = '';
+    }catch(err){
+      captchaQuestion.textContent = 'প্রশ্ন লোড হয়নি';
+      say('নিরাপত্তা যাচাই লোড হয়নি। ↻ নতুন প্রশ্ন চাপুন।', true);
+    }
+  }
+  document.getElementById('rcCaptchaRefresh').addEventListener('click', refreshReceiptCaptcha);
+  refreshReceiptCaptcha();
+
   btn.addEventListener('click', async function(){
     const bn = x => String(x || '').replace(/[০-৯]/g, ch => '০১২৩৪৫৬৭৮৯'.indexOf(ch));
     const digits = bn(document.getElementById('rcId').value).replace(/\D/g, '');
     const phone = bn(document.getElementById('rcPhone').value).trim();
+    const captchaAns = bn(captchaAnswer.value).trim();
     if(!digits || digits.length > 8){ say('আবেদন নম্বরের শুধু সংখ্যাগুলো লিখুন (যেমন 12345678)।', true); return; }
     const id = 'APP-' + ('00000000' + digits).slice(-8);
     if(phone.replace(/\D/g, '').length < 10){ say('আবেদনের সময় দেওয়া সঠিক মোবাইল নম্বর লিখুন।', true); return; }
+    if(!receiptCaptcha || !receiptCaptcha.token){ say('নিরাপত্তা প্রশ্ন লোড হয়নি। নতুন প্রশ্ন নিন।', true); return; }
+    if(!captchaAns){ say('নিরাপত্তা যাচাইয়ের উত্তর লিখুন।', true); captchaAnswer.focus(); return; }
     btn.disabled = true; say('⏳ আবেদন কপি আনা হচ্ছে…');
     try{
-      const receiptRes = await fetch(SCRIPT_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({__get:true, params:{action:'getReceipt', id:id, phone:phone}})});
+      const receiptRes = await fetch(SCRIPT_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({__get:true, params:{action:'getReceipt', id:id, phone:phone, captchaToken:receiptCaptcha.token, captchaAns:captchaAns}})});
       const d = await receiptRes.json();
-      if(!d || !d.success){ say(d && d.error === 'too many' ? 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' : 'নম্বর বা মোবাইল মিলছে না। দুটোই আবার দেখে নিন।', true); return; }
+      if(!d || !d.success){
+        if(d && d.error === 'captcha'){
+          await refreshReceiptCaptcha();
+          say('নিরাপত্তা যাচাই সঠিক হয়নি বা মেয়াদ শেষ। নতুন যোগফলটি লিখুন।', true);
+        } else if(d && d.error === 'too many'){
+          say('অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।', true);
+        } else {
+          await refreshReceiptCaptcha();
+          say('নম্বর বা মোবাইল মিলছে না। দুটোই আবার দেখে নতুন যোগফল লিখুন।', true);
+        }
+        return;
+      }
       const r = d.receipt, dt = new Date(r.date);
       set('r-id', r.id);
       set('r-date', isNaN(dt.getTime()) ? r.date : dt.toLocaleDateString('bn-BD') + ' ' + dt.toLocaleTimeString('bn-BD'));
@@ -3540,6 +3582,7 @@ if(reviewSubmitBtn){
       say('✓ পাওয়া গেছে। PDF তৈরি হচ্ছে…');
       downloadBtn.click();
       setTimeout(function(){ say('✓ আবেদন কপি ডাউনলোড শুরু হয়েছে।'); }, 1500);
+      await refreshReceiptCaptcha();
     }catch(e){ say('সংযোগে সমস্যা হয়েছে। একটু পর আবার চেষ্টা করুন।', true); }
     finally{ btn.disabled = false; }
   });
