@@ -543,8 +543,9 @@ function __clearAdminCache(){
   const LOADERS = {
     list: 'loadEntries', listPosts: 'loadAdminPosts', listReviews: 'loadAdminReviews',
     listComments: 'loadAdminComments', listSubscribers: 'loadSubscribers', getVisitStats: 'loadVisitStats',
-    listTrash: 'loadTrash', getSiteSettings: 'loadSiteSettings', listAdminActivity: 'loadAdminActivity',
+    listTrash: 'loadTrash', getSiteSettings: 'loadSiteSettings',
     getStats: 'fetchPersistentStats', getApplicationHistory: null
+    // ব্যক্তিগত subscriber তথ্য ও admin activity log localStorage-এ ক্যাশ করা হবে না।
   };
   const RETRY_ONLY = ['checkGoogleIndex','getGoogleStatus','listApps','listScheduledPosts','getRevenue','snapshotStatus','getMonthlySummary','getStatusMessages','getHomeData','getPosts'];
   function actionOf(url){ const m = /[?&]action=([a-zA-Z_]+)/.exec(url); return m ? m[1] : ''; }
