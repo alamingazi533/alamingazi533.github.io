@@ -1515,7 +1515,8 @@ function loadAdminPosts(){
     .then(r => r.json())
     .then(data => {
       if(!data.success){
-        if(!usedCache) listEl.innerHTML = 'পোস্ট লোড করতে সমস্যা হয়েছে। <button type="button" onclick="loadAdminPosts()" style="margin-left:6px; padding:4px 10px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest); font-size:12.5px;">আবার চেষ্টা করুন</button>';
+        const retry = '<div style="margin:8px 0; color:var(--muted); font-size:12.5px;">' + (usedCache ? 'পুরোনো পোস্ট দেখানো হচ্ছে; নতুন তথ্য আনা যায়নি।' : 'পোস্ট লোড করতে সমস্যা হয়েছে।') + ' <button type="button" onclick="loadAdminPosts()" style="padding:4px 10px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest); font-size:12.5px;">আবার চেষ্টা করুন</button></div>';
+        if(usedCache) listEl.insertAdjacentHTML('beforeend', retry); else listEl.innerHTML = retry;
         return;
       }
       let sig = '';
@@ -1527,7 +1528,10 @@ function loadAdminPosts(){
       if(usedCache && sig && sig === cacheSig){ renderPostsAnalyticsSummary(data.posts || []); return; }
       __renderAdminPostsData(data, listEl);
     })
-    .catch(()=>{ if(!usedCache) listEl.textContent = 'সংযোগে সমস্যা হয়েছে।'; });
+    .catch(()=>{
+      const retry = '<div style="margin:8px 0; color:var(--muted); font-size:12.5px;">' + (usedCache ? 'পুরোনো পোস্ট দেখানো হচ্ছে; সংযোগে সমস্যা হয়েছে।' : 'সংযোগে সমস্যা হয়েছে।') + ' <button type="button" onclick="loadAdminPosts()" style="padding:4px 10px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest); font-size:12.5px;">আবার চেষ্টা করুন</button></div>';
+      if(usedCache) listEl.insertAdjacentHTML('beforeend', retry); else listEl.innerHTML = retry;
+    });
 }
 
 function togglePostContent(rowIndex){
