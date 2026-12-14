@@ -677,12 +677,30 @@ let selectedRowIndexes = new Set();
 
 const COLLAPSIBLE_SECTION_IDS = ['visitAnalyticsBody', 'reviewsBody', 'commentsBody', 'postFormBody', 'subscribersBody', 'settingsBody'];
 
+// যে সেকশন ব্যবহারকারী খুলবেন, শুধু সেটির ডেটাই প্রথমবার আনা হবে।
+const __sectionLoaded = Object.create(null);
+function loadAdminSection(id){
+  if(__sectionLoaded[id]) return;
+  const loaders = {
+    visitAnalyticsBody: function(){ loadVisitStats(); startVisitStatsAutoRefresh(); },
+    reviewsBody: loadAdminReviews,
+    commentsBody: loadAdminComments,
+    postFormBody: loadAdminPosts,
+    subscribersBody: loadSubscribers
+  };
+  if(!loaders[id]) return;
+  __sectionLoaded[id] = true;
+  try{ loaders[id](); }catch(err){ __sectionLoaded[id] = false; }
+}
 function toggleSection(id, headerEl){
   const body = document.getElementById(id);
+  if(!body) return;
   const arrow = headerEl.querySelector('.secArrow');
   const opening = body.style.display === 'none';
   body.style.display = opening ? 'block' : 'none';
   if(arrow) arrow.textContent = opening ? '▾' : '▸';
+  if(opening) loadAdminSection(id);
+  else if(id === 'visitAnalyticsBody') stopVisitStatsAutoRefresh();
   saveOpenSections();
 }
 
@@ -2343,7 +2361,10 @@ function bnLoc(l){
 }
 function startVisitStatsAutoRefresh(){
   if(visitStatsTimer) return;
-  visitStatsTimer = setInterval(()=>{ if(document.visibilityState === 'visible') loadVisitStats(); }, 25000);
+  visitStatsTimer = setInterval(()=>{
+    const section = document.getElementById('visitAnalyticsBody');
+    if(document.visibilityState === 'visible' && section && section.style.display !== 'none') loadVisitStats();
+  }, 60000);
 }
 function stopVisitStatsAutoRefresh(){
   if(visitStatsTimer){ clearInterval(visitStatsTimer); visitStatsTimer = null; }
@@ -2509,9 +2530,12 @@ let __secondaryStarted = false;
 function kickoffSecondaryLoads(){
   if(__secondaryStarted) return;
   __secondaryStarted = true;
-  loadAdminReviews(); loadAdminComments(); loadAdminPosts(); fetchPersistentStats();
-  setTimeout(() => { loadSubscribers(); }, 300);
-  setTimeout(() => { loadVisitStats(); startVisitStatsAutoRefresh(); }, 800); // সবচেয়ে ভারী — সবার শেষে
+  // ড্যাশবোর্ডের কাউন্টার দরকার; বাকি ভারী তালিকা কেবল খোলা সেকশনেই লোড হবে।
+  fetchPersistentStats();
+  ['visitAnalyticsBody','reviewsBody','commentsBody','postFormBody','subscribersBody'].forEach(function(id){
+    const el = document.getElementById(id);
+    if(el && el.style.display !== 'none') loadAdminSection(id);
+  });
 }
 
 function verifyAndEnter(){
