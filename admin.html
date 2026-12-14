@@ -441,7 +441,7 @@
     <div style="background:var(--card-bg); border:1px solid var(--line); border-radius:12px; padding:14px; margin:14px 0;">
       <div style="font-weight:700; color:var(--forest); margin-bottom:8px;">🛡️ নিরাপত্তা ও রিকভারি</div>
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
-        <button type="button" onclick="enableDailyBackup()" style="padding:10px;border:1px solid var(--forest);border-radius:8px;background:var(--card-bg);color:var(--forest);font-weight:700;">🕐 প্রতিদিনের ব্যাকআপ চালু</button>
+        <button type="button" id="dailyBackupBtn" onclick="enableDailyBackup()" style="padding:10px;border:1px solid var(--forest);border-radius:8px;background:var(--card-bg);color:var(--forest);font-weight:700;">🕐 প্রতিদিনের ব্যাকআপ চালু</button>
         <button type="button" onclick="loadTrash()" style="padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card-bg);color:var(--ink);font-weight:700;">🗑️ Trash</button>
         <button type="button" onclick="loadAdminActivity()" style="padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card-bg);color:var(--ink);font-weight:700;">📋 Activity Log</button>
       </div>
@@ -2397,13 +2397,22 @@ function updateBackupReminder(){
 }
 
 
+let __dailyBackupSetupBusy=false;
 function enableDailyBackup(){
-  const msg=document.getElementById('securityToolsMsg'); msg.textContent='Daily Backup চালু করা হচ্ছে...';
+  const msg=document.getElementById('securityToolsMsg');
+  const btn=document.getElementById('dailyBackupBtn');
+  if(__dailyBackupSetupBusy)return;
   const pw=sessionStorage.getItem('adminPw')||'';
+  if(!pw){msg.textContent='✕ সেশন শেষ হয়েছে। আবার লগইন করুন।';msg.style.color='var(--maroon)';return;}
+  if(!confirm('প্রতিদিনের automatic backup চালু করার অনুরোধ পাঠাবেন?'))return;
+  __dailyBackupSetupBusy=true;
+  if(btn){btn.disabled=true;btn.textContent='চালু হচ্ছে...';}
+  msg.textContent='Daily Backup চালু করা হচ্ছে...';msg.style.color='var(--muted)';
   fetch(SCRIPT_URL+'?action=setupDailyBackup&password='+encodeURIComponent(pw)).then(r=>r.json()).then(d=>{
     msg.textContent=d.success?'✓ প্রতিদিনের automatic backup চালু হয়েছে।':'✕ '+(d.error||'চালু করা যায়নি।');
     msg.style.color=d.success?'var(--ok)':'var(--maroon)';
-  }).catch(()=>{msg.textContent='✕ সংযোগে সমস্যা হয়েছে।';msg.style.color='var(--maroon)';});
+  }).catch(()=>{msg.textContent='✕ সংযোগে সমস্যা হয়েছে। চালু হয়েছে কি না Apps Script/Drive-এ যাচাই করুন।';msg.style.color='var(--maroon)';})
+  .finally(()=>{__dailyBackupSetupBusy=false;if(btn){btn.disabled=false;btn.textContent='🕐 প্রতিদিনের ব্যাকআপ চালু';}});
 }
 function loadTrash(){
   const box=document.getElementById('trashPanel'); box.style.display='block'; box.innerHTML='লোড হচ্ছে...';
