@@ -241,7 +241,7 @@
 <div id="loginBox">
   <button id="loginThemeToggleBtn" onclick="toggleTheme()" title="ডার্ক/লাইট মোড" style="position:absolute; left:14px; top:14px; background:transparent; border:1px solid var(--line); color:var(--ink); padding:6px 10px; border-radius:7px; font-size:14px; cursor:pointer;">🌙</button>
   <h2>অ্যাডমিন লগইন</h2>
-  <input type="password" id="pwInput" placeholder="পাসওয়ার্ড দিন" autocomplete="off">
+  <input type="password" id="pwInput" placeholder="পাসওয়ার্ড দিন" autocomplete="current-password">
   <button onclick="login()" id="loginBtn">লগইন করুন</button>
   <div id="loginErr">পাসওয়ার্ড ভুল হয়েছে, আবার চেষ্টা করুন।</div>
   <div style="margin-top:14px; font-size:13px;">
@@ -259,7 +259,7 @@
 
   <div id="forgotStep2" style="display:none;">
     <input type="text" id="otpInput" placeholder="৬-সংখ্যার কোড দিন" inputmode="numeric" style="width:100%; padding:12px; border-radius:8px; border:1.5px solid var(--line); font-size:16px; font-family:inherit; margin-bottom:12px; outline:none;">
-    <input type="password" id="newPwInput" placeholder="নতুন পাসওয়ার্ড দিন" style="width:100%; padding:12px; border-radius:8px; border:1.5px solid var(--line); font-size:16px; font-family:inherit; margin-bottom:12px; outline:none;">
+    <input type="password" id="newPwInput" placeholder="নতুন পাসওয়ার্ড দিন" autocomplete="new-password" style="width:100%; padding:12px; border-radius:8px; border:1.5px solid var(--line); font-size:16px; font-family:inherit; margin-bottom:12px; outline:none;">
     <button onclick="confirmResetPassword()" id="resetPwBtn" style="width:100%; padding:12px; border:none; border-radius:9px; background:var(--forest); color:var(--paper); font-family:inherit; font-size:15px; font-weight:700; cursor:pointer;">পাসওয়ার্ড পরিবর্তন করুন</button>
   </div>
 
@@ -471,6 +471,14 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw2FzjW0j1KP9rGUtiRO
 (function(){
   const nativeFetch = window.fetch.bind(window);
   window.fetch = function(input, init){
+    // অ্যাডমিন API-তে টোকেন/ব্যক্তিগত তথ্যযুক্ত রেসপন্স ব্রাউজার ক্যাশে রাখা হবে না;
+    // একই সঙ্গে Apps Script-এ অন্য পেজের URL রেফারার হিসেবে পাঠানো হবে না।
+    try{
+      const requestUrl = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+      if(requestUrl.indexOf(SCRIPT_URL) === 0){
+        init = Object.assign({}, init || {}, { cache: 'no-store', referrerPolicy: 'no-referrer' });
+      }
+    }catch(e){}
     try{
       if(typeof input === 'string' && input.indexOf(SCRIPT_URL + '?') === 0 &&
          /[?&]action=(login|resetPassword|editPost|saveGithubToken|adminImage|lockOldUploads)(&|$)/.test(input) &&
