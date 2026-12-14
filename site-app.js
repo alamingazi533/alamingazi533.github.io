@@ -75,20 +75,7 @@ function markFeeMethodSelected(method){
   applyTheme(theme);
 })();
 
-// ============ লোকেশন পারমিশন ============
-// নোটিফিকেশন পারমিশন এখন OneSignal-এর নিজস্ব বড় পপআপ (Slidedown) দিয়ে চাওয়া হয় (উপরে init দেখুন)।
-// এখানে আলাদাভাবে ব্রাউজারের ডিফল্ট ছোট পারমিশন বার চাওয়া হচ্ছে না — সেটাই আগে সাবস্ক্রাইব
-// ঠিকমতো যোগ না হওয়ার কারণ ছিল (OneSignal-কে পাশ কাটিয়ে সরাসরি Notification.requestPermission() কল হচ্ছিল)।
-(function requestSitePermissions(){
-  if('geolocation' in navigator){
-    navigator.geolocation.getCurrentPosition(
-      ()=>{ /* অনুমতি দিলে — এখানে বর্তমানে কোনো তথ্য সংগ্রহ/ব্যবহার করা হয় না */ },
-      ()=>{ /* অনুমতি না দিলে বা ব্যর্থ হলে — নীরবে উপেক্ষা করা হয় */ },
-      { timeout: 8000 }
-    );
-  }
-})();
-
+// লোকেশন পারমিশন: এই সাইটে লোকেশন ব্যবহার করা হয় না, তাই পেজ লোডে অনুমতি চাওয়া হয় না.
 
 function applyTheme(theme){
   const isEn = document.documentElement.lang === 'en';
