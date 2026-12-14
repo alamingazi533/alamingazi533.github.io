@@ -2268,12 +2268,21 @@ function fmtDur(sec){
   return m > 0 ? (bn(m) + ' মি ' + bn(s) + ' সে') : (bn(s) + ' সে');
 }
 
+function retryVisitStats(){
+  __sectionLoaded.visitAnalyticsBody = false;
+  loadAdminSection('visitAnalyticsBody');
+}
+function showVisitStatsError(message){
+  const listEl = document.getElementById('recentVisitsList');
+  if(!listEl) return;
+  listEl.innerHTML = message + ' <button onclick="retryVisitStats()" style="margin:6px; padding:6px 10px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest);">আবার চেষ্টা করুন</button>';
+}
 function loadVisitStats(){
   const pw = sessionStorage.getItem('adminPw') || '';
   fetch(SCRIPT_URL + '?action=getVisitStats&password=' + encodeURIComponent(pw))
     .then(r => r.json())
     .then(data => {
-      if(!data.success) return;
+      if(!data.success){ showVisitStatsError('ভিজিটের তথ্য লোড করা যায়নি।'); return; }
 
       const dash = document.getElementById('visitDashboard');
       dash.innerHTML =
@@ -2346,7 +2355,7 @@ function loadVisitStats(){
         '</div>'
       ).join('');
     })
-    .catch(()=>{});
+    .catch(()=>{ showVisitStatsError('সংযোগে সমস্যা হয়েছে।'); });
 }
 
 function bnLoc(l){
