@@ -547,8 +547,11 @@ function __clearAdminCache(){
 }
 (function(){
   const origFetch = window.fetch.bind(window);
+  // আবেদন তালিকায় নাম, ফোন, ইমেইল ও ঠিকানা থাকে—এটি persistent localStorage cache-এ রাখা হবে না।
+  // দ্রুত প্রদর্শনের জন্য verifyAndEnter-এর sessionStorage cache আলাদাভাবে আছে।
+  try{ localStorage.removeItem(__CACHE_PREFIX + '?action=list'); }catch(e){}
   const LOADERS = {
-    list: 'loadEntries', listPosts: 'loadAdminPosts', listReviews: 'loadAdminReviews',
+    listPosts: 'loadAdminPosts', listReviews: 'loadAdminReviews',
     listComments: 'loadAdminComments', listSubscribers: 'loadSubscribers', getVisitStats: 'loadVisitStats',
     listTrash: 'loadTrash', getSiteSettings: 'loadSiteSettings',
     getStats: 'fetchPersistentStats', getApplicationHistory: null
