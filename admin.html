@@ -2518,13 +2518,20 @@ function enableDailyBackup(){
   .finally(()=>{__dailyBackupSetupBusy=false;if(btn){btn.disabled=false;btn.textContent='🕐 প্রতিদিনের ব্যাকআপ চালু';}});
 }
 function loadTrash(){
-  const box=document.getElementById('trashPanel'); box.style.display='block'; box.innerHTML='লোড হচ্ছে...';
+  const box=document.getElementById('trashPanel');
+  if(!box) return;
+  box.style.display='block';
   const pw=sessionStorage.getItem('adminPw')||'';
-  fetch(SCRIPT_URL+'?action=listTrash&password='+encodeURIComponent(pw)).then(r=>r.json()).then(d=>{
+  if(!pw){box.innerHTML='লগইন সেশন শেষ হয়েছে। Trash দেখতে আবার লগইন করুন।';return;}
+  if(window.__trashLoadBusy) return;
+  window.__trashLoadBusy=true;
+  box.innerHTML='লোড হচ্ছে...';
+  fetch(SCRIPT_URL+'?action=listTrash&password='+encodeURIComponent(pw),{cache:'no-store'}).then(r=>r.json()).then(d=>{
     if(!d.success){box.innerHTML='✕ '+(d.error==='network'?'সার্ভার ধীর আছে।':esc(d.error||'লোড করা যায়নি।'))+' <button type="button" onclick="loadTrash()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';return;}
-    if(!d.rows||!d.rows.length){box.innerHTML='<div style="font-size:12.5px;color:var(--muted);">Trash খালি।</div>';return;}
-    box.innerHTML=d.rows.slice(0,50).map(x=>{const row=Number(x.rowIndex);const validRow=Number.isInteger(row)&&row>0;return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0;font-size:12.5px;"><span>🗑️ '+esc(x.type)+' · '+esc(x.date)+'</span>'+(validRow?'<button type="button" onclick="restoreTrash('+row+')" style="padding:5px 9px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);">Restore</button>':'<span style="color:var(--muted);font-size:11px;">Restore unavailable</span>')+'</div>';}).join('');
-  }).catch(()=>{box.innerHTML='✕ সংযোগে সমস্যা হয়েছে। <button type="button" onclick="loadTrash()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';});
+    if(!Array.isArray(d.rows)||!d.rows.length){box.innerHTML='<div style="font-size:12.5px;color:var(--muted);">Trash খালি।</div>';return;}
+    box.innerHTML=d.rows.slice(0,50).map(x=>{const row=Number(x&&x.rowIndex);const validRow=Number.isSafeInteger(row)&&row>0;return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0;font-size:12.5px;"><span>🗑️ '+esc(x&&x.type)+' · '+esc(x&&x.date)+'</span>'+(validRow?'<button type="button" onclick="restoreTrash('+row+')" style="padding:5px 9px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);">Restore</button>':'<span style="color:var(--muted);font-size:11px;">Restore unavailable</span>')+'</div>';}).join('');
+  }).catch(()=>{box.innerHTML='✕ সংযোগে সমস্যা হয়েছে। <button type="button" onclick="loadTrash()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';})
+  .finally(()=>{window.__trashLoadBusy=false;});
 }
 window.__trashRestoreBusy = window.__trashRestoreBusy || {};
 function restoreTrash(row){
