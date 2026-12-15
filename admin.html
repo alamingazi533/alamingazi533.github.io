@@ -2613,28 +2613,18 @@ function verifyAndEnter(){
   if(!pw){ return; }
   document.getElementById('loginErr').style.display = 'none';
 
-  // আগের সফল ডেটা থাকলে আগে সেটাই দেখাই — Admin খুলতেই টেবিল দেখা যাবে।
+  // নিরাপত্তা: সার্ভার বর্তমান টোকেন যাচাই না করা পর্যন্ত ক্যাশের ব্যক্তিগত তথ্য দেখানো হবে না।
+  // ক্যাশ থাকলেও সেটি শুধু নেটওয়ার্ক ত্রুটির বার্তা নির্ধারণে বিবেচিত হবে।
   let hadCache = false;
   try{
     const raw = sessionStorage.getItem('adminListCacheV2');
     if(raw){
       const obj = JSON.parse(raw);
-      if(obj && Array.isArray(obj.rows) && obj.rows.length && (Date.now() - (obj.time || 0)) < 5 * 60 * 1000){
-        document.getElementById('loginBox').style.display = 'none';
-        document.getElementById('panel').style.display = 'block';
-        allRows = obj.rows;
-        restoreFilterState();
-        applyCurrentFilter();
-        restoreOpenSections();
-        restoreScrollPosition();
-        document.getElementById('lastUpdated').textContent = 'ক্যাশ ডেটা • আপডেট হচ্ছে…';
-        startAutoRefresh();
-        updateBackupReminder();
-        hadCache = true;
-      }
+      hadCache = !!(obj && Array.isArray(obj.rows) && obj.rows.length &&
+        (Date.now() - (obj.time || 0)) < 5 * 60 * 1000);
     }
   }catch(e){}
-
+  
   // list ধীর (যেমন Apps Script cold start) হলেও ১.৫ সেকেন্ড পরে বাকি অংশগুলো আলাদাভাবে লোড শুরু হয়ে যাবে।
   setTimeout(kickoffSecondaryLoads, 1500);
   // Backend verification/background refresh — cache থাকলে এটি UI আটকে রাখবে না।
