@@ -2548,13 +2548,21 @@ function restoreTrash(row){
   .finally(()=>{delete window.__trashRestoreBusy[row];});
 }
 function loadAdminActivity(){
-  const box=document.getElementById('activityPanel'); box.style.display='block'; box.innerHTML='লোড হচ্ছে...';
+  const box=document.getElementById('activityPanel');
+  if(!box) return;
+  box.style.display='block';
   const pw=sessionStorage.getItem('adminPw')||'';
-  fetch(SCRIPT_URL+'?action=listAdminActivity&password='+encodeURIComponent(pw)).then(r=>r.json()).then(d=>{
+  if(!pw){box.textContent='লগইন সেশন শেষ হয়েছে। Activity Log দেখতে আবার লগইন করুন।';return;}
+  if(window.__adminActivityBusy) return;
+  window.__adminActivityBusy=true;
+  box.textContent='লোড হচ্ছে...';
+  fetch(SCRIPT_URL+'?action=listAdminActivity&password='+encodeURIComponent(pw),{cache:'no-store'}).then(r=>r.json()).then(d=>{
     if(!d.success){box.innerHTML='✕ '+(d.error==='network'?'সার্ভার ধীর আছে।':esc(d.error||'লোড করা যায়নি।'))+' <button type="button" onclick="loadAdminActivity()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';return;}
-    if(!d.rows||!d.rows.length){box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="font-size:12.5px;color:var(--muted);">এখনো কোনো Activity Log নেই।</span><button type="button" onclick="loadAdminActivity()" style="padding:5px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12px;">↻ রিফ্রেশ</button></div>';return;}
-    box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;"><span style="font-size:12px;color:var(--muted);">'+d.rows.length+'টি কার্যক্রম</span><button type="button" onclick="loadAdminActivity()" style="padding:5px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12px;">↻ রিফ্রেশ</button></div><div style="max-height:280px;overflow:auto;">'+d.rows.map(x=>'<div style="border-bottom:1px solid var(--line);padding:7px 0;font-size:12px;"><b>'+esc(x.action||'')+'</b> · '+esc(x.date||'')+'<div style="color:var(--muted);">'+esc(x.details||'')+'</div></div>').join('')+'</div>';
-  }).catch(()=>{box.innerHTML='✕ সংযোগে সমস্যা হয়েছে। <button type="button" onclick="loadAdminActivity()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';});
+    if(!Array.isArray(d.rows)||!d.rows.length){box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="font-size:12.5px;color:var(--muted);">এখনো কোনো Activity Log নেই।</span><button type="button" onclick="loadAdminActivity()" style="padding:5px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12px;">↻ রিফ্রেশ</button></div>';return;}
+    const rows=d.rows.slice(0,200);
+    box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;"><span style="font-size:12px;color:var(--muted);">'+rows.length+'টি কার্যক্রম'+(d.rows.length>rows.length?' (সর্বশেষ ২০০টি)':'')+'</span><button type="button" onclick="loadAdminActivity()" style="padding:5px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12px;">↻ রিফ্রেশ</button></div><div style="max-height:280px;overflow:auto;">'+rows.map(x=>'<div style="border-bottom:1px solid var(--line);padding:7px 0;font-size:12px;"><b>'+esc(x&&x.action||'')+'</b> · '+esc(x&&x.date||'')+'<div style="color:var(--muted);">'+esc(x&&x.details||'')+'</div></div>').join('')+'</div>';
+  }).catch(()=>{box.innerHTML='✕ সংযোগে সমস্যা হয়েছে। <button type="button" onclick="loadAdminActivity()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';})
+  .finally(()=>{window.__adminActivityBusy=false;});
 }
 
 function login(otp){
