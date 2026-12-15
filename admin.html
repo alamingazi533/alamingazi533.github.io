@@ -5281,7 +5281,7 @@ function insertPostImage(id){
   var nativeFetch=window.fetch.bind(window), pending=0, showTimer=null, hideTimer=null, labels=[];
   function isAdminRequest(input){
     var u=''; try{u=typeof input==='string'?input:(input&&input.url)||'';}catch(e){}
-    return /script\\.google\\.com|script\\.googleusercontent\\.com|api\\.github\\.com|raw\\.githubusercontent\\.com/i.test(u);
+    return ['script.google.com','script.googleusercontent.com','api.github.com','raw.githubusercontent.com'].some(function(host){return u.indexOf(host)>=0;});
   }
   function actionOf(input,init){
     var u=''; try{u=typeof input==='string'?input:(input&&input.url)||'';}catch(e){}
