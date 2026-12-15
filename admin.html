@@ -481,7 +481,7 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw2FzjW0j1KP9rGUtiRO
     }catch(e){}
     try{
       if(typeof input === 'string' && input.indexOf(SCRIPT_URL + '?') === 0 &&
-         /[?&]action=(login|resetPassword|editPost|saveGithubToken|adminImage|lockOldUploads)(&|$)/.test(input) &&
+         /[?&]action=(login|resetPassword|editPost|saveGithubToken|adminImage|lockOldUploads|backupNow|setupDailyBackup)(&|$)/.test(input) &&
          !(init && init.method && String(init.method).toUpperCase() !== 'GET')){
         const params = {};
         new URLSearchParams(input.slice(SCRIPT_URL.length + 1)).forEach(function(v, k){ params[k] = v; });
@@ -491,7 +491,7 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw2FzjW0j1KP9rGUtiRO
             JSON.parse(text);
             return new Response(text, { status: 200, headers: { 'Content-Type': 'application/json' } });
           });
-        }).catch(function(){ return nativeFetch(input, init); });
+        }).catch(function(err){ if(/[?&]action=(backupNow|setupDailyBackup)(&|$)/.test(input)) throw err; return nativeFetch(input, init); });
       }
     }catch(e){}
     return nativeFetch(input, init);
