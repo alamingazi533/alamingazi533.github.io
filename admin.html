@@ -2762,15 +2762,17 @@ function renderList(rows){
   document.getElementById('emptyMsg').style.display = rows.length ? 'none' : 'block';
 
   rows.forEach(row => {
+    const safeRowIndex = Number(row && row.rowIndex);
+    if(!Number.isSafeInteger(safeRowIndex) || safeRowIndex < 1) return;
     const card = document.createElement('div');
     card.className = 'card';
 
     card.innerHTML =
       '<div class="card-top">' +
         '<div style="display:flex; align-items:center; gap:8px;">' +
-          '<input type="checkbox" class="bulkCheck" data-row="' + row.rowIndex + '" style="width:18px; height:18px; flex-shrink:0;">' +
+          '<input type="checkbox" class="bulkCheck" data-row="' + safeRowIndex + '" style="width:18px; height:18px; flex-shrink:0;">' +
           (row.photoUrl ? '<img class="applicant-photo" loading="lazy" decoding="async" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-drv="' + esc(drvId(row.photoUrl)) + '" data-w="160" alt="ছবি" onclick="window.__drvOpen(this)">' : '') +
-          '<div><div class="card-name">' + esc(row.fullName) + '</div><div class="card-id">' + (row.appId === 'N/A' ? 'সারি #' + row.rowIndex : esc(row.appId)) + (/^\d{2}\/\d{2}\/\d{4}/.test(String(row.date || '')) ? ' • ' + esc(row.date) : '') + '</div></div>' +
+          '<div><div class="card-name">' + esc(row.fullName) + '</div><div class="card-id">' + (row.appId === 'N/A' ? 'সারি #' + safeRowIndex : esc(row.appId)) + (/^\d{2}\/\d{2}\/\d{4}/.test(String(row.date || '')) ? ' • ' + esc(row.date) : '') + '</div></div>' +
         '</div>' +
         '<div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">' +
           '<span class="' + badgeClass(row.status) + '">' + esc(row.status) + '</span>' +
@@ -2820,19 +2822,19 @@ function renderList(rows){
     const bulkCheck = card.querySelector('.bulkCheck');
     const noteInput = card.querySelector('.noteInput');
     const noteSaveBtn = card.querySelector('.noteSaveBtn');
-    saveBtn.addEventListener('click', () => updateStatus(row.rowIndex, select.value, saveBtn, card, row.appId));
+    saveBtn.addEventListener('click', () => updateStatus(safeRowIndex, select.value, saveBtn, card, row.appId));
     // ট্যাপ করলে ঘর খালি হয়ে ৪টি সাজেশন দেখায়; কিছু না লিখে বের হলে আগের লেখা ফিরে আসে
     select.addEventListener('focus', () => { select.dataset.old = select.value; select.value = ''; });
     select.addEventListener('blur', () => { if(!select.value.trim()) select.value = select.dataset.old || ''; });
-    deleteBtn.addEventListener('click', () => deleteEntry(row.rowIndex, row.fullName, card));
+    deleteBtn.addEventListener('click', () => deleteEntry(safeRowIndex, row.fullName, card));
     waBtn.addEventListener('click', () => { sendWhatsApp(row.phone, row.fullName, row.appId, (STATUS_OPTIONS.includes(select.value.trim()) ? select.value.trim() : (select.dataset.status || row.status)), (STATUS_OPTIONS.includes(select.value.trim()) ? '' : select.value.trim())); });
-    bulkCheck.checked = selectedRowIndexes.has(row.rowIndex);
+    bulkCheck.checked = selectedRowIndexes.has(safeRowIndex);
     bulkCheck.addEventListener('change', () => {
-      if(bulkCheck.checked) selectedRowIndexes.add(row.rowIndex);
-      else selectedRowIndexes.delete(row.rowIndex);
+      if(bulkCheck.checked) selectedRowIndexes.add(safeRowIndex);
+      else selectedRowIndexes.delete(safeRowIndex);
       updateBulkBar();
     });
-    noteSaveBtn.addEventListener('click', () => saveNote(row.rowIndex, noteInput.value, noteSaveBtn));
+    noteSaveBtn.addEventListener('click', () => saveNote(safeRowIndex, noteInput.value, noteSaveBtn));
 
     // ============ কার্ড ট্যাপ করলে বিস্তারিত খোলা/বন্ধ হয় (পেজ ছোট রাখতে ডিফল্টে বন্ধ থাকে) ============
     const topEl = card.querySelector('.card-top');
@@ -2841,11 +2843,11 @@ function renderList(rows){
     topEl.addEventListener('click', (e) => {
       if(e.target.closest('.bulkCheck') || e.target.closest('.applicant-photo')) return;
       const isOpen = bodyEl.classList.toggle('open');
-      window.__cardOpen[row.rowIndex] = isOpen;
+      window.__cardOpen[safeRowIndex] = isOpen;
       if(arrowEl) arrowEl.textContent = isOpen ? '▾' : '▸';
     });
     // অপেক্ষমান আবেদন — মনোযোগ দরকার, তাই ডিফল্টে খোলা থাকবে
-    const __wasOpen = window.__cardOpen[row.rowIndex];
+    const __wasOpen = window.__cardOpen[safeRowIndex];
     if(__wasOpen === true || (__wasOpen === undefined && row.status === 'অপেক্ষমান')){
       bodyEl.classList.add('open');
       if(arrowEl) arrowEl.textContent = '▾';
