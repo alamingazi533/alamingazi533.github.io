@@ -6244,30 +6244,47 @@ function insertPostImage(id){
   }
 
   /* ---------- ব্যাকআপ ফেরানো ---------- */
+  var __bkLoadBusy=false, __bkRestoreBusy=false;
   function bkLoad(){
-    var b=$('secBkBox'); b.textContent='⏳ লোড হচ্ছে…';
+    var b=$('secBkBox'); if(!b)return;
+    if(__bkLoadBusy)return;
+    __bkLoadBusy=true;
+    b.textContent='⏳ ব্যাকআপের তালিকা লোড হচ্ছে…';
     get('listBackups').then(function(d){
-      if(!d.success){ b.innerHTML='<span style="color:#b3261e;">'+esc(d.error||'লোড হয়নি')+'</span>'; return; }
+      if(!d||!d.success){
+        b.textContent='ব্যাকআপের তালিকা লোড হয়নি: '+String((d&&d.error)||'আবার চেষ্টা করুন').slice(0,180);
+        var retry=document.createElement('button'); retry.type='button'; retry.textContent='↻ আবার লোড করুন'; retry.style.cssText=btn; retry.onclick=bkLoad; b.appendChild(retry);
+        return;
+      }
       var backups=Array.isArray(d.backups)?d.backups.filter(function(x){return typeof x==='string'&&x.trim();}):[];
       var sheets=Array.isArray(d.sheets)?d.sheets.filter(function(x){return typeof x==='string'&&x.trim();}):[];
-      if(!backups.length){ b.textContent='কোনো ব্যাকআপ পাওয়া যায়নি।'; return; }
-      if(!sheets.length){ b.textContent='ব্যাকআপের কোনো শিটের তালিকা পাওয়া যায়নি। আবার লোড করুন।'; return; }
-      b.innerHTML='<label style="font-size:12.5px;">কোন ব্যাকআপ:</label><select id="secBkSel" style="'+inp+'">'+backups.map(function(x){ return '<option value="'+esc(x)+'">'+esc(x)+'</option>'; }).join('')+'</select><label style="font-size:12.5px;">কোন শিট:</label><select id="secBkSheet" style="'+inp+'">'+sheets.map(function(x){ return '<option value="'+esc(x)+'">'+esc(x)+'</option>'; }).join('')+'</select><button type="button" id="secBkGo" style="'+btnOn+'">♻️ নতুন ট্যাবে ফেরান</button><div id="secBkMsg" style="font-size:12.5px;margin-top:6px;"></div>';
+      if(!backups.length||!sheets.length){
+        b.textContent=!backups.length?'কোনো ব্যাকআপ পাওয়া যায়নি।':'ব্যাকআপের শিটের তালিকা পাওয়া যায়নি।';
+        var retry=document.createElement('button'); retry.type='button'; retry.textContent='↻ আবার লোড করুন'; retry.style.cssText=btn; retry.onclick=bkLoad; b.appendChild(retry);
+        return;
+      }
+      b.innerHTML='<label style="font-size:12.5px;">কোন ব্যাকআপ:</label><select id="secBkSel" style="'+inp+'">'+backups.map(function(x){ return '<option value="'+esc(x)+'">'+esc(x)+'</option>'; }).join('')+'</select><label style="font-size:12.5px;">কোন শিট:</label><select id="secBkSheet" style="'+inp+'">'+sheets.map(function(x){ return '<option value="'+esc(x)+'">'+esc(x)+'</option>'; }).join('')+'</select><button type="button" id="secBkGo" style="'+btnOn+'">♻️ নতুন ট্যাবে ফেরান</button> <button type="button" id="secBkReload" style="'+btn+'">↻ তালিকা রিফ্রেশ</button><div id="secBkMsg" style="font-size:12.5px;margin-top:6px;"></div>';
+      $('secBkReload').onclick=bkLoad;
       $('secBkGo').onclick=function(){
         var backup=$('secBkSel').value, sheet=$('secBkSheet').value, go=$('secBkGo');
-        if(backups.indexOf(backup)<0||sheets.indexOf(sheet)<0){ msg('secBkMsg','❌ তালিকার বাইরে কোনো মান নির্বাচন করা হয়েছে। আবার লোড করুন।',false); return; }
-        if(go.disabled)return;
-        if(!confirm('ব্যাকআপের ওই শিট Google Sheet-এ নতুন একটা ট্যাবে বসানো হবে। আসল শিট বদলাবে না। এগোবেন?')) return;
-        go.disabled=true; msg('secBkMsg','⏳ ফেরত আনা হচ্ছে…',true);
+        if(backups.indexOf(backup)<0||sheets.indexOf(sheet)<0){ msg('secBkMsg','❌ তালিকার বাইরে কোনো মান নির্বাচন করা হয়েছে। তালিকা আবার লোড করুন।',false); return; }
+        if(__bkRestoreBusy||go.disabled)return;
+        if(!confirm('ব্যাকআপের নির্বাচিত শিট Google Sheet-এ নতুন একটি ট্যাবে বসানো হবে। আসল শিট পরিবর্তন বা মুছে যাবে না। এগোবেন?')) return;
+        __bkRestoreBusy=true; go.disabled=true; $('secBkReload').disabled=true;
+        msg('secBkMsg','⏳ ফেরত আনা হচ্ছে…',true);
         get('restoreBackupSheet',{backup:backup,sheet:sheet}).then(function(x){
-          if(x.success) msg('secBkMsg','✅ নতুন ট্যাব "'+String(x.tab||'').slice(0,100)+'" তৈরি হয়েছে ('+Number(x.rows||0)+' সারি)। Google Sheet খুলে দেখুন, দরকারি সারি আসল ট্যাবে কপি করুন।',true);
-          else msg('secBkMsg','❌ '+(x.error||'হয়নি'),false);
-        }).catch(function(){ msg('secBkMsg','❌ সংযোগ সমস্যা',false); })
-        .finally(function(){ go.disabled=false; });
+          if(x&&x.success){
+            var tab=String(x.tab||'নতুন ট্যাব').slice(0,100), rows=Number(x.rows);
+            msg('secBkMsg','✅ নতুন ট্যাব "'+tab+'" তৈরি হয়েছে ('+(Number.isSafeInteger(rows)&&rows>=0?rows:'অজানা')+' সারি)। আসল শিট নিজে থেকে বদলায়নি। Google Sheet-এ নতুন ট্যাবটি যাচাই করুন।',true);
+          } else msg('secBkMsg','❌ '+String((x&&x.error)||'ফেরত আনা যায়নি।').slice(0,180),false);
+        }).catch(function(){ msg('secBkMsg','❌ সংযোগে সমস্যা। নতুন ট্যাব তৈরি হয়েছে কি না Google Sheet-এ যাচাই করুন।',false); })
+        .finally(function(){ __bkRestoreBusy=false; if($('secBkGo'))$('secBkGo').disabled=false; if($('secBkReload'))$('secBkReload').disabled=false; });
       };
-    }).catch(function(){ b.innerHTML='<span style="color:#b3261e;">সংযোগ সমস্যা।</span>'; });
+    }).catch(function(){
+      b.textContent='সংযোগে সমস্যা হয়েছে।';
+      var retry=document.createElement('button'); retry.type='button'; retry.textContent='↻ আবার লোড করুন'; retry.style.cssText=btn; retry.onclick=bkLoad; b.appendChild(retry);
+    }).finally(function(){__bkLoadBusy=false;});
   }
-
   function build(){
     if($('adminSecCard')) return;
     var m=document.querySelector('#panel main'); if(!m||!$('adminTabs')) return;
