@@ -466,8 +466,8 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw2FzjW0j1KP9rGUtiRO
 
 // ============ পাসওয়ার্ড URL-এ না পাঠিয়ে POST-এর বডিতে পাঠানো ============
 // ব্রাউজার হিস্ট্রি ও লগে যেন পাসওয়ার্ড না থাকে, তাই ?password=... বা newPassword=... থাকা GET কল
-// স্বয়ংক্রিয়ভাবে POST-এ বদলে যায় (সার্ভার একই কাজ করে)।
-// POST ব্যর্থ হলে বা উত্তর JSON না হলে নিজে থেকেই আগের GET পদ্ধতিতে ফিরে যায়, তাই লগইন আটকাবে না।
+// স্বয়ংক্রিয়ভাবে POST-এর বডিতে পাঠানো হয় (সার্ভারের __get হ্যান্ডলার একই কাজ করে)।
+// নিরাপত্তার জন্য POST ব্যর্থ হলে কখনোই পাসওয়ার্ড/টোকেনসহ GET-এ ফিরে যাওয়া হয় না।
 (function(){
   const nativeFetch = window.fetch.bind(window);
   window.fetch = function(input, init){
@@ -481,7 +481,8 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw2FzjW0j1KP9rGUtiRO
     }catch(e){}
     try{
       if(typeof input === 'string' && input.indexOf(SCRIPT_URL + '?') === 0 &&
-         /[?&]action=(login|resetPassword|editPost|saveGithubToken|adminImage|lockOldUploads|backupNow|setupDailyBackup)(&|$)/.test(input) &&
+         /[?&]action=[a-zA-Z_]+(&|$)/.test(input) &&
+         /[?&](password|newPassword|otp)=/.test(input) &&
          !(init && init.method && String(init.method).toUpperCase() !== 'GET')){
         const params = {};
         new URLSearchParams(input.slice(SCRIPT_URL.length + 1)).forEach(function(v, k){ params[k] = v; });
@@ -491,7 +492,7 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw2FzjW0j1KP9rGUtiRO
             JSON.parse(text);
             return new Response(text, { status: 200, headers: { 'Content-Type': 'application/json' } });
           });
-        }).catch(function(err){ if(/[?&]action=(backupNow|setupDailyBackup)(&|$)/.test(input)) throw err; return nativeFetch(input, init); });
+        }).catch(function(err){ throw err; });
       }
     }catch(e){}
     return nativeFetch(input, init);
