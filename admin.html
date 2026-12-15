@@ -962,14 +962,17 @@ function exportCsv(){
 }
 
 function deleteEntry(rowIndex, fullName, cardEl){
+  const row = Number(rowIndex);
+  if(!Number.isSafeInteger(row) || row < 1){ alert('আবেদন নম্বরটি সঠিক নয়। তালিকাটি রিফ্রেশ করুন।'); return; }
   const pw = sessionStorage.getItem('adminPw');
+  if(!pw){ alert('লগইন সেশন শেষ হয়েছে। আবার লগইন করুন।'); return; }
   if(!confirm(fullName + ' এর আবেদনটি সম্পূর্ণ মুছে ফেলতে চান? এটা আর ফেরত পাওয়া যাবে না।')) return;
-  fetch(SCRIPT_URL + '?action=deleteRow&password=' + encodeURIComponent(pw) + '&row=' + encodeURIComponent(rowIndex))
+  fetch(SCRIPT_URL + '?action=deleteRow&password=' + encodeURIComponent(pw) + '&row=' + encodeURIComponent(row))
     .then(r => r.json())
     .then(data => {
       if(data.success){
-        cardEl.remove();
-        allRows = allRows.filter(r => r.rowIndex !== rowIndex);
+        if(cardEl && cardEl.isConnected) cardEl.remove();
+        allRows = allRows.filter(r => Number(r.rowIndex) !== row);
         renderDashboard(getDateFilteredRows());
         document.getElementById('summary').textContent = 'মোট ' + document.querySelectorAll('.card').length + 'টি আবেদন দেখানো হচ্ছে';
       } else {
@@ -2877,22 +2880,25 @@ function clearBulkSelection(){
 }
 
 function applyBulkStatus(){
+  if(window.__bulkStatusBusy) return;
   const status = document.getElementById('bulkStatusSelect').value;
   const pw = sessionStorage.getItem('adminPw');
+  if(!pw){ alert('লগইন সেশন শেষ হয়েছে। আবার লগইন করুন।'); return; }
   // Bulk request-এর আগে স্ট্যাটাস ও প্রতিটি সারি নম্বর যাচাই করা হয়।
   if(!STATUS_OPTIONS.includes(status)){
     alert('সঠিক স্ট্যাটাস বাছাই করুন।');
     return;
   }
-  const validRows = Array.from(selectedRowIndexes)
-    .map(Number)
-    .filter(n => Number.isSafeInteger(n) && n > 0);
-  if(validRows.length !== selectedRowIndexes.size){
+  const validRows = Array.from(selectedRowIndexes).map(Number);
+  if(!validRows.length) return;
+  if(validRows.some(n => !Number.isSafeInteger(n) || n < 1)){
     alert('নির্বাচিত আবেদনের তালিকায় সমস্যা আছে। তালিকাটি রিফ্রেশ করে আবার চেষ্টা করুন।');
     return;
   }
   const rowsCsv = validRows.join(',');
-  if(!rowsCsv) return;
+  window.__bulkStatusBusy = true;
+  const bulkBtn = document.querySelector('#bulkActionBar button[onclick="applyBulkStatus()"]');
+  if(bulkBtn){ bulkBtn.disabled = true; bulkBtn.textContent = 'আপডেট হচ্ছে…'; }
   fetch(SCRIPT_URL + '?action=bulkUpdateStatus&password=' + encodeURIComponent(pw) + '&rows=' + encodeURIComponent(rowsCsv) + '&status=' + encodeURIComponent(status))
     .then(r => r.json())
     .then(data => {
@@ -2903,14 +2909,22 @@ function applyBulkStatus(){
         alert('আপডেট করতে সমস্যা হয়েছে।');
       }
     })
-    .catch(()=> alert('সংযোগে সমস্যা হয়েছে।'));
+    .catch(()=> alert('সংযোগে সমস্যা হয়েছে।'))
+    .finally(()=>{
+      window.__bulkStatusBusy = false;
+      if(bulkBtn){ bulkBtn.disabled = false; bulkBtn.textContent = 'সবগুলোতে প্রয়োগ করুন'; }
+    });
 }
 
 function saveNote(rowIndex, note, btn){
+  const row = Number(rowIndex);
+  if(!Number.isSafeInteger(row) || row < 1){ alert('আবেদন নম্বরটি সঠিক নয়। তালিকাটি রিফ্রেশ করুন।'); return; }
+  if(!btn || btn.disabled) return;
   const pw = sessionStorage.getItem('adminPw');
+  if(!pw){ alert('লগইন সেশন শেষ হয়েছে। আবার লগইন করুন।'); return; }
   btn.disabled = true;
   btn.textContent = 'সেভ হচ্ছে...';
-  fetch(SCRIPT_URL + '?action=updateNote&password=' + encodeURIComponent(pw) + '&row=' + rowIndex + '&note=' + encodeURIComponent(note))
+  fetch(SCRIPT_URL + '?action=updateNote&password=' + encodeURIComponent(pw) + '&row=' + encodeURIComponent(row) + '&note=' + encodeURIComponent(note))
     .then(r => r.json())
     .then(data => {
       btn.textContent = data.success ? '✓ সেভ হয়েছে' : 'ব্যর্থ হয়েছে';
