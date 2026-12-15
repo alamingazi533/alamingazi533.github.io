@@ -5283,9 +5283,11 @@ function insertPostImage(id){
     var u=''; try{u=typeof input==='string'?input:(input&&input.url)||'';}catch(e){}
     return /script\\.google\\.com|script\\.googleusercontent\\.com|api\\.github\\.com|raw\\.githubusercontent\\.com/i.test(u);
   }
-  function actionOf(input){
+  function actionOf(input,init){
     var u=''; try{u=typeof input==='string'?input:(input&&input.url)||'';}catch(e){}
-    try{var x=new URL(u,location.href);return x.searchParams.get('action')||'';}catch(e){return '';}
+    try{var x=new URL(u,location.href),a=x.searchParams.get('action')||'';if(a)return a;}catch(e){}
+    try{var b=init&&init.body;if(typeof b==='string'){var j=JSON.parse(b);return (j.params&&j.params.action)||j.action||'';}}catch(e){}
+    return '';
   }
   function labelFor(a){
     if(/backup/i.test(a)) return 'ব্যাকআপ তৈরি হচ্ছে…';
@@ -5306,7 +5308,7 @@ function insertPostImage(id){
   }
   window.fetch=function(input,init){
     if(!isAdminRequest(input)) return nativeFetch(input,init);
-    var action=actionOf(input), label=labelFor(action);
+    var action=actionOf(input,init), label=labelFor(action);
     pending++; labels.push(label);
     if(hideTimer){clearTimeout(hideTimer);hideTimer=null;}
     if(!showTimer) showTimer=setTimeout(function(){showTimer=null;visible();},160);
