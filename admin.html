@@ -6950,55 +6950,103 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
 
 
 <style id="admin-mobile-usability-v1">
-/* Mobile usability improvements — presentation only; no data or workflow changes */
+/* Corrected mobile layout: targets the real admin panel and app navigation. */
 @media (max-width: 820px), (pointer: coarse) {
-  html { scroll-padding-top: 76px; }
-  body.appShell { overflow-x: hidden; }
-  body.appShell #panel main {
-    width: 100%; max-width: 680px;
-    padding: 12px 12px calc(104px + env(safe-area-inset-bottom, 0px));
+  #panel main {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    padding: 12px 12px calc(92px + env(safe-area-inset-bottom, 0px)) !important;
   }
-  body.appShell #panel header { min-height: 60px; padding: 13px 58px !important; }
-  body.appShell #panel header h1 {
-    font-size: clamp(15px, 4.2vw, 19px); line-height: 1.45; overflow-wrap: anywhere;
+  #panel header {
+    min-height: 62px;
+    box-sizing: border-box;
+    padding: 12px 58px !important;
   }
-  body.appShell #profBtn { right: 58px; width: 38px; height: 38px; }
-  body.appShell #panel .toolbar {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 7px;
+  #panel header h1 {
+    font-size: clamp(15px, 4vw, 18px) !important;
+    line-height: 1.35 !important;
+    overflow-wrap: anywhere;
   }
-  body.appShell #panel .toolbar input { min-width: 0; width: 100%; min-height: 44px; font-size: 16px; }
-  body.appShell #panel .toolbar button { min-height: 44px; padding: 9px 12px; white-space: nowrap; }
-  body.appShell #panel .card-actions { flex-wrap: wrap; }
-  body.appShell #panel .card-actions input.statusInput {
-    flex: 1 1 100%; min-width: 0; min-height: 44px; font-size: 16px;
+  #panel .toolbar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: stretch;
   }
-  body.appShell #panel button, body.appShell #panel select { touch-action: manipulation; }
-  body.appShell #appBar {
-    min-height: 64px; padding: 5px 5px calc(5px + env(safe-area-inset-bottom, 0px));
+  #panel .toolbar input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    font-size: 16px;
   }
-  body.appShell #appBar button { min-width: 0; min-height: 48px; padding: 7px 2px; font-size: 11px; line-height: 1.25; }
-  body.appShell #appBar button .i { font-size: 21px; }
-  body.appShell #moreSheet {
-    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
-    max-height: min(72vh, 620px); overflow-y: auto; overscroll-behavior: contain;
+  #panel .toolbar button {
+    min-height: 46px;
+    padding: 9px 13px;
+    white-space: nowrap;
+  }
+  #panel .card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #panel .card-actions input.statusInput {
+    flex: 1 1 100%;
+    min-width: 0;
+    min-height: 44px;
+    box-sizing: border-box;
+    font-size: 16px;
+  }
+  #panel button, #panel select, #panel a {
+    touch-action: manipulation;
+  }
+  #appBar {
+    min-height: 66px;
+    display: flex;
+    align-items: stretch;
+    padding: 5px 5px calc(5px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #appBar button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 50px;
+    padding: 6px 2px;
+    font-size: 10.5px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  #appBar button .i { font-size: 22px; }
+  #moreSheet {
+    max-height: 72dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+  #profMenu {
+    max-height: 72dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #toolBack {
+    top: 0;
+    padding: 10px 4px;
+  }
+  .dashboard, .filterRow {
+    max-width: 100%;
+    overscroll-behavior-x: contain;
     -webkit-overflow-scrolling: touch;
   }
-  body.appShell #profMenu {
-    top: calc(64px + env(safe-area-inset-top, 0px)); max-height: 70vh;
-    overflow-y: auto; overscroll-behavior: contain;
+  #panel input, #panel select, #panel textarea {
+    max-width: 100%;
   }
-  body.appShell #toolBack { top: 60px; padding-top: 9px; padding-bottom: 9px; }
-  body.appShell .filterRow, body.appShell .dashboard {
-    -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: thin;
-  }
-  body.appShell input, body.appShell select, body.appShell textarea { max-width: 100%; }
 }
 @media (max-width: 420px) {
-  body.appShell #panel main { padding-left: 10px; padding-right: 10px; }
-  body.appShell #panel .card-top { gap: 7px; padding: 12px; }
-  body.appShell #panel .card-name { font-size: 15px; }
-  body.appShell #panel .badge { padding: 4px 8px; font-size: 11px; }
-  body.appShell #moreSheet .g { grid-template-columns: 1fr; }
+  #panel main { padding-left: 9px !important; padding-right: 9px !important; }
+  #panel .toolbar { grid-template-columns: minmax(0, 1fr); }
+  #panel .toolbar button { width: 100%; }
+  #moreSheet .g { grid-template-columns: 1fr; }
 }
 </style>
 
