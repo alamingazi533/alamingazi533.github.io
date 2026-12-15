@@ -2937,10 +2937,15 @@ function saveNote(rowIndex, note, btn){
 }
 
 function updateStatus(rowIndex, typed, btn, card, appId){
+  const row = Number(rowIndex);
+  if(!Number.isSafeInteger(row) || row < 1){ alert('আবেদন নম্বরটি সঠিক নয়। তালিকাটি রিফ্রেশ করুন।'); return; }
   const pw = sessionStorage.getItem('adminPw');
+  if(!pw){ alert('লগইন সেশন শেষ হয়েছে। আবার লগইন করুন।'); return; }
+  if(!btn || btn.disabled || !card || !card.isConnected){ return; }
   typed = String(typed || '').trim();
   if(!typed){ alert('স্ট্যাটাস বাছুন বা কিছু লিখুন।'); return; }
   const input = card.querySelector('.statusInput');
+  if(!input){ alert('স্ট্যাটাস ঘরটি পাওয়া যায়নি। তালিকাটি রিফ্রেশ করুন।'); return; }
   const isKnown = STATUS_OPTIONS.includes(typed);
   const hasId = appId && appId !== 'N/A';
   if(!isKnown && !hasId){ alert('এই পুরনো আবেদনে নিজে লিখে জানানো যাবে না, ৪টির একটি বাছুন।'); return; }
@@ -2950,13 +2955,12 @@ function updateStatus(rowIndex, typed, btn, card, appId){
   btn.disabled = true;
   btn.textContent = 'সেভ হচ্ছে...';
   const done = () => { btn.disabled = false; btn.textContent = 'আপডেট'; };
-  fetch(SCRIPT_URL + '?action=updateStatus&password=' + encodeURIComponent(pw) + '&row=' + encodeURIComponent(rowIndex) + '&status=' + encodeURIComponent(statusToSave))
+  fetch(SCRIPT_URL + '?action=updateStatus&password=' + encodeURIComponent(pw) + '&row=' + encodeURIComponent(row) + '&status=' + encodeURIComponent(statusToSave))
     .then(r => r.json())
     .then(data => {
       if(!data.success){ done(); alert('আপডেট করতে সমস্যা হয়েছে।'); return; }
       const badge = card.querySelector('.badge');
-      badge.textContent = statusToSave;
-      badge.className = badgeClass(statusToSave);
+      if(badge){ badge.textContent = statusToSave; badge.className = badgeClass(statusToSave); }
       input.dataset.status = statusToSave;
       if(!hasId){ done(); return; }
       window.__statusMsgs = window.__statusMsgs || {};
@@ -3022,6 +3026,7 @@ function statusMessage(fullName, appId, status, custom){
 function sendWhatsApp(phone, fullName, appId, status, custom){
   if(!phone){ alert('এই আবেদনকারীর ফোন নম্বর পাওয়া যায়নি।'); return; }
   const number = normalizePhone(phone);
+  if(!/^\d{7,15}$/.test(number)){ alert('ফোন নম্বরটি সঠিক মনে হচ্ছে না। নম্বরটি যাচাই করুন।'); return; }
   const message = statusMessage(fullName, appId, status, custom);
   const url = 'https://wa.me/' + number + '?text=' + encodeURIComponent(message);
   window.open(url, '_blank');
