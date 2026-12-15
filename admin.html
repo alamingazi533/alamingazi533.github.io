@@ -6890,18 +6890,21 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
     var u='';try{u=typeof input==='string'?input:(input&&input.url)||'';}catch(e){}
     return ['script.google.com','script.googleusercontent.com','api.github.com','raw.githubusercontent.com'].some(function(host){return u.indexOf(host)>=0;});
   }
-  function actionOf(input,init){
-    var u='';try{u=typeof input==='string'?input:(input&&input.url)||'';}catch(e){}
-    try{var x=new URL(u,location.href),a=x.searchParams.get('action')||'';if(a)return a;}catch(e){}
-    try{var body=init&&init.body;if(typeof body==='string'){var j=JSON.parse(body);return (j.params&&j.params.action)||j.action||'';}}catch(e){}
-    return '';
+  function requestInfo(input,init){
+    var u='',a='',p={};
+    try{u=typeof input==='string'?input:(input&&input.url)||'';}catch(e){}
+    try{var x=new URL(u,location.href);x.searchParams.forEach(function(v,k){p[k]=v;});a=p.action||'';}catch(e){}
+    try{var body=init&&init.body;if(typeof body==='string'){var j=JSON.parse(body);var q=j.params||j;if(q&&typeof q==='object'){Object.keys(q).forEach(function(k){p[k]=q[k];});}a=p.action||a;}}catch(e){}
+    return {action:a,params:p};
   }
-  function labelFor(a){
+  function labelFor(info){
+    var a=info.action||'',p=info.params||{};
     if(/backup/i.test(a))return 'ব্যাকআপ তৈরি হচ্ছে…';
     if(/restore/i.test(a))return 'রিস্টোর হচ্ছে…';
     if(/delete|trash|remove/i.test(a))return 'মুছে ফেলা হচ্ছে…';
+    if(/schedule/i.test(a)||((a==='addPost')&&p.publishAt))return 'পোস্ট শিডিউল করা হচ্ছে…';
+    if(a==='editPost'&&Object.prototype.hasOwnProperty.call(p,'status'))return p.status==='private'?'পোস্ট আনপাবলিক করা হচ্ছে…':'পোস্ট পাবলিক করা হচ্ছে…';
     if(/publish|public|private|status/i.test(a))return 'পোস্টের অবস্থা আপডেট হচ্ছে…';
-    if(/schedule/i.test(a))return 'শিডিউল করা হচ্ছে…';
     if(/post|upload|image|media/i.test(a))return 'পোস্ট সংরক্ষণ হচ্ছে…';
     if(/search|find/i.test(a))return 'খোঁজা হচ্ছে…';
     if(/list|load|get|stats|visit|review|comment|subscriber/i.test(a))return 'তথ্য লোড হচ্ছে…';
@@ -6914,7 +6917,7 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
   }
   window.fetch=function(input,init){
     if(!isAdminRequest(input))return nativeFetch(input,init);
-    var label=labelFor(actionOf(input,init));
+    var label=labelFor(requestInfo(input,init));
     pending++;labels.push(label);
     if(hideTimer){clearTimeout(hideTimer);hideTimer=null;}
     if(!showTimer)showTimer=setTimeout(function(){showTimer=null;show();},140);
