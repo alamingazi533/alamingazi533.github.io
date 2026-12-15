@@ -2526,14 +2526,19 @@ function loadTrash(){
     box.innerHTML=d.rows.slice(0,50).map(x=>{const row=Number(x.rowIndex);const validRow=Number.isInteger(row)&&row>0;return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0;font-size:12.5px;"><span>🗑️ '+esc(x.type)+' · '+esc(x.date)+'</span>'+(validRow?'<button type="button" onclick="restoreTrash('+row+')" style="padding:5px 9px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);">Restore</button>':'<span style="color:var(--muted);font-size:11px;">Restore unavailable</span>')+'</div>';}).join('');
   }).catch(()=>{box.innerHTML='✕ সংযোগে সমস্যা হয়েছে। <button type="button" onclick="loadTrash()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';});
 }
+window.__trashRestoreBusy = window.__trashRestoreBusy || {};
 function restoreTrash(row){
   row=Number(row);
-  if(!Number.isInteger(row)||row<=0){alert('এই আইটেমটি ফিরিয়ে আনা যাচ্ছে না।');return;}
-  if(!confirm('এই আইটেমটি আবার পোস্ট তালিকায় ফিরিয়ে আনবেন?')) return;
+  if(!Number.isSafeInteger(row)||row<=0){alert('এই আইটেমটি ফিরিয়ে আনা যাচ্ছে না।');return;}
   const pw=sessionStorage.getItem('adminPw')||'';
+  if(!pw){alert('লগইন সেশন শেষ হয়েছে। আবার লগইন করুন।');return;}
+  if(window.__trashRestoreBusy[row]) return;
+  if(!confirm('এই আইটেমটি আবার পোস্ট তালিকায় ফিরিয়ে আনবেন?')) return;
+  window.__trashRestoreBusy[row]=true;
   fetch(SCRIPT_URL+'?action=restoreTrash&password='+encodeURIComponent(pw)+'&row='+encodeURIComponent(row)).then(r=>r.json()).then(d=>{
     if(d.success){loadTrash(); if(typeof loadAdminPosts==='function') loadAdminPosts();} else alert(d.error||'Restore করা যায়নি।');
-  }).catch(()=>alert('সংযোগে সমস্যা হয়েছে।'));
+  }).catch(()=>alert('সংযোগে সমস্যা হয়েছে।'))
+  .finally(()=>{delete window.__trashRestoreBusy[row];});
 }
 function loadAdminActivity(){
   const box=document.getElementById('activityPanel'); box.style.display='block'; box.innerHTML='লোড হচ্ছে...';
