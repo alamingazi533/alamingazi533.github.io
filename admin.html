@@ -899,33 +899,46 @@ function loadSubscribers(){
   const list = document.getElementById('subscribersList');
   const badge = document.getElementById('subscriberBadge');
   if(!list) return;
-  list.textContent = 'লোড হচ্ছে...';
   const pw = sessionStorage.getItem('adminPw') || '';
-  fetch(SCRIPT_URL + '?action=listSubscribers&password=' + encodeURIComponent(pw))
+  if(!pw){ list.textContent='লগইন সেশন শেষ হয়েছে। আবার লগইন করুন।'; return; }
+  if(window.__subscribersLoadBusy) return;
+  window.__subscribersLoadBusy=true;
+  list.textContent = 'লোড হচ্ছে...';
+  fetch(SCRIPT_URL + '?action=listSubscribers&password=' + encodeURIComponent(pw),{cache:'no-store'})
     .then(r => r.json())
     .then(data => {
-      if(!data.success){ list.innerHTML = 'সাবস্ক্রাইবার লোড করতে সমস্যা হয়েছে। <button onclick="__sectionLoaded.subscribersBody=false;loadAdminSection(\'subscribersBody\')" style="margin:6px; padding:6px 10px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest);">আবার চেষ্টা করুন</button>'; return; }
-      window.__subscribersData = data.subscribers || [];
+      if(!data.success){ list.textContent='সাবস্ক্রাইবার লোড করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।'; return; }
+      window.__subscribersData = Array.isArray(data.subscribers) ? data.subscribers : [];
       if(badge) badge.textContent = '(' + window.__subscribersData.length + ')';
       if(!window.__subscribersData.length){ list.textContent = 'এখনো কোনো সাবস্ক্রাইবার নেই।'; return; }
-      list.innerHTML = window.__subscribersData.map(s =>
-        '<div style="display:flex; justify-content:space-between; gap:8px; align-items:center; border-bottom:1px solid var(--line); padding:9px 0;">' +
-          '<div style="min-width:0;"><div style="font-size:13.5px; font-weight:600; word-break:break-all;">' + esc(s.email) + '</div>' +
-          '<div style="font-size:11.5px; color:var(--muted);">' + esc(s.date || '') + '</div></div>' +
-          '<button onclick="deleteSubscriber(' + Number(s.rowIndex) + ')" style="flex:0 0 auto; padding:6px 9px; border:1px solid var(--maroon); border-radius:6px; background:var(--card-bg); color:var(--maroon); font-size:12px;">মুছুন</button>' +
-        '</div>'
-      ).join('');
+      list.innerHTML = window.__subscribersData.map(s => {
+        const row=Number(s&&s.rowIndex);
+        const validRow=Number.isSafeInteger(row)&&row>0;
+        return '<div style="display:flex; justify-content:space-between; gap:8px; align-items:center; border-bottom:1px solid var(--line); padding:9px 0;">' +
+          '<div style="min-width:0;"><div style="font-size:13.5px; font-weight:600; word-break:break-all;">' + esc(s&&s.email) + '</div>' +
+          '<div style="font-size:11.5px; color:var(--muted);">' + esc(s&&s.date || '') + '</div></div>' +
+          (validRow?'<button type="button" onclick="deleteSubscriber('+row+')" style="flex:0 0 auto; padding:6px 9px; border:1px solid var(--maroon); border-radius:6px; background:var(--card-bg); color:var(--maroon); font-size:12px;">মুছুন</button>':'<span style="font-size:11px;color:var(--muted);">মুছতে অযোগ্য সারি</span>') +
+        '</div>';
+      }).join('');
     })
-    .catch(()=>{ list.innerHTML = 'সংযোগে সমস্যা হয়েছে। <button onclick="__sectionLoaded.subscribersBody=false;loadAdminSection(\'subscribersBody\')" style="margin:6px; padding:6px 10px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest);">আবার চেষ্টা করুন</button>'; });
+    .catch(()=>{ list.textContent='সংযোগে সমস্যা হয়েছে। আবার চেষ্টা করুন।'; })
+    .finally(()=>{window.__subscribersLoadBusy=false;});
 }
 
+window.__subscriberDeleteBusy = window.__subscriberDeleteBusy || {};
 function deleteSubscriber(row){
-  if(!confirm('এই সাবস্ক্রাইবারকে মুছে ফেলবেন?')) return;
+  row=Number(row);
+  if(!Number.isSafeInteger(row)||row<1){alert('সাবস্ক্রাইবারের সারি নম্বর সঠিক নয়। তালিকা আবার লোড করুন।');return;}
   const pw = sessionStorage.getItem('adminPw') || '';
-  fetch(SCRIPT_URL + '?action=deleteSubscriber&password=' + encodeURIComponent(pw) + '&row=' + encodeURIComponent(row))
+  if(!pw){alert('লগইন সেশন শেষ হয়েছে। আবার লগইন করুন।');return;}
+  if(window.__subscriberDeleteBusy[row]) return;
+  if(!confirm('এই সাবস্ক্রাইবারকে মুছে ফেলবেন?')) return;
+  window.__subscriberDeleteBusy[row]=true;
+  fetch(SCRIPT_URL + '?action=deleteSubscriber&password=' + encodeURIComponent(pw) + '&row=' + encodeURIComponent(row),{cache:'no-store'})
     .then(r => r.json())
     .then(data => { if(data.success) loadSubscribers(); else alert('মুছতে সমস্যা হয়েছে।'); })
-    .catch(()=> alert('সংযোগে সমস্যা হয়েছে।'));
+    .catch(()=> alert('সংযোগে সমস্যা হয়েছে।'))
+    .finally(()=>{window.__subscriberDeleteBusy[row]=false;});
 }
 
 function exportSubscribersCsv(){
