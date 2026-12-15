@@ -5261,92 +5261,7 @@ function insertPostImage(id){
       if(!t.trim()) return say('ফাইল ফাঁকা, সংরক্ষণ করা হয়নি।',1);
       if(t===st.orig) return say('কোনো বদল নেই।',1);
       if(/\.html$/.test(f)&&(!/<html[\s>]/i.test(t)||!/<\/html>/i.test(t)||!/<\/body>/i.test(t))) return say('HTML ফাইলে <html>, 
-<style id="admin-global-loading-style">
-#adminGlobalLoading{position:fixed;z-index:999999;top:12px;left:50%;transform:translateX(-50%) translateY(-12px);display:flex;align-items:center;gap:11px;max-width:calc(100vw - 24px);padding:11px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card-bg);color:var(--ink);box-shadow:0 10px 34px rgba(0,0,0,.2);font:600 14px 'Hind Siliguri',sans-serif;opacity:0;visibility:hidden;transition:opacity .18s ease,transform .18s ease,visibility .18s;pointer-events:none}
-#adminGlobalLoading.is-visible{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
-#adminGlobalLoading .agl-spinner{width:22px;height:22px;flex:0 0 22px;border:3px solid var(--line);border-top-color:var(--gold);border-right-color:var(--forest);border-radius:50%;animation:aglSpin .75s linear infinite}
-#adminGlobalLoading .agl-copy{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.admin-search-loading{display:inline-flex;align-items:center;gap:6px;margin:5px 0 0 4px;color:var(--muted);font:500 12px 'Hind Siliguri',sans-serif;min-height:18px}
-.admin-search-loading:before{content:"";width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:aglSpin .65s linear infinite}
-@keyframes aglSpin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){#adminGlobalLoading{transition:none}.agl-spinner,.admin-search-loading:before{animation:none}}
-</style>
-<div id="adminGlobalLoading" role="status" aria-live="polite" aria-atomic="true"><span class="agl-spinner" aria-hidden="true"></span><span class="agl-copy">কাজ চলছে, অপেক্ষা করুন…</span></div>
-<script id="admin-global-loading-controller">
-(function(){
-  if(window.__adminGlobalLoadingInstalled) return;
-  window.__adminGlobalLoadingInstalled=true;
-  var box=document.getElementById('adminGlobalLoading'), copy=box&&box.querySelector('.agl-copy');
-  if(!box||!copy) return;
-  var nativeFetch=window.fetch.bind(window), pending=0, showTimer=null, hideTimer=null, labels=[];
-  function isAdminRequest(input){
-    var u=''; try{u=typeof input==='string'?input:(input&&input.url)||'';}catch(e){}
-    return ['script.google.com','script.googleusercontent.com','api.github.com','raw.githubusercontent.com'].some(function(host){return u.indexOf(host)>=0;});
-  }
-  function actionOf(input,init){
-    var u=''; try{u=typeof input==='string'?input:(input&&input.url)||'';}catch(e){}
-    try{var x=new URL(u,location.href),a=x.searchParams.get('action')||'';if(a)return a;}catch(e){}
-    try{var b=init&&init.body;if(typeof b==='string'){var j=JSON.parse(b);return (j.params&&j.params.action)||j.action||'';}}catch(e){}
-    return '';
-  }
-  function labelFor(a){
-    if(/backup/i.test(a)) return 'ব্যাকআপ তৈরি হচ্ছে…';
-    if(/restore/i.test(a)) return 'রিস্টোর হচ্ছে…';
-    if(/delete|trash|remove/i.test(a)) return 'মুছে ফেলা হচ্ছে…';
-    if(/publish|public|private|status/i.test(a)) return 'পোস্টের অবস্থা আপডেট হচ্ছে…';
-    if(/schedule/i.test(a)) return 'শিডিউল করা হচ্ছে…';
-    if(/post|upload|image|media/i.test(a)) return 'পোস্ট সংরক্ষণ হচ্ছে…';
-    if(/search|find/i.test(a)) return 'খোঁজা হচ্ছে…';
-    if(/list|load|get|stats|visit|review|comment|subscriber/i.test(a)) return 'তথ্য লোড হচ্ছে…';
-    return 'কাজ চলছে, অপেক্ষা করুন…';
-  }
-  function visible(){
-    if(!pending) return;
-    var label=labels.length?labels[labels.length-1]:'কাজ চলছে, অপেক্ষা করুন…';
-    copy.textContent=label;
-    box.classList.add('is-visible');
-  }
-  window.fetch=function(input,init){
-    if(!isAdminRequest(input)) return nativeFetch(input,init);
-    var action=actionOf(input,init), label=labelFor(action);
-    pending++; labels.push(label);
-    if(hideTimer){clearTimeout(hideTimer);hideTimer=null;}
-    if(!showTimer) showTimer=setTimeout(function(){showTimer=null;visible();},160);
-    var result;
-    try{result=nativeFetch(input,init);}catch(e){
-      pending=Math.max(0,pending-1);labels.pop();
-      if(!pending){if(showTimer){clearTimeout(showTimer);showTimer=null;}hideTimer=setTimeout(function(){box.classList.remove('is-visible');},100);}
-      throw e;
-    }
-    return Promise.resolve(result).finally(function(){
-      pending=Math.max(0,pending-1);
-      var ix=labels.lastIndexOf(label);if(ix>=0) labels.splice(ix,1);
-      if(!pending){
-        if(showTimer){clearTimeout(showTimer);showTimer=null;}
-        hideTimer=setTimeout(function(){if(!pending)box.classList.remove('is-visible');},180);
-      }else visible();
-    });
-  };
-  function attachSearch(id){
-    var input=document.getElementById(id);if(!input||input.dataset.loadingIndicator==='1')return;
-    input.dataset.loadingIndicator='1';
-    var indicator=document.createElement('span');
-    indicator.className='admin-search-loading';indicator.textContent='খুঁজছি…';indicator.hidden=true;
-    input.insertAdjacentElement('afterend',indicator);
-    var timer=null;
-    input.addEventListener('input',function(){
-      indicator.hidden=false;
-      if(timer)clearTimeout(timer);
-      timer=setTimeout(function(){indicator.hidden=true;},420);
-    });
-  }
-  ['searchBox','postSearchBox','privSearchBox'].forEach(attachSearch);
-  var observer=new MutationObserver(function(){
-    ['postSearchBox','privSearchBox'].forEach(attachSearch);
-  });
-  observer.observe(document.body,{childList:true,subtree:true});
-})();
-</script>
+
 
 </body> বা </html> নেই, তাই সংরক্ষণ বন্ধ করা হলো। কোথাও কিছু মুছে গেছে কিনা দেখুন।',1);
       if(f==='ads.txt'&&t.indexOf('pub-')<0) return say('ads.txt-এ pub-... লাইন নেই, সংরক্ষণ বন্ধ।',1);
@@ -6954,5 +6869,82 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
   var n=0,t=setInterval(function(){ build(); if(document.getElementById('lockImgCard')||++n>40) clearInterval(t); },500);
 })();
 </script>
+
+<style id="admin-global-loading-style">
+#adminGlobalLoading{position:fixed;z-index:999999;top:12px;left:50%;transform:translateX(-50%) translateY(-12px);display:flex;align-items:center;gap:11px;max-width:calc(100vw - 24px);padding:11px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card-bg);color:var(--ink);box-shadow:0 10px 34px rgba(0,0,0,.2);font:600 14px 'Hind Siliguri',sans-serif;opacity:0;visibility:hidden;transition:opacity .18s ease,transform .18s ease,visibility .18s;pointer-events:none}
+#adminGlobalLoading.is-visible{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
+#adminGlobalLoading .agl-spinner{width:22px;height:22px;flex:0 0 22px;border:3px solid var(--line);border-top-color:var(--gold);border-right-color:var(--forest);border-radius:50%;animation:aglSpin .75s linear infinite}
+#adminGlobalLoading .agl-copy{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-search-loading{display:inline-flex;align-items:center;gap:6px;margin:5px 0 0 4px;color:var(--muted);font:500 12px 'Hind Siliguri',sans-serif;min-height:18px}
+.admin-search-loading:before{content:"";width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:aglSpin .65s linear infinite}
+@keyframes aglSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#adminGlobalLoading{transition:none}.agl-spinner,.admin-search-loading:before{animation:none}}
+</style>
+<div id="adminGlobalLoading" role="status" aria-live="polite" aria-atomic="true"><span class="agl-spinner" aria-hidden="true"></span><span class="agl-copy">কাজ চলছে, অপেক্ষা করুন…</span></div>
+<script id="admin-global-loading-controller">
+(function(){
+  if(window.__adminGlobalLoadingInstalled) return;
+  window.__adminGlobalLoadingInstalled=true;
+  var box=document.getElementById('adminGlobalLoading'), copy=box&&box.querySelector('.agl-copy');
+  if(!box||!copy) return;
+  var nativeFetch=window.fetch.bind(window), pending=0, showTimer=null, hideTimer=null, labels=[];
+  function isAdminRequest(input){
+    var u='';try{u=typeof input==='string'?input:(input&&input.url)||'';}catch(e){}
+    return ['script.google.com','script.googleusercontent.com','api.github.com','raw.githubusercontent.com'].some(function(host){return u.indexOf(host)>=0;});
+  }
+  function actionOf(input,init){
+    var u='';try{u=typeof input==='string'?input:(input&&input.url)||'';}catch(e){}
+    try{var x=new URL(u,location.href),a=x.searchParams.get('action')||'';if(a)return a;}catch(e){}
+    try{var body=init&&init.body;if(typeof body==='string'){var j=JSON.parse(body);return (j.params&&j.params.action)||j.action||'';}}catch(e){}
+    return '';
+  }
+  function labelFor(a){
+    if(/backup/i.test(a))return 'ব্যাকআপ তৈরি হচ্ছে…';
+    if(/restore/i.test(a))return 'রিস্টোর হচ্ছে…';
+    if(/delete|trash|remove/i.test(a))return 'মুছে ফেলা হচ্ছে…';
+    if(/publish|public|private|status/i.test(a))return 'পোস্টের অবস্থা আপডেট হচ্ছে…';
+    if(/schedule/i.test(a))return 'শিডিউল করা হচ্ছে…';
+    if(/post|upload|image|media/i.test(a))return 'পোস্ট সংরক্ষণ হচ্ছে…';
+    if(/search|find/i.test(a))return 'খোঁজা হচ্ছে…';
+    if(/list|load|get|stats|visit|review|comment|subscriber/i.test(a))return 'তথ্য লোড হচ্ছে…';
+    return 'কাজ চলছে, অপেক্ষা করুন…';
+  }
+  function show(){
+    if(!pending)return;
+    copy.textContent=labels.length?labels[labels.length-1]:'কাজ চলছে, অপেক্ষা করুন…';
+    box.classList.add('is-visible');
+  }
+  window.fetch=function(input,init){
+    if(!isAdminRequest(input))return nativeFetch(input,init);
+    var label=labelFor(actionOf(input,init));
+    pending++;labels.push(label);
+    if(hideTimer){clearTimeout(hideTimer);hideTimer=null;}
+    if(!showTimer)showTimer=setTimeout(function(){showTimer=null;show();},140);
+    var p;
+    try{p=nativeFetch(input,init);}catch(e){
+      pending=Math.max(0,pending-1);var ix=labels.lastIndexOf(label);if(ix>=0)labels.splice(ix,1);
+      if(!pending){if(showTimer){clearTimeout(showTimer);showTimer=null;}box.classList.remove('is-visible');}
+      throw e;
+    }
+    return Promise.resolve(p).finally(function(){
+      pending=Math.max(0,pending-1);var ix=labels.lastIndexOf(label);if(ix>=0)labels.splice(ix,1);
+      if(!pending){if(showTimer){clearTimeout(showTimer);showTimer=null;}hideTimer=setTimeout(function(){if(!pending)box.classList.remove('is-visible');},180);}
+      else show();
+    });
+  };
+  function attachSearch(id){
+    var input=document.getElementById(id);if(!input||input.dataset.loadingIndicator==='1')return;
+    input.dataset.loadingIndicator='1';
+    var indicator=document.createElement('span');indicator.className='admin-search-loading';indicator.textContent='খুঁজছি…';indicator.hidden=true;
+    input.insertAdjacentElement('afterend',indicator);
+    var timer=null;
+    input.addEventListener('input',function(){indicator.hidden=false;if(timer)clearTimeout(timer);timer=setTimeout(function(){indicator.hidden=true;},420);});
+  }
+  function scan(){['searchBox','postSearchBox','privSearchBox'].forEach(attachSearch);}
+  scan();
+  var observer=new MutationObserver(scan);observer.observe(document.body,{childList:true,subtree:true});
+})();
+</script>
+
 </body>
 </html>
