@@ -2879,7 +2879,19 @@ function clearBulkSelection(){
 function applyBulkStatus(){
   const status = document.getElementById('bulkStatusSelect').value;
   const pw = sessionStorage.getItem('adminPw');
-  const rowsCsv = Array.from(selectedRowIndexes).join(',');
+  // Bulk request-এর আগে স্ট্যাটাস ও প্রতিটি সারি নম্বর যাচাই করা হয়।
+  if(!STATUS_OPTIONS.includes(status)){
+    alert('সঠিক স্ট্যাটাস বাছাই করুন।');
+    return;
+  }
+  const validRows = Array.from(selectedRowIndexes)
+    .map(Number)
+    .filter(n => Number.isSafeInteger(n) && n > 0);
+  if(validRows.length !== selectedRowIndexes.size){
+    alert('নির্বাচিত আবেদনের তালিকায় সমস্যা আছে। তালিকাটি রিফ্রেশ করে আবার চেষ্টা করুন।');
+    return;
+  }
+  const rowsCsv = validRows.join(',');
   if(!rowsCsv) return;
   fetch(SCRIPT_URL + '?action=bulkUpdateStatus&password=' + encodeURIComponent(pw) + '&rows=' + encodeURIComponent(rowsCsv) + '&status=' + encodeURIComponent(status))
     .then(r => r.json())
