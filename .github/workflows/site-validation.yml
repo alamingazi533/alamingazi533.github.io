@@ -22,7 +22,22 @@ jobs:
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
-          ET.parse("sitemap.xml")
+          sitemap = ET.parse("sitemap.xml")
+          root = sitemap.getroot()
+          urls = [node.text.strip() for node in root.findall(".//{*}loc") if node.text]
+          if len(urls) != len(set(urls)):
+              raise SystemExit("Sitemap contains duplicate URLs")
+
+          from urllib.parse import urlparse, unquote
+          for url in urls:
+              parsed = urlparse(url)
+              if parsed.scheme != "https" or parsed.netloc != "alamingazi533.github.io":
+                  raise SystemExit(f"Unexpected sitemap URL: {url}")
+              if parsed.query or parsed.fragment:
+                  raise SystemExit(f"Sitemap URL must be a clean path: {url}")
+              path = unquote(parsed.path).lstrip("/") or "index.html"
+              if not Path(path).is_file():
+                  raise SystemExit(f"Sitemap URL has no matching file: {url} -> {path}")
 
           html = Path("index.html").read_text(encoding="utf-8")
           js = Path("site-app.js").read_text(encoding="utf-8")
