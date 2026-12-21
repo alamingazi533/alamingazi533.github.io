@@ -860,27 +860,44 @@ downloadBtn.addEventListener('click', async ()=>{
     await ensureReceiptLibraries();
     const receiptEl = document.getElementById('receipt');
     try{ const wm = receiptEl.querySelector('.r-watermark'); if(wm && wm.decode) await wm.decode(); }catch(_){}
-    // আবেদন কপিতে QR কোড: স্ক্যান করলে আবেদনের অবস্থা দেখার পেজ খুলবে (নিজস্ব QR জেনারেটর — বাইরের লাইব্রেরি লাগে না)
-    try{
-      const qrBox = document.getElementById('r-qr');
-      const rid = (document.getElementById('r-id').textContent || '').trim();
-      if(qrBox && rid){
-        const mx = sgQrMatrix('https://alamingazi533.github.io/?check=' + rid);
-        if(mx){
-          const n = mx.length, qz = 3, cell = 4, size = (n + qz * 2) * cell;
-          const box = document.createElement('div');
-          box.style.cssText = 'position:relative;background:#ffffff;width:' + size + 'px;height:' + size + 'px;';
-          for(let r = 0; r < n; r++) for(let k = 0; k < n; k++) if(mx[r][k]){
-            const d = document.createElement('div');
-            d.style.cssText = 'position:absolute;background:#1F3B2C;width:' + (cell + 0.6) + 'px;height:' + (cell + 0.6) + 'px;left:' + ((k + qz) * cell) + 'px;top:' + ((r + qz) * cell) + 'px;';
-            box.appendChild(d);
-          }
-          qrBox.innerHTML = ''; qrBox.appendChild(box);
-          qrBox.parentElement.style.display = 'block';
-          await new Promise(r => setTimeout(r, 80));
+    // আবেদন কপিতে QR কোড: আগে qrcodejs ব্যবহার, ব্যর্থ হলে নিজস্ব QR জেনারেটর
+    const qrBox = document.getElementById('r-qr');
+    const rid = (document.getElementById('r-id').textContent || '').trim();
+    if(qrBox && rid){
+      const qrPayload = 'https://alamingazi533.github.io/?check=' + rid;
+      qrBox.innerHTML = '';
+      qrBox.parentElement.style.display = 'block';
+      if(typeof window.QRCode === 'function'){
+        new window.QRCode(qrBox, {
+          text: qrPayload,
+          width: 168,
+          height: 168,
+          colorDark: '#1F3B2C',
+          colorLight: '#ffffff',
+          correctLevel: window.QRCode.CorrectLevel.M
+        });
+        await new Promise(resolve => setTimeout(resolve, 180));
+        const qrImg = qrBox.querySelector('img');
+        if(qrImg){
+          if(!qrImg.complete) await new Promise(resolve => {
+            qrImg.onload = resolve;
+            qrImg.onerror = resolve;
+          });
+          if(qrImg.decode) await qrImg.decode().catch(()=>{});
         }
+      } else {
+        const qrData = sgQrDataUrl(qrPayload, 180);
+        if(!qrData) throw new Error('QR generation unavailable');
+        const qrImg = new Image();
+        qrImg.alt = 'আবেদনের অবস্থা যাচাইয়ের QR কোড';
+        qrImg.width = 168;
+        qrImg.height = 168;
+        qrImg.src = qrData;
+        if(qrImg.decode) await qrImg.decode();
+        qrBox.appendChild(qrImg);
       }
-    }catch(_){}
+      await new Promise(resolve => setTimeout(resolve, 120));
+    }
     const canvas = await html2canvas(receiptEl, { scale: 2, backgroundColor: '#ffffff' });
     const imgData = canvas.toDataURL('image/png');
     const { jsPDF } = window.jspdf;
