@@ -19,7 +19,6 @@ jobs:
       - name: Check sitemap and receipt structure
         run: |
           python - <<'PY'
-          import re
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
@@ -34,14 +33,14 @@ jobs:
               if count != 1:
                   raise SystemExit(f"Expected exactly one #{field} in index.html; found {count}")
 
-          start = js.find("const receiptRes = await fetch")
-          end = js.find("await refreshReceiptCaptcha();", start)
+          start = js.find("const r = d.receipt")
+          end = js.find("say('✓ পাওয়া গেছে। PDF তৈরি হচ্ছে…')", start)
           if start < 0 or end < 0:
-              raise SystemExit("Receipt recovery flow could not be located")
-          receipt_flow = js[start:end]
+              raise SystemExit("Receipt recovery display block could not be located")
+          receipt_display = js[start:end]
           for field in ["r-id", "r-date", "r-name", "r-platform"]:
-              if field not in receipt_flow:
-                  raise SystemExit(f"Receipt recovery flow is missing {field}")
+              if "set('" + field + "'" not in receipt_display:
+                  raise SystemExit(f"Receipt recovery display is missing #{field}")
 
           print("JavaScript syntax, sitemap XML, and receipt field checks passed.")
           PY
