@@ -1,6 +1,6 @@
 # রশিদ পুনরুদ্ধার: ব্যক্তিগত তথ্য কমানোর নিরাপদ পরিবর্তন
 
-**অবস্থা:** পর্যালোচনা ও প্রস্তাব — এখনো কোনো লাইভ পরিবর্তন বা Apps Script ডেপ্লয় করা হয়নি।
+**অবস্থা:** GitHub Draft PR-এ ওয়েবসাইটের রশিদ UI/JavaScript পরিবর্তন এবং Apps Script-এর নির্দিষ্ট replacement patch যোগ করা হয়েছে। কোনো লাইভ পরিবর্তন বা Apps Script ডেপ্লয় করা হয়নি।
 
 ## পরীক্ষায় পাওয়া বর্তমান আচরণ
 
@@ -20,9 +20,16 @@
 
 ফোন নম্বর যাচাই কেবল সার্ভারে হবে; পূর্ণ নম্বর বা masked নম্বরও উত্তরে পাঠানোর প্রয়োজন নেই। প্রোফাইল লিংক, মন্তব্য, জন্মতারিখ, লিঙ্গ, ইমেইল, ঠিকানা, পেমেন্ট তথ্য, ট্রানজেকশন/প্রেরক নম্বর এবং ছবি API response ও PDF—দুই জায়গা থেকেই বাদ যাবে।
 
+## Draft PR-এ প্রস্তুত পরিবর্তনসমূহ
+
+- `index.html`: রশিদ PDF-এ এখন শুধু আবেদন নম্বর, তারিখ, আবেদনকারীর নাম ও প্ল্যাটফর্ম দেখানোর সংক্ষিপ্ত layout রাখা হয়েছে। ছবি, ফোন, জন্মতারিখ, ইমেইল, ঠিকানা, মন্তব্য ও পেমেন্টের ঘর সরানো হয়েছে।
+- `site-app.js`: নতুন আবেদন জমা ও পুরোনো রশিদ পুনরুদ্ধার—দুই পথই শুধু এই চারটি ফিল্ড populate করে।
+- `docs/APPS-SCRIPT-GETRECEIPT-PRIVACY-PATCH.gs.txt`: Apps Script V6-এর `getReceipt` block-এর সীমিত replacement patch; API allowlist-এ চারটি field ছাড়া কিছু ফেরত দেয় না।
+- Static consistency check: চারটি প্রয়োজনীয় DOM field উপস্থিত; পুরোনো sensitive field-এর ID HTML ও receipt recovery code-এ আর নেই। এটি browser/PDF বা Apps Script live regression test-এর বিকল্প নয়।
+
 ## প্রয়োজনীয় পরিবর্তনসমূহ
 
-1. Apps Script `getReceipt`-এ CAPTCHA যাচাই, একবার-ব্যবহারযোগ্য token, phone match এবং `reserveReceiptAttempt_` অপরিবর্তিত রেখে Drive thumbnail fetch সম্পূর্ণ বাদ দিতে হবে।
+1. Apps Script `getReceipt`-এ CAPTCHA যাচাই, একবার-ব্যবহারযোগ্য token, phone match এবং `reserveReceiptAttempt_` অপরিবর্তিত রেখে Drive thumbnail fetch সম্পূর্ণ বাদ দিতে হবে। (Replacement patch Draft PR-এ প্রস্তুত।)
 2. সফল উত্তরে কেবল `id/date/fullName/platform` পাঠাতে হবে।
 3. `index.html`-এর রশিদ layout থেকে ব্যক্তিগত তথ্য, ঠিকানা, মন্তব্য, পেমেন্ট ও ছবি-সংক্রান্ত row সরিয়ে সংক্ষিপ্ত রশিদ রাখতে হবে।
 4. `site-app.js`-এ শুধু চারটি অনুমোদিত ফিল্ড বসাতে হবে; পুরোনো response-এর অতিরিক্ত ফিল্ড আর পড়বে না।
