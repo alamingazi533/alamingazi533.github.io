@@ -1,0 +1,38 @@
+/**
+ * Apps Script V6 — safer public error responses
+ *
+ * Apply only after comparing with the currently deployed Apps Script source.
+ * This file is a patch reference, NOT a complete replacement for Code.gs.
+ * Do not paste the whole file over the existing project.
+ */
+
+// Keep detailed diagnostics in Apps Script execution logs, not public JSON.
+function logUnexpectedError_(where, err) {
+  try {
+    var message = String(err && err.message ? err.message : err);
+    var stack = String(err && err.stack ? err.stack : "");
+    console.error("[" + String(where || "request") + "] " + message + (stack ? "\n" + stack : ""));
+  } catch (loggingError) {
+    // Logging failure must never replace the safe public response.
+  }
+}
+
+// Replace the existing doPost wrapper with this version.
+function doPost(e) {
+  try {
+    return doPost_internal(e);
+  } catch (err) {
+    logUnexpectedError_("doPost", err);
+    return jsonOut({success: false, status: "error", error: "server_error"});
+  }
+}
+
+// Replace the existing doGet wrapper with this version.
+function doGet(e) {
+  try {
+    return doGet_internal(e);
+  } catch (err) {
+    logUnexpectedError_("doGet", err);
+    return jsonOut({success: false, error: "server_error"});
+  }
+}

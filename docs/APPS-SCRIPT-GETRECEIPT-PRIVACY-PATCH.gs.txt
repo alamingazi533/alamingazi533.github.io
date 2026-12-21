@@ -1,0 +1,49 @@
+/*
+ * Apps Script V6 — getReceipt privacy minimization patch
+ *
+ * Replace ONLY the existing block:
+ *   if (p.action === "getReceipt" && p.id && p.phone) { ... }
+ * with the block below.
+ *
+ * Keep all CAPTCHA, token consumption, phone matching and rate-limit checks.
+ * This is a replacement block, NOT a complete Code.gs file.
+ */
+
+  // ============ PUBLIC: minimal receipt data for re-download ============
+  if (p.action === "getReceipt" && p.id && p.phone) {
+    const rid = String(p.id).trim().toUpperCase().slice(0, 20);
+    const dg = function (x) { return String(x || "").replace(/\D/g, "").slice(-10); };
+    const ph = dg(p.phone);
+    if (!/^APP-\d{8}$/.test(rid) || ph.length < 10) {
+      return jsonOut({success: false, error: "invalid"});
+    }
+
+    // Keep signed CAPTCHA validation and one-time token consumption unchanged.
+    if (!checkCaptcha_(p)) return jsonOut({success: false, error: "captcha"});
+    consumeCaptcha_(p);
+
+    // Count every attempt and preserve the existing receipt rate limit.
+    if (!reserveReceiptAttempt_(rid)) {
+      return jsonOut({success: false, error: "too many"});
+    }
+
+    const vals = sheet.getDataRange().getValues();
+    for (let i = 1; i < vals.length; i++) {
+      const r = vals[i];
+      if (String(r[14]) !== rid) continue;
+      if (dg(r[2]) !== ph) break;
+
+      // Explicit allowlist: do not return phone, DOB, gender, email, address,
+      // comment, payment details, profile link, sender number, or applicant photo.
+      return jsonOut({
+        success: true,
+        receipt: {
+          id: rid,
+          date: (r[0] instanceof Date) ? r[0].toISOString() : String(r[0] || ""),
+          fullName: String(r[1] || ""),
+          platform: String(r[20] || "")
+        }
+      });
+    }
+    return jsonOut({success: false, error: "not found"});
+  }

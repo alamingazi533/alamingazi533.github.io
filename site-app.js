@@ -1576,28 +1576,7 @@ form.addEventListener('submit', async (e)=>{
     document.getElementById('r-id').textContent = appId;
     document.getElementById('r-date').textContent = now.toLocaleDateString('bn-BD') + ' ' + now.toLocaleTimeString('bn-BD');
     document.getElementById('r-name').textContent = payload.fullName || '-';
-    document.getElementById('r-phone').textContent = payload.phone || '-';
-    document.getElementById('r-dob').textContent = payload.dob || '-';
-    document.getElementById('r-gender').textContent = payload.gender || '-';
-    document.getElementById('r-email').textContent = payload.email || '-';
-    document.getElementById('r-country').textContent = payload.country || '-';
-    document.getElementById('r-division').textContent = payload.division || '-';
-    document.getElementById('r-district').textContent = payload.district || '-';
-    document.getElementById('r-upazila').textContent = payload.upazila || '-';
-    document.getElementById('r-area').textContent = payload.areaDetail || '-';
-    document.getElementById('r-comment').textContent = payload.comment || '-';
-    document.getElementById('r-payment').textContent = payload.paymentMethod || '-';
-    document.getElementById('r-txn').textContent = payload.txnId || '-';
-    document.getElementById('r-sender').textContent = payload.senderNumber || '-';
     document.getElementById('r-platform').textContent = payload.platform || '-';
-    document.getElementById('r-idlink').textContent = payload.idLink || '-';
-    const rPhotoEl = document.getElementById('r-applicant-photo');
-    if(payload.photoBase64){
-      rPhotoEl.src = payload.photoBase64;
-      rPhotoEl.style.display = 'block';
-    } else {
-      rPhotoEl.style.display = 'none';
-    }
     downloadBtn.classList.add('show');
     document.getElementById('whatsappNote').classList.add('show');
     try{
@@ -3572,13 +3551,8 @@ if(reviewSubmitBtn){
       const r = d.receipt, dt = new Date(r.date);
       set('r-id', r.id);
       set('r-date', isNaN(dt.getTime()) ? r.date : dt.toLocaleDateString('bn-BD') + ' ' + dt.toLocaleTimeString('bn-BD'));
-      const fz = v => { const t = String(v == null ? '' : v).trim(); return /^1\d{9}$/.test(t) ? '0' + t : t; };
-      set('r-name', r.fullName); set('r-phone', fz(r.phone)); set('r-dob', r.dob); set('r-gender', r.gender); set('r-email', r.email);
-      set('r-country', r.country); set('r-division', r.division); set('r-district', r.district); set('r-upazila', r.upazila); set('r-area', r.areaDetail);
-      set('r-comment', r.comment); set('r-payment', r.paymentMethod); set('r-txn', r.txnId); set('r-sender', fz(r.senderNumber));
-      set('r-platform', r.platform); set('r-idlink', r.idLink);
-      const ph = document.getElementById('r-applicant-photo');
-      if(ph){ if(r.photoData){ ph.src = r.photoData; ph.style.display = 'block'; } else ph.style.display = 'none'; }
+      set('r-name', r.fullName);
+      set('r-platform', r.platform);
       say('✓ পাওয়া গেছে। PDF তৈরি হচ্ছে…');
       downloadBtn.click();
       setTimeout(function(){ say('✓ আবেদন কপি ডাউনলোড শুরু হয়েছে।'); }, 1500);
