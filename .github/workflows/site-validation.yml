@@ -1,0 +1,47 @@
+name: Site safety checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Check JavaScript syntax
+        run: node --check site-app.js
+      - name: Check sitemap and receipt structure
+        run: |
+          python - <<'PY'
+          import re
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          ET.parse("sitemap.xml")
+
+          html = Path("index.html").read_text(encoding="utf-8")
+          js = Path("site-app.js").read_text(encoding="utf-8")
+
+          required = ["r-id", "r-date", "r-name", "r-platform", "r-qr"]
+          for field in required:
+              count = html.count('id="' + field + '"')
+              if count != 1:
+                  raise SystemExit(f"Expected exactly one #{field} in index.html; found {count}")
+
+          start = js.find("const receiptRes = await fetch")
+          end = js.find("await refreshReceiptCaptcha();", start)
+          if start < 0 or end < 0:
+              raise SystemExit("Receipt recovery flow could not be located")
+          receipt_flow = js[start:end]
+          for field in ["r-id", "r-date", "r-name", "r-platform"]:
+              if field not in receipt_flow:
+                  raise SystemExit(f"Receipt recovery flow is missing {field}")
+
+          print("JavaScript syntax, sitemap XML, and receipt field checks passed.")
+          PY
