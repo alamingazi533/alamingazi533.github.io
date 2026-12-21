@@ -1,7 +1,7 @@
 // OneSignal v16 + performance-focused site cache worker
 importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");
 
-const CACHE_NAME = "alamin-ai-v5";
+const CACHE_NAME = "alamin-ai-v6";
 
 const APP_SHELL = [
   "./",
@@ -61,11 +61,12 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  // Static files: cache-first for faster repeat visits, with network fallback.
+  // Static files: network-first so CSS, images and fonts update immediately after deployment.
+  // Cached copies are used only when the network is unavailable.
   if (STATIC_EXTENSIONS.test(url.pathname)) {
     event.respondWith(
-      caches.match(event.request).then(cached => {
-        const network = fetch(event.request).then(response => {
+      fetch(event.request)
+        .then(response => {
           if (response && response.ok) {
             const copy = response.clone();
             caches.open(CACHE_NAME)
@@ -73,10 +74,8 @@ self.addEventListener("fetch", event => {
               .catch(() => {});
           }
           return response;
-        }).catch(() => cached);
-
-        return cached || network;
-      })
+        })
+        .catch(() => caches.match(event.request))
     );
     return;
   }
