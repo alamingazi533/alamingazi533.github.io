@@ -11,9 +11,12 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Check JavaScript syntax
         run: node --check site-app.js
       - name: Check sitemap and receipt structure
