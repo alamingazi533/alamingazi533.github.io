@@ -182,3 +182,24 @@ jobs:
 
           print("JavaScript syntax, sitemap XML, and receipt field checks passed.")
           PY
+
+      - name: Report large image assets
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          images = [
+              p for p in Path(".").rglob("*")
+              if p.is_file()
+              and any(part not in (".git", "node_modules") for part in p.parts)
+              and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+          ]
+          images = sorted(images, key=lambda p: p.stat().st_size, reverse=True)
+          total = sum(p.stat().st_size for p in images)
+          large = [p for p in images if p.stat().st_size > 250 * 1024]
+          print(f"Image files: {len(images)}")
+          print(f"Combined image bytes: {total}")
+          print(f"Images above 250 KiB (review suggestions, not failures): {len(large)}")
+          for path in large:
+              print(f"  {path}: {path.stat().st_size / 1024:.1f} KiB")
+          PY
