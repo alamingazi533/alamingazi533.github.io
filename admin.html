@@ -7236,5 +7236,63 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
 })();
 </script>
 
+
+<script id="sitewide-seo-audit-v1">
+(function(){
+  'use strict';
+  const $=id=>document.getElementById(id);
+  const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  const clean=s=>String(s||'').replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g,' ').replace(/<[^>]*>/g,' ').replace(/https?:\\/\\/\\S+/g,' ').replace(/[#*_\\x60>()[\\]{}|]/g,' ').replace(/\\s+/g,' ').trim();
+  const getPosts=()=>((window.__adminPostsLast&&Array.isArray(window.__adminPostsLast.posts))?window.__adminPostsLast.posts:[]);
+  const csvCell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  function audit(){
+    const all=getPosts().filter(p=>p&&p.id&&!p.draft&&!p.private);
+    const panel=$('sitewideSeoAuditPanel');if(panel)panel.remove();
+    const box=document.createElement('section');box.id='sitewideSeoAuditPanel';
+    box.style.cssText='margin:10px 0;padding:12px;border:1.5px solid var(--forest,#1f4d3a);border-radius:12px;background:var(--card-bg,#fff);color:var(--ink,#222);font-size:13px;line-height:1.65;';
+    const anchor=$('bulkTools')||$('postsList');if(!anchor)return;anchor.after(box);
+    if(!all.length){box.textContent='পোস্টের তালিকা এখনো লোড হয়নি। পোস্ট ট্যাব খুলে আবার চালান।';return;}
+    const norm=s=>clean(s).toLowerCase();
+    const counts={};all.forEach(p=>{const k=norm(p.title);if(k)counts[k]=(counts[k]||0)+1;});
+    const rows=all.map(p=>{
+      const title=String(p.title||'').trim(),body=String(p.content||''),plain=clean(body);
+      const words=plain?plain.split(/\\s+/).length:0,issues=[];
+      if(title.length<30)issues.push('শিরোনাম ছোট');
+      if(title.length>75)issues.push('শিরোনাম দীর্ঘ');
+      if(words<300)issues.push('লেখা ৩০০ শব্দের কম');
+      if(!/^##\\s+/m.test(body))issues.push('উপশিরোনাম নেই');
+      const imgs=Array.from(body.matchAll(/!\\[([^\\]]*)\\]\\([^)]*\\)/g));
+      const htmlImgs=Array.from(body.matchAll(/<img\\b[^>]*>/gi));
+      if(!imgs.length&&!htmlImgs.length)issues.push('ছবি নেই');
+      else if(imgs.some(m=>!String(m[1]||'').trim())||htmlImgs.some(m=>!/\\balt\\s*=\\s*["'][^"']+["']/i.test(m[0])))issues.push('ছবির Alt text অসম্পূর্ণ');
+      if(!/(?:\\?post=|alamingazi533\\.github\\.io\\/p\\/)/i.test(body))issues.push('অভ্যন্তরীণ লিংক নেই');
+      if(counts[norm(title)]>1)issues.push('একই শিরোনাম একাধিকবার');
+      return {id:String(p.id),title,words,issues};
+    });
+    const flagged=rows.filter(r=>r.issues.length).sort((a,b)=>b.issues.length-a.issues.length);
+    const summary='<b>📊 প্রকাশিত পোস্টের SEO অডিট</b><div style="margin:5px 0 9px;color:var(--muted);">মোট '+rows.length+'টি পোস্ট পরীক্ষা করা হয়েছে · '+flagged.length+'টিতে উন্নতির সুযোগ · কোনো পোস্ট নিজে থেকে বদলানো হবে না।</div>';
+    const list=flagged.slice(0,80).map(r=>'<div style="padding:7px 0;border-top:1px solid var(--line,#ddd);"><a href="?post='+encodeURIComponent(r.id)+'" target="_blank" rel="noopener" style="font-weight:700;color:var(--forest);text-decoration:none;">'+esc(r.title||'(শিরোনাম নেই)')+'</a><div style="font-size:12px;color:var(--muted);">'+r.words+' শব্দ · '+esc(r.issues.join(' · '))+'</div></div>').join('');
+    box.innerHTML=summary+'<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px;"><button type="button" id="seoAuditCsv" style="padding:7px 10px;border:1px solid var(--forest);border-radius:7px;background:var(--card-bg);color:var(--forest);font-weight:700;">⬇️ CSV রিপোর্ট</button><button type="button" id="seoAuditAll" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">সব '+flagged.length+'টি দেখুন</button><button type="button" id="seoAuditClose" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">বন্ধ</button></div><div id="seoAuditRows">'+list+'</div>';
+    const renderAll=()=>{$('seoAuditRows').innerHTML=flagged.map(r=>'<div style="padding:7px 0;border-top:1px solid var(--line,#ddd);"><a href="?post='+encodeURIComponent(r.id)+'" target="_blank" rel="noopener" style="font-weight:700;color:var(--forest);text-decoration:none;">'+esc(r.title||'(শিরোনাম নেই)')+'</a><div style="font-size:12px;color:var(--muted);">'+r.words+' শব্দ · '+esc(r.issues.join(' · '))+'</div></div>').join('')||'সব পরীক্ষায় কোনো সমস্যা ধরা পড়েনি।';};
+    $('seoAuditCsv').onclick=()=>{
+      const lines=[['Post ID','Title','Word count','Issues'],...rows.map(r=>[r.id,r.title,r.words,r.issues.join('; ')])];
+      const csv='\\uFEFF'+lines.map(row=>row.map(csvCell).join(',')).join('\\r\\n');
+      const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
+      const a=document.createElement('a');a.href=url;a.download='site-seo-audit.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
+    $('seoAuditAll').onclick=renderAll;$('seoAuditClose').onclick=()=>box.remove();
+    box.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function attach(){
+    const bt=$('bulkTools');if(!bt||$('xtSitewideSeoAudit'))return;
+    const b=document.createElement('button');b.type='button';b.id='xtSitewideSeoAudit';
+    b.textContent='📊 প্রকাশিত পোস্ট SEO অডিট';
+    b.style.cssText='padding:7px 12px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-weight:700;font-size:12.5px;';
+    b.addEventListener('click',audit);bt.appendChild(b);
+  }
+  setInterval(attach,1500);
+})();
+</script>
+
 </body>
 </html>
