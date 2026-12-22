@@ -7171,5 +7171,71 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
 }
 </style>
 
+
+<script id="internal-link-assistant-v1">
+/* Internal link suggestions: read-only analysis; never edits or saves posts. */
+(function(){
+  'use strict';
+  const STOP = new Set(('এই সেটা এবং অথবা কিন্তু জন্য থেকে দিয়ে করা করে হলে হলো আছে হয় হবে করা হয়েছে একটি একটিের তার তাদের আপনি আপনার আমি আমরা তারা পোস্ট পেজ বিষয় সমাধান সমস্যা সম্পর্কে কী কিভাবে কিভাবে কি the and for with from this that have has are was were will can how what why your you our their about into then than when where which while also more post page guide help how to a an in on of to is it as be by or if at').split(/\s+/));
+  function plain(v){
+    return String(v||'').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/<[^>]*>/g,' ').replace(/https?:\/\/\S+/g,' ').replace(/[#*_\x60>()[\]{}|]/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+  }
+  function tokens(v){
+    return plain(v).split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>=3&&!STOP.has(x));
+  }
+  function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+  function getPosts(){
+    const a=window.__adminPostsLast&&window.__adminPostsLast.posts;
+    if(Array.isArray(a)) return a;
+    const d=window.__adminPostsData||{};
+    return Object.values(d).filter(x=>x&&x.id);
+  }
+  function copyText(s){
+    if(navigator.clipboard&&navigator.clipboard.writeText) return navigator.clipboard.writeText(s);
+    const ta=document.createElement('textarea');ta.value=s;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+    try{document.execCommand('copy');}finally{ta.remove();}
+    return Promise.resolve();
+  }
+  function run(){
+    const posts=getPosts().filter(p=>p&&p.id&&p.title&&!p.draft&&!p.private);
+    const panel=document.getElementById('internalLinkAssistantPanel');
+    if(panel) panel.remove();
+    const box=document.createElement('section');box.id='internalLinkAssistantPanel';
+    box.style.cssText='margin:10px 0;padding:12px;border:1.5px solid var(--forest,#1f4d3a);border-radius:12px;background:var(--card-bg,#fff);color:var(--ink,#222);font-size:13px;line-height:1.6;';
+    const bt=document.getElementById('bulkTools');(bt||document.getElementById('postsList')).after(box);
+    if(posts.length<2){box.textContent='অভ্যন্তরীণ লিংক সাজেস্ট করতে অন্তত ২টি প্রকাশিত পোস্ট দরকার।';return;}
+    const all=posts.map(p=>({p,title:tokens(p.title),body:tokens(p.content)}));
+    const source=all.slice(0,500);
+    box.innerHTML='<b>🔗 অভ্যন্তরীণ লিংক সহকারী</b><div style="color:var(--muted);margin:3px 0 9px;">প্রকাশিত পোস্টের শিরোনাম ও লেখার মিল দেখে প্রাসঙ্গিক পুরোনো পোস্ট সাজেস্ট করে। কোনো পোস্ট নিজে থেকে বদলাবে না।</div>'+
+      source.map((s,i)=>{
+        const seen=new Set(s.title.concat(s.body));
+        const matches=all.filter(x=>String(x.p.id)!==String(s.p.id)).map(x=>{
+          let score=0; x.title.forEach(t=>{if(seen.has(t))score+=3;}); x.body.forEach(t=>{if(s.title.includes(t))score+=1;});
+          const unique=new Set(x.title);let denom=Math.max(3,unique.size*3);
+          return {p:x.p,score,rate:Math.round(Math.min(100,score/denom*100))};
+        }).filter(x=>x.score>=3).sort((a,b)=>b.score-a.score).slice(0,3);
+        if(!matches.length)return '';
+        return '<div style="padding:9px 0;border-top:1px solid var(--line,#ddd)"><b>'+esc(s.p.title)+'</b><div style="font-size:12px;color:var(--muted);margin:3px 0;">প্রস্তাবিত লিংক:</div>'+
+          matches.map(m=>'<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:3px 0;"><span style="flex:1;min-width:0;">• '+esc(m.p.title)+' <small style="color:var(--muted);">('+m.rate+'% মিল)</small></span><button type="button" data-copy-link="'+esc(m.p.id)+'" data-copy-title="'+esc(m.p.title)+'" style="padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">লিংক কপি</button></div>').join('')+'</div>';
+      }).join('') || '<div>এখনো যথেষ্ট বিষয়গত মিল পাওয়া যায়নি।</div>';
+    box.querySelectorAll('button[data-copy-link]').forEach(b=>b.addEventListener('click',async()=>{
+      const md='['+b.getAttribute('data-copy-title')+'](?post='+encodeURIComponent(b.getAttribute('data-copy-link'))+')';
+      try{await copyText(md);b.textContent='কপি হয়েছে ✓';}catch(_){b.textContent='কপি হয়নি';}
+    }));
+    const close=document.createElement('button');close.type='button';close.textContent='বন্ধ করুন';close.style.cssText='margin-top:9px;padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);';close.onclick=()=>box.remove();box.appendChild(close);
+    box.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function attach(){
+    const bt=document.getElementById('bulkTools');
+    if(!bt||document.getElementById('xtInternalLinks'))return;
+    const b=document.createElement('button');b.type='button';b.id='xtInternalLinks';
+    b.textContent='🔗 অভ্যন্তরীণ লিংক সহকারী';
+    b.style.cssText='padding:7px 12px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-weight:700;font-size:12.5px;';
+    b.addEventListener('click',run);bt.appendChild(b);
+  }
+  setInterval(attach,1500);
+})();
+</script>
+
 </body>
 </html>
