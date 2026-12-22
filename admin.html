@@ -7261,11 +7261,11 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
       if(title.length>75)issues.push('শিরোনাম দীর্ঘ');
       if(words<300)issues.push('লেখা ৩০০ শব্দের কম');
       if(!/^##\s+/m.test(body))issues.push('উপশিরোনাম নেই');
-      const imgs=Array.from(body.matchAll(/!\\[([^\\]]*)\\]\\([^)]*\\)/g));
-      const htmlImgs=Array.from(body.matchAll(/<img\\b[^>]*>/gi));
-      const hasImageUrl=/^https?:\\/\\//i.test(String(p.imageUrl||'').trim());
+      const imgs=Array.from(body.matchAll(/!\[([^\]]*)\]\([^)]*\)/g));
+      const htmlImgs=Array.from(body.matchAll(/<img\b[^>]*>/gi));
+      const hasImageUrl=/^https?:\/\//i.test(String(p.imageUrl||'').trim());
       if(!hasImageUrl&&!imgs.length&&!htmlImgs.length)issues.push('ছবি নেই');
-      else if(imgs.some(m=>!String(m[1]||'').trim())||htmlImgs.some(m=>!/\\balt\\s*=\\s*["'][^"']+["']/i.test(m[0])))issues.push('ছবির Alt text অসম্পূর্ণ');
+      else if(imgs.some(m=>!String(m[1]||'').trim())||htmlImgs.some(m=>!/\balt\s*=\s*["'][^"']+["']/i.test(m[0])))issues.push('ছবির Alt text অসম্পূর্ণ');
       if(!/(?:\?post=|alamingazi533\.github\.io\/p\/)/i.test(body))issues.push('অভ্যন্তরীণ লিংক নেই');
       if(counts[norm(title)]>1)issues.push('একই শিরোনাম একাধিকবার');
       return {id:String(p.id),title,words,issues};
