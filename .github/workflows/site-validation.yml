@@ -203,3 +203,54 @@ jobs:
           for path in large:
               print(f"  {path}: {path.stat().st_size / 1024:.1f} KiB")
           PY
+
+      - name: Report mobile image and external-link readiness
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Audit(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.images = []
+                  self.external_blank = []
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  if tag == "img":
+                      self.images.append(a)
+                  if tag == "a" and a.get("target", "").lower() == "_blank":
+                      rel = set((a.get("rel") or "").lower().split())
+                      if not {"noopener", "noreferrer"} & rel:
+                          self.external_blank.append(a.get("href", "(no href)"))
+
+          pages = [Path("index.html"), Path("admin.html")]
+          pages += sorted(Path("p").glob("*.html"))
+          image_count = 0
+          no_alt = 0
+          no_dimensions = 0
+          no_loading_hint = 0
+          unsafe_blank = []
+          for page in pages:
+              if not page.exists():
+                  continue
+              audit = Audit()
+              audit.feed(page.read_text(encoding="utf-8"))
+              image_count += len(audit.images)
+              no_alt += sum("alt" not in img for img in audit.images)
+              no_dimensions += sum(not (img.get("width") and img.get("height")) for img in audit.images)
+              no_loading_hint += sum(not (img.get("loading") or img.get("fetchpriority")) for img in audit.images)
+              unsafe_blank.extend((str(page), url) for url in audit.external_blank)
+
+          index = Path("index.html").read_text(encoding="utf-8")
+          has_viewport = "name=\"viewport\"" in index.lower()
+          print(f"Pages audited: {len(pages)}")
+          print(f"Images found: {image_count}")
+          print(f"Images without alt attribute: {no_alt} (review report)")
+          print(f"Images without explicit dimensions: {no_dimensions} (layout-shift review)")
+          print(f"Images without loading/fetchpriority hint: {no_loading_hint} (review report)")
+          print(f"index.html viewport meta present: {has_viewport}")
+          print(f"target=_blank links missing noopener/noreferrer: {len(unsafe_blank)}")
+          for page, url in unsafe_blank[:30]:
+              print(f"  {page}: {url}")
+          PY
