@@ -1331,7 +1331,7 @@ function __renderAdminPostsData(data, listEl){
         const __ck = (window.__bulkSel && window.__bulkSel.has(safeRow)) ? ' checked' : '';
         return '<div style="border-bottom:1px solid var(--line); padding:10px 0;" id="postCard' + safeRow + '">' +
           '<label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; color:var(--forest); margin-bottom:4px; cursor:pointer;"><input type="checkbox" class="bulkCb" data-row="' + safeRow + '" style="width:18px; height:18px;"' + __ck + '> সিলেক্ট</label>' +
-          '<div style="font-size:12px; color:var(--muted);">' + __fmtAdminDate(p.date) + ' &nbsp;·&nbsp; <span style="color:var(--forest); font-weight:600;">' + String(p.category || 'সাধারণ আপডেট').replace(/</g,'&lt;') + '</span>' + scheduleBadge + '</div>' +
+          '<div style="font-size:12px; color:var(--muted);">' + esc(__fmtAdminDate(p.date)) + ' &nbsp;·&nbsp; <span style="color:var(--forest); font-weight:600;">' + esc(p.category || 'সাধারণ আপডেট') + '</span>' + scheduleBadge + '</div>' +
           '<div class="postView' + safeRow + '">' +
             '<div style="font-size:14.5px; font-weight:700; margin:4px 0;">' + safeTitle + '</div>' +
             '<div class="postContentText' + safeRow + '" data-short="' + encodeURIComponent(shortRaw) + '" data-expanded="0" style="font-size:13.5px; line-height:1.5; white-space:pre-wrap;">' + safeShortContent + '</div>' +
@@ -1342,7 +1342,7 @@ function __renderAdminPostsData(data, listEl){
               '<button onclick="copyPostLink(' + safeIdArg + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest); font-size:12.5px;">🔗 লিংক কপি</button>' +
               (isPriv ? '' : '<span class="gstat" data-id="' + safeId + '"></span>') +
               '<button onclick="startEditPost(' + safeRow + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest); font-size:12.5px;">এডিট</button>' +
-              (p.imageUrl ? '<button onclick="quickEditPostImage(' + safeRow + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest); font-size:12.5px;">🖼️ ছবি Edit</button>' : '') +
+              (safeImageUrl ? '<button onclick="quickEditPostImage(' + safeRow + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest); font-size:12.5px;">🖼️ ছবি Edit</button>' : '') +
               (isPriv ? '<button onclick="makePostPublic(' + safeRow + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--forest); color:#fff; font-size:12.5px; font-weight:700;">🌐 পাবলিক করুন</button>' : '') +
               (!isPriv && !isDraft && !isScheduled ? '<button onclick="makePostPrivate(' + safeRow + ')" style="padding:6px 12px; border:1px solid #4a2b7a; border-radius:6px; background:var(--card-bg); color:#4a2b7a; font-size:12.5px;">🔒 আনপাবলিক করুন</button>' : '') +
               (isDraft ? '<button onclick="publishDraftNow(' + safeRow + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--forest); color:#fff; font-size:12.5px; font-weight:700;">প্রকাশ করুন</button>' : '') +
