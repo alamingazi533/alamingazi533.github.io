@@ -275,6 +275,9 @@ jobs:
       - name: Report accessibility review findings
         run: python scripts/accessibility-audit.py
 
+      - name: Report internal page-link findings
+        run: python scripts/internal-link-audit.py
+
       - name: Setup Node.js for browser smoke tests
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
