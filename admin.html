@@ -536,28 +536,34 @@ function __handleAuthIssue(errCode){
 
 // ============ অ্যাডমিন দ্রুত লোডিং: আগের ডেটা সাথে সাথে + ব্যাকগ্রাউন্ডে নতুন ডেটা ============
 // Apps Script ধীর হলে আগে ৪-৫ মিনিট পর্যন্ত "লোড হচ্ছে..." থাকত। এখন:
-//  ১) আগে একবার যে ডেটা এসেছিল সেটা সাথে সাথে দেখানো হয় (ডিভাইসে সংরক্ষিত কপি থেকে)।
+//  ১) একই ট্যাবের সেশনে আগে পাওয়া কপি থাকলে সেটা সাথে সাথে দেখানো হয়।
 //  ২) পেছনে নতুন ডেটা আনা হয় (৩০ সেকেন্ড টাইমআউট, ২ বার রিট্রাই); নতুন কিছু থাকলে স্ক্রিন নিজে আপডেট হয়।
 //  ৩) প্রথমবার বা কপি না থাকলে আগের মতোই সরাসরি আনা হয়, ব্যর্থ হলে {success:false} দিয়ে এরর দেখায়।
 // শুধু পড়ার (read-only) রিকোয়েস্টে এটা কাজ করে; এডিট/ডিলিট/আপডেট কখনো ক্যাশ বা রিট্রাই হয় না।
-// লগআউট বা সেশন শেষ হলে সংরক্ষিত কপি মুছে ফেলা হয়।
+// লগআউট বা সেশন শেষ হলে সেশনের কপি মুছে ফেলা হয়; ট্যাব বন্ধ হলেও sessionStorage শেষ হয়।
 const __CACHE_PREFIX = 'admCache:';
 function __clearAdminCache(){
+  // পুরোনো স্থায়ী কপি ও বর্তমান সেশন—দুই জায়গা থেকেই অ্যাডমিন ডেটা মুছুন।
   try{
     Object.keys(localStorage).forEach(k => { if(k.indexOf(__CACHE_PREFIX) === 0) localStorage.removeItem(k); });
+    Object.keys(sessionStorage).forEach(k => { if(k.indexOf(__CACHE_PREFIX) === 0) sessionStorage.removeItem(k); });
+    sessionStorage.removeItem('adminPostsCacheV1');
+    sessionStorage.removeItem('adminSearchQuery');
+    // পুরোনো স্থায়ী পোস্ট-ক্যাশ ও সার্চ শব্দও সরিয়ে দিন।
+    localStorage.removeItem('adminPostsCacheV1');
+    localStorage.removeItem('adminSearchQuery');
   }catch(e){}
 }
 (function(){
   const origFetch = window.fetch.bind(window);
-  // আবেদন তালিকায় নাম, ফোন, ইমেইল ও ঠিকানা থাকে—এটি persistent localStorage cache-এ রাখা হবে না।
-  // দ্রুত প্রদর্শনের জন্য verifyAndEnter-এর sessionStorage cache আলাদাভাবে আছে।
+  // পুরোনো সংস্করণের admCache localStorage-এ থেকে যেতে পারে; একবারে সব পুরোনো কপি মুছুন।
+  // নতুন অ্যাডমিন API cache শুধু বর্তমান ট্যাবের sessionStorage-এ থাকবে।
   try{
     Object.keys(localStorage).forEach(k => {
-      if(k.indexOf(__CACHE_PREFIX) === 0 &&
-         /[?&]action=(listSubscribers|getApplicationHistory)(?:&|$)/.test(k.slice(__CACHE_PREFIX.length))){
-        localStorage.removeItem(k);
-      }
+      if(k.indexOf(__CACHE_PREFIX) === 0) localStorage.removeItem(k);
     });
+    localStorage.removeItem('adminPostsCacheV1');
+    localStorage.removeItem('adminSearchQuery');
   }catch(e){}
   const LOADERS = {
     listPosts: 'loadAdminPosts', listReviews: 'loadAdminReviews',
@@ -609,7 +615,7 @@ function __clearAdminCache(){
         try{ const d = text && JSON.parse(text); if(d && (d.error === 'session expired' || d.error === 'locked')) __handleAuthIssue(d.error); }catch(e){}
         return;
       }
-      try{ localStorage.setItem(key, text); }catch(e){}
+      try{ sessionStorage.setItem(key, text); }catch(e){}
       if(text !== cachedText){
         const fnName = LOADERS[action];
         // ডেটা বদলালে স্ক্রিন আপডেট; কেউ লিখতে থাকলে তার লেখা নষ্ট না করতে এড়িয়ে যাওয়া হয়
@@ -653,7 +659,7 @@ function __clearAdminCache(){
     const force = /[?&]force=1/.test(input);
     const needsPw = /[?&]password=/.test(input);
     let cached = null;
-    if(!force && needsPw){ try{ cached = localStorage.getItem(key); }catch(e){} }
+    if(!force && needsPw){ try{ cached = sessionStorage.getItem(key); }catch(e){} }
     if(cached && isGood(cached)){
       revalidate(key, input, init, action, cached);
       return Promise.resolve(jsonResp(cached));
@@ -661,7 +667,7 @@ function __clearAdminCache(){
     return (async function(){
       const text = await networkText(input, init);
       if(text === null) return failResp();
-      if(needsPw && isGood(text)){ try{ localStorage.setItem(key, text); }catch(e){} }
+      if(needsPw && isGood(text)){ try{ sessionStorage.setItem(key, text); }catch(e){} }
       return jsonResp(text);
     })();
   };
@@ -866,7 +872,7 @@ function restoreFilterState(){
         b.classList.toggle('active', b.getAttribute('data-days') === String(activeDateFilterDays));
       });
     }
-    const savedQuery = localStorage.getItem('adminSearchQuery');
+    const savedQuery = sessionStorage.getItem('adminSearchQuery');
     if(savedQuery) document.getElementById('searchBox').value = savedQuery;
   }catch(err){}
 }
@@ -1527,7 +1533,7 @@ function loadAdminPosts(){
   // আগের লোড করা তালিকা থাকলে সাথে সাথে দেখানো হয়, পিছনে নতুন ডেটা এসে বদলে দেয়
   let usedCache = false, cacheSig = '';
   try{
-    const raw = localStorage.getItem('adminPostsCacheV1');
+    const raw = sessionStorage.getItem('adminPostsCacheV1');
     if(raw){
       const c = JSON.parse(raw);
       if(c && Array.isArray(c.posts) && c.posts.length){
@@ -1550,7 +1556,7 @@ function loadAdminPosts(){
       try{
         const txt = JSON.stringify({posts: data.posts || []});
         sig = txt;
-        localStorage.setItem('adminPostsCacheV1', txt);
+        sessionStorage.setItem('adminPostsCacheV1', txt);
       }catch(_){}
       if(usedCache && sig && sig === cacheSig){ renderPostsAnalyticsSummary(data.posts || []); return; }
       __renderAdminPostsData(data, listEl);
@@ -3100,7 +3106,7 @@ function toggleTheme(){
 })();
 
 document.getElementById('searchBox').addEventListener('input', function(){
-  try{ localStorage.setItem('adminSearchQuery', this.value); }catch(err){}
+  try{ sessionStorage.setItem('adminSearchQuery', this.value); }catch(err){}
   applyCurrentFilter();
 });
 
