@@ -11,7 +11,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -271,3 +271,15 @@ jobs:
           for page, src in missing_loading_details[:20]:
               print(f"  {page}: {src}")
           PY
+
+      - name: Setup Node.js for browser smoke tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright Chromium
+        run: |
+          npm init -y
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Test mobile and desktop browser layouts
+        run: node scripts/browser-smoke.mjs
