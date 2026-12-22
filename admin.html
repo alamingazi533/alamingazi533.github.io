@@ -6642,6 +6642,18 @@ body.appShell #logoutBtn{display:none}
   }
   // ---- পোস্ট লেখার লাইভ পরীক্ষা ----
   function plain(t){ return String(t||'').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/<[^>]*>/g,' ').replace(/\*\*/g,'').replace(/^#+\s+/gm,'').replace(/\s+/g,' ').trim(); }
+  function hasRealInternalLink(raw){
+    var source=String(raw||'').replace(/!\[[^\]]*\]\([^)]*\)/g,' ');
+    var links=[],m,md=/\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)/g,html=/\bhref\s*=\s*["']([^"']+)["']/gi;
+    while((m=md.exec(source))) links.push(m[1]);
+    while((m=html.exec(source))) links.push(m[1]);
+    return links.some(function(value){
+      value=String(value||'').trim();
+      if(!value||/^(?:#|mailto:|tel:|javascript:|data:)/i.test(value)) return false;
+      try{return new URL(value,'https://alamingazi533.github.io/').hostname==='alamingazi533.github.io';}
+      catch(e){return false;}
+    });
+  }
   function check(){
     var t=$('newPostTitle'), c=$('newPostContent'); if(!t||!c) return;
     var box=$('postLiveCheck');
@@ -6649,7 +6661,7 @@ body.appShell #logoutBtn{display:none}
     var txt=plain(c.value), words=txt?txt.split(' ').length:0, bn=/[ঀ-৿]/.test(txt), goal=bn?800:500;
     var raw=String(c.value||''), title=t.value.trim(), tl=title.length;
     var img=/!\[[^\]]*\]\([^)]+\)|<img\s/i.test(raw);
-    var headings=/^##\s+.+/m.test(raw), internal=/\]\((?:\/|\?post=|https?:\/\/alamingazi533\.github\.io\/)/i.test(raw);
+    var headings=/(?:^##\s+.+|<h2\b[^>]*>.+?<\/h2>)/im.test(raw), internal=hasRealInternalLink(raw);
     var altOk=/!\[[^\]]+\]\([^)]+\)|<img[^>]+alt=["'][^"']+["']/i.test(raw);
     var steps=/কী করবেন|করবেন|ধাপ/.test(txt), descOk=txt.length>=120;
     var checks=[words>=goal,tl>=30&&tl<=75,img,headings,internal,altOk&&descOk];
