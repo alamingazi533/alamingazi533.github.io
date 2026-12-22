@@ -5350,10 +5350,7 @@ function insertPostImage(id){
       var t=$('feText').value;
       if(!t.trim()) return say('ফাইল ফাঁকা, সংরক্ষণ করা হয়নি।',1);
       if(t===st.orig) return say('কোনো বদল নেই।',1);
-      if(/\.html$/.test(f)&&(!/<html[\s>]/i.test(t)||!/<\/html>/i.test(t)||!/<\/body>/i.test(t))) return say('HTML ফাইলে <html>, \\n
-
-
-</body> বা </html> নেই, তাই সংরক্ষণ বন্ধ করা হলো। কোথাও কিছু মুছে গেছে কিনা দেখুন।',1);
+      if(/\.html$/.test(f)&&(!/<html[\s>]/i.test(t)||!/<\/html>/i.test(t)||!/<\/body>/i.test(t))) return say('HTML ফাইলে <html>, \\n</body> বা </html> নেই, তাই সংরক্ষণ বন্ধ করা হলো। কোথাও কিছু মুছে গেছে কিনা দেখুন।',1);
       if(f==='ads.txt'&&t.indexOf('pub-')<0) return say('ads.txt-এ pub-... লাইন নেই, সংরক্ষণ বন্ধ।',1);
       if(f==='robots.txt'&&/Disallow:\s*\/\s*$/m.test(t)) return say('robots.txt-এ "Disallow: /" আছে, এটা পুরো সাইট গুগল থেকে সরিয়ে দেবে। সংরক্ষণ বন্ধ।',1);
       if(!confirm(f+' ফাইলটা সংরক্ষণ করবেন?')) return;
