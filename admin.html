@@ -562,6 +562,8 @@ function __clearAdminCache(){
     Object.keys(localStorage).forEach(k => {
       if(k.indexOf(__CACHE_PREFIX) === 0) localStorage.removeItem(k);
     });
+    localStorage.removeItem('adminPostsCacheV1');
+    localStorage.removeItem('adminSearchQuery');
   }catch(e){}
   const LOADERS = {
     listPosts: 'loadAdminPosts', listReviews: 'loadAdminReviews',
