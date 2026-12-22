@@ -29,7 +29,36 @@ function safeConfiguredUrl(value, allowedHosts){
     return url.href;
   }catch(e){ return ''; }
 }
-function applyPublicSiteSettings(){const defaultTitle=document.title;fetch(SCRIPT_URL+'?action=getPublicSiteSettings').then(r=>r.json()).then(d=>{if(!d.success)return;const s=d.settings||{};if(s.siteTitle&&s.siteTitle!=='Facebook Help')document.title=s.siteTitle;else document.title=defaultTitle;if(s.whatsapp){const n=String(s.whatsapp).replace(/\\D/g,'');const full=n.startsWith('88')?n:'88'+n;document.querySelectorAll('a[href*='+'"'+'wa.me/'+'"'+']').forEach(a=>{const old=a.getAttribute('href')||'';const text=old.includes('?text=')?old.substring(old.indexOf('?text=')):'';a.setAttribute('href','https://wa.me/'+full+text);});}const facebookUrl=safeConfiguredUrl(s.facebook,['facebook.com']);if(facebookUrl)document.querySelectorAll('a[href*='+'"'+'facebook.com/AlaminIslamAi13'+'"'+'],a[href*='+'"'+'facebook.com/AlaminIslam13AI'+'"'+']').forEach(a=>a.setAttribute('href',facebookUrl));const youtubeUrl=safeConfiguredUrl(s.youtube,['youtube.com','youtu.be']);if(youtubeUrl)document.querySelectorAll('[data-site-youtube]').forEach(a=>a.href=youtubeUrl);const telegramUrl=safeConfiguredUrl(s.telegram,['t.me','telegram.me']);if(telegramUrl)document.querySelectorAll('[data-site-telegram]').forEach(a=>a.href=telegramUrl);if(s.waChannel&&/^https:\\/\\/(www\\.)?whatsapp\\.com\\/channel\\//i.test(s.waChannel))document.querySelectorAll('[data-site-wachannel]').forEach(a=>{a.href=s.waChannel;a.style.display='';});if(typeof s.contactEmail==='string'&&/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(s.contactEmail))document.querySelectorAll('[data-site-email]').forEach(a=>a.href='mailto:'+s.contactEmail);}).catch(()=>{});}
+function applyPublicSiteSettings(){
+  const defaultTitle=document.title;
+  fetch(SCRIPT_URL+'?action=getPublicSiteSettings').then(r=>r.json()).then(d=>{
+    if(!d.success)return;
+    const s=d.settings||{};
+    document.title = s.siteTitle && s.siteTitle !== 'Facebook Help' ? s.siteTitle : defaultTitle;
+    if(s.whatsapp){
+      const n=String(s.whatsapp).replace(/\D/g,'');
+      const full=n.startsWith('88')?n:'88'+n;
+      document.querySelectorAll('a[href*="wa.me/"]').forEach(a=>{
+        const old=a.getAttribute('href')||'';
+        const text=old.includes('?text=')?old.substring(old.indexOf('?text=')):'';
+        a.setAttribute('href','https://wa.me/'+full+text);
+      });
+    }
+    const facebookUrl=safeConfiguredUrl(s.facebook,['facebook.com']);
+    if(facebookUrl)document.querySelectorAll('a[href*="facebook.com/AlaminIslamAi13"],a[href*="facebook.com/AlaminIslam13AI"]').forEach(a=>a.setAttribute('href',facebookUrl));
+    const youtubeUrl=safeConfiguredUrl(s.youtube,['youtube.com','youtu.be']);
+    if(youtubeUrl)document.querySelectorAll('[data-site-youtube]').forEach(a=>a.href=youtubeUrl);
+    const telegramUrl=safeConfiguredUrl(s.telegram,['t.me','telegram.me']);
+    if(telegramUrl)document.querySelectorAll('[data-site-telegram]').forEach(a=>a.href=telegramUrl);
+    const channelUrl=safeConfiguredUrl(s.waChannel,['whatsapp.com']);
+    if(channelUrl && new URL(channelUrl).pathname.startsWith('/channel/')){
+      document.querySelectorAll('[data-site-wachannel]').forEach(a=>{a.href=channelUrl;a.style.display='';});
+    }
+    if(typeof s.contactEmail==='string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.contactEmail)){
+      document.querySelectorAll('[data-site-email]').forEach(a=>a.href='mailto:'+s.contactEmail);
+    }
+  }).catch(()=>{});
+}
 afterFirstPaint(applyPublicSiteSettings,1800);
 // ==================================
 
