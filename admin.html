@@ -291,7 +291,7 @@
 
     <div id="bulkActionBar" style="display:none; background:var(--card-bg); border:1px solid var(--gold); border-radius:10px; padding:10px 12px; margin-bottom:12px; align-items:center; gap:8px; flex-wrap:wrap;">
       <span id="bulkSelectedCount" style="font-size:13px; font-weight:700; color:var(--forest);"></span>
-      <select id="bulkStatusSelect" style="flex:1; min-width:120px; padding:8px; border-radius:6px; border:1px solid var(--line);">
+      <select id="bulkStatusSelect" aria-label="নির্বাচিত আবেদনের নতুন অবস্থা" style="flex:1; min-width:120px; padding:8px; border-radius:6px; border:1px solid var(--line);">
         <option value="অপেক্ষমান">অপেক্ষমান</option>
         <option value="কাজ চলছে">কাজ চলছে</option>
         <option value="সম্পন্ন">সম্পন্ন</option>
@@ -355,7 +355,7 @@
       </div>
       <div id="postFormBody" style="display:none; margin-top:10px;">
       <input type="text" id="newPostTitle" placeholder="পোস্টের শিরোনাম" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:8px;">
-      <select id="newPostCategory" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:8px;">
+      <select id="newPostCategory" aria-label="পোস্টের বিভাগ" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:8px;">
         <option value="সাধারণ আপডেট">সাধারণ আপডেট</option>
         <option value="আয়কর ও টিআইএন">আয়কর ও টিআইএন</option>
         <option value="রিকভারি">রিকভারি</option>
@@ -366,24 +366,24 @@
       <textarea id="newPostContent" placeholder="বিস্তারিত লিখুন..." style="width:100%; min-height:80px; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; resize:vertical; margin-bottom:8px;"></textarea>
       <button type="button" onclick="insertPostImage('newPostContent')" style="margin:0 0 10px; padding:7px 12px; border:1.5px solid var(--line); border-radius:8px; background:transparent; font-family:inherit; font-size:13px; cursor:pointer;">🖼️ ছবি যোগ করুন</button>
 
-      <label style="display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px;">পোস্ট সিডিউল (ঐচ্ছিক — খালি রাখলে সাথে সাথেই প্রকাশিত হবে)</label>
+      <label for="newPostSchedule" style="display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px;">পোস্ট সিডিউল (ঐচ্ছিক — খালি রাখলে সাথে সাথেই প্রকাশিত হবে)</label>
       <input type="datetime-local" id="newPostSchedule" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:8px;">
 
-      <label style="display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px;">ছবি (ঐচ্ছিক, সর্বোচ্চ ৫ এমবি)</label>
+      <label for="newPostImage" style="display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px;">ছবি (ঐচ্ছিক, সর্বোচ্চ ৫ এমবি)</label>
       <input type="file" id="newPostImage" accept="image/*" style="width:100%; margin-bottom:4px; font-size:13px;">
       <div id="newPostImagePreviewWrap" style="display:none; margin-bottom:8px;">
         <img id="newPostImagePreview" alt="নতুন পোস্টের ছবির প্রিভিউ" style="max-width:100%; max-height:160px; border-radius:8px; display:block;">
         <button type="button" onclick="clearNewPostImage()" style="margin-top:4px; padding:4px 10px; font-size:12px; border:1px solid var(--maroon); border-radius:6px; background:var(--card-bg); color:var(--maroon);">ছবি বাদ দিন</button>
       </div>
 
-      <label style="display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px;">ভিডিও (ঐচ্ছিক, সর্বোচ্চ ২৫ এমবি, ছোট ক্লিপ রাখুন)</label>
+      <label for="newPostVideo" style="display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px;">ভিডিও (ঐচ্ছিক, সর্বোচ্চ ২৫ এমবি, ছোট ক্লিপ রাখুন)</label>
       <input type="file" id="newPostVideo" accept="video/*" style="width:100%; margin-bottom:4px; font-size:13px;">
       <div id="newPostVideoPreviewWrap" style="display:none; margin-bottom:8px;">
         <video id="newPostVideoPreview" controls style="max-width:100%; max-height:180px; border-radius:8px; display:block;"></video>
         <button type="button" onclick="clearNewPostVideo()" style="margin-top:4px; padding:4px 10px; font-size:12px; border:1px solid var(--maroon); border-radius:6px; background:var(--card-bg); color:var(--maroon);">ভিডিও বাদ দিন</button>
       </div>
 
-      <label style="display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px;">কে দেখতে পাবে?</label>
+      <label for="newPostVisibility" style="display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px;">কে দেখতে পাবে?</label>
       <select id="newPostVisibility" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:10px; background:var(--card-bg); color:var(--ink);">
         <option value="public">🌐 পাবলিক — সবাই দেখবে</option>
         <option value="private">🔒 শুধু আমি — আনপাবলিক</option>
@@ -418,13 +418,13 @@
     <div style="background:var(--card-bg); border:1px solid var(--line); border-radius:12px; padding:14px; margin:14px 0;">
       <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="toggleSection('settingsBody', this)"><div style="font-weight:700; color:var(--forest);"><span class="secArrow">▸</span> ⚙️ সাইট সেটিংস</div><span style="font-size:12px;color:var(--muted);">খুলুন</span></div>
       <div id="settingsBody" style="display:none; margin-top:10px;">
-        <label>সাইটের নাম</label><input id="siteSetTitle" style="width:100%;padding:9px;margin:4px 0 8px;">
+        <label for="siteSetTitle">সাইটের নাম</label><input id="siteSetTitle" style="width:100%;padding:9px;margin:4px 0 8px;">
         <label>WhatsApp নম্বর</label><input id="siteSetWhatsapp" style="width:100%;padding:9px;margin:4px 0 8px;" placeholder="017xxxxxxxx">
-        <label>Facebook Page URL</label><input id="siteSetFacebook" style="width:100%;padding:9px;margin:4px 0 8px;">
-        <label>YouTube URL</label><input id="siteSetYoutube" style="width:100%;padding:9px;margin:4px 0 8px;">
-        <label>Telegram URL</label><input id="siteSetTelegram" style="width:100%;padding:9px;margin:4px 0 8px;">
+        <label for="siteSetFacebook">Facebook Page URL</label><input id="siteSetFacebook" style="width:100%;padding:9px;margin:4px 0 8px;">
+        <label for="siteSetYoutube">YouTube URL</label><input id="siteSetYoutube" style="width:100%;padding:9px;margin:4px 0 8px;">
+        <label for="siteSetTelegram">Telegram URL</label><input id="siteSetTelegram" style="width:100%;padding:9px;margin:4px 0 8px;">
         <label>WhatsApp চ্যানেলের লিংক (https://whatsapp.com/channel/...)</label><input id="siteSetWaCh" style="width:100%;padding:9px;margin:4px 0 8px;" placeholder="https://whatsapp.com/channel/...">
-        <label>Contact Email</label><input id="siteSetEmail" type="email" style="width:100%;padding:9px;margin:4px 0 10px;">
+        <label for="siteSetEmail">Contact Email</label><input id="siteSetEmail" type="email" style="width:100%;padding:9px;margin:4px 0 10px;">
         <button onclick="saveSiteSettings()" style="width:100%;padding:10px;border:0;border-radius:8px;background:var(--forest);color:#fff;font-weight:700;">💾 সেটিংস সেভ করুন</button><div id="siteSettingsMsg" style="margin-top:8px;font-size:12.5px;"></div>
       </div>
     </div>
