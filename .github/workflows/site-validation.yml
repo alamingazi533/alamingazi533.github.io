@@ -238,12 +238,14 @@ jobs:
                   continue
               audit = Audit()
               audit.feed(page.read_text(encoding="utf-8"))
-              image_count += len(audit.images)
-              no_alt += sum("alt" not in img for img in audit.images)
-              no_dimensions += sum(not (img.get("width") and img.get("height")) for img in audit.images)
-              no_loading_hint += sum(not (img.get("loading") or img.get("fetchpriority")) for img in audit.images)
-              missing_alt_details.extend((str(page), img.get("src", "(no src)")) for img in audit.images if "alt" not in img)
-              missing_dimension_details.extend((str(page), img.get("src", "(no src)")) for img in audit.images if not (img.get("width") and img.get("height")))
+              # Ignore empty preview placeholders without a source; they do not load an image.
+              real_images = [img for img in audit.images if img.get("src") or img.get("data-src") or img.get("data-drv")]
+              image_count += len(real_images)
+              no_alt += sum("alt" not in img for img in real_images)
+              no_dimensions += sum(not (img.get("width") and img.get("height")) for img in real_images)
+              no_loading_hint += sum(not (img.get("loading") or img.get("fetchpriority")) for img in real_images)
+              missing_alt_details.extend((str(page), img.get("src") or img.get("data-src") or img.get("data-drv", "(no src)")) for img in real_images if "alt" not in img)
+              missing_dimension_details.extend((str(page), img.get("src") or img.get("data-src") or img.get("data-drv", "(no src)")) for img in real_images if not (img.get("width") and img.get("height")))
               unsafe_blank.extend((str(page), url) for url in audit.external_blank)
 
           index = Path("index.html").read_text(encoding="utf-8")
