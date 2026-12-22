@@ -2659,6 +2659,7 @@ function showBlogDetail(postId){
       '<div class="blog-engage-row">' +
         '<button type="button" id="postLikeBtn" class="' + (alreadyLiked ? 'liked' : '') + '"' + (alreadyLiked ? ' disabled' : '') + '>' + likeLabel + ' (<span id="postLikeCount">' + (post.likes || 0) + '</span>)</button>' +
         '<button type="button" id="postShareBtn">🔗 শেয়ার করুন</button>' +
+        '<button type="button" id="postBookmarkBtn" aria-pressed="false">☆ সংরক্ষণ</button>' +
       '</div>' +
     '</article>' +
     '<div class="blog-cta">' +
@@ -2694,6 +2695,7 @@ function showBlogDetail(postId){
   renderRelatedPosts(post);
   renderPrevNext(post);
   applyBlogFontSize();
+  enhancePostReader(post);
   renderInstallButton();
   renderRecentWidget();
   newCommentCaptcha();
@@ -2769,6 +2771,37 @@ function applyBlogFontSize(){
     if(el) el.style.fontSize = BLOG_FONT_SIZES[idx] + 'px';
   }catch(e){}
 }
+
+function enhancePostReader(post){
+  try{
+    const root=document.getElementById('blogDetailContent');
+    const content=root&&root.querySelector('.post-content');
+    if(!root||!content)return;
+    if(!document.getElementById('readerToolsStyle')){
+      const st=document.createElement('style');st.id='readerToolsStyle';
+      st.textContent='.reader-progress-track{position:fixed;top:0;left:0;right:0;height:3px;background:rgba(120,120,120,.18);z-index:9999;pointer-events:none}.reader-progress-fill{height:100%;width:0;background:#B8863B;transition:width .08s linear}.reader-toc{margin:14px 0 18px;padding:13px 15px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--card-bg,#fff);color:var(--ink,#222)}.reader-toc summary{font-weight:800;cursor:pointer}.reader-toc ol{margin:10px 0 0;padding-left:22px;line-height:1.8}.reader-toc a{color:inherit;text-decoration:none}.reader-toc a:hover{text-decoration:underline}.reader-recent{margin:18px 0;padding:13px 15px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--card-bg,#fff);color:var(--ink,#222)}.reader-recent ul{margin:8px 0 0;padding-left:20px;line-height:1.8}.reader-recent a{color:inherit}.reader-bookmark-active{font-weight:800!important;border-color:#B8863B!important}';
+      document.head.appendChild(st);
+    }
+    let bar=document.getElementById('readerProgressTrack');
+    if(!bar){bar=document.createElement('div');bar.id='readerProgressTrack';bar.className='reader-progress-track';bar.setAttribute('role','progressbar');bar.setAttribute('aria-label','পড়ার অগ্রগতি');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.innerHTML='<div class="reader-progress-fill"></div>';document.body.appendChild(bar);}
+    const fill=bar.firstElementChild;
+    if(window.__readerProgressHandler)window.removeEventListener('scroll',window.__readerProgressHandler);
+    window.__readerProgressHandler=function(){const rect=content.getBoundingClientRect(),total=Math.max(1,content.scrollHeight-window.innerHeight),passed=Math.max(0,Math.min(total,window.innerHeight-rect.top)),pct=Math.round(passed/total*100);fill.style.width=pct+'%';bar.setAttribute('aria-valuenow',String(pct));};
+    window.addEventListener('scroll',window.__readerProgressHandler,{passive:true});window.__readerProgressHandler();
+    const headings=Array.from(content.querySelectorAll('h2.post-sub'));
+    if(headings.length){headings.forEach((h,i)=>{if(!h.id)h.id='reader-section-'+(i+1);});const nav=document.createElement('details');nav.className='reader-toc';nav.open=true;const sum=document.createElement('summary');sum.textContent='📑 এই পোস্টে যা আছে';const list=document.createElement('ol');headings.forEach((h,i)=>{const li=document.createElement('li'),a=document.createElement('a');a.href='#'+h.id;a.textContent=h.textContent||('অংশ '+(i+1));li.appendChild(a);list.appendChild(li);});nav.appendChild(sum);nav.appendChild(list);content.parentNode.insertBefore(nav,content);}
+    const bookmark=document.getElementById('postBookmarkBtn'),savedKey='readerSavedPostIds';
+    function saved(){try{const v=JSON.parse(localStorage.getItem(savedKey)||'[]');return Array.isArray(v)?v.map(String):[];}catch(_){return [];}}
+    function paint(){if(!bookmark)return;const yes=saved().includes(String(post.id));bookmark.textContent=yes?'★ সংরক্ষিত':'☆ সংরক্ষণ';bookmark.setAttribute('aria-pressed',yes?'true':'false');bookmark.classList.toggle('reader-bookmark-active',yes);}
+    if(bookmark){paint();bookmark.onclick=function(){try{const ids=saved(),id=String(post.id),i=ids.indexOf(id);if(i>=0)ids.splice(i,1);else ids.unshift(id);localStorage.setItem(savedKey,JSON.stringify(ids.slice(0,200)));paint();}catch(_){bookmark.textContent='সংরক্ষণ করা যায়নি';}};}
+    const historyKey='readerRecentPostIds';let recent=[];try{recent=JSON.parse(localStorage.getItem(historyKey)||'[]');if(!Array.isArray(recent))recent=[];}catch(_){recent=[];}
+    recent=recent.map(String).filter(id=>id!==String(post.id));recent.unshift(String(post.id));recent=recent.slice(0,30);try{localStorage.setItem(historyKey,JSON.stringify(recent));}catch(_){}
+    const previous=recent.slice(1,6).map(id=>__allPosts.find(p=>String(p.id)===id)).filter(Boolean);
+    const old=document.getElementById('readerRecentBox');if(old)old.remove();
+    if(previous.length){const box=document.createElement('section');box.id='readerRecentBox';box.className='reader-recent';const hd=document.createElement('b');hd.textContent='🕘 সম্প্রতি পড়েছেন';box.appendChild(hd);const ul=document.createElement('ul');previous.forEach(p=>{const li=document.createElement('li'),a=document.createElement('a');a.href='?post='+encodeURIComponent(p.id);a.textContent=p.title||'পোস্ট';li.appendChild(a);ul.appendChild(li);});box.appendChild(ul);const more=root.querySelector('.blog-more-link-wrap');if(more)more.parentNode.insertBefore(box,more);else root.appendChild(box);}
+  }catch(e){/* reader enhancements never block the post itself */}
+}
+
 document.addEventListener('click', e => {
   const ab = e.target && e.target.closest ? e.target.closest('#askSend') : null;
   if(!ab) return;
