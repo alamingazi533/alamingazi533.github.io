@@ -1,70 +1,108 @@
 from html.parser import HTMLParser
 from pathlib import Path
 
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input",
+        "link", "meta", "param", "source", "track", "wbr"}
+IGNORED_INPUT_TYPES = {"hidden", "submit", "button", "reset", "image"}
+
 class A11yAudit(HTMLParser):
-    """Conservative static scan; reports candidates, not confirmed WCAG failures."""
+    """Conservative static scan; findings are candidates, not confirmed WCAG failures."""
     def __init__(self):
         super().__init__()
         self.controls = []
-        self.links = []
-        self.ids_with_text = set()
         self.label_for = set()
         self.label_stack = []
-        self.text_stack = []
+        self.element_stack = []
+        self.ids_with_text = set()
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
-        is_hidden = (
+        parent_hidden = any(node["hidden"] for node in self.element_stack)
+        hidden = parent_hidden or (
             "hidden" in a or a.get("aria-hidden", "").lower() == "true"
-            or a.get("type", "").lower() == "hidden"
+            or (tag == "input" and a.get("type", "").lower() == "hidden")
         )
+        node = {"tag": tag, "id": a.get("id"), "hidden": hidden, "text": ""}
+        if tag not in VOID:
+            self.element_stack.append(node)
 
         if tag == "label":
-            target = a.get("for")
-            if target:
-                self.label_for.add(target)
-            self.label_stack.append({"for": target, "text": ""})
-
-        if a.get("id") and tag not in ("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"):
-            self.text_stack.append({"id": a["id"], "tag": tag, "text": ""})
+            self.label_stack.append({"for": a.get("for"), "text": ""})
 
         if tag in ("button", "input", "select", "textarea"):
             self.controls.append({
                 "tag": tag, "id": a.get("id"), "aria": a.get("aria-label"),
                 "labelledby": a.get("aria-labelledby"), "title": a.get("title"),
                 "type": a.get("type", "").lower(), "placeholder": a.get("placeholder"),
-                "wrapped_label": bool(self.label_stack), "hidden": is_hidden,
-                "text": ""
-            })
-        elif tag == "a":
-            self.links.append({
-                "href": a.get("href", ""), "aria": a.get("aria-label"),
-                "labelledby": a.get("aria-labelledby"), "title": a.get("title"),
-                "hidden": is_hidden, "text": ""
+                "wrapped_label": bool(self.label_stack), "hidden": hidden,
             })
 
     def handle_data(self, data):
+        for node in self.element_stack:
+            if node["id"]:
+                node["text"] += data
         for label in self.label_stack:
             label["text"] += data
-        for item in self.text_stack:
-            item["text"] += data
-        # Text-only button/link names are handled conservatively by tracking
-        # the nearest open element in the parser's current element stack.
 
     def handle_endtag(self, tag):
         if tag == "label" and self.label_stack:
             label = self.label_stack.pop()
             if label["for"] and label["text"].strip():
                 self.label_for.add(label["for"])
-        for i in range(len(self.text_stack) - 1, -1, -1):
-            if self.text_stack[i]["tag"] == tag:
-                del self.text_stack[i:]
+        for i in range(len(self.element_stack) - 1, -1, -1):
+            if self.element_stack[i]["tag"] == tag:
+                for node in self.element_stack[i:]:
+                    if node["id"] and node["text"].strip():
+                        self.ids_with_text.add(node["id"])
+                del self.element_stack[i:]
                 break
 
-    def finish_names(self):
-        self.ids_with_text = {
-            item["id"] for item in self.text_stack if item["text"].strip()
-        }
+    def finish(self):
+        for node in self.element_stack:
+            if node["id"] and node["text"].strip():
+                self.ids_with_text.add(node["id"])
+
+class NameParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.stack = []
+        self.unnamed_buttons = []
+        self.unnamed_links = []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        parent_hidden = any(item["hidden"] for item in self.stack)
+        if tag in ("a", "button"):
+            self.stack.append({
+                "tag": tag, "href": a.get("href", ""),
+                "aria": a.get("aria-label"), "labelledby": a.get("aria-labelledby"),
+                "title": a.get("title"), "hidden": parent_hidden or (
+                    "hidden" in a or a.get("aria-hidden", "").lower() == "true"
+                ), "text": ""
+            })
+        elif self.stack and tag == "img" and a.get("alt"):
+            for item in self.stack:
+                item["text"] += a["alt"]
+
+    def handle_data(self, data):
+        for item in self.stack:
+            item["text"] += data
+
+    def handle_endtag(self, tag):
+        if self.stack and self.stack[-1]["tag"] == tag:
+            item = self.stack.pop()
+            if item["hidden"]:
+                return
+            named = bool(
+                (item["aria"] or "").strip() or (item["title"] or "").strip()
+                or item["text"].strip() or (item["labelledby"] or "").strip()
+            )
+            if tag == "button" and not named:
+                self.unnamed_buttons.append("(no accessible name)")
+            elif tag == "a":
+                href = item["href"].strip()
+                if href and not href.startswith("#") and href != "javascript:void(0)" and not named:
+                    self.unnamed_links.append(href)
 
 pages = [Path("index.html"), Path("admin.html")]
 pages += sorted(Path("p").glob("*.html"))
@@ -76,33 +114,26 @@ unnamed_links = []
 for path in pages:
     if not path.exists():
         continue
+    source = path.read_text(encoding="utf-8")
     parser = A11yAudit()
-    parser.feed(path.read_text(encoding="utf-8"))
-    parser.finish_names()
+    parser.feed(source)
+    parser.finish()
 
-    # Build accessible-name candidates from the markup. A wrapped label,
-    # explicit label[for], aria-label, title, or resolvable aria-labelledby
-    # counts as a name. Placeholder alone is reported separately.
     for item in parser.controls:
-        if item["hidden"]:
+        if item["hidden"] or item["type"] in IGNORED_INPUT_TYPES:
             continue
-        labelledby_ids = (item["labelledby"] or "").split()
-        has_labelledby = bool(labelledby_ids) and all(
-            target in parser.ids_with_text for target in labelledby_ids
+        labelledby = (item["labelledby"] or "").split()
+        has_labelledby = bool(labelledby) and all(
+            target in parser.ids_with_text for target in labelledby
         )
         has_name = bool(
-            (item["aria"] or "").strip()
-            or (item["title"] or "").strip()
+            (item["aria"] or "").strip() or (item["title"] or "").strip()
             or item["wrapped_label"]
             or (item["id"] and item["id"] in parser.label_for)
             or has_labelledby
         )
         if item["tag"] == "button":
-            # Button text is checked by a separate markup pass below; image-only
-            # buttons without alt/ARIA/title remain review candidates.
-            continue
-        if item["type"] in ("hidden", "submit", "button", "reset", "image"):
-            continue
+            continue  # Button/link text is checked in the nested-content pass.
         if not has_name:
             key = item["id"] or item["type"] or item["tag"]
             if item["placeholder"]:
@@ -110,43 +141,12 @@ for path in pages:
             else:
                 unlabeled_fields.append((str(path), key))
 
-    # Check links and buttons with a lightweight tag scan that preserves
-    # their complete inner text, including nested spans.
-    class NameParser(HTMLParser):
-        def __init__(self):
-            super().__init__()
-            self.stack = []
-        def handle_starttag(self, tag, attrs):
-            a = dict(attrs)
-            if tag in ("a", "button"):
-                self.stack.append({
-                    "tag": tag, "href": a.get("href", ""),
-                    "aria": a.get("aria-label"), "labelledby": a.get("aria-labelledby"),
-                    "title": a.get("title"), "hidden": (
-                        "hidden" in a or a.get("aria-hidden", "").lower() == "true"
-                    ), "text": ""
-                })
-        def handle_data(self, data):
-            for item in self.stack:
-                item["text"] += data
-        def handle_endtag(self, tag):
-            if self.stack and self.stack[-1]["tag"] == tag:
-                item = self.stack.pop()
-                if item["hidden"]:
-                    return
-                named = bool(
-                    (item["aria"] or "").strip() or (item["title"] or "").strip()
-                    or item["text"].strip() or (item["labelledby"] or "").strip()
-                )
-                if tag == "button" and not named:
-                    unnamed_buttons.append((str(path), "(no accessible name)"))
-                if tag == "a":
-                    href = item["href"].strip()
-                    if href and not href.startswith("#") and href != "javascript:void(0)" and not named:
-                        unnamed_links.append((str(path), href))
-
     names = NameParser()
-    names.feed(path.read_text(encoding="utf-8"))
+    names.feed(source)
+    for item in names.unnamed_buttons:
+        unnamed_buttons.append((str(path), item))
+    for href in names.unnamed_links:
+        unnamed_links.append((str(path), href))
 
 print(f"Accessibility review pages: {len(pages)}")
 print(f"Buttons without an accessible name (review only): {len(unnamed_buttons)}")
