@@ -84,7 +84,7 @@ try {
     console.log('PASS ' + profile.name + ': homepage, responsive viewport, theme toggle, language toggle, no horizontal overflow, no uncaught page errors.');
 
     // Also render several real generated post pages at the same viewport.
-    const postFiles = (await readdir('p')).filter(name => /^[a-f0-9]+\\.html$/i.test(name)).sort().slice(0, 3);
+    const postFiles = (await readdir('p')).filter(name => /^[a-f0-9]+\.html$/i.test(name)).sort().slice(0, 3);
     if (!postFiles.length) throw new Error('No generated post pages found for browser smoke test.');
     for (const postFile of postFiles) {
       const postPage = await context.newPage();
