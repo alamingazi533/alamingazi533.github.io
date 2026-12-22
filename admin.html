@@ -547,6 +547,9 @@ function __clearAdminCache(){
   try{
     Object.keys(localStorage).forEach(k => { if(k.indexOf(__CACHE_PREFIX) === 0) localStorage.removeItem(k); });
     Object.keys(sessionStorage).forEach(k => { if(k.indexOf(__CACHE_PREFIX) === 0) sessionStorage.removeItem(k); });
+    // পুরোনো স্থায়ী পোস্ট-ক্যাশ ও সার্চ শব্দও সরিয়ে দিন।
+    localStorage.removeItem('adminPostsCacheV1');
+    localStorage.removeItem('adminSearchQuery');
   }catch(e){}
 }
 (function(){
@@ -865,7 +868,7 @@ function restoreFilterState(){
         b.classList.toggle('active', b.getAttribute('data-days') === String(activeDateFilterDays));
       });
     }
-    const savedQuery = localStorage.getItem('adminSearchQuery');
+    const savedQuery = sessionStorage.getItem('adminSearchQuery');
     if(savedQuery) document.getElementById('searchBox').value = savedQuery;
   }catch(err){}
 }
@@ -1526,7 +1529,7 @@ function loadAdminPosts(){
   // আগের লোড করা তালিকা থাকলে সাথে সাথে দেখানো হয়, পিছনে নতুন ডেটা এসে বদলে দেয়
   let usedCache = false, cacheSig = '';
   try{
-    const raw = localStorage.getItem('adminPostsCacheV1');
+    const raw = sessionStorage.getItem('adminPostsCacheV1');
     if(raw){
       const c = JSON.parse(raw);
       if(c && Array.isArray(c.posts) && c.posts.length){
@@ -1549,7 +1552,7 @@ function loadAdminPosts(){
       try{
         const txt = JSON.stringify({posts: data.posts || []});
         sig = txt;
-        localStorage.setItem('adminPostsCacheV1', txt);
+        sessionStorage.setItem('adminPostsCacheV1', txt);
       }catch(_){}
       if(usedCache && sig && sig === cacheSig){ renderPostsAnalyticsSummary(data.posts || []); return; }
       __renderAdminPostsData(data, listEl);
@@ -3099,7 +3102,7 @@ function toggleTheme(){
 })();
 
 document.getElementById('searchBox').addEventListener('input', function(){
-  try{ localStorage.setItem('adminSearchQuery', this.value); }catch(err){}
+  try{ sessionStorage.setItem('adminSearchQuery', this.value); }catch(err){}
   applyCurrentFilter();
 });
 
