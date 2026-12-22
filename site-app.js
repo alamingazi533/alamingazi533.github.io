@@ -2793,7 +2793,18 @@ function enhancePostReader(post){
     const bookmark=document.getElementById('postBookmarkBtn'),savedKey='readerSavedPostIds';
     function saved(){try{const v=JSON.parse(localStorage.getItem(savedKey)||'[]');return Array.isArray(v)?v.map(String):[];}catch(_){return [];}}
     function paint(){if(!bookmark)return;const yes=saved().includes(String(post.id));bookmark.textContent=yes?'★ সংরক্ষিত':'☆ সংরক্ষণ';bookmark.setAttribute('aria-pressed',yes?'true':'false');bookmark.classList.toggle('reader-bookmark-active',yes);}
-    if(bookmark){paint();bookmark.onclick=function(){try{const ids=saved(),id=String(post.id),i=ids.indexOf(id);if(i>=0)ids.splice(i,1);else ids.unshift(id);localStorage.setItem(savedKey,JSON.stringify(ids.slice(0,200)));paint();}catch(_){bookmark.textContent='সংরক্ষণ করা যায়নি';}};}
+    function paintSavedList(){
+      const oldBox=document.getElementById('readerSavedBox');if(oldBox)oldBox.remove();
+      const ids=saved(),items=ids.map(id=>__allPosts.find(p=>String(p.id)===id)).filter(Boolean).slice(0,20);
+      if(!items.length)return;
+      const box=document.createElement('section');box.id='readerSavedBox';box.className='reader-recent';
+      const head=document.createElement('b');head.textContent='🔖 সংরক্ষিত পোস্ট ('+ids.length+')';box.appendChild(head);
+      const list=document.createElement('ul');
+      items.forEach(p=>{const li=document.createElement('li'),a=document.createElement('a');a.href='?post='+encodeURIComponent(p.id);a.textContent=p.title||'পোস্ট';li.appendChild(a);list.appendChild(li);});
+      box.appendChild(list);
+      const engage=root.querySelector('.blog-engage-row');if(engage)engage.parentNode.insertBefore(box,engage.nextSibling);else root.appendChild(box);
+    }
+    if(bookmark){paint();paintSavedList();bookmark.onclick=function(){try{const ids=saved(),id=String(post.id),i=ids.indexOf(id);if(i>=0)ids.splice(i,1);else ids.unshift(id);localStorage.setItem(savedKey,JSON.stringify(ids.slice(0,200)));paint();paintSavedList();}catch(_){bookmark.textContent='সংরক্ষণ করা যায়নি';}};}
     const historyKey='readerRecentPostIds';let recent=[];try{recent=JSON.parse(localStorage.getItem(historyKey)||'[]');if(!Array.isArray(recent))recent=[];}catch(_){recent=[];}
     recent=recent.map(String).filter(id=>id!==String(post.id));recent.unshift(String(post.id));recent=recent.slice(0,30);try{localStorage.setItem(historyKey,JSON.stringify(recent));}catch(_){}
     const previous=recent.slice(1,6).map(id=>__allPosts.find(p=>String(p.id)===id)).filter(Boolean);
