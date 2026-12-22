@@ -46,6 +46,78 @@ jobs:
                       subprocess.run(["node", "--check", str(path)], check=True)
           print(f"Checked {count} inline JavaScript blocks.")
           PY
+      - name: Validate generated post SEO metadata and structured data
+        run: |
+          python - <<'PY'
+          import json
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class PostHead(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.title = []
+                  self.in_title = False
+                  self.description = []
+                  self.canonical = []
+                  self.jsonld = []
+                  self.current_script = None
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  if tag == "title":
+                      self.in_title = True
+                  if tag == "meta" and a.get("name", "").lower() == "description":
+                      self.description.append(a.get("content", ""))
+                  if tag == "link" and "canonical" in a.get("rel", "").lower().split():
+                      self.canonical.append(a.get("href", ""))
+                  if tag == "script" and a.get("type", "").lower() == "application/ld+json":
+                      self.current_script = []
+              def handle_endtag(self, tag):
+                  if tag == "title":
+                      self.in_title = False
+                  if tag == "script" and self.current_script is not None:
+                      self.jsonld.append("".join(self.current_script))
+                      self.current_script = None
+              def handle_data(self, data):
+                  if self.in_title:
+                      self.title.append(data)
+                  if self.current_script is not None:
+                      self.current_script.append(data)
+
+          pages = sorted(Path("p").glob("*.html"))
+          if not pages:
+              raise SystemExit("No generated post pages found in p/")
+          failures = []
+          for page in pages:
+              parser = PostHead()
+              parser.feed(page.read_text(encoding="utf-8"))
+              title = " ".join("".join(parser.title).split())
+              description = parser.description[0].strip() if parser.description else ""
+              expected = "https://alamingazi533.github.io/" + page.as_posix()
+              if not title:
+                  failures.append(f"{page}: missing title")
+              if len(description) < 50 or len(description) > 200:
+                  failures.append(f"{page}: missing or unsuitable meta description ({len(description)} chars)")
+              if expected not in parser.canonical:
+                  failures.append(f"{page}: canonical URL missing or mismatched")
+              if not parser.jsonld:
+                  failures.append(f"{page}: missing JSON-LD")
+              valid_blogposting = False
+              for index, raw in enumerate(parser.jsonld, 1):
+                  try:
+                      data = json.loads(raw)
+                  except Exception as exc:
+                      failures.append(f"{page}: JSON-LD block {index} is invalid JSON ({exc})")
+                      continue
+                  if isinstance(data, dict) and data.get("@type") == "BlogPosting":
+                      valid_blogposting = True
+              if parser.jsonld and not valid_blogposting:
+                  failures.append(f"{page}: missing valid BlogPosting schema")
+          if failures:
+              print("\\n".join(failures[:100]))
+              raise SystemExit(f"{len(failures)} post SEO metadata/schema issue(s) found across {len(pages)} pages.")
+          print(f"Validated title, meta description, canonical URL and JSON-LD for {len(pages)} generated post pages.")
+          PY
       - name: Check sitemap and receipt structure
         run: |
           python - <<'PY'
