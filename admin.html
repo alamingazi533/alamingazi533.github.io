@@ -6629,13 +6629,24 @@ body.appShell #logoutBtn{display:none}
     var box=$('postLiveCheck');
     if(!box){ box=document.createElement('div'); box.id='postLiveCheck'; box.style.cssText='margin:0 0 10px;padding:10px 12px;border:1.5px solid var(--line,#ddd);border-radius:10px;background:var(--card-bg,#fff);font-size:13px;line-height:1.8'; c.after(box); }
     var txt=plain(c.value), words=txt?txt.split(' ').length:0, bn=/[ঀ-৿]/.test(txt), goal=bn?800:500;
-    var title=t.value.trim(), tl=title.length, img=/!\[[^\]]*\]\([^)]+\)|<img\s/i.test(c.value);
+    var raw=String(c.value||''), title=t.value.trim(), tl=title.length;
+    var img=/!\[[^\]]*\]\([^)]+\)|<img\s/i.test(raw);
+    var headings=/^##\s+.+/m.test(raw), internal=/\]\((?:\/|\?post=|https?:\/\/alamingazi533\.github\.io\/)/i.test(raw);
+    var altOk=/!\[[^\]]+\]\([^)]+\)|<img[^>]+alt=["'][^"']+["']/i.test(raw);
+    var steps=/কী করবেন|করবেন|ধাপ/.test(txt), descOk=txt.length>=120;
+    var checks=[words>=goal,tl>=30&&tl<=75,img,headings,internal,altOk&&descOk];
+    var score=Math.round(checks.filter(Boolean).length/checks.length*100);
     function row(ok,msg){ return '<div style="color:'+(ok?'#1e7a3c':'#b3261e')+'">'+(ok?'✅':'⚠️')+' '+msg+'</div>'; }
-    box.innerHTML='<b>📋 লেখা পরীক্ষা (লাইভ)</b>'
+    box.innerHTML='<b>📊 প্রাথমিক SEO ও কনটেন্ট স্কোর: '+score+'/100</b>'
+      +'<div style="height:7px;background:var(--line,#ddd);border-radius:99px;overflow:hidden;margin:6px 0 9px"><div style="height:100%;width:'+score+'%;background:'+(score>=80?'#23834b':score>=50?'#b8863b':'#b3261e')+'"></div></div>'
       +row(words>=goal,'শব্দ: '+words+' / লক্ষ্য '+goal+'+')
       +row(tl>=30&&tl<=75,'শিরোনাম: '+tl+' অক্ষর (৩০–৭৫ ভালো)')
       +row(img,img?'ছবি আছে':'লেখায় কোনো ছবি নেই')
-      +row(/কী করবেন|করবেন|ধাপ/.test(txt),'"কী করবেন"/ধাপ অংশ আছে কি না');
+      +row(headings,headings?'উপশিরোনাম আছে':'## দিয়ে উপশিরোনাম যোগ করুন')
+      +row(internal,internal?'নিজের সাইটের অভ্যন্তরীণ লিংক আছে':'প্রাসঙ্গিক পুরোনো পোস্টের লিংক যোগ করুন')
+      +row(altOk&&descOk,altOk?'ছবির Alt text আছে':'ছবির Alt text যোগ করুন; লেখার সারাংশ অন্তত ১২০ অক্ষর রাখুন')
+      +row(steps,steps?'"কী করবেন"/ধাপ অংশ আছে':'পাঠকের জন্য করণীয় ধাপ যোগ করুন')
+      +'<small style="color:var(--muted,#777)">এটি লেখার সময়ের প্রাথমিক স্কোর; Google র‍্যাঙ্কিং বা সম্পূর্ণ SEO অডিট নয়।</small>';
   }
   setInterval(function(){ try{ fetchVisits(); paint(); }catch(e){} },2000);
   document.addEventListener('input',function(e){ var id=e.target&&e.target.id; if(id==='newPostTitle'||id==='newPostContent') check(); });
