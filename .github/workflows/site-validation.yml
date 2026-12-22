@@ -19,6 +19,33 @@ jobs:
           persist-credentials: false
       - name: Check JavaScript syntax
         run: node --check site-app.js
+      - name: Check inline JavaScript in HTML pages
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          import subprocess
+          import tempfile
+
+          count = 0
+          with tempfile.TemporaryDirectory() as tmp:
+              for html in Path(".").glob("*.html"):
+                  source = html.read_text(encoding="utf-8")
+                  for match in re.finditer(r"<script\\b([^>]*)>([\\s\\S]*?)</script\\s*>", source, re.I):
+                      attrs, code = match.group(1), match.group(2)
+                      if re.search(r"\\bsrc\\s*=", attrs, re.I):
+                          continue
+                      kind = re.search(r"""\\btype\\s*=\\s*["']?([^"'\\s>]+)""", attrs, re.I)
+                      if kind and kind.group(1).lower() not in ("text/javascript", "application/javascript", "module"):
+                          continue
+                      if not code.strip():
+                          continue
+                      count += 1
+                      path = Path(tmp) / f"inline-{count}.js"
+                      path.write_text(code, encoding="utf-8")
+                      subprocess.run(["node", "--check", str(path)], check=True)
+          print(f"Checked {count} inline JavaScript blocks.")
+          PY
       - name: Check sitemap and receipt structure
         run: |
           python - <<'PY'
