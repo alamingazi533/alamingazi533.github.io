@@ -10,17 +10,14 @@ class A11yAudit(HTMLParser):
         self.ids_with_text = set()
         self.label_for = set()
         self.label_stack = []
-        self.hidden_stack = []
         self.text_stack = []
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
-        parent_hidden = self.hidden_stack[-1] if self.hidden_stack else False
-        is_hidden = parent_hidden or (
+        is_hidden = (
             "hidden" in a or a.get("aria-hidden", "").lower() == "true"
             or a.get("type", "").lower() == "hidden"
         )
-        self.hidden_stack.append(is_hidden)
 
         if tag == "label":
             target = a.get("for")
@@ -28,8 +25,8 @@ class A11yAudit(HTMLParser):
                 self.label_for.add(target)
             self.label_stack.append({"for": target, "text": ""})
 
-        if a.get("id"):
-            self.text_stack.append({"id": a["id"], "text": "", "depth": len(self.hidden_stack)})
+        if a.get("id") and tag not in ("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"):
+            self.text_stack.append({"id": a["id"], "tag": tag, "text": ""})
 
         if tag in ("button", "input", "select", "textarea"):
             self.controls.append({
@@ -59,8 +56,10 @@ class A11yAudit(HTMLParser):
             label = self.label_stack.pop()
             if label["for"] and label["text"].strip():
                 self.label_for.add(label["for"])
-        if self.hidden_stack:
-            self.hidden_stack.pop()
+        for i in range(len(self.text_stack) - 1, -1, -1):
+            if self.text_stack[i]["tag"] == tag:
+                del self.text_stack[i:]
+                break
 
     def finish_names(self):
         self.ids_with_text = {
