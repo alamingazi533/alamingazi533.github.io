@@ -5350,7 +5350,108 @@ function insertPostImage(id){
       var t=$('feText').value;
       if(!t.trim()) return say('ফাইল ফাঁকা, সংরক্ষণ করা হয়নি।',1);
       if(t===st.orig) return say('কোনো বদল নেই।',1);
-      if(/\.html$/.test(f)&&(!/<html[\s>]/i.test(t)||!/<\/html>/i.test(t)||!/<\/body>/i.test(t))) return say('HTML ফাইলে <html>, \\n</body> বা </html> নেই, তাই সংরক্ষণ বন্ধ করা হলো। কোথাও কিছু মুছে গেছে কিনা দেখুন।',1);
+      if(/\.html$/.test(f)&&(!/<html[\s>]/i.test(t)||!/<\/html>/i.test(t)||!/<\/body>/i.test(t))) return say('HTML ফাইলে <html>, \\n
+<style id="admin-progress-toast-v1">
+@keyframes adminProgressSweep{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}
+@keyframes adminToastEnter{from{opacity:0;transform:translate(-50%,12px) scale(.98)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+#adminWorkProgress{position:fixed;top:0;left:0;width:100%;height:4px;z-index:100001;background:transparent;opacity:0;pointer-events:none;transition:opacity .18s ease}
+#adminWorkProgress.active{opacity:1}
+#adminWorkProgress .bar{height:100%;width:34%;border-radius:0 4px 4px 0;background:linear-gradient(90deg,var(--gold,#B8863B),#4CAF7D,var(--gold-light,#D9AE6B));box-shadow:0 0 8px rgba(44,107,79,.28);transform:translateX(-120%)}
+#adminWorkProgress.active .bar{animation:adminProgressSweep 1.15s ease-in-out infinite}
+#adminWorkProgress.done .bar{width:100%;transform:none;animation:none;transition:width .2s ease}
+#adminWorkProgress.failed .bar{background:#c62828}
+#adminToast{animation:adminToastEnter .22s ease-out;max-width:min(92vw,460px);overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){#adminWorkProgress .bar{animation:none!important;transform:none!important;width:65%}#adminToast{animation:none!important}}
+</style>
+<script id="admin-progress-toast-v1">
+(function(){
+  'use strict';
+  if(window.__adminProgressToastInstalled) return;
+  window.__adminProgressToastInstalled = true;
+  const endpoint = String(window.SCRIPT_URL || '');
+  if(!endpoint || typeof window.fetch !== 'function') return;
+  const readOnly = new Set([
+    'getStats','listSubscribers','listReviews','listComments','listPosts','getVisitStats',
+    'checkGoogleIndex','getGoogleStatus','listApps','listScheduledPosts','getRevenue',
+    'snapshotStatus','getMonthlySummary','getStatusMessages','getHomeData','getPosts',
+    'appSources','adminHealth','listTrash','getSiteSettings','getReceipt','getApplication',
+    'getApplications','getPublicApps','getPublicPosts','getDashboardStats','getBackupList'
+  ]);
+  let active = 0, showTimer = null, hideTimer = null, bar = null;
+  function ensureBar(){
+    if(bar && bar.isConnected) return bar;
+    bar = document.createElement('div');
+    bar.id = 'adminWorkProgress';
+    bar.setAttribute('role','progressbar');
+    bar.setAttribute('aria-label','কাজের অগ্রগতি');
+    bar.setAttribute('aria-valuemin','0');
+    bar.setAttribute('aria-valuemax','100');
+    bar.innerHTML = '<div class="bar"></div>';
+    (document.body || document.documentElement).appendChild(bar);
+    return bar;
+  }
+  function begin(){
+    active++;
+    clearTimeout(hideTimer);
+    const el = ensureBar();
+    el.classList.remove('done','failed');
+    el.setAttribute('aria-valuenow','35');
+    clearTimeout(showTimer);
+    showTimer = setTimeout(function(){ if(active>0) el.classList.add('active'); },180);
+  }
+  function finish(failed){
+    active = Math.max(0,active-1);
+    if(active>0) return;
+    clearTimeout(showTimer);
+    const el = ensureBar();
+    if(el.classList.contains('active')){
+      el.classList.add(failed?'failed':'done');
+      el.setAttribute('aria-valuenow','100');
+    }
+    hideTimer = setTimeout(function(){
+      if(active===0){ el.classList.remove('active','done','failed'); el.setAttribute('aria-valuenow','0'); }
+    }, failed ? 900 : 550);
+  }
+  function getAction(input, init){
+    let url = '';
+    try{ url = typeof input==='string' ? input : (input && input.url) || ''; }catch(_){}
+    let m = /[?&]action=([a-zA-Z0-9_]+)/.exec(url);
+    if(m) return m[1];
+    try{
+      const body = init && init.body;
+      if(typeof body==='string'){
+        const data = JSON.parse(body);
+        return String(data.action || data.__get && data.params && data.params.action || '');
+      }
+    }catch(_){}
+    return '';
+  }
+  const previousFetch = window.fetch.bind(window);
+  window.fetch = function(input, init){
+    let url = '';
+    try{ url = typeof input==='string' ? input : (input && input.url) || ''; }catch(_){}
+    if(!url || url.indexOf(endpoint)!==0) return previousFetch(input,init);
+    const action = getAction(input,init);
+    const method = String(init && init.method || (input && input.method) || 'GET').toUpperCase();
+    if(readOnly.has(action) || (!action && method!=='POST')) return previousFetch(input,init);
+    begin();
+    let settled = false;
+    const done = failed => { if(settled) return; settled=true; finish(!!failed); };
+    return previousFetch(input,init).then(function(response){
+      try{
+        response.clone().text().then(function(body){
+          let failed = !response.ok;
+          try{ const data=JSON.parse(body); if(data && data.success===false) failed=true; }catch(_){}
+          done(failed);
+        }).catch(function(){ done(!response.ok); });
+      }catch(_){ done(!response.ok); }
+      return response;
+    }).catch(function(error){ done(true); throw error; });
+  };
+})();
+</script>
+
+</body> বা </html> নেই, তাই সংরক্ষণ বন্ধ করা হলো। কোথাও কিছু মুছে গেছে কিনা দেখুন।',1);
       if(f==='ads.txt'&&t.indexOf('pub-')<0) return say('ads.txt-এ pub-... লাইন নেই, সংরক্ষণ বন্ধ।',1);
       if(f==='robots.txt'&&/Disallow:\s*\/\s*$/m.test(t)) return say('robots.txt-এ "Disallow: /" আছে, এটা পুরো সাইট গুগল থেকে সরিয়ে দেবে। সংরক্ষণ বন্ধ।',1);
       if(!confirm(f+' ফাইলটা সংরক্ষণ করবেন?')) return;
