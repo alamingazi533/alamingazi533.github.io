@@ -7242,7 +7242,7 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
   'use strict';
   const $=id=>document.getElementById(id);
   const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-  const clean=s=>String(s||'').replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g,' ').replace(/<[^>]*>/g,' ').replace(/https?:\\/\\/\\S+/g,' ').replace(/[#*_\\x60>()[\\]{}|]/g,' ').replace(/\\s+/g,' ').trim();
+  const clean=s=>String(s||'').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/<[^>]*>/g,' ').replace(/https?:\/\/\S+/g,' ').replace(/[#*_\x60>()[\]{}|]/g,' ').replace(/\s+/g,' ').trim();
   const getPosts=()=>((window.__adminPostsLast&&Array.isArray(window.__adminPostsLast.posts))?window.__adminPostsLast.posts:[]);
   const csvCell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
   function audit(){
@@ -7256,16 +7256,16 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
     const counts={};all.forEach(p=>{const k=norm(p.title);if(k)counts[k]=(counts[k]||0)+1;});
     const rows=all.map(p=>{
       const title=String(p.title||'').trim(),body=String(p.content||''),plain=clean(body);
-      const words=plain?plain.split(/\\s+/).length:0,issues=[];
+      const words=plain?plain.split(/\s+/).length:0,issues=[];
       if(title.length<30)issues.push('শিরোনাম ছোট');
       if(title.length>75)issues.push('শিরোনাম দীর্ঘ');
       if(words<300)issues.push('লেখা ৩০০ শব্দের কম');
-      if(!/^##\\s+/m.test(body))issues.push('উপশিরোনাম নেই');
-      const imgs=Array.from(body.matchAll(/!\\[([^\\]]*)\\]\\([^)]*\\)/g));
-      const htmlImgs=Array.from(body.matchAll(/<img\\b[^>]*>/gi));
+      if(!/^##\s+/m.test(body))issues.push('উপশিরোনাম নেই');
+      const imgs=Array.from(body.matchAll(/!\[([^\]]*)\]\([^)]*\)/g));
+      const htmlImgs=Array.from(body.matchAll(/<img\b[^>]*>/gi));
       if(!imgs.length&&!htmlImgs.length)issues.push('ছবি নেই');
-      else if(imgs.some(m=>!String(m[1]||'').trim())||htmlImgs.some(m=>!/\\balt\\s*=\\s*["'][^"']+["']/i.test(m[0])))issues.push('ছবির Alt text অসম্পূর্ণ');
-      if(!/(?:\\?post=|alamingazi533\\.github\\.io\\/p\\/)/i.test(body))issues.push('অভ্যন্তরীণ লিংক নেই');
+      else if(imgs.some(m=>!String(m[1]||'').trim())||htmlImgs.some(m=>!/\balt\s*=\s*["'][^"']+["']/i.test(m[0])))issues.push('ছবির Alt text অসম্পূর্ণ');
+      if(!/(?:\?post=|alamingazi533\.github\.io\/p\/)/i.test(body))issues.push('অভ্যন্তরীণ লিংক নেই');
       if(counts[norm(title)]>1)issues.push('একই শিরোনাম একাধিকবার');
       return {id:String(p.id),title,words,issues};
     });
@@ -7276,7 +7276,7 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
     const renderAll=()=>{$('seoAuditRows').innerHTML=flagged.map(r=>'<div style="padding:7px 0;border-top:1px solid var(--line,#ddd);"><a href="?post='+encodeURIComponent(r.id)+'" target="_blank" rel="noopener" style="font-weight:700;color:var(--forest);text-decoration:none;">'+esc(r.title||'(শিরোনাম নেই)')+'</a><div style="font-size:12px;color:var(--muted);">'+r.words+' শব্দ · '+esc(r.issues.join(' · '))+'</div></div>').join('')||'সব পরীক্ষায় কোনো সমস্যা ধরা পড়েনি।';};
     $('seoAuditCsv').onclick=()=>{
       const lines=[['Post ID','Title','Word count','Issues'],...rows.map(r=>[r.id,r.title,r.words,r.issues.join('; ')])];
-      const csv='\\uFEFF'+lines.map(row=>row.map(csvCell).join(',')).join('\\r\\n');
+      const csv='\uFEFF'+lines.map(row=>row.map(csvCell).join(',')).join('\r\n');
       const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
       const a=document.createElement('a');a.href=url;a.download='site-seo-audit.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     };
