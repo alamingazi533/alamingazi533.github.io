@@ -2457,7 +2457,17 @@ function initBlogRouter(){
   update();
 })();
 
+function clearReaderProgress(){
+  const bar=document.getElementById('readerProgressTrack');
+  if(bar) bar.remove();
+  if(window.__readerProgressHandler){
+    window.removeEventListener('scroll',window.__readerProgressHandler);
+    window.__readerProgressHandler=null;
+  }
+}
+
 function showBlogArchive(cat){
+  clearReaderProgress();
   const archiveWrap = document.getElementById('blogArchiveWrap');
   const detailWrap = document.getElementById('blogDetailWrap');
   const searchInput = document.getElementById('blogSearchInput');
@@ -2587,6 +2597,7 @@ function renderBlogListItem(p){
 }
 
 function showBlogDetail(postId){
+  clearReaderProgress();
   const archiveWrap = document.getElementById('blogArchiveWrap');
   const detailWrap = document.getElementById('blogDetailWrap');
   const contentEl = document.getElementById('blogDetailContent');
