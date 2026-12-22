@@ -1863,6 +1863,11 @@ function blogEscape(s){
     .replace(/'/g,'&#39;');
 }
 
+// Safely serialize backend post IDs before placing them in an inline event attribute.
+function blogPostClickAttr(postId){
+  return ' onclick="trackPostClick(' + blogEscape(JSON.stringify(String(postId || ''))) + ')"';
+}
+
 // শুধুমাত্র http/https মিডিয়া URL গ্রহণ করি এবং HTML attribute-এ নিরাপদভাবে বসাই।
 function blogSafeUrl(s){
   try{
@@ -2163,7 +2168,7 @@ function magMedia(p){
   return '<div class="mag-ph" aria-hidden="true">' + blogEscape(ch) + '</div>';
 }
 function magLink(p){
-  return 'href="?post=' + encodeURIComponent(p.id) + '" onclick="trackPostClick(\'' + String(p.id).replace(/'/g, "\\'") + '\')"';
+  return 'href="?post=' + encodeURIComponent(p.id) + '"' + blogPostClickAttr(p.id);
 }
 function magCat(p){ return blogEscape(p.category || 'সাধারণ আপডেট'); }
 function renderMagLead(p){
@@ -2251,7 +2256,7 @@ function renderBlogCard(p, featured, small){
   const safeTitle = blogEscape(p.title);
   const excerpt = blogEscape(blogExcerpt(p.content, featured ? 150 : (small ? 60 : 110)));
   const href = '?post=' + encodeURIComponent(p.id);
-  const clickAttr = ' onclick="trackPostClick(\'' + String(p.id).replace(/'/g, "\\'") + '\')"';
+  const clickAttr = blogPostClickAttr(p.id);
   const thumbHtml = p.imageUrl
     ? '<img src="' + blogSafeUrl(p.imageUrl) + '" alt="' + safeTitle + '" loading="lazy" decoding="async" style="' + (featured ? '' : ('width:100%; object-fit:contain; background:rgba(0,0,0,0.04); border-radius:8px; margin-bottom:' + (small ? '8px; max-height:100px;' : '10px; max-height:170px;'))) + '">'
     : '';
@@ -2602,7 +2607,7 @@ function renderFeatureHero(p){
   const safeTitle = blogEscape(p.title);
   const excerpt = blogEscape(blogExcerpt(p.content, 80));
   const href = '?post=' + encodeURIComponent(p.id);
-  const clickAttr = ' onclick="trackPostClick(\'' + String(p.id).replace(/'/g, "\\'") + '\')"';
+  const clickAttr = blogPostClickAttr(p.id);
   const thumbHtml = p.imageUrl
     ? '<img src="' + blogSafeUrl(p.imageUrl) + '" alt="' + safeTitle + '" loading="lazy" decoding="async">'
     : '';
@@ -2618,7 +2623,7 @@ function renderFeatureHero(p){
 function renderThumbItem(p){
   const safeTitle = blogEscape(p.title);
   const href = '?post=' + encodeURIComponent(p.id);
-  const clickAttr = ' onclick="trackPostClick(\'' + String(p.id).replace(/'/g, "\\'") + '\')"';
+  const clickAttr = blogPostClickAttr(p.id);
   const thumbHtml = p.imageUrl
     ? '<img src="' + blogSafeUrl(p.imageUrl) + '" alt="' + safeTitle + '" loading="lazy" decoding="async">'
     : '';
@@ -2634,7 +2639,7 @@ function renderThumbItem(p){
 function renderBlogListItem(p){
   const safeTitle = blogEscape(p.title);
   const href = '?post=' + encodeURIComponent(p.id);
-  const clickAttr = ' onclick="trackPostClick(\'' + String(p.id).replace(/'/g, "\\'") + '\')"';
+  const clickAttr = blogPostClickAttr(p.id);
   return '<a class="blog-list-item" href="' + href + '"' + clickAttr + '>' +
     '<span class="blog-list-title">' + safeTitle + '</span>' +
     '<span class="blog-list-date">' + blogSafeDate(p.date) + '</span>' +
