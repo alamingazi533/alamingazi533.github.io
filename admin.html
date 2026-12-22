@@ -6257,7 +6257,7 @@ function insertPostImage(id){
   }
 
   /* ---------- ব্যাকআপ ফেরানো ---------- */
-  var __bkLoadBusy=false, __bkRestoreBusy=false;
+  var __bkLoadBusy=false, __bkRestoreBusy=false, __bkPreviewKey='';
   function bkLoad(){
     var b=$('secBkBox'); if(!b)return;
     if(__bkLoadBusy)return;
@@ -6276,10 +6276,38 @@ function insertPostImage(id){
         var retry=document.createElement('button'); retry.type='button'; retry.textContent='↻ আবার লোড করুন'; retry.style.cssText=btn; retry.onclick=bkLoad; b.appendChild(retry);
         return;
       }
-      b.innerHTML='<label style="font-size:12.5px;">কোন ব্যাকআপ:</label><select id="secBkSel" style="'+inp+'">'+backups.map(function(x){ return '<option value="'+esc(x)+'">'+esc(x)+'</option>'; }).join('')+'</select><label style="font-size:12.5px;">কোন শিট:</label><select id="secBkSheet" style="'+inp+'">'+sheets.map(function(x){ return '<option value="'+esc(x)+'">'+esc(x)+'</option>'; }).join('')+'</select><button type="button" id="secBkGo" style="'+btnOn+'">♻️ নতুন ট্যাবে ফেরান</button> <button type="button" id="secBkReload" style="'+btn+'">↻ তালিকা রিফ্রেশ</button><div id="secBkMsg" style="font-size:12.5px;margin-top:6px;"></div>';
+      b.innerHTML='<label style="font-size:12.5px;">কোন ব্যাকআপ:</label><select id="secBkSel" style="'+inp+'">'+backups.map(function(x){ return '<option value="'+esc(x)+'">'+esc(x)+'</option>'; }).join('')+'</select><label style="font-size:12.5px;">কোন শিট:</label><select id="secBkSheet" style="'+inp+'">'+sheets.map(function(x){ return '<option value="'+esc(x)+'">'+esc(x)+'</option>'; }).join('')+'</select><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;"><button type="button" id="secBkVerify" style="'+btn+'">🔎 পুরো ব্যাকআপ যাচাই</button><button type="button" id="secBkPreview" style="'+btn+'">👁️ শিট Preview</button><button type="button" id="secBkGo" style="'+btnOn+'" disabled>♻️ Preview-এর পর নতুন ট্যাবে ফেরান</button><button type="button" id="secBkReload" style="'+btn+'">↻ তালিকা রিফ্রেশ</button></div><div id="secBkMsg" role="status" aria-live="polite" style="font-size:12.5px;margin-top:8px;line-height:1.65;"></div>';
       $('secBkReload').onclick=bkLoad;
+      function bkSelection(){ return {backup:$('secBkSel').value, sheet:$('secBkSheet').value}; }
+      function clearBkPreview(){ __bkPreviewKey=''; $('secBkGo').disabled=true; }
+      $('secBkSel').onchange=clearBkPreview;
+      $('secBkSheet').onchange=clearBkPreview;
+      $('secBkVerify').onclick=function(){
+        var v=bkSelection(), q=$('secBkVerify');
+        if(backups.indexOf(v.backup)<0){ msg('secBkMsg','❌ ব্যাকআপ নির্বাচনটি বৈধ নয়।',false); return; }
+        q.disabled=true; q.textContent='⏳ যাচাই হচ্ছে…';
+        get('verifyBackup',{backup:v.backup}).then(function(x){
+          if(!x||!x.success){ msg('secBkMsg','❌ '+String((x&&x.error)||'যাচাই করা যায়নি।').slice(0,150),false); return; }
+          var lines=(x.items||[]).map(function(z){ return (z.readable?'✅ ':'❌ ')+z.sheet+': '+(z.readable?(z.rows+' সারি, '+z.columns+' কলাম'):(z.error||'পড়া যায়নি')); });
+          msg('secBkMsg',(x.verified?'✅ সব '+x.checked+'টি CSV ফাইল পড়া গেছে।':'⚠️ '+x.passed+'/'+x.checked+'টি CSV পড়া গেছে।')+'<br>'+lines.map(esc).join('<br>'),!!x.verified);
+        }).catch(function(){ msg('secBkMsg','❌ সংযোগ সমস্যায় যাচাই শেষ হয়নি।',false); })
+          .finally(function(){ q.disabled=false; q.textContent='🔎 পুরো ব্যাকআপ যাচাই'; });
+      };
+      $('secBkPreview').onclick=function(){
+        var v=bkSelection(), q=$('secBkPreview');
+        if(backups.indexOf(v.backup)<0||sheets.indexOf(v.sheet)<0){ msg('secBkMsg','❌ নির্বাচনটি বৈধ নয়।',false); return; }
+        clearBkPreview(); q.disabled=true; q.textContent='⏳ Preview হচ্ছে…';
+        get('previewBackupSheet',v).then(function(x){
+          if(!x||!x.success){ msg('secBkMsg','❌ '+String((x&&x.error)||'Preview করা যায়নি।').slice(0,150),false); return; }
+          __bkPreviewKey=v.backup+'|'+v.sheet; $('secBkGo').disabled=false;
+          var heads=(x.header||[]).map(esc).join(' · ');
+          msg('secBkMsg','<b>👁️ Preview সফল — কোনো ডেটা পরিবর্তন হয়নি</b><br>শিট: '+esc(x.sheet)+' | ডেটা সারি: '+Number(x.rows||0)+' | কলাম: '+Number(x.columns||0)+' | ফাইল: '+Number(x.bytes||0)+' bytes<br>Header: '+heads+'<br>এখন চাইলে নতুন ট্যাবে Restore করতে পারবেন।',true);
+        }).catch(function(){ msg('secBkMsg','❌ সংযোগ সমস্যায় Preview শেষ হয়নি।',false); })
+          .finally(function(){ q.disabled=false; q.textContent='👁️ শিট Preview'; });
+      };
       $('secBkGo').onclick=function(){
         var backup=$('secBkSel').value, sheet=$('secBkSheet').value, go=$('secBkGo');
+        if(__bkPreviewKey!==backup+'|'+sheet){ msg('secBkMsg','আগে এই ব্যাকআপ ও শিটের Preview চালান।',false); return; }
         if(backups.indexOf(backup)<0||sheets.indexOf(sheet)<0){ msg('secBkMsg','❌ তালিকার বাইরে কোনো মান নির্বাচন করা হয়েছে। তালিকা আবার লোড করুন।',false); return; }
         if(__bkRestoreBusy||go.disabled)return;
         if(!confirm('ব্যাকআপের নির্বাচিত শিট Google Sheet-এ নতুন একটি ট্যাবে বসানো হবে। আসল শিট পরিবর্তন বা মুছে যাবে না। এগোবেন?')) return;
@@ -6288,6 +6316,7 @@ function insertPostImage(id){
         get('restoreBackupSheet',{backup:backup,sheet:sheet}).then(function(x){
           if(x&&x.success){
             var tab=String(x.tab||'নতুন ট্যাব').slice(0,100), rows=Number(x.rows);
+            __bkPreviewKey=''; $('secBkGo').disabled=true;
             msg('secBkMsg','✅ নতুন ট্যাব "'+tab+'" তৈরি হয়েছে ('+(Number.isSafeInteger(rows)&&rows>=0?rows:'অজানা')+' সারি)। আসল শিট নিজে থেকে বদলায়নি। Google Sheet-এ নতুন ট্যাবটি যাচাই করুন।',true);
           } else msg('secBkMsg','❌ '+String((x&&x.error)||'ফেরত আনা যায়নি।').slice(0,180),false);
         }).catch(function(){ msg('secBkMsg','❌ সংযোগে সমস্যা। নতুন ট্যাব তৈরি হয়েছে কি না Google Sheet-এ যাচাই করুন।',false); })
