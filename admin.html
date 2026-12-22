@@ -1295,13 +1295,16 @@ function __renderAdminPostsData(data, listEl){
       };
       const __cardHtml = p => {
         const rawContent = String(p.content || '');
-        const safeTitle = String(p.title || '').replace(/</g,'&lt;');
+        const safeTitle = esc(p.title || '');
         const isLongContent = rawContent.length > 220;
         const shortRaw = isLongContent ? rawContent.slice(0, 220) + '…' : rawContent;
-        const safeShortContent = shortRaw.replace(/</g,'&lt;');
-        const safeId = String(p.id || '').replace(/</g,'&lt;');
+        const safeShortContent = esc(shortRaw);
+        const safeId = esc(String(p.id || ''));
+        const safeIdArg = JSON.stringify(String(p.id || '')).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        const safeRow = Math.max(0, Math.floor(safeRow || 0));
+        const safeImageUrl = safeHttpUrl(p.imageUrl);
         const mediaHtml =
-          (p.imageUrl ? '<img loading="lazy" decoding="async" src="' + thumbSmall(p.imageUrl, 400) + '" style="max-width:100%; max-height:140px; border-radius:8px; margin:6px 0; display:block;">' : '') +
+          (safeImageUrl ? '<img loading="lazy" decoding="async" src="' + esc(thumbSmall(safeImageUrl, 400)) + '" alt="' + safeTitle + '" style="max-width:100%; max-height:140px; border-radius:8px; margin:6px 0; display:block;">' : '') +
           (p.videoUrl ? '<div style="font-size:12px; color:var(--forest); margin:4px 0;">🎬 ভিডিও যুক্ত আছে</div>' : '');
         const isScheduled = p.publishAt && p.published === false;
         const isDraft = !!p.draft && !p.private;
@@ -1311,7 +1314,7 @@ function __renderAdminPostsData(data, listEl){
           : isDraft
           ? '<span style="display:inline-block; padding:2px 8px; border-radius:5px; background:#e6e6e6; color:#555; font-size:11.5px; font-weight:700; margin-left:6px;">📝 খসড়া</span>'
           : (isScheduled
-            ? '<span style="display:inline-block; padding:2px 8px; border-radius:5px; background:#fff3cd; color:#8a6100; font-size:11.5px; font-weight:700; margin-left:6px;">⏰ সিডিউল করা: ' + formatScheduleDisplay(p.publishAt) + '</span>'
+            ? '<span style="display:inline-block; padding:2px 8px; border-radius:5px; background:#fff3cd; color:#8a6100; font-size:11.5px; font-weight:700; margin-left:6px;">⏰ সিডিউল করা: ' + esc(formatScheduleDisplay(p.publishAt)) + '</span>'
             : '<span style="display:inline-block; padding:2px 8px; border-radius:5px; background:var(--badge-done-bg); color:var(--ok); font-size:11.5px; font-weight:700; margin-left:6px;">প্রকাশিত</span>');
         const __li = __lenInfo(p);
         const lenRow = '<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:6px; font-size:12.5px; color:var(--muted);">' +
@@ -1325,26 +1328,26 @@ function __renderAdminPostsData(data, listEl){
             '<span>❤️ লাইক: <b style="color:var(--ink);">' + (p.likes || 0) + '</b></span>' +
             '<span>💬 কমেন্ট: <b style="color:var(--ink);">' + (p.commentCount || 0) + '</b></span>' +
           '</div>' + lenRow;
-        const __ck = (window.__bulkSel && window.__bulkSel.has(Number(p.rowIndex))) ? ' checked' : '';
-        return '<div style="border-bottom:1px solid var(--line); padding:10px 0;" id="postCard' + p.rowIndex + '">' +
-          '<label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; color:var(--forest); margin-bottom:4px; cursor:pointer;"><input type="checkbox" class="bulkCb" data-row="' + p.rowIndex + '" style="width:18px; height:18px;"' + __ck + '> সিলেক্ট</label>' +
+        const __ck = (window.__bulkSel && window.__bulkSel.has(safeRow)) ? ' checked' : '';
+        return '<div style="border-bottom:1px solid var(--line); padding:10px 0;" id="postCard' + safeRow + '">' +
+          '<label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; color:var(--forest); margin-bottom:4px; cursor:pointer;"><input type="checkbox" class="bulkCb" data-row="' + safeRow + '" style="width:18px; height:18px;"' + __ck + '> সিলেক্ট</label>' +
           '<div style="font-size:12px; color:var(--muted);">' + __fmtAdminDate(p.date) + ' &nbsp;·&nbsp; <span style="color:var(--forest); font-weight:600;">' + String(p.category || 'সাধারণ আপডেট').replace(/</g,'&lt;') + '</span>' + scheduleBadge + '</div>' +
-          '<div class="postView' + p.rowIndex + '">' +
+          '<div class="postView' + safeRow + '">' +
             '<div style="font-size:14.5px; font-weight:700; margin:4px 0;">' + safeTitle + '</div>' +
-            '<div class="postContentText' + p.rowIndex + '" data-short="' + encodeURIComponent(shortRaw) + '" data-expanded="0" style="font-size:13.5px; line-height:1.5; white-space:pre-wrap;">' + safeShortContent + '</div>' +
-            (isLongContent ? '<button type="button" class="postExpandBtn" onclick="togglePostContent(' + p.rowIndex + ')">আরও দেখুন ▾</button>' : '') +
+            '<div class="postContentText' + safeRow + '" data-short="' + encodeURIComponent(shortRaw) + '" data-expanded="0" style="font-size:13.5px; line-height:1.5; white-space:pre-wrap;">' + safeShortContent + '</div>' +
+            (isLongContent ? '<button type="button" class="postExpandBtn" onclick="togglePostContent(' + safeRow + ')">আরও দেখুন ▾</button>' : '') +
             mediaHtml +
             statsRow +
             '<div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">' +
-              '<button onclick="copyPostLink(\'' + safeId + '\')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest); font-size:12.5px;">🔗 লিংক কপি</button>' +
+              '<button onclick="copyPostLink(' + safeIdArg + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest); font-size:12.5px;">🔗 লিংক কপি</button>' +
               (isPriv ? '' : '<span class="gstat" data-id="' + safeId + '"></span>') +
-              '<button onclick="startEditPost(' + p.rowIndex + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest); font-size:12.5px;">এডিট</button>' +
-              (p.imageUrl ? '<button onclick="quickEditPostImage(' + p.rowIndex + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest); font-size:12.5px;">🖼️ ছবি Edit</button>' : '') +
-              (isPriv ? '<button onclick="makePostPublic(' + p.rowIndex + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--forest); color:#fff; font-size:12.5px; font-weight:700;">🌐 পাবলিক করুন</button>' : '') +
-              (!isPriv && !isDraft && !isScheduled ? '<button onclick="makePostPrivate(' + p.rowIndex + ')" style="padding:6px 12px; border:1px solid #4a2b7a; border-radius:6px; background:var(--card-bg); color:#4a2b7a; font-size:12.5px;">🔒 আনপাবলিক করুন</button>' : '') +
-              (isDraft ? '<button onclick="publishDraftNow(' + p.rowIndex + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--forest); color:#fff; font-size:12.5px; font-weight:700;">প্রকাশ করুন</button>' : '') +
-              (isScheduled ? '<button onclick="publishPostNow(' + p.rowIndex + ')" style="padding:6px 12px; border:1px solid #8a6100; border-radius:6px; background:var(--card-bg); color:#8a6100; font-size:12.5px;">এখনই প্রকাশ করুন</button>' : '') +
-              '<button onclick="deletePost(' + p.rowIndex + ')" style="padding:6px 12px; border:1px solid var(--maroon); border-radius:6px; background:var(--card-bg); color:var(--maroon); font-size:12.5px;">মুছুন</button>' +
+              '<button onclick="startEditPost(' + safeRow + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest); font-size:12.5px;">এডিট</button>' +
+              (p.imageUrl ? '<button onclick="quickEditPostImage(' + safeRow + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest); font-size:12.5px;">🖼️ ছবি Edit</button>' : '') +
+              (isPriv ? '<button onclick="makePostPublic(' + safeRow + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--forest); color:#fff; font-size:12.5px; font-weight:700;">🌐 পাবলিক করুন</button>' : '') +
+              (!isPriv && !isDraft && !isScheduled ? '<button onclick="makePostPrivate(' + safeRow + ')" style="padding:6px 12px; border:1px solid #4a2b7a; border-radius:6px; background:var(--card-bg); color:#4a2b7a; font-size:12.5px;">🔒 আনপাবলিক করুন</button>' : '') +
+              (isDraft ? '<button onclick="publishDraftNow(' + safeRow + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--forest); color:#fff; font-size:12.5px; font-weight:700;">প্রকাশ করুন</button>' : '') +
+              (isScheduled ? '<button onclick="publishPostNow(' + safeRow + ')" style="padding:6px 12px; border:1px solid #8a6100; border-radius:6px; background:var(--card-bg); color:#8a6100; font-size:12.5px;">এখনই প্রকাশ করুন</button>' : '') +
+              '<button onclick="deletePost(' + safeRow + ')" style="padding:6px 12px; border:1px solid var(--maroon); border-radius:6px; background:var(--card-bg); color:var(--maroon); font-size:12.5px;">মুছুন</button>' +
             '</div>' +
           '</div>' +
         '</div>';
