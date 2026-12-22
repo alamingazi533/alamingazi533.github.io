@@ -31,11 +31,11 @@ jobs:
           with tempfile.TemporaryDirectory() as tmp:
               for html in Path(".").glob("*.html"):
                   source = html.read_text(encoding="utf-8")
-                  for match in re.finditer(r"<script\\b([^>]*)>([\\s\\S]*?)</script\\s*>", source, re.I):
+                  for match in re.finditer(r"<script\b([^>]*)>([\s\S]*?)</script\s*>", source, re.I):
                       attrs, code = match.group(1), match.group(2)
-                      if re.search(r"\\bsrc\\s*=", attrs, re.I):
+                      if re.search(r"\bsrc\s*=", attrs, re.I):
                           continue
-                      kind = re.search(r"""\\btype\\s*=\\s*["']?([^"'\\s>]+)""", attrs, re.I)
+                      kind = re.search(r"""\btype\s*=\s*["']?([^"'\s>]+)""", attrs, re.I)
                       if kind and kind.group(1).lower() not in ("text/javascript", "application/javascript", "module"):
                           continue
                       if not code.strip():
