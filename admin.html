@@ -7292,6 +7292,54 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
   }
   setInterval(attach,1500);
 })();
+
+<script id="sitemap-post-audit-v1">
+(function(){
+  'use strict';
+  const $=id=>document.getElementById(id);
+  const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  const posts=()=>((window.__adminPostsLast&&Array.isArray(window.__adminPostsLast.posts))?window.__adminPostsLast.posts:[]);
+  const slug=id=>String(id||'').replace(/[^a-zA-Z0-9]/g,'').slice(0,8).toLowerCase();
+  const cell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  async function run(){
+    const all=posts().filter(p=>p&&p.id&&!p.draft&&!p.private&&p.published!==false);
+    const anchor=$('bulkTools')||$('postsList');if(!anchor)return;
+    let box=$('sitemapPostAuditPanel');if(box)box.remove();
+    box=document.createElement('section');box.id='sitemapPostAuditPanel';
+    box.style.cssText='margin:10px 0;padding:12px;border:1.5px solid var(--forest,#1f4d3a);border-radius:12px;background:var(--card-bg,#fff);color:var(--ink,#222);font-size:13px;line-height:1.6;';
+    anchor.after(box);
+    if(!all.length){box.textContent='প্রকাশিত পোস্টের তালিকা পাওয়া যায়নি। পোস্ট ট্যাব খুলে আবার চালান।';return;}
+    box.textContent='🧭 Sitemap পরীক্ষা চলছে…';
+    try{
+      const res=await fetch('/sitemap.xml?_='+Date.now(),{cache:'no-store'});
+      if(!res.ok)throw new Error('HTTP '+res.status);
+      const xml=await res.text();
+      const doc=new DOMParser().parseFromString(xml,'application/xml');
+      if(doc.querySelector('parsererror'))throw new Error('Sitemap XML পড়া যায়নি');
+      const urls=Array.from(doc.getElementsByTagName('loc')).map(n=>String(n.textContent||'').trim());
+      const set=new Set(urls);
+      const missing=all.map(p=>({id:String(p.id),title:String(p.title||''),url:'https://alamingazi533.github.io/p/'+slug(p.id)+'.html'})).filter(x=>!set.has(x.url));
+      const postUrls=urls.filter(u=>/\/p\/[a-z0-9]+\.html(?:$|[?#])/i.test(u));
+      box.innerHTML='<b>🧭 Sitemap বনাম প্রকাশিত পোস্ট</b><div style="margin:5px 0 9px;">প্রকাশিত পোস্ট: <b>'+all.length+'</b> · Sitemap URL: <b>'+urls.length+'</b> · পোস্ট URL: <b>'+postUrls.length+'</b> · Sitemap-এ অনুপস্থিত: <b style="color:'+(missing.length?'#b3261e':'#1e6b34')+'">'+missing.length+'</b></div>'+
+      (missing.length?'<div style="font-weight:700;color:#b3261e;margin:7px 0;">Sitemap-এ নেই (কোড বা sitemap আপডেট প্রয়োজন হতে পারে):</div>'+missing.slice(0,100).map(x=>'<div style="padding:5px 0;border-top:1px solid var(--line);word-break:break-word;"><b>'+esc(x.title||x.id)+'</b><div style="font-size:12px;color:var(--muted);">'+esc(x.url)+'</div></div>').join(''):'<div style="color:#1e6b34;">সব প্রকাশিত পোস্ট Sitemap-এ পাওয়া গেছে ✓</div>')+
+      '<div style="font-size:11.5px;color:var(--muted);margin-top:8px;">এটি কেবল রিপোর্ট; কোনো ফাইল বা পোস্ট পরিবর্তন করে না। Sitemap-এ অতিরিক্ত URL থাকলেই তা ভুল—এমন নয়।</div>'+
+      '<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px;">'+(missing.length?'<button type="button" id="sitemapAuditCsv" style="padding:7px 10px;border:1px solid var(--forest);border-radius:7px;background:var(--card-bg);color:var(--forest);font-weight:700;">⬇️ অনুপস্থিত URL CSV</button>':'')+'<button type="button" id="sitemapAuditClose" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">বন্ধ</button></div>';
+      if(missing.length)$('sitemapAuditCsv').onclick=()=>{
+        const csv='\uFEFF'+[['Post ID','Title','Expected URL'],...missing.map(x=>[x.id,x.title,x.url])].map(row=>row.map(cell).join(',')).join('\r\n');
+        const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));const a=document.createElement('a');a.href=u;a.download='sitemap-missing-posts.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+      };
+      $('sitemapAuditClose').onclick=()=>box.remove();
+    }catch(e){box.textContent='Sitemap পরীক্ষা করা যায়নি: '+String(e&&e.message||e)+'. পরে আবার চেষ্টা করুন।';}
+  }
+  function attach(){
+    const bt=$('bulkTools');if(!bt||$('xtSitemapPostAudit'))return;
+    const b=document.createElement('button');b.type='button';b.id='xtSitemapPostAudit';b.textContent='🧭 Sitemap পরীক্ষা';
+    b.style.cssText='padding:7px 12px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-weight:700;font-size:12.5px;';
+    b.addEventListener('click',run);bt.appendChild(b);
+  }
+  setInterval(attach,1500);
+})();
+</script>
 </script>
 
 </body>
