@@ -155,9 +155,19 @@ for page, item in unnamed_buttons[:20]:
 print(f"Form fields without a label/ARIA name (review only): {len(unlabeled_fields)}")
 for page, item in unlabeled_fields[:30]:
     print(f"  field {page}: {item}")
-print(f"Placeholder-only fields (review separately): {len(placeholder_only)}")
-for page, item, placeholder in placeholder_only[:30]:
-    print(f"  field {page}: {item} [placeholder: {placeholder}]")
+placeholder_groups = {}
+for page, item, placeholder in placeholder_only:
+    key = (item, placeholder)
+    placeholder_groups.setdefault(key, []).append(page)
+print(f"Placeholder-only fields (review separately; not confirmed failures): {len(placeholder_only)}")
+print(f"Unique placeholder-only field patterns: {len(placeholder_groups)}")
+for (item, placeholder), locations in sorted(
+    placeholder_groups.items(), key=lambda entry: len(entry[1]), reverse=True
+)[:30]:
+    examples = ", ".join(locations[:3])
+    suffix = f" (+{len(locations) - 3} more)" if len(locations) > 3 else ""
+    print(f"  field {item}: {len(locations)} occurrence(s) [placeholder: {placeholder}]")
+    print(f"    examples: {examples}{suffix}")
 print(f"Links without an accessible name (review only): {len(unnamed_links)}")
 for page, href in unnamed_links[:20]:
     print(f"  link {page}: {href}")
