@@ -231,6 +231,8 @@ jobs:
           no_dimensions = 0
           no_loading_hint = 0
           unsafe_blank = []
+          missing_alt_details = []
+          missing_dimension_details = []
           for page in pages:
               if not page.exists():
                   continue
@@ -240,6 +242,8 @@ jobs:
               no_alt += sum("alt" not in img for img in audit.images)
               no_dimensions += sum(not (img.get("width") and img.get("height")) for img in audit.images)
               no_loading_hint += sum(not (img.get("loading") or img.get("fetchpriority")) for img in audit.images)
+              missing_alt_details.extend((str(page), img.get("src", "(no src)")) for img in audit.images if "alt" not in img)
+              missing_dimension_details.extend((str(page), img.get("src", "(no src)")) for img in audit.images if not (img.get("width") and img.get("height")))
               unsafe_blank.extend((str(page), url) for url in audit.external_blank)
 
           index = Path("index.html").read_text(encoding="utf-8")
@@ -253,4 +257,10 @@ jobs:
           print(f"target=_blank links missing noopener/noreferrer: {len(unsafe_blank)}")
           for page, url in unsafe_blank[:30]:
               print(f"  {page}: {url}")
+          print("Images missing alt (page and src):")
+          for page, src in missing_alt_details[:20]:
+              print(f"  {page}: {src}")
+          print("Images missing explicit dimensions (first 30):")
+          for page, src in missing_dimension_details[:30]:
+              print(f"  {page}: {src}")
           PY
