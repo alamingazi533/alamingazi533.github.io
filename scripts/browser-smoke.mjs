@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { readdir } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -81,6 +82,28 @@ try {
     }
 
     console.log('PASS ' + profile.name + ': homepage, responsive viewport, theme toggle, language toggle, no horizontal overflow, no uncaught page errors.');
+
+    // Also render several real generated post pages at the same viewport.
+    const postFiles = (await readdir('p')).filter(name => /^[a-f0-9]+\\.html$/i.test(name)).sort().slice(0, 3);
+    if (!postFiles.length) throw new Error('No generated post pages found for browser smoke test.');
+    for (const postFile of postFiles) {
+      const postPage = await context.newPage();
+      const postErrors = [];
+      postPage.on('pageerror', error => postErrors.push(error.message));
+      const postResponse = await postPage.goto(host + '/p/' + postFile, { waitUntil: 'domcontentloaded', timeout: 20000 });
+      if (!postResponse?.ok()) throw new Error(profile.name + ': generated post did not load: ' + postFile);
+      await postPage.locator('article h1').waitFor({ state: 'visible', timeout: 10000 });
+      const postDimensions = await postPage.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        page: document.documentElement.scrollWidth
+      }));
+      if (postDimensions.page > postDimensions.viewport + 2) {
+        throw new Error(profile.name + ': horizontal overflow on ' + postFile + ' (' + postDimensions.page + 'px / ' + postDimensions.viewport + 'px).');
+      }
+      if (postErrors.length) throw new Error(profile.name + ': post page errors on ' + postFile + ': ' + postErrors.join(' | '));
+      await postPage.close();
+    }
+    console.log('PASS ' + profile.name + ': ' + postFiles.length + ' generated post pages rendered without horizontal overflow or uncaught errors.');
     await context.close();
   }
 } finally {
