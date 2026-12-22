@@ -284,5 +284,5 @@ jobs:
           npm init -y
           npm install --no-save --package-lock=false playwright
           npx playwright install --with-deps chromium
-      - name: Test mobile and desktop browser layouts
+      - name: Test mobile, desktop, and generated post pages
         run: node scripts/browser-smoke.mjs
