@@ -1909,7 +1909,7 @@ function renderPhotoGrid(){
   wrap.innerHTML = withImages.map((p, i) =>
     '<a class="blog-photo-card' + (i === 0 ? ' is-lead' : '') + '" href="?post=' + encodeURIComponent(p.id) + '">' +
       '<img src="' + blogSafeUrl(p.imageUrl) + '" alt="' + blogEscape(p.title) + '"' + (i === 0 ? '' : ' loading="lazy" decoding="async"') + '>' +
-      (i === 0 ? '<div class="lead-meta">' + blogEscape(p.category || 'সাধারণ আপডেট') + ' · ' + blogEscape(blogSafeDate(p.date)) + '</div>' : '') +
+      (i === 0 ? '<div class="lead-meta">' + blogEscape(p.category || 'সাধারণ আপডেট') + ' · ' + blogSafeDate(p.date) + '</div>' : '') +
       '<div class="post-title">' + blogEscape(p.title) + '</div>' +
     '</a>'
   ).join('');
@@ -2230,7 +2230,7 @@ function renderBlogCard(p, featured, small){
       '<p class="post-excerpt">' + excerpt + '</p>' +
       '<div class="post-meta-row">' +
         '<span>❤️ ' + (blogSafeCount(p.likes)) + '</span>' +
-        '<span>💬 ' + (p.commentCount || 0) + '</span>' +
+        '<span>💬 ' + (blogSafeCount(p.commentCount)) + '</span>' +
       '</div>' +
       '<span class="blog-readmore">বিস্তারিত পড়ুন →</span>'
     ));
@@ -2666,7 +2666,7 @@ function showBlogDetail(postId){
         '<div>' +
           '<div class="byline-name">মোঃ আলামিন ইসলাম</div>' +
           '<div class="byline-date">' + blogSafeDate(post.date) + '</div>' +
-          ((post.updated && post.updated !== post.date) ? '<div class="byline-date">আপডেট: ' + blogEscape(blogSafeDate(post.updated)) + '</div>' : '') +
+          ((post.updated && post.updated !== post.date) ? '<div class="byline-date">আপডেট: ' + blogSafeDate(post.updated) + '</div>' : '') +
           '<div class="byline-date">' + blogReadMinutes(post.content) + ' মিনিটে পড়ুন</div>' +
         '</div>' +
       '</div>' +
@@ -2693,7 +2693,7 @@ function showBlogDetail(postId){
       '<button type="button" id="askSend" data-id="' + blogEscape(String(post.id || '')) + '" data-t="' + blogEscape(String(post.title || '').replace(/<[^>]*>/g, '')) + '">পাঠান</button><em id="askM"></em>' +
       '<small>পাসওয়ার্ড, OTP বা লগইন কোড এখানে লিখবেন না।</small></details>' +
     '<div class="blog-comments">' +
-      '<h2>💬 কমেন্ট (<span id="commentCountLabel">' + (post.commentCount || 0) + '</span>)</h2>' +
+      '<h2>💬 কমেন্ট (<span id="commentCountLabel">' + (blogSafeCount(post.commentCount)) + '</span>)</h2>' +
       '<div id="commentsList"><p class="posts-empty">লোড হচ্ছে...</p></div>' +
       '<div class="comment-form">' +
         '<input type="text" id="commentNameInput" placeholder="আপনার নাম (ঐচ্ছিক)">' +
@@ -3234,7 +3234,7 @@ function refreshBlogDataSilently(){
           loadPostComments(postId); // নতুন কমেন্ট এলে দেখাবে, লেখার বক্স স্পর্শ করা হয় না
           const post = __allPosts.find(p => String(p.id) === String(postId));
           const countLabel = document.getElementById('commentCountLabel');
-          if(post && countLabel) countLabel.textContent = post.commentCount || 0;
+          if(post && countLabel) countLabel.textContent = blogSafeCount(post.commentCount);
           const likeCountEl = document.getElementById('postLikeCount');
           if(post && likeCountEl && !getLikedPostIds().includes(String(post.id))){
             likeCountEl.textContent = blogSafeCount(post.likes);
