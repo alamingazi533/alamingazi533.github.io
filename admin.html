@@ -1301,7 +1301,7 @@ function __renderAdminPostsData(data, listEl){
         const safeShortContent = esc(shortRaw);
         const safeId = esc(String(p.id || ''));
         const safeIdArg = JSON.stringify(String(p.id || '')).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-        const safeRow = Math.max(0, Math.floor(safeRow || 0));
+        const safeRow = Math.max(0, Math.floor(Number(p.rowIndex) || 0));
         const safeImageUrl = safeHttpUrl(p.imageUrl);
         const mediaHtml =
           (safeImageUrl ? '<img loading="lazy" decoding="async" src="' + esc(thumbSmall(safeImageUrl, 400)) + '" alt="' + safeTitle + '" style="max-width:100%; max-height:140px; border-radius:8px; margin:6px 0; display:block;">' : '') +
