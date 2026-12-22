@@ -7197,7 +7197,7 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
     return Promise.resolve();
   }
   function run(){
-    const posts=getPosts().filter(p=>p&&p.id&&p.title&&!p.draft&&!p.private);
+    const posts=getPosts().filter(p=>p&&p.id&&p.title&&!p.draft&&!p.private&&p.published!==false);
     const panel=document.getElementById('internalLinkAssistantPanel');
     if(panel) panel.remove();
     const box=document.createElement('section');box.id='internalLinkAssistantPanel';
@@ -7246,7 +7246,7 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
   const getPosts=()=>((window.__adminPostsLast&&Array.isArray(window.__adminPostsLast.posts))?window.__adminPostsLast.posts:[]);
   const csvCell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
   function audit(){
-    const all=getPosts().filter(p=>p&&p.id&&!p.draft&&!p.private);
+    const all=getPosts().filter(p=>p&&p.id&&!p.draft&&!p.private&&p.published!==false);
     const panel=$('sitewideSeoAuditPanel');if(panel)panel.remove();
     const box=document.createElement('section');box.id='sitewideSeoAuditPanel';
     box.style.cssText='margin:10px 0;padding:12px;border:1.5px solid var(--forest,#1f4d3a);border-radius:12px;background:var(--card-bg,#fff);color:var(--ink,#222);font-size:13px;line-height:1.65;';
