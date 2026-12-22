@@ -241,7 +241,7 @@
 <div id="loginBox">
   <button id="loginThemeToggleBtn" onclick="toggleTheme()" title="ডার্ক/লাইট মোড" style="position:absolute; left:14px; top:14px; background:transparent; border:1px solid var(--line); color:var(--ink); padding:6px 10px; border-radius:7px; font-size:14px; cursor:pointer;">🌙</button>
   <h2>অ্যাডমিন লগইন</h2>
-  <input type="password" id="pwInput" placeholder="পাসওয়ার্ড দিন" autocomplete="current-password">
+  <input type="password" id="pwInput" aria-label="অ্যাডমিন পাসওয়ার্ড" placeholder="পাসওয়ার্ড দিন" autocomplete="current-password">
   <button onclick="login()" id="loginBtn">লগইন করুন</button>
   <div id="loginErr">পাসওয়ার্ড ভুল হয়েছে, আবার চেষ্টা করুন।</div>
   <div style="margin-top:14px; font-size:13px;">
@@ -258,8 +258,8 @@
   </div>
 
   <div id="forgotStep2" style="display:none;">
-    <input type="text" id="otpInput" placeholder="৬-সংখ্যার কোড দিন" inputmode="numeric" style="width:100%; padding:12px; border-radius:8px; border:1.5px solid var(--line); font-size:16px; font-family:inherit; margin-bottom:12px; outline:none;">
-    <input type="password" id="newPwInput" placeholder="নতুন পাসওয়ার্ড দিন" autocomplete="new-password" style="width:100%; padding:12px; border-radius:8px; border:1.5px solid var(--line); font-size:16px; font-family:inherit; margin-bottom:12px; outline:none;">
+    <input type="text" id="otpInput" aria-label="পাসওয়ার্ড রিসেটের ৬ সংখ্যার কোড" placeholder="৬-সংখ্যার কোড দিন" inputmode="numeric" style="width:100%; padding:12px; border-radius:8px; border:1.5px solid var(--line); font-size:16px; font-family:inherit; margin-bottom:12px; outline:none;">
+    <input type="password" id="newPwInput" aria-label="নতুন পাসওয়ার্ড" placeholder="নতুন পাসওয়ার্ড দিন" autocomplete="new-password" style="width:100%; padding:12px; border-radius:8px; border:1.5px solid var(--line); font-size:16px; font-family:inherit; margin-bottom:12px; outline:none;">
     <button onclick="confirmResetPassword()" id="resetPwBtn" style="width:100%; padding:12px; border:none; border-radius:9px; background:var(--forest); color:var(--paper); font-family:inherit; font-size:15px; font-weight:700; cursor:pointer;">পাসওয়ার্ড পরিবর্তন করুন</button>
   </div>
 
@@ -277,7 +277,7 @@
   </header>
   <main>
     <div class="toolbar">
-      <input type="text" id="searchBox" placeholder="নাম, ফোন বা আবেদন নম্বর দিয়ে খুঁজুন">
+      <input type="text" id="searchBox" aria-label="আবেদন খুঁজুন" placeholder="নাম, ফোন বা আবেদন নম্বর দিয়ে খুঁজুন">
       <button onclick="manualRefresh()">রিফ্রেশ</button>
     </div>
     <div class="dashboard" id="dashboard"></div>
@@ -354,7 +354,7 @@
         <button onclick="event.stopPropagation(); loadAdminPosts();" style="padding:6px 12px; font-size:12.5px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest);">রিফ্রেশ</button>
       </div>
       <div id="postFormBody" style="display:none; margin-top:10px;">
-      <input type="text" id="newPostTitle" placeholder="পোস্টের শিরোনাম" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:8px;">
+      <input type="text" id="newPostTitle" aria-label="পোস্টের শিরোনাম" placeholder="পোস্টের শিরোনাম" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:8px;">
       <select id="newPostCategory" aria-label="পোস্টের বিভাগ" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:8px;">
         <option value="সাধারণ আপডেট">সাধারণ আপডেট</option>
         <option value="আয়কর ও টিআইএন">আয়কর ও টিআইএন</option>
@@ -363,7 +363,7 @@
         <option value="টিপস">টিপস</option>
         <option value="সতর্কতা">সতর্কতা</option>
       </select>
-      <textarea id="newPostContent" placeholder="বিস্তারিত লিখুন..." style="width:100%; min-height:80px; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; resize:vertical; margin-bottom:8px;"></textarea>
+      <textarea id="newPostContent" aria-label="পোস্টের বিস্তারিত লেখা" placeholder="বিস্তারিত লিখুন..." style="width:100%; min-height:80px; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; resize:vertical; margin-bottom:8px;"></textarea>
       <button type="button" onclick="insertPostImage('newPostContent')" style="margin:0 0 10px; padding:7px 12px; border:1.5px solid var(--line); border-radius:8px; background:transparent; font-family:inherit; font-size:13px; cursor:pointer;">🖼️ ছবি যোগ করুন</button>
 
       <label for="newPostSchedule" style="display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px;">পোস্ট সিডিউল (ঐচ্ছিক — খালি রাখলে সাথে সাথেই প্রকাশিত হবে)</label>
@@ -394,7 +394,7 @@
       <div id="postMsg" style="display:none; margin-top:10px; padding:9px 11px; border-radius:7px; font-size:13px;"></div>
       <hr class="card-divider" style="margin:16px 0 12px;">
       <div id="postsAnalyticsSummary" style="margin-bottom:14px;"></div>
-      <input type="search" id="postSearchBox" placeholder="🔍 পোস্ট খুঁজুন (শিরোনাম বা লেখার অংশ)" autocomplete="off" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:10px; background:var(--card-bg); color:var(--ink);">
+      <input type="search" id="postSearchBox" aria-label="পোস্ট খুঁজুন" placeholder="🔍 পোস্ট খুঁজুন (শিরোনাম বা লেখার অংশ)" autocomplete="off" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:10px; background:var(--card-bg); color:var(--ink);">
       <label style="display:flex; align-items:center; gap:8px; font-size:13.5px; margin-bottom:6px;">📊 সাজান: <select id="postSortShort" style="flex:1; padding:8px; border-radius:8px; border:1.5px solid var(--line); background:var(--card-bg); color:var(--ink); font-family:inherit; font-size:13.5px;"><option value="">নতুন আগে (ডিফল্ট)</option><option value="old">পুরোনো আগে</option><option value="short">📏 ছোট লেখা আগে</option><option value="long">বড় লেখা আগে</option><option value="views">👁 ভিউ বেশি আগে</option><option value="views0">👁 ভিউ কম আগে</option><option value="likes">❤️ লাইক বেশি আগে</option></select></label>
       <div id="postSearchInfo" style="font-size:12.5px; color:var(--muted); margin-bottom:6px;"></div>
       <div id="postsList">লোড হচ্ছে...</div>
@@ -419,11 +419,11 @@
       <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="toggleSection('settingsBody', this)"><div style="font-weight:700; color:var(--forest);"><span class="secArrow">▸</span> ⚙️ সাইট সেটিংস</div><span style="font-size:12px;color:var(--muted);">খুলুন</span></div>
       <div id="settingsBody" style="display:none; margin-top:10px;">
         <label for="siteSetTitle">সাইটের নাম</label><input id="siteSetTitle" style="width:100%;padding:9px;margin:4px 0 8px;">
-        <label>WhatsApp নম্বর</label><input id="siteSetWhatsapp" style="width:100%;padding:9px;margin:4px 0 8px;" placeholder="017xxxxxxxx">
+        <label for="siteSetWhatsapp">WhatsApp নম্বর</label><input id="siteSetWhatsapp" style="width:100%;padding:9px;margin:4px 0 8px;" placeholder="017xxxxxxxx">
         <label for="siteSetFacebook">Facebook Page URL</label><input id="siteSetFacebook" style="width:100%;padding:9px;margin:4px 0 8px;">
         <label for="siteSetYoutube">YouTube URL</label><input id="siteSetYoutube" style="width:100%;padding:9px;margin:4px 0 8px;">
         <label for="siteSetTelegram">Telegram URL</label><input id="siteSetTelegram" style="width:100%;padding:9px;margin:4px 0 8px;">
-        <label>WhatsApp চ্যানেলের লিংক (https://whatsapp.com/channel/...)</label><input id="siteSetWaCh" style="width:100%;padding:9px;margin:4px 0 8px;" placeholder="https://whatsapp.com/channel/...">
+        <label for="siteSetWaCh">WhatsApp চ্যানেলের লিংক (https://whatsapp.com/channel/...)</label><input id="siteSetWaCh" style="width:100%;padding:9px;margin:4px 0 8px;" placeholder="https://whatsapp.com/channel/...">
         <label for="siteSetEmail">Contact Email</label><input id="siteSetEmail" type="email" style="width:100%;padding:9px;margin:4px 0 10px;">
         <button onclick="saveSiteSettings()" style="width:100%;padding:10px;border:0;border-radius:8px;background:var(--forest);color:#fff;font-weight:700;">💾 সেটিংস সেভ করুন</button><div id="siteSettingsMsg" style="margin-top:8px;font-size:12.5px;"></div>
       </div>
