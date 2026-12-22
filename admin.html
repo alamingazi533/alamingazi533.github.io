@@ -7204,14 +7204,13 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
     box.style.cssText='margin:10px 0;padding:12px;border:1.5px solid var(--forest,#1f4d3a);border-radius:12px;background:var(--card-bg,#fff);color:var(--ink,#222);font-size:13px;line-height:1.6;';
     const bt=document.getElementById('bulkTools');(bt||document.getElementById('postsList')).after(box);
     if(posts.length<2){box.textContent='অভ্যন্তরীণ লিংক সাজেস্ট করতে অন্তত ২টি প্রকাশিত পোস্ট দরকার।';return;}
-    const all=posts.map(p=>({p,title:tokens(p.title),body:tokens(p.content)}));
+    const all=posts.map(p=>({p,title:tokens(p.title),titleSet:new Set(tokens(p.title)),bodySet:new Set(tokens(p.content))}));
     const source=all.slice(0,500);
     box.innerHTML='<b>🔗 অভ্যন্তরীণ লিংক সহকারী</b><div style="color:var(--muted);margin:3px 0 9px;">প্রকাশিত পোস্টের শিরোনাম ও লেখার মিল দেখে প্রাসঙ্গিক পুরোনো পোস্ট সাজেস্ট করে। কোনো পোস্ট নিজে থেকে বদলাবে না।</div>'+
       source.map((s,i)=>{
-        const seen=new Set(s.title.concat(s.body));
         const matches=all.filter(x=>String(x.p.id)!==String(s.p.id)).map(x=>{
-          let score=0; x.title.forEach(t=>{if(seen.has(t))score+=3;}); x.body.forEach(t=>{if(s.title.includes(t))score+=1;});
-          const unique=new Set(x.title);let denom=Math.max(3,unique.size*3);
+          let score=0; s.title.forEach(t=>{if(x.titleSet.has(t))score+=3;if(x.bodySet.has(t))score+=1;});
+          const denom=Math.max(3,new Set(x.title).size*3);
           return {p:x.p,score,rate:Math.round(Math.min(100,score/denom*100))};
         }).filter(x=>x.score>=3).sort((a,b)=>b.score-a.score).slice(0,3);
         if(!matches.length)return '';
