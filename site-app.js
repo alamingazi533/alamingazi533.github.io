@@ -2655,7 +2655,7 @@ function showBlogDetail(postId){
       '<a class="post-eyebrow" href="?blog=' + encodeURIComponent(post.category || 'সাধারণ আপডেট') + '">' + blogEscape(post.category || 'সাধারণ আপডেট') + '</a>' +
       '<h1>' + safeTitle + '</h1>' +
       '<div class="byline">' +
-        '<img src="profile.jpg" alt="মোঃ আলামিন ইসলাম" loading="lazy" decoding="async" decoding="async">' +
+        '<img src="profile.jpg" alt="মোঃ আলামিন ইসলাম" loading="lazy" decoding="async">' +
         '<div>' +
           '<div class="byline-name">মোঃ আলামিন ইসলাম</div>' +
           '<div class="byline-date">' + cleanPostDate(post.date) + '</div>' +
@@ -2898,7 +2898,7 @@ function renderRelatedPosts(post){
   if(related.length === 0) return;
   const itemsHtml = related.map((p, i) =>
     '<a class="blog-related-item' + (i < 2 && blogSafeUrl(p.imageUrl) ? ' is-big' : '') + '" href="?post=' + encodeURIComponent(p.id) + '">' +
-      (blogSafeUrl(p.imageUrl) ? '<img src="' + blogSafeUrl(p.imageUrl) + '" alt="" loading="lazy" decoding="async" decoding="async">' : '') +
+      (blogSafeUrl(p.imageUrl) ? '<img src="' + blogSafeUrl(p.imageUrl) + '" alt="" loading="lazy" decoding="async">' : '') +
       '<span>' + blogEscape(p.title) + '</span></a>'
   ).join('');
   const html =
