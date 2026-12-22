@@ -7263,6 +7263,21 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
   const clean=s=>String(s||'').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/<[^>]*>/g,' ').replace(/https?:\/\/\S+/g,' ').replace(/[#*_\x60>()[\]{}|]/g,' ').replace(/\s+/g,' ').trim();
   const getPosts=()=>((window.__adminPostsLast&&Array.isArray(window.__adminPostsLast.posts))?window.__adminPostsLast.posts:[]);
   const csvCell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  function hasInternalLink(body){
+    const source=String(body||'').replace(/!\[[^\]]*\]\([^)]*\)/g,' ');
+    const links=[];
+    let m;
+    const md=/\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)/g;
+    const html=/\bhref\s*=\s*["']([^"']+)["']/gi;
+    while((m=md.exec(source)))links.push(m[1]);
+    while((m=html.exec(source)))links.push(m[1]);
+    return links.some(raw=>{
+      const value=String(raw||'').trim();
+      if(!value||/^(?:#|mailto:|tel:|javascript:|data:)/i.test(value))return false;
+      try{return new URL(value,'https://alamingazi533.github.io/').hostname==='alamingazi533.github.io';}
+      catch(_){return false;}
+    });
+  }
   function audit(){
     const all=getPosts().filter(p=>p&&p.id&&!p.draft&&!p.private&&p.published!==false);
     const panel=$('sitewideSeoAuditPanel');if(panel)panel.remove();
@@ -7278,13 +7293,13 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
       if(title.length<30)issues.push('শিরোনাম ছোট');
       if(title.length>75)issues.push('শিরোনাম দীর্ঘ');
       if(words<300)issues.push('লেখা ৩০০ শব্দের কম');
-      if(!/^##\s+/m.test(body))issues.push('উপশিরোনাম নেই');
+      if(!/(?:^##\s+|<h2\b)/im.test(body))issues.push('উপশিরোনাম নেই');
       const imgs=Array.from(body.matchAll(/!\[([^\]]*)\]\([^)]*\)/g));
       const htmlImgs=Array.from(body.matchAll(/<img\b[^>]*>/gi));
       const hasImageUrl=/^https?:\/\//i.test(String(p.imageUrl||'').trim());
       if(!hasImageUrl&&!imgs.length&&!htmlImgs.length)issues.push('ছবি নেই');
       else if(imgs.some(m=>!String(m[1]||'').trim())||htmlImgs.some(m=>!/\balt\s*=\s*["'][^"']+["']/i.test(m[0])))issues.push('ছবির Alt text অসম্পূর্ণ');
-      if(!/(?:\?post=|alamingazi533\.github\.io\/p\/)/i.test(body))issues.push('অভ্যন্তরীণ লিংক নেই');
+      if(!hasInternalLink(body))issues.push('অভ্যন্তরীণ লিংক নেই');
       if(counts[norm(title)]>1)issues.push('একই শিরোনাম একাধিকবার');
       return {id:String(p.id),title,words,issues};
     });
