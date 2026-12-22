@@ -1901,7 +1901,7 @@ function renderPhotoGrid(){
   if(withImages.length === 0){ wrap.innerHTML = ''; return; }
   wrap.innerHTML = withImages.map((p, i) =>
     '<a class="blog-photo-card' + (i === 0 ? ' is-lead' : '') + '" href="?post=' + encodeURIComponent(p.id) + '">' +
-      '<img src="' + blogSafeUrl(p.imageUrl) + '" alt="' + blogEscape(p.title) + '"' + (i === 0 ? '' : ' loading="lazy"') + '>' +
+      '<img src="' + blogSafeUrl(p.imageUrl) + '" alt="' + blogEscape(p.title) + '"' + (i === 0 ? '' : ' loading="lazy" decoding="async"') + '>' +
       (i === 0 ? '<div class="lead-meta">' + blogEscape(p.category || 'সাধারণ আপডেট') + ' · ' + blogEscape(cleanPostDate(p.date)) + '</div>' : '') +
       '<div class="post-title">' + blogEscape(p.title) + '</div>' +
     '</a>'
@@ -1943,7 +1943,7 @@ function renderBlogApps(apps){
   setTimeout(maybeOpenAppFromUrl, 0);
   list.innerHTML = safe.map((a, i) => {
     const icon = blogSafeUrl(a.icon)
-      ? '<img class="blog-app-icon" src="' + blogSafeUrl(a.icon) + '" alt="" loading="lazy" onerror="this.outerHTML=\'<span class=&quot;blog-app-icon ph&quot;>📄</span>\'">'
+      ? '<img class="blog-app-icon" src="' + blogSafeUrl(a.icon) + '" alt="" loading="lazy" decoding="async" onerror="this.outerHTML=\'<span class=&quot;blog-app-icon ph&quot;>📄</span>\'">'
       : '<span class="blog-app-icon ph">📄</span>';
     return '<div class="blog-app-item">' + icon +
       '<div class="blog-app-body">' +
@@ -2079,7 +2079,7 @@ function renderCategorySections(){
     if(posts.length === 0) return;
     const mainPost = posts[0];
     const sideList = posts.slice(1);
-    const mainImg = blogSafeUrl(mainPost.imageUrl) ? '<img src="' + blogSafeUrl(mainPost.imageUrl) + '" alt="' + blogEscape(mainPost.title) + '" loading="lazy">' : '';
+    const mainImg = blogSafeUrl(mainPost.imageUrl) ? '<img src="' + blogSafeUrl(mainPost.imageUrl) + '" alt="' + blogEscape(mainPost.title) + '" loading="lazy" decoding="async">' : '';
     const mainExcerpt = blogEscape(blogExcerpt(mainPost.content, 110));
     html +=
       '<div class="blog-cat-block">' +
@@ -2098,7 +2098,7 @@ function renderCategorySections(){
           (sideList.length > 0
             ? '<ul class="blog-cat-side-list">' + sideList.map(p =>
                 '<li>' +
-                  (p.imageUrl ? '<img src="' + blogSafeUrl(p.imageUrl) + '" alt="' + blogEscape(p.title) + '" loading="lazy">' : '') +
+                  (p.imageUrl ? '<img src="' + blogSafeUrl(p.imageUrl) + '" alt="' + blogEscape(p.title) + '" loading="lazy" decoding="async">' : '') +
                   '<a href="?post=' + encodeURIComponent(p.id) + '">' + blogEscape(p.title) + '</a>' +
                 '</li>'
               ).join('') + '</ul>'
@@ -2113,7 +2113,7 @@ function renderCategorySections(){
 // ============ ম্যাগাজিন-স্টাইল কার্ড/সারি (হোম ও ক্যাটাগরি তালিকা) ============
 function magMedia(p){
   const u = blogSafeUrl(p.imageUrl);
-  if(u) return '<img class="mag-img" src="' + u + '" alt="' + blogEscape(p.title) + '" loading="lazy" onerror="this.onerror=null;this.removeAttribute(\'src\');this.classList.add(\'mag-broken\')">';
+  if(u) return '<img class="mag-img" src="' + u + '" alt="' + blogEscape(p.title) + '" loading="lazy" decoding="async" onerror="this.onerror=null;this.removeAttribute(\'src\');this.classList.add(\'mag-broken\')">';
   const ch = String(p.category || 'সাধারণ আপডেট').charAt(0);
   return '<div class="mag-ph" aria-hidden="true">' + blogEscape(ch) + '</div>';
 }
@@ -2208,7 +2208,7 @@ function renderBlogCard(p, featured, small){
   const href = '?post=' + encodeURIComponent(p.id);
   const clickAttr = ' onclick="trackPostClick(\'' + String(p.id).replace(/'/g, "\\'") + '\')"';
   const thumbHtml = p.imageUrl
-    ? '<img src="' + blogSafeUrl(p.imageUrl) + '" alt="' + safeTitle + '" loading="lazy" style="' + (featured ? '' : ('width:100%; object-fit:contain; background:rgba(0,0,0,0.04); border-radius:8px; margin-bottom:' + (small ? '8px; max-height:100px;' : '10px; max-height:170px;'))) + '">'
+    ? '<img src="' + blogSafeUrl(p.imageUrl) + '" alt="' + safeTitle + '" loading="lazy" decoding="async" style="' + (featured ? '' : ('width:100%; object-fit:contain; background:rgba(0,0,0,0.04); border-radius:8px; margin-bottom:' + (small ? '8px; max-height:100px;' : '10px; max-height:170px;'))) + '">'
     : '';
   const mediaTag = (!p.imageUrl && p.videoUrl)
     ? '<span style="display:inline-block; font-size:11.5px; color:var(--forest); margin-bottom:6px;">🎬 ভিডিওসহ পোস্ট</span>'
@@ -2457,7 +2457,17 @@ function initBlogRouter(){
   update();
 })();
 
+function clearReaderProgress(){
+  const bar=document.getElementById('readerProgressTrack');
+  if(bar) bar.remove();
+  if(window.__readerProgressHandler){
+    window.removeEventListener('scroll',window.__readerProgressHandler);
+    window.__readerProgressHandler=null;
+  }
+}
+
 function showBlogArchive(cat){
+  clearReaderProgress();
   const archiveWrap = document.getElementById('blogArchiveWrap');
   const detailWrap = document.getElementById('blogDetailWrap');
   const searchInput = document.getElementById('blogSearchInput');
@@ -2549,7 +2559,7 @@ function renderFeatureHero(p){
   const href = '?post=' + encodeURIComponent(p.id);
   const clickAttr = ' onclick="trackPostClick(\'' + String(p.id).replace(/'/g, "\\'") + '\')"';
   const thumbHtml = p.imageUrl
-    ? '<img src="' + blogSafeUrl(p.imageUrl) + '" alt="' + safeTitle + '" loading="lazy">'
+    ? '<img src="' + blogSafeUrl(p.imageUrl) + '" alt="' + safeTitle + '" loading="lazy" decoding="async">'
     : '';
   return '<a class="blog-feature-main" href="' + href + '"' + clickAttr + '>' +
     thumbHtml +
@@ -2565,7 +2575,7 @@ function renderThumbItem(p){
   const href = '?post=' + encodeURIComponent(p.id);
   const clickAttr = ' onclick="trackPostClick(\'' + String(p.id).replace(/'/g, "\\'") + '\')"';
   const thumbHtml = p.imageUrl
-    ? '<img src="' + blogSafeUrl(p.imageUrl) + '" alt="' + safeTitle + '" loading="lazy">'
+    ? '<img src="' + blogSafeUrl(p.imageUrl) + '" alt="' + safeTitle + '" loading="lazy" decoding="async">'
     : '';
   return '<a class="blog-thumb-item" href="' + href + '"' + clickAttr + '>' +
     thumbHtml +
@@ -2587,6 +2597,7 @@ function renderBlogListItem(p){
 }
 
 function showBlogDetail(postId){
+  clearReaderProgress();
   const archiveWrap = document.getElementById('blogArchiveWrap');
   const detailWrap = document.getElementById('blogDetailWrap');
   const contentEl = document.getElementById('blogDetailContent');
@@ -2619,9 +2630,9 @@ function showBlogDetail(postId){
     .replace(/^\*([^*\n]+)\*\s*$/gm, '<em>$1</em>')
     .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(?<!!)\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*|\?[^\s)]*)\)/g, '<a href="$2" rel="noopener">$1</a>')
-    .replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)/g, (m, cap, src) => '<figure class="post-fig"><img src="' + src + '" alt="' + cap + '" loading="lazy">' + (cap ? '<figcaption>' + cap + '</figcaption>' : '') + '</figure>');
+    .replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)/g, (m, cap, src) => '<figure class="post-fig"><img src="' + src + '" alt="' + cap + '" loading="lazy" decoding="async">' + (cap ? '<figcaption>' + cap + '</figcaption>' : '') + '</figure>');
   const imageHtml = blogSafeUrl(post.imageUrl)
-    ? '<img src="' + blogSafeUrl(post.imageUrl) + '" alt="' + safeTitle + '" loading="lazy" style="width:100%; border-radius:10px; margin-bottom:14px; display:block;">'
+    ? '<img src="' + blogSafeUrl(post.imageUrl) + '" alt="' + safeTitle + '" loading="eager" fetchpriority="high" decoding="async" style="width:100%; border-radius:10px; margin-bottom:14px; display:block;">'
     : '';
   const videoUrl = blogSafeUrl(post.videoUrl);
   const isOwnSiteEmbed = (() => {
@@ -2633,7 +2644,7 @@ function showBlogDetail(postId){
   })();
   const videoHtml = videoUrl && !isOwnSiteEmbed
     ? '<div style="position:relative; width:100%; padding-top:56.25%; margin-bottom:14px; border-radius:10px; overflow:hidden; background:#000;">' +
-        '<iframe src="' + videoUrl + '" style="position:absolute; top:0; left:0; width:100%; height:100%; border:0;" allow="autoplay" allowfullscreen loading="lazy"></iframe>' +
+        '<iframe src="' + videoUrl + '" style="position:absolute; top:0; left:0; width:100%; height:100%; border:0;" allow="autoplay" allowfullscreen loading="lazy" decoding="async"></iframe>' +
       '</div>'
     : '';
   const alreadyLiked = getLikedPostIds().includes(String(post.id));
@@ -2659,13 +2670,14 @@ function showBlogDetail(postId){
       '<div class="blog-engage-row">' +
         '<button type="button" id="postLikeBtn" class="' + (alreadyLiked ? 'liked' : '') + '"' + (alreadyLiked ? ' disabled' : '') + '>' + likeLabel + ' (<span id="postLikeCount">' + (post.likes || 0) + '</span>)</button>' +
         '<button type="button" id="postShareBtn">🔗 শেয়ার করুন</button>' +
+        '<button type="button" id="postBookmarkBtn" aria-pressed="false">☆ সংরক্ষণ</button>' +
       '</div>' +
     '</article>' +
     '<div class="blog-cta">' +
       '<p style="text-align:center; margin:18px 0 0; font-weight:700;">আপনার সমস্যাও কি এমন? আমাদের জানান — সমাধানে সাহায্য করব।</p>' +
       '<a class="whatsapp-btn" style="max-width:340px; margin:10px auto 0; background:#B8863B;" href="?form=1">📝 আবেদন করুন</a>' +
       '<a class="whatsapp-btn" style="max-width:340px; margin:10px auto 0;" href="https://wa.me/8801764324313?text=' + encodeURIComponent('আসসালামু আলাইকুম, আপনাদের সাইটের "' + String(post.title || '').slice(0, 120) + '" পোস্টটি পড়ে যোগাযোগ করছি। আমার সমস্যা: ') + '" target="_blank" rel="noopener">WhatsApp-এ সমস্যা জানান</a>' +
-      '<div style="display:flex;gap:12px;align-items:center;background:#fff;color:#22281F;border:1px solid #DED0AE;border-radius:12px;padding:12px 14px;margin:14px auto 0;max-width:420px;text-align:left"><img src="profile.jpg" alt="" width="52" height="52" loading="lazy" style="border-radius:50%;object-fit:cover;flex:none"><div><b><a href="author.html" style="color:inherit;text-decoration:none">মোঃ আলামিন ইসলাম</a></b><br><small style="color:#6B6752;line-height:1.5">কেশবপুর, যশোর থেকে ফেসবুক, ইনস্টাগ্রাম, টিকটক ও ইউটিউব অ্যাকাউন্টের সমস্যায় মানুষকে সাহায্য করছি।</small></div></div>' +
+      '<div style="display:flex;gap:12px;align-items:center;background:#fff;color:#22281F;border:1px solid #DED0AE;border-radius:12px;padding:12px 14px;margin:14px auto 0;max-width:420px;text-align:left"><img src="profile.jpg" alt="" width="52" height="52" loading="lazy" decoding="async" style="border-radius:50%;object-fit:cover;flex:none"><div><b><a href="author.html" style="color:inherit;text-decoration:none">মোঃ আলামিন ইসলাম</a></b><br><small style="color:#6B6752;line-height:1.5">কেশবপুর, যশোর থেকে ফেসবুক, ইনস্টাগ্রাম, টিকটক ও ইউটিউব অ্যাকাউন্টের সমস্যায় মানুষকে সাহায্য করছি।</small></div></div>' +
     '</div>' +
     '<details class="ask-box"><summary>❓ আপনার প্রশ্ন আছে? এখানে লিখুন</summary>' +
       '<textarea id="askQ" maxlength="600" rows="3" placeholder="আপনার প্রশ্ন লিখুন (কমপক্ষে ১০ অক্ষর)"></textarea>' +
@@ -2694,6 +2706,7 @@ function showBlogDetail(postId){
   renderRelatedPosts(post);
   renderPrevNext(post);
   applyBlogFontSize();
+  enhancePostReader(post);
   renderInstallButton();
   renderRecentWidget();
   newCommentCaptcha();
@@ -2769,6 +2782,48 @@ function applyBlogFontSize(){
     if(el) el.style.fontSize = BLOG_FONT_SIZES[idx] + 'px';
   }catch(e){}
 }
+
+function enhancePostReader(post){
+  try{
+    const root=document.getElementById('blogDetailContent');
+    const content=root&&root.querySelector('.post-content');
+    if(!root||!content)return;
+    if(!document.getElementById('readerToolsStyle')){
+      const st=document.createElement('style');st.id='readerToolsStyle';
+      st.textContent='.reader-progress-track{position:fixed;top:0;left:0;right:0;height:3px;background:rgba(120,120,120,.18);z-index:9999;pointer-events:none}.reader-progress-fill{height:100%;width:0;background:#B8863B;transition:width .08s linear}.reader-toc{margin:14px 0 18px;padding:13px 15px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--card-bg,#fff);color:var(--ink,#222)}.reader-toc summary{font-weight:800;cursor:pointer}.reader-toc ol{margin:10px 0 0;padding-left:22px;line-height:1.8}.reader-toc a{color:inherit;text-decoration:none}.reader-toc a:hover{text-decoration:underline}.reader-recent{margin:18px 0;padding:13px 15px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--card-bg,#fff);color:var(--ink,#222)}.reader-recent ul{margin:8px 0 0;padding-left:20px;line-height:1.8}.reader-recent a{color:inherit}.reader-bookmark-active{font-weight:800!important;border-color:#B8863B!important}';
+      document.head.appendChild(st);
+    }
+    let bar=document.getElementById('readerProgressTrack');
+    if(!bar){bar=document.createElement('div');bar.id='readerProgressTrack';bar.className='reader-progress-track';bar.setAttribute('role','progressbar');bar.setAttribute('aria-label','পড়ার অগ্রগতি');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.innerHTML='<div class="reader-progress-fill"></div>';document.body.appendChild(bar);}
+    const fill=bar.firstElementChild;
+    if(window.__readerProgressHandler)window.removeEventListener('scroll',window.__readerProgressHandler);
+    window.__readerProgressHandler=function(){const rect=content.getBoundingClientRect(),total=Math.max(1,content.scrollHeight-window.innerHeight),passed=Math.max(0,Math.min(total,window.innerHeight-rect.top)),pct=Math.round(passed/total*100);fill.style.width=pct+'%';bar.setAttribute('aria-valuenow',String(pct));};
+    window.addEventListener('scroll',window.__readerProgressHandler,{passive:true});window.__readerProgressHandler();
+    const headings=Array.from(content.querySelectorAll('h2.post-sub'));
+    if(headings.length){headings.forEach((h,i)=>{if(!h.id)h.id='reader-section-'+(i+1);});const nav=document.createElement('details');nav.className='reader-toc';nav.open=true;const sum=document.createElement('summary');sum.textContent='📑 এই পোস্টে যা আছে';const list=document.createElement('ol');headings.forEach((h,i)=>{const li=document.createElement('li'),a=document.createElement('a');a.href='#'+h.id;a.textContent=h.textContent||('অংশ '+(i+1));li.appendChild(a);list.appendChild(li);});nav.appendChild(sum);nav.appendChild(list);content.parentNode.insertBefore(nav,content);}
+    const bookmark=document.getElementById('postBookmarkBtn'),savedKey='readerSavedPostIds';
+    function saved(){try{const v=JSON.parse(localStorage.getItem(savedKey)||'[]');return Array.isArray(v)?v.map(String):[];}catch(_){return [];}}
+    function paint(){if(!bookmark)return;const yes=saved().includes(String(post.id));bookmark.textContent=yes?'★ সংরক্ষিত':'☆ সংরক্ষণ';bookmark.setAttribute('aria-pressed',yes?'true':'false');bookmark.classList.toggle('reader-bookmark-active',yes);}
+    function paintSavedList(){
+      const oldBox=document.getElementById('readerSavedBox');if(oldBox)oldBox.remove();
+      const ids=saved(),items=ids.map(id=>__allPosts.find(p=>String(p.id)===id)).filter(Boolean).slice(0,20);
+      if(!items.length)return;
+      const box=document.createElement('section');box.id='readerSavedBox';box.className='reader-recent';
+      const head=document.createElement('b');head.textContent='🔖 সংরক্ষিত পোস্ট ('+ids.length+')';box.appendChild(head);
+      const list=document.createElement('ul');
+      items.forEach(p=>{const li=document.createElement('li'),a=document.createElement('a');a.href='?post='+encodeURIComponent(p.id);a.textContent=p.title||'পোস্ট';li.appendChild(a);list.appendChild(li);});
+      box.appendChild(list);
+      const engage=root.querySelector('.blog-engage-row');if(engage)engage.parentNode.insertBefore(box,engage.nextSibling);else root.appendChild(box);
+    }
+    if(bookmark){paint();paintSavedList();bookmark.onclick=function(){try{const ids=saved(),id=String(post.id),i=ids.indexOf(id);if(i>=0)ids.splice(i,1);else ids.unshift(id);localStorage.setItem(savedKey,JSON.stringify(ids.slice(0,200)));paint();paintSavedList();}catch(_){bookmark.textContent='সংরক্ষণ করা যায়নি';}};}
+    const historyKey='readerRecentPostIds';let recent=[];try{recent=JSON.parse(localStorage.getItem(historyKey)||'[]');if(!Array.isArray(recent))recent=[];}catch(_){recent=[];}
+    recent=recent.map(String).filter(id=>id!==String(post.id));recent.unshift(String(post.id));recent=recent.slice(0,30);try{localStorage.setItem(historyKey,JSON.stringify(recent));}catch(_){}
+    const previous=recent.slice(1,6).map(id=>__allPosts.find(p=>String(p.id)===id)).filter(Boolean);
+    const old=document.getElementById('readerRecentBox');if(old)old.remove();
+    if(previous.length){const box=document.createElement('section');box.id='readerRecentBox';box.className='reader-recent';const hd=document.createElement('b');hd.textContent='🕘 সম্প্রতি পড়েছেন';box.appendChild(hd);const ul=document.createElement('ul');previous.forEach(p=>{const li=document.createElement('li'),a=document.createElement('a');a.href='?post='+encodeURIComponent(p.id);a.textContent=p.title||'পোস্ট';li.appendChild(a);ul.appendChild(li);});box.appendChild(ul);const more=root.querySelector('.blog-more-link-wrap');if(more)more.parentNode.insertBefore(box,more);else root.appendChild(box);}
+  }catch(e){/* reader enhancements never block the post itself */}
+}
+
 document.addEventListener('click', e => {
   const ab = e.target && e.target.closest ? e.target.closest('#askSend') : null;
   if(!ab) return;

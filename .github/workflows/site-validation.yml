@@ -11,14 +11,134 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Check JavaScript syntax
         run: node --check site-app.js
+      - name: Check inline JavaScript in HTML pages
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          import subprocess
+          import tempfile
+
+          count = 0
+          with tempfile.TemporaryDirectory() as tmp:
+              for html in Path(".").glob("*.html"):
+                  source = html.read_text(encoding="utf-8")
+                  for match in re.finditer(r"<script\b([^>]*)>([\s\S]*?)</script\s*>", source, re.I):
+                      attrs, code = match.group(1), match.group(2)
+                      if re.search(r"\bsrc\s*=", attrs, re.I):
+                          continue
+                      kind = re.search(r"""\btype\s*=\s*["']?([^"'\s>]+)""", attrs, re.I)
+                      if kind and kind.group(1).lower() not in ("text/javascript", "application/javascript", "module"):
+                          continue
+                      if not code.strip():
+                          continue
+                      count += 1
+                      path = Path(tmp) / f"inline-{count}.js"
+                      path.write_text(code, encoding="utf-8")
+                      subprocess.run(["node", "--check", str(path)], check=True)
+          print(f"Checked {count} inline JavaScript blocks.")
+          PY
+      - name: Audit generated post SEO metadata and structured data
+        run: |
+          python - <<'PY'
+          import json
+          import subprocess
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class PostHead(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.title = []
+                  self.in_title = False
+                  self.description = []
+                  self.canonical = []
+                  self.jsonld = []
+                  self.current_script = None
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  if tag == "title":
+                      self.in_title = True
+                  if tag == "meta" and a.get("name", "").lower() == "description":
+                      self.description.append(a.get("content", ""))
+                  if tag == "link" and "canonical" in a.get("rel", "").lower().split():
+                      self.canonical.append(a.get("href", ""))
+                  if tag == "script" and a.get("type", "").lower() == "application/ld+json":
+                      self.current_script = []
+              def handle_endtag(self, tag):
+                  if tag == "title":
+                      self.in_title = False
+                  if tag == "script" and self.current_script is not None:
+                      self.jsonld.append("".join(self.current_script))
+                      self.current_script = None
+              def handle_data(self, data):
+                  if self.in_title:
+                      self.title.append(data)
+                  if self.current_script is not None:
+                      self.current_script.append(data)
+
+          pages = sorted(Path("p").glob("*.html"))
+          if not pages:
+              raise SystemExit("No generated post pages found in p/")
+          changed = subprocess.check_output(
+              ["git", "diff", "--name-only", "origin/main...HEAD"], text=True
+          ).splitlines()
+          changed_pages = {name for name in changed if name.startswith("p/") and name.endswith(".html")}
+
+          problems = {}
+          for page in pages:
+              parser = PostHead()
+              parser.feed(page.read_text(encoding="utf-8"))
+              issues = []
+              title = " ".join("".join(parser.title).split())
+              description = parser.description[0].strip() if parser.description else ""
+              expected = "https://alamingazi533.github.io/" + page.as_posix()
+              if not title:
+                  issues.append("missing title")
+              if len(description) < 50 or len(description) > 200:
+                  issues.append(f"meta description length {len(description)}")
+              if expected not in parser.canonical:
+                  issues.append("canonical missing or mismatched")
+              if not parser.jsonld:
+                  issues.append("missing JSON-LD")
+              valid_blogposting = False
+              invalid_jsonld = []
+              for index, raw in enumerate(parser.jsonld, 1):
+                  try:
+                      data = json.loads(raw)
+                  except Exception as exc:
+                      invalid_jsonld.append(f"JSON-LD block {index} invalid: {exc}")
+                      continue
+                  if isinstance(data, dict) and data.get("@type") == "BlogPosting":
+                      valid_blogposting = True
+              issues.extend(invalid_jsonld)
+              if parser.jsonld and not valid_blogposting and not invalid_jsonld:
+                  issues.append("missing valid BlogPosting schema")
+              if issues:
+                  problems[page.as_posix()] = issues
+
+          bad_changed = {name: problems[name] for name in changed_pages if name in problems}
+          print(f"Audited {len(pages)} generated post pages.")
+          print(f"Existing metadata/schema issues: {len(problems)} pages.")
+          if problems:
+              print("Sample existing issues:")
+              for name in list(sorted(problems))[:20]:
+                  print(f"  {name}: {'; '.join(problems[name])}")
+          if bad_changed:
+              for name, issues in bad_changed.items():
+                  print(f"Changed post page {name}: {'; '.join(issues)}")
+              raise SystemExit(f"{len(bad_changed)} changed post page(s) failed SEO metadata/schema validation.")
+          print(f"All {len(changed_pages)} changed post page(s) passed strict SEO metadata/schema validation.")
+          PY
       - name: Check sitemap and receipt structure
         run: |
           python - <<'PY'
@@ -62,3 +182,107 @@ jobs:
 
           print("JavaScript syntax, sitemap XML, and receipt field checks passed.")
           PY
+
+      - name: Report large image assets
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          images = [
+              p for p in Path(".").rglob("*")
+              if p.is_file()
+              and any(part not in (".git", "node_modules") for part in p.parts)
+              and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+          ]
+          images = sorted(images, key=lambda p: p.stat().st_size, reverse=True)
+          total = sum(p.stat().st_size for p in images)
+          large = [p for p in images if p.stat().st_size > 250 * 1024]
+          print(f"Image files: {len(images)}")
+          print(f"Combined image bytes: {total}")
+          print(f"Images above 250 KiB (review suggestions, not failures): {len(large)}")
+          for path in large:
+              print(f"  {path}: {path.stat().st_size / 1024:.1f} KiB")
+          PY
+
+      - name: Report mobile image and external-link readiness
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Audit(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.images = []
+                  self.external_blank = []
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  if tag == "img":
+                      self.images.append(a)
+                  if tag == "a" and a.get("target", "").lower() == "_blank":
+                      rel = set((a.get("rel") or "").lower().split())
+                      if not {"noopener", "noreferrer"} & rel:
+                          self.external_blank.append(a.get("href", "(no href)"))
+
+          pages = [Path("index.html"), Path("admin.html")]
+          pages += sorted(Path("p").glob("*.html"))
+          image_count = 0
+          no_alt = 0
+          no_dimensions = 0
+          no_loading_hint = 0
+          unsafe_blank = []
+          missing_alt_details = []
+          missing_dimension_details = []
+          missing_loading_details = []
+          for page in pages:
+              if not page.exists():
+                  continue
+              audit = Audit()
+              audit.feed(page.read_text(encoding="utf-8"))
+              # Ignore empty preview placeholders without a source; they do not load an image.
+              real_images = [img for img in audit.images if img.get("src") or img.get("data-src") or img.get("data-drv")]
+              image_count += len(real_images)
+              no_alt += sum("alt" not in img for img in real_images)
+              no_dimensions += sum(not (img.get("width") and img.get("height")) for img in real_images)
+              no_loading_hint += sum(not (img.get("loading") or img.get("fetchpriority")) for img in real_images)
+              missing_alt_details.extend((str(page), img.get("src") or img.get("data-src") or img.get("data-drv", "(no src)")) for img in real_images if "alt" not in img)
+              missing_dimension_details.extend((str(page), img.get("src") or img.get("data-src") or img.get("data-drv", "(no src)")) for img in real_images if not (img.get("width") and img.get("height")))
+              missing_loading_details.extend((str(page), img.get("src") or img.get("data-src") or img.get("data-drv", "(no src)")) for img in real_images if not (img.get("loading") or img.get("fetchpriority")))
+              unsafe_blank.extend((str(page), url) for url in audit.external_blank)
+
+          index = Path("index.html").read_text(encoding="utf-8")
+          has_viewport = "name=\"viewport\"" in index.lower()
+          print(f"Pages audited: {len(pages)}")
+          print(f"Images found: {image_count}")
+          print(f"Images without alt attribute: {no_alt} (review report)")
+          print(f"Images without explicit dimensions: {no_dimensions} (layout-shift review)")
+          print(f"Images without loading/fetchpriority hint: {no_loading_hint} (review report)")
+          print(f"index.html viewport meta present: {has_viewport}")
+          print(f"target=_blank links missing noopener/noreferrer: {len(unsafe_blank)}")
+          for page, url in unsafe_blank[:30]:
+              print(f"  {page}: {url}")
+          print("Images missing alt (page and src):")
+          for page, src in missing_alt_details[:20]:
+              print(f"  {page}: {src}")
+          print("Images missing explicit dimensions (first 30):")
+          for page, src in missing_dimension_details[:30]:
+              print(f"  {page}: {src}")
+          print("Images missing loading/fetchpriority hint:")
+          for page, src in missing_loading_details[:20]:
+              print(f"  {page}: {src}")
+          PY
+
+      - name: Report accessibility review findings
+        run: python scripts/accessibility-audit.py
+
+      - name: Setup Node.js for browser smoke tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright Chromium
+        run: |
+          npm init -y
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Test mobile, desktop, and generated post pages
+        run: node scripts/browser-smoke.mjs

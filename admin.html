@@ -241,7 +241,7 @@
 <div id="loginBox">
   <button id="loginThemeToggleBtn" onclick="toggleTheme()" title="ডার্ক/লাইট মোড" style="position:absolute; left:14px; top:14px; background:transparent; border:1px solid var(--line); color:var(--ink); padding:6px 10px; border-radius:7px; font-size:14px; cursor:pointer;">🌙</button>
   <h2>অ্যাডমিন লগইন</h2>
-  <input type="password" id="pwInput" placeholder="পাসওয়ার্ড দিন" autocomplete="current-password">
+  <input type="password" id="pwInput" aria-label="অ্যাডমিন পাসওয়ার্ড" placeholder="পাসওয়ার্ড দিন" autocomplete="current-password">
   <button onclick="login()" id="loginBtn">লগইন করুন</button>
   <div id="loginErr">পাসওয়ার্ড ভুল হয়েছে, আবার চেষ্টা করুন।</div>
   <div style="margin-top:14px; font-size:13px;">
@@ -258,8 +258,8 @@
   </div>
 
   <div id="forgotStep2" style="display:none;">
-    <input type="text" id="otpInput" placeholder="৬-সংখ্যার কোড দিন" inputmode="numeric" style="width:100%; padding:12px; border-radius:8px; border:1.5px solid var(--line); font-size:16px; font-family:inherit; margin-bottom:12px; outline:none;">
-    <input type="password" id="newPwInput" placeholder="নতুন পাসওয়ার্ড দিন" autocomplete="new-password" style="width:100%; padding:12px; border-radius:8px; border:1.5px solid var(--line); font-size:16px; font-family:inherit; margin-bottom:12px; outline:none;">
+    <input type="text" id="otpInput" aria-label="পাসওয়ার্ড রিসেটের ৬ সংখ্যার কোড" placeholder="৬-সংখ্যার কোড দিন" inputmode="numeric" style="width:100%; padding:12px; border-radius:8px; border:1.5px solid var(--line); font-size:16px; font-family:inherit; margin-bottom:12px; outline:none;">
+    <input type="password" id="newPwInput" aria-label="নতুন পাসওয়ার্ড" placeholder="নতুন পাসওয়ার্ড দিন" autocomplete="new-password" style="width:100%; padding:12px; border-radius:8px; border:1.5px solid var(--line); font-size:16px; font-family:inherit; margin-bottom:12px; outline:none;">
     <button onclick="confirmResetPassword()" id="resetPwBtn" style="width:100%; padding:12px; border:none; border-radius:9px; background:var(--forest); color:var(--paper); font-family:inherit; font-size:15px; font-weight:700; cursor:pointer;">পাসওয়ার্ড পরিবর্তন করুন</button>
   </div>
 
@@ -277,7 +277,7 @@
   </header>
   <main>
     <div class="toolbar">
-      <input type="text" id="searchBox" placeholder="নাম, ফোন বা আবেদন নম্বর দিয়ে খুঁজুন">
+      <input type="text" id="searchBox" aria-label="আবেদন খুঁজুন" placeholder="নাম, ফোন বা আবেদন নম্বর দিয়ে খুঁজুন">
       <button onclick="manualRefresh()">রিফ্রেশ</button>
     </div>
     <div class="dashboard" id="dashboard"></div>
@@ -291,7 +291,7 @@
 
     <div id="bulkActionBar" style="display:none; background:var(--card-bg); border:1px solid var(--gold); border-radius:10px; padding:10px 12px; margin-bottom:12px; align-items:center; gap:8px; flex-wrap:wrap;">
       <span id="bulkSelectedCount" style="font-size:13px; font-weight:700; color:var(--forest);"></span>
-      <select id="bulkStatusSelect" style="flex:1; min-width:120px; padding:8px; border-radius:6px; border:1px solid var(--line);">
+      <select id="bulkStatusSelect" aria-label="নির্বাচিত আবেদনের নতুন অবস্থা" style="flex:1; min-width:120px; padding:8px; border-radius:6px; border:1px solid var(--line);">
         <option value="অপেক্ষমান">অপেক্ষমান</option>
         <option value="কাজ চলছে">কাজ চলছে</option>
         <option value="সম্পন্ন">সম্পন্ন</option>
@@ -354,8 +354,8 @@
         <button onclick="event.stopPropagation(); loadAdminPosts();" style="padding:6px 12px; font-size:12.5px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest);">রিফ্রেশ</button>
       </div>
       <div id="postFormBody" style="display:none; margin-top:10px;">
-      <input type="text" id="newPostTitle" placeholder="পোস্টের শিরোনাম" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:8px;">
-      <select id="newPostCategory" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:8px;">
+      <input type="text" id="newPostTitle" aria-label="পোস্টের শিরোনাম" placeholder="পোস্টের শিরোনাম" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:8px;">
+      <select id="newPostCategory" aria-label="পোস্টের বিভাগ" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:8px;">
         <option value="সাধারণ আপডেট">সাধারণ আপডেট</option>
         <option value="আয়কর ও টিআইএন">আয়কর ও টিআইএন</option>
         <option value="রিকভারি">রিকভারি</option>
@@ -363,27 +363,27 @@
         <option value="টিপস">টিপস</option>
         <option value="সতর্কতা">সতর্কতা</option>
       </select>
-      <textarea id="newPostContent" placeholder="বিস্তারিত লিখুন..." style="width:100%; min-height:80px; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; resize:vertical; margin-bottom:8px;"></textarea>
+      <textarea id="newPostContent" aria-label="পোস্টের বিস্তারিত লেখা" placeholder="বিস্তারিত লিখুন..." style="width:100%; min-height:80px; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; resize:vertical; margin-bottom:8px;"></textarea>
       <button type="button" onclick="insertPostImage('newPostContent')" style="margin:0 0 10px; padding:7px 12px; border:1.5px solid var(--line); border-radius:8px; background:transparent; font-family:inherit; font-size:13px; cursor:pointer;">🖼️ ছবি যোগ করুন</button>
 
-      <label style="display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px;">পোস্ট সিডিউল (ঐচ্ছিক — খালি রাখলে সাথে সাথেই প্রকাশিত হবে)</label>
+      <label for="newPostSchedule" style="display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px;">পোস্ট সিডিউল (ঐচ্ছিক — খালি রাখলে সাথে সাথেই প্রকাশিত হবে)</label>
       <input type="datetime-local" id="newPostSchedule" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:8px;">
 
-      <label style="display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px;">ছবি (ঐচ্ছিক, সর্বোচ্চ ৫ এমবি)</label>
+      <label for="newPostImage" style="display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px;">ছবি (ঐচ্ছিক, সর্বোচ্চ ৫ এমবি)</label>
       <input type="file" id="newPostImage" accept="image/*" style="width:100%; margin-bottom:4px; font-size:13px;">
       <div id="newPostImagePreviewWrap" style="display:none; margin-bottom:8px;">
-        <img id="newPostImagePreview" style="max-width:100%; max-height:160px; border-radius:8px; display:block;">
+        <img id="newPostImagePreview" alt="নতুন পোস্টের ছবির প্রিভিউ" style="max-width:100%; max-height:160px; border-radius:8px; display:block;">
         <button type="button" onclick="clearNewPostImage()" style="margin-top:4px; padding:4px 10px; font-size:12px; border:1px solid var(--maroon); border-radius:6px; background:var(--card-bg); color:var(--maroon);">ছবি বাদ দিন</button>
       </div>
 
-      <label style="display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px;">ভিডিও (ঐচ্ছিক, সর্বোচ্চ ২৫ এমবি, ছোট ক্লিপ রাখুন)</label>
+      <label for="newPostVideo" style="display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px;">ভিডিও (ঐচ্ছিক, সর্বোচ্চ ২৫ এমবি, ছোট ক্লিপ রাখুন)</label>
       <input type="file" id="newPostVideo" accept="video/*" style="width:100%; margin-bottom:4px; font-size:13px;">
       <div id="newPostVideoPreviewWrap" style="display:none; margin-bottom:8px;">
         <video id="newPostVideoPreview" controls style="max-width:100%; max-height:180px; border-radius:8px; display:block;"></video>
         <button type="button" onclick="clearNewPostVideo()" style="margin-top:4px; padding:4px 10px; font-size:12px; border:1px solid var(--maroon); border-radius:6px; background:var(--card-bg); color:var(--maroon);">ভিডিও বাদ দিন</button>
       </div>
 
-      <label style="display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px;">কে দেখতে পাবে?</label>
+      <label for="newPostVisibility" style="display:block; font-size:12.5px; color:var(--muted); margin-bottom:4px;">কে দেখতে পাবে?</label>
       <select id="newPostVisibility" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:10px; background:var(--card-bg); color:var(--ink);">
         <option value="public">🌐 পাবলিক — সবাই দেখবে</option>
         <option value="private">🔒 শুধু আমি — আনপাবলিক</option>
@@ -394,7 +394,7 @@
       <div id="postMsg" style="display:none; margin-top:10px; padding:9px 11px; border-radius:7px; font-size:13px;"></div>
       <hr class="card-divider" style="margin:16px 0 12px;">
       <div id="postsAnalyticsSummary" style="margin-bottom:14px;"></div>
-      <input type="search" id="postSearchBox" placeholder="🔍 পোস্ট খুঁজুন (শিরোনাম বা লেখার অংশ)" autocomplete="off" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:10px; background:var(--card-bg); color:var(--ink);">
+      <input type="search" id="postSearchBox" aria-label="পোস্ট খুঁজুন" placeholder="🔍 পোস্ট খুঁজুন (শিরোনাম বা লেখার অংশ)" autocomplete="off" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-family:inherit; font-size:14px; margin-bottom:10px; background:var(--card-bg); color:var(--ink);">
       <label style="display:flex; align-items:center; gap:8px; font-size:13.5px; margin-bottom:6px;">📊 সাজান: <select id="postSortShort" style="flex:1; padding:8px; border-radius:8px; border:1.5px solid var(--line); background:var(--card-bg); color:var(--ink); font-family:inherit; font-size:13.5px;"><option value="">নতুন আগে (ডিফল্ট)</option><option value="old">পুরোনো আগে</option><option value="short">📏 ছোট লেখা আগে</option><option value="long">বড় লেখা আগে</option><option value="views">👁 ভিউ বেশি আগে</option><option value="views0">👁 ভিউ কম আগে</option><option value="likes">❤️ লাইক বেশি আগে</option></select></label>
       <div id="postSearchInfo" style="font-size:12.5px; color:var(--muted); margin-bottom:6px;"></div>
       <div id="postsList">লোড হচ্ছে...</div>
@@ -418,13 +418,13 @@
     <div style="background:var(--card-bg); border:1px solid var(--line); border-radius:12px; padding:14px; margin:14px 0;">
       <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="toggleSection('settingsBody', this)"><div style="font-weight:700; color:var(--forest);"><span class="secArrow">▸</span> ⚙️ সাইট সেটিংস</div><span style="font-size:12px;color:var(--muted);">খুলুন</span></div>
       <div id="settingsBody" style="display:none; margin-top:10px;">
-        <label>সাইটের নাম</label><input id="siteSetTitle" style="width:100%;padding:9px;margin:4px 0 8px;">
-        <label>WhatsApp নম্বর</label><input id="siteSetWhatsapp" style="width:100%;padding:9px;margin:4px 0 8px;" placeholder="017xxxxxxxx">
-        <label>Facebook Page URL</label><input id="siteSetFacebook" style="width:100%;padding:9px;margin:4px 0 8px;">
-        <label>YouTube URL</label><input id="siteSetYoutube" style="width:100%;padding:9px;margin:4px 0 8px;">
-        <label>Telegram URL</label><input id="siteSetTelegram" style="width:100%;padding:9px;margin:4px 0 8px;">
-        <label>WhatsApp চ্যানেলের লিংক (https://whatsapp.com/channel/...)</label><input id="siteSetWaCh" style="width:100%;padding:9px;margin:4px 0 8px;" placeholder="https://whatsapp.com/channel/...">
-        <label>Contact Email</label><input id="siteSetEmail" type="email" style="width:100%;padding:9px;margin:4px 0 10px;">
+        <label for="siteSetTitle">সাইটের নাম</label><input id="siteSetTitle" style="width:100%;padding:9px;margin:4px 0 8px;">
+        <label for="siteSetWhatsapp">WhatsApp নম্বর</label><input id="siteSetWhatsapp" style="width:100%;padding:9px;margin:4px 0 8px;" placeholder="017xxxxxxxx">
+        <label for="siteSetFacebook">Facebook Page URL</label><input id="siteSetFacebook" style="width:100%;padding:9px;margin:4px 0 8px;">
+        <label for="siteSetYoutube">YouTube URL</label><input id="siteSetYoutube" style="width:100%;padding:9px;margin:4px 0 8px;">
+        <label for="siteSetTelegram">Telegram URL</label><input id="siteSetTelegram" style="width:100%;padding:9px;margin:4px 0 8px;">
+        <label for="siteSetWaCh">WhatsApp চ্যানেলের লিংক (https://whatsapp.com/channel/...)</label><input id="siteSetWaCh" style="width:100%;padding:9px;margin:4px 0 8px;" placeholder="https://whatsapp.com/channel/...">
+        <label for="siteSetEmail">Contact Email</label><input id="siteSetEmail" type="email" style="width:100%;padding:9px;margin:4px 0 10px;">
         <button onclick="saveSiteSettings()" style="width:100%;padding:10px;border:0;border-radius:8px;background:var(--forest);color:#fff;font-weight:700;">💾 সেটিংস সেভ করুন</button><div id="siteSettingsMsg" style="margin-top:8px;font-size:12.5px;"></div>
       </div>
     </div>
@@ -1599,7 +1599,7 @@ function startEditPost(rowIndex){
       '<button type="button" onclick="insertPostImage(\'editContent' + rowIndex + '\')" style="margin:0 0 8px; padding:6px 10px; border:1.5px solid var(--line); border-radius:6px; background:transparent; font-family:inherit; font-size:12.5px; cursor:pointer;">🖼️ ছবি যোগ করুন</button>' +
     '<div style="border:1px dashed var(--line); border-radius:8px; padding:8px; margin-bottom:8px;">' +
       '<div style="font-size:12px; color:var(--muted); margin-bottom:5px;">কভার ছবি</div>' +
-      (p.imageUrl ? '<img src="' + thumbSmall(p.imageUrl, 300) + '" id="editImgPrev' + rowIndex + '" style="max-width:100%; max-height:140px; border-radius:8px; display:block; margin-bottom:6px;">' : '<div id="editImgPrev' + rowIndex + '" style="font-size:12px; color:var(--muted); margin-bottom:6px;">এখন কোনো কভার ছবি নেই।</div>') +
+      (p.imageUrl ? '<img src="' + thumbSmall(p.imageUrl, 300) + '" id="editImgPrev' + rowIndex + '" style="max-width:100%; max-height:140px; border-radius:8px; display:block; margin-bottom:6px;">' : '<div id="editImgPrev' + rowIndex + '" style="font-size:12px; color:var(--muted); margin-bottom:6px;">এখন কোনো কভার ছবি নেই (প্রয়োজন হলে প্রাসঙ্গিক ছবি যোগ করুন)।</div>') +
       '<div style="font-size:12px; color:var(--muted); margin-bottom:3px;">ছবি বদলান (নতুন ছবি বেছে নিন):</div>' +
       '<input type="file" accept="image/*" id="editImage' + rowIndex + '" onchange="window.__editImgData && delete window.__editImgData[' + rowIndex + ']; previewEditImage(' + rowIndex + ')" style="font-size:12.5px; width:100%;">' +
       '<button type="button" onclick="openEditImageEditor(' + rowIndex + ')" style="margin-top:6px; padding:6px 10px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest); font-size:12.5px;">🖼️ Edit ছবি (crop, ঘোরানো, লেখা)</button> <span id="editImgHint' + rowIndex + '" style="font-size:11.5px; color:var(--ok);"></span>' +
@@ -3844,7 +3844,7 @@ function insertPostImage(id){
     if(tl < 15) out.push('শিরোনাম খুব ছোট (' + tl + ' অক্ষর)');
     if(tl > 110) out.push('শিরোনাম খুব বড় (' + tl + ' অক্ষর) — গুগলে কেটে যাবে');
     if(!hasImage) out.push('কোনো ছবি নেই');
-    if(!/^##\s+/m.test(String(content || ''))) out.push('কোনো "##" উপশিরোনাম নেই (পড়তে সুবিধা হয়)');
+    if(!/^##\s+/m.test(String(content || ''))) out.push('কোনো "##" উপশিরোনাম নেই (দীর্ঘ লেখায় যোগ করা যেতে পারে) (পড়তে সুবিধা হয়)');
     const norm = s => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(), nt = norm(title);
     if(nt && posts().some(p => norm(p.title) === nt)) out.push('একই শিরোনামের পোস্ট আগে থেকেই আছে');
     return out;
@@ -4112,20 +4112,38 @@ function insertPostImage(id){
   // ---------- ভাঙা লিংক পরীক্ষা ----------
   window.__linkRun = async function(){
     const map = {};
-    posts().filter(p => !p.draft || p.private).forEach(p => {
-      String(p.content || '').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/https?:\/\/[^\s)\]"'<>]+/g, u => { u = u.replace(/[.,;:!?]+$/, ''); if(/alamingazi533\.github\.io|script\.google\.com/.test(u)) return ''; (map[u] = map[u] || []).push(String(p.title).slice(0, 50)); return ''; });
+    const addLink = (raw, title) => {
+      let u = String(raw || '').trim().replace(/[.,;:!?]+$/, '');
+      if (!u || /^(?:#|mailto:|tel:|javascript:|data:)/i.test(u)) return;
+      try {
+        const parsed = new URL(u, 'https://alamingazi533.github.io/');
+        if (!/^https?:$/.test(parsed.protocol) || /script\.google\.com/i.test(parsed.hostname)) return;
+        u = parsed.href;
+        (map[u] = map[u] || []).push(String(title || '').slice(0, 50));
+      } catch (_) {}
+    };
+    posts().filter(p => !p.draft && !p.private && !(p.publishAt && p.published === false)).forEach(p => {
+      const content = String(p.content || '').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ');
+      const title = p.title;
+      let m;
+      const md = /\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)/g;
+      while ((m = md.exec(content))) addLink(m[1], title);
+      const html = /\bhref\s*=\s*["']([^"'#]+)["']/gi;
+      while ((m = html.exec(content))) addLink(m[1], title);
+      const bare = /https?:\/\/[^\s)\]"'<>]+/g;
+      while ((m = bare.exec(content))) addLink(m[0], title);
     });
     const urls = Object.keys(map), panel = panelEl('linkPanel');
-    if(!urls.length){ panel.innerHTML = '<b>🔗 লিংক পরীক্ষা</b><div style="margin-top:6px;">পোস্টের ভেতরে কোনো বাইরের লিংক পাওয়া যায়নি।</div>' + closeBtn(panel); return; }
+    if(!urls.length){ panel.innerHTML = '<b>🔗 লিংক পরীক্ষা</b><div style="margin-top:6px;">পোস্টের ভেতরে কোনো অভ্যন্তরীণ বা বাইরের লিংক পাওয়া যায়নি।</div>' + closeBtn(panel); return; }
     const pw = sessionStorage.getItem('adminPw') || '', bad = [], unsure = []; let okc = 0;
     for(let i = 0; i < urls.length; i += 5){
-      panel.innerHTML = '<b>🔗 লিংক পরীক্ষা চলছে… ' + Math.min(i + 5, urls.length) + '/' + urls.length + '</b> (পাতা বন্ধ করবেন না)';
+      panel.innerHTML = '<b>🔗 নিজের সাইট ও বাইরের লিংক পরীক্ষা চলছে… ' + Math.min(i + 5, urls.length) + '/' + urls.length + '</b> (পাতা বন্ধ করবেন না)';
       try{
         const d = await (await fetch(SCRIPT_URL + '?action=checkLinks&password=' + encodeURIComponent(pw) + '&urls=' + encodeURIComponent(JSON.stringify(urls.slice(i, i + 5))) + '&_=' + Date.now(), {cache: 'no-store'})).json();
         ((d && d.results) || []).forEach(r => { const c = Number(r.code) || 0; if(c >= 200 && c < 400) okc++; else if(c === 0 || c === 404 || c === 410 || c >= 500) bad.push(r); else unsure.push(r); });
       }catch(_){ unsure.push({url: urls[i], code: 0, error: 'নেটওয়ার্ক'}); }
     }
-    panel.innerHTML = '<b>🔗 ফলাফল: ' + urls.length + 'টি লিংকের মধ্যে ✅ ' + okc + ' ঠিক, ❌ ' + bad.length + ' ভাঙা, ❔ ' + unsure.length + ' অনিশ্চিত</b>' +
+    panel.innerHTML = '<b>🔗 নিজের সাইট ও বাইরের লিংকের ফলাফল: ' + urls.length + 'টি লিংকের মধ্যে ✅ ' + okc + ' ঠিক, ❌ ' + bad.length + ' ভাঙা, ❔ ' + unsure.length + ' অনিশ্চিত</b>' +
       (bad.length ? '<div style="margin-top:8px; font-weight:700; color:#b3261e;">ভাঙা লিংক:</div>' + bad.map(r => '<div style="font-size:12.5px; padding:3px 0; word-break:break-all;">❌ ' + esc(r.url) + ' <span style="color:var(--muted);">(' + (r.code || r.error || 'সংযোগ হয়নি') + ')</span><br><span style="color:var(--muted);">পোস্ট: ' + esc((map[r.url] || []).join(', ')) + '</span></div>').join('') : '<div style="margin-top:6px; color:#1e6b34;">কোনো ভাঙা লিংক পাওয়া যায়নি ✓</div>') +
       (unsure.length ? '<div style="margin-top:8px; font-size:12px; color:var(--muted);">অনিশ্চিত = সাইট বট আটকায় (৪০১/৪০৩ ইত্যাদি), হাতে খুলে দেখে নিন: ' + unsure.slice(0, 5).map(r => esc(r.url.slice(0, 50))).join(', ') + '</div>' : '') + closeBtn(panel);
   };
@@ -5124,7 +5142,7 @@ function insertPostImage(id){
       box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;font-weight:800;"><span>🔍 জমা দিন — '+(i+1)+' / '+items.length+'</span><button type="button" id="gqX" style="border:0;background:transparent;font-size:20px;color:inherit;">✕</button></div>'
         +'<div style="margin:8px 0 6px;font-size:14px;line-height:1.5;font-weight:700;"></div>'
         +'<div id="gqUrl" style="font-size:12px;word-break:break-all;color:var(--muted,#666);margin-bottom:8px;"></div>'
-        +'<div style="font-size:12.5px;line-height:1.6;background:rgba(138,97,0,.1);border-radius:8px;padding:8px 10px;margin-bottom:6px;">ধাপ: ১) লিংক কপি → ২) Search Console খুলে ওপরের সার্চ বক্সে পেস্ট করে Enter → ৩) "Request indexing" চাপুন → ৪) ফিরে এসে "জমা দিয়েছি" চাপুন। গুগল দিনে মোটামুটি ১০টার মতো অনুরোধ নেয়, তাই আজ ১০টা করে থামুন।</div>'
+        +'<div style="font-size:12.5px;line-height:1.6;background:rgba(138,97,0,.1);border-radius:8px;padding:8px 10px;margin-bottom:6px;">ধাপ: ১) লিংক কপি → ২) Search Console খুলে ওপরের সার্চ বক্সে পেস্ট করে Enter → ৩) "Request indexing" চাপুন → ৪) ফিরে এসে "জমা দিয়েছি" চাপুন। Google-এর indexing request-এর দৈনিক সীমা পরিবর্তন হতে পারে। Search Console সীমা বা quota দেখালে সেদিন আর নতুন অনুরোধ দেবেন না।</div>'
         +'<button type="button" id="gqCopy" style="'+bst+'">📋 লিংক কপি</button><button type="button" id="gqOpen" style="'+bst+'">🔎 Search Console খুলুন</button><button type="button" id="gqDone" style="'+bst+'background:var(--forest,#1f4d3a);color:#fff;">✅ জমা দিয়েছি → পরেরটা</button><button type="button" id="gqSkip" style="'+bst+'border-color:var(--line,#ccc);color:var(--muted,#666);">⏭ বাদ দিন</button>';
       box.children[1].textContent=it.title||it.slug; box.querySelector('#gqUrl').textContent=it.url;
       box.querySelector('#gqX').onclick=function(){ box.remove(); };
@@ -5781,7 +5799,7 @@ function insertPostImage(id){
     if(/সতর্ক|সাবধান|মনে রাখ|⚠/.test(c)) s += 10; else miss.push('সতর্কতা নেই');
     if(/(^|\n)#{2,3}\s|\*\*[^*]{3,40}\*\*\s*\n/.test(c)) s += 10; else miss.push('উপশিরোনাম নেই');
     if(DISC.test(c)) s += 10; else miss.push('ডিসক্লেইমার নেই');
-    if(String(p.title||'').length >= 25) s += 10; else miss.push('শিরোনাম ছোট');
+    if(String(p.title||'').length >= 25) s += 10; else miss.push('শিরোনাম সংক্ষিপ্ত—আরও বর্ণনামূলক করা যায় কি না দেখুন');
     return {s, miss};
   }
   function runScore(){
@@ -6624,18 +6642,41 @@ body.appShell #logoutBtn{display:none}
   }
   // ---- পোস্ট লেখার লাইভ পরীক্ষা ----
   function plain(t){ return String(t||'').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/<[^>]*>/g,' ').replace(/\*\*/g,'').replace(/^#+\s+/gm,'').replace(/\s+/g,' ').trim(); }
+  function hasRealInternalLink(raw){
+    var source=String(raw||'').replace(/!\[[^\]]*\]\([^)]*\)/g,' ');
+    var links=[],m,md=/\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)/g,html=/\bhref\s*=\s*["']([^"']+)["']/gi;
+    while((m=md.exec(source))) links.push(m[1]);
+    while((m=html.exec(source))) links.push(m[1]);
+    return links.some(function(value){
+      value=String(value||'').trim();
+      if(!value||/^(?:#|mailto:|tel:|javascript:|data:)/i.test(value)) return false;
+      try{return new URL(value,'https://alamingazi533.github.io/').hostname==='alamingazi533.github.io';}
+      catch(e){return false;}
+    });
+  }
   function check(){
     var t=$('newPostTitle'), c=$('newPostContent'); if(!t||!c) return;
     var box=$('postLiveCheck');
     if(!box){ box=document.createElement('div'); box.id='postLiveCheck'; box.style.cssText='margin:0 0 10px;padding:10px 12px;border:1.5px solid var(--line,#ddd);border-radius:10px;background:var(--card-bg,#fff);font-size:13px;line-height:1.8'; c.after(box); }
     var txt=plain(c.value), words=txt?txt.split(' ').length:0, bn=/[ঀ-৿]/.test(txt), goal=bn?800:500;
-    var title=t.value.trim(), tl=title.length, img=/!\[[^\]]*\]\([^)]+\)|<img\s/i.test(c.value);
+    var raw=String(c.value||''), title=t.value.trim(), tl=title.length;
+    var img=/!\[[^\]]*\]\([^)]+\)|<img\s/i.test(raw);
+    var headings=/(?:^##\s+.+|<h2\b[^>]*>.+?<\/h2>)/im.test(raw), internal=hasRealInternalLink(raw);
+    var altOk=/!\[[^\]]+\]\([^)]+\)|<img[^>]+alt=["'][^"']+["']/i.test(raw);
+    var steps=/কী করবেন|করবেন|ধাপ/.test(txt), descOk=txt.length>=120;
+    var checks=[words>=goal,tl>=30&&tl<=75,img,headings,internal,altOk&&descOk];
+    var score=Math.round(checks.filter(Boolean).length/checks.length*100);
     function row(ok,msg){ return '<div style="color:'+(ok?'#1e7a3c':'#b3261e')+'">'+(ok?'✅':'⚠️')+' '+msg+'</div>'; }
-    box.innerHTML='<b>📋 লেখা পরীক্ষা (লাইভ)</b>'
+    box.innerHTML='<b>📊 প্রাথমিক SEO ও কনটেন্ট স্কোর: '+score+'/100</b>'
+      +'<div style="height:7px;background:var(--line,#ddd);border-radius:99px;overflow:hidden;margin:6px 0 9px"><div style="height:100%;width:'+score+'%;background:'+(score>=80?'#23834b':score>=50?'#b8863b':'#b3261e')+'"></div></div>'
       +row(words>=goal,'শব্দ: '+words+' / লক্ষ্য '+goal+'+')
-      +row(tl>=30&&tl<=75,'শিরোনাম: '+tl+' অক্ষর (৩০–৭৫ ভালো)')
+      +row(tl>=30&&tl<=75,'শিরোনাম: '+tl+' অক্ষর (৩০–৭৫ সম্পাদকীয় নির্দেশক; Google-এর নির্দিষ্ট সীমা নয়)')
       +row(img,img?'ছবি আছে':'লেখায় কোনো ছবি নেই')
-      +row(/কী করবেন|করবেন|ধাপ/.test(txt),'"কী করবেন"/ধাপ অংশ আছে কি না');
+      +row(headings,headings?'উপশিরোনাম আছে':'## দিয়ে উপশিরোনাম যোগ করুন')
+      +row(internal,internal?'নিজের সাইটের অভ্যন্তরীণ লিংক আছে':'প্রাসঙ্গিক পুরোনো পোস্টের লিংক যোগ করুন')
+      +row(altOk&&descOk,altOk?'ছবির Alt text আছে':'ছবির Alt text যোগ করুন; লেখার সারাংশ অন্তত ১২০ অক্ষর রাখুন')
+      +row(steps,steps?'"কী করবেন"/ধাপ অংশ আছে':'পাঠকের জন্য করণীয় ধাপ যোগ করুন')
+      +'<small style="color:var(--muted,#777)">এটি লেখার সময়ের প্রাথমিক স্কোর; শিরোনামের অক্ষরসীমা সম্পাদকীয় নির্দেশক মাত্র—Google-এর নির্দিষ্ট নিয়ম নয়। এটি Google র‍্যাঙ্কিং বা সম্পূর্ণ SEO অডিট নয়।</small>';
   }
   setInterval(function(){ try{ fetchVisits(); paint(); }catch(e){} },2000);
   document.addEventListener('input',function(e){ var id=e.target&&e.target.id; if(id==='newPostTitle'||id==='newPostContent') check(); });
@@ -7159,6 +7200,193 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
   #moreSheet .g { grid-template-columns: 1fr; }
 }
 </style>
+
+
+<script id="internal-link-assistant-v1">
+/* Internal link suggestions: read-only analysis; never edits or saves posts. */
+(function(){
+  'use strict';
+  const STOP = new Set(('এই সেটা এবং অথবা কিন্তু জন্য থেকে দিয়ে করা করে হলে হলো আছে হয় হবে করা হয়েছে একটি একটিের তার তাদের আপনি আপনার আমি আমরা তারা পোস্ট পেজ বিষয় সমাধান সমস্যা সম্পর্কে কী কিভাবে কিভাবে কি the and for with from this that have has are was were will can how what why your you our their about into then than when where which while also more post page guide help how to a an in on of to is it as be by or if at').split(/\s+/));
+  function plain(v){
+    return String(v||'').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/<[^>]*>/g,' ').replace(/https?:\/\/\S+/g,' ').replace(/[#*_\x60>()[\]{}|]/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+  }
+  function tokens(v){
+    return plain(v).split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>=3&&!STOP.has(x));
+  }
+  function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+  function getPosts(){
+    const a=window.__adminPostsLast&&window.__adminPostsLast.posts;
+    if(Array.isArray(a)) return a;
+    const d=window.__adminPostsData||{};
+    return Object.values(d).filter(x=>x&&x.id);
+  }
+  function copyText(s){
+    if(navigator.clipboard&&navigator.clipboard.writeText) return navigator.clipboard.writeText(s);
+    const ta=document.createElement('textarea');ta.value=s;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+    try{document.execCommand('copy');}finally{ta.remove();}
+    return Promise.resolve();
+  }
+  function run(){
+    const posts=getPosts().filter(p=>p&&p.id&&p.title&&!p.draft&&!p.private&&p.published!==false);
+    const panel=document.getElementById('internalLinkAssistantPanel');
+    if(panel) panel.remove();
+    const box=document.createElement('section');box.id='internalLinkAssistantPanel';
+    box.style.cssText='margin:10px 0;padding:12px;border:1.5px solid var(--forest,#1f4d3a);border-radius:12px;background:var(--card-bg,#fff);color:var(--ink,#222);font-size:13px;line-height:1.6;';
+    const bt=document.getElementById('bulkTools');(bt||document.getElementById('postsList')).after(box);
+    if(posts.length<2){box.textContent='অভ্যন্তরীণ লিংক সাজেস্ট করতে অন্তত ২টি প্রকাশিত পোস্ট দরকার।';return;}
+    const all=posts.map(p=>({p,title:tokens(p.title),titleSet:new Set(tokens(p.title)),bodySet:new Set(tokens(p.content))}));
+    const source=all.slice(0,500);
+    box.innerHTML='<b>🔗 অভ্যন্তরীণ লিংক সহকারী</b><div style="color:var(--muted);margin:3px 0 9px;">প্রকাশিত পোস্টের শিরোনাম ও লেখার মিল দেখে প্রাসঙ্গিক পুরোনো পোস্ট সাজেস্ট করে। কোনো পোস্ট নিজে থেকে বদলাবে না।</div>'+
+      source.map((s,i)=>{
+        const matches=all.filter(x=>String(x.p.id)!==String(s.p.id)).map(x=>{
+          let score=0; s.title.forEach(t=>{if(x.titleSet.has(t))score+=3;if(x.bodySet.has(t))score+=1;});
+          const denom=Math.max(3,new Set(x.title).size*3);
+          return {p:x.p,score,rate:Math.round(Math.min(100,score/denom*100))};
+        }).filter(x=>x.score>=3).sort((a,b)=>b.score-a.score).slice(0,3);
+        if(!matches.length)return '';
+        return '<div style="padding:9px 0;border-top:1px solid var(--line,#ddd)"><b>'+esc(s.p.title)+'</b><div style="font-size:12px;color:var(--muted);margin:3px 0;">প্রস্তাবিত লিংক:</div>'+
+          matches.map(m=>'<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:3px 0;"><span style="flex:1;min-width:0;">• '+esc(m.p.title)+' <small style="color:var(--muted);">('+m.rate+'% মিল)</small></span><button type="button" data-copy-link="'+esc(m.p.id)+'" data-copy-title="'+esc(m.p.title)+'" style="padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">লিংক কপি</button></div>').join('')+'</div>';
+      }).join('') || '<div>এখনো যথেষ্ট বিষয়গত মিল পাওয়া যায়নি।</div>';
+    box.querySelectorAll('button[data-copy-link]').forEach(b=>b.addEventListener('click',async()=>{
+      const md='['+b.getAttribute('data-copy-title')+'](?post='+encodeURIComponent(b.getAttribute('data-copy-link'))+')';
+      try{await copyText(md);b.textContent='কপি হয়েছে ✓';}catch(_){b.textContent='কপি হয়নি';}
+    }));
+    const close=document.createElement('button');close.type='button';close.textContent='বন্ধ করুন';close.style.cssText='margin-top:9px;padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);';close.onclick=()=>box.remove();box.appendChild(close);
+    box.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function attach(){
+    const bt=document.getElementById('bulkTools');
+    if(!bt||document.getElementById('xtInternalLinks'))return;
+    const b=document.createElement('button');b.type='button';b.id='xtInternalLinks';
+    b.textContent='🔗 অভ্যন্তরীণ লিংক সহকারী';
+    b.style.cssText='padding:7px 12px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-weight:700;font-size:12.5px;';
+    b.addEventListener('click',run);bt.appendChild(b);
+  }
+  setInterval(attach,1500);
+})();
+</script>
+
+
+<script id="sitewide-seo-audit-v1">
+(function(){
+  'use strict';
+  const $=id=>document.getElementById(id);
+  const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  const clean=s=>String(s||'').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/<[^>]*>/g,' ').replace(/https?:\/\/\S+/g,' ').replace(/[#*_\x60>()[\]{}|]/g,' ').replace(/\s+/g,' ').trim();
+  const getPosts=()=>((window.__adminPostsLast&&Array.isArray(window.__adminPostsLast.posts))?window.__adminPostsLast.posts:[]);
+  const csvCell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  function hasInternalLink(body){
+    const source=String(body||'').replace(/!\[[^\]]*\]\([^)]*\)/g,' ');
+    const links=[];
+    let m;
+    const md=/\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)/g;
+    const html=/\bhref\s*=\s*["']([^"']+)["']/gi;
+    while((m=md.exec(source)))links.push(m[1]);
+    while((m=html.exec(source)))links.push(m[1]);
+    return links.some(raw=>{
+      const value=String(raw||'').trim();
+      if(!value||/^(?:#|mailto:|tel:|javascript:|data:)/i.test(value))return false;
+      try{return new URL(value,'https://alamingazi533.github.io/').hostname==='alamingazi533.github.io';}
+      catch(_){return false;}
+    });
+  }
+  function audit(){
+    const all=getPosts().filter(p=>p&&p.id&&!p.draft&&!p.private&&p.published!==false);
+    const panel=$('sitewideSeoAuditPanel');if(panel)panel.remove();
+    const box=document.createElement('section');box.id='sitewideSeoAuditPanel';
+    box.style.cssText='margin:10px 0;padding:12px;border:1.5px solid var(--forest,#1f4d3a);border-radius:12px;background:var(--card-bg,#fff);color:var(--ink,#222);font-size:13px;line-height:1.65;';
+    const anchor=$('bulkTools')||$('postsList');if(!anchor)return;anchor.after(box);
+    if(!all.length){box.textContent='পোস্টের তালিকা এখনো লোড হয়নি। পোস্ট ট্যাব খুলে আবার চালান।';return;}
+    const norm=s=>clean(s).toLowerCase();
+    const counts={};all.forEach(p=>{const k=norm(p.title);if(k)counts[k]=(counts[k]||0)+1;});
+    const rows=all.map(p=>{
+      const title=String(p.title||'').trim(),body=String(p.content||''),plain=clean(body);
+      const words=plain?plain.split(/\s+/).length:0,issues=[];
+      if(title.length<30)issues.push('শিরোনাম ছোট');
+      if(title.length>75)issues.push('শিরোনাম দীর্ঘ (৭৫+ অক্ষর; সম্পাদকীয়ভাবে পর্যালোচনা করুন)');
+      if(words<300)issues.push('লেখা সংক্ষিপ্ত (৩০০ শব্দের কম; বিষয় অনুযায়ী বাড়ানো যেতে পারে)');
+      if(!/(?:^##\s+|<h2\b)/im.test(body))issues.push('উপশিরোনাম নেই');
+      const imgs=Array.from(body.matchAll(/!\[([^\]]*)\]\([^)]*\)/g));
+      const htmlImgs=Array.from(body.matchAll(/<img\b[^>]*>/gi));
+      const hasImageUrl=/^https?:\/\//i.test(String(p.imageUrl||'').trim());
+      if(!hasImageUrl&&!imgs.length&&!htmlImgs.length)issues.push('ছবি নেই');
+      else if(imgs.some(m=>!String(m[1]||'').trim())||htmlImgs.some(m=>!/\balt\s*=\s*["'][^"']+["']/i.test(m[0])))issues.push('ছবির Alt text অসম্পূর্ণ');
+      if(!hasInternalLink(body))issues.push('অভ্যন্তরীণ লিংক নেই (প্রাসঙ্গিক হলে যোগ করুন)');
+      if(counts[norm(title)]>1)issues.push('একই শিরোনাম একাধিকবার (ডুপ্লিকেট কি না যাচাই করুন)');
+      return {id:String(p.id),title,words,issues};
+    });
+    const flagged=rows.filter(r=>r.issues.length).sort((a,b)=>b.issues.length-a.issues.length);
+    const summary='<b>📊 প্রকাশিত পোস্টের SEO ও কনটেন্ট পর্যালোচনা</b><div style="margin:5px 0 9px;color:var(--muted);">মোট '+rows.length+'টি পোস্ট পরীক্ষা করা হয়েছে · '+flagged.length+'টিতে পর্যালোচনার পরামর্শ · কোনো পোস্ট নিজে থেকে বদলানো হবে না। শিরোনামের দৈর্ঘ্য, ৩০০ শব্দ, ছবি, উপশিরোনাম ও অভ্যন্তরীণ লিংকের পরীক্ষা সম্পাদকীয় নির্দেশক—এগুলো Google-এর বাধ্যতামূলক র‍্যাঙ্কিং নিয়ম নয়।</div>';
+    const list=flagged.slice(0,80).map(r=>'<div style="padding:7px 0;border-top:1px solid var(--line,#ddd);"><a href="?post='+encodeURIComponent(r.id)+'" target="_blank" rel="noopener" style="font-weight:700;color:var(--forest);text-decoration:none;">'+esc(r.title||'(শিরোনাম নেই)')+'</a><div style="font-size:12px;color:var(--muted);">'+r.words+' শব্দ · '+esc(r.issues.join(' · '))+'</div></div>').join('');
+    box.innerHTML=summary+'<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px;"><button type="button" id="seoAuditCsv" style="padding:7px 10px;border:1px solid var(--forest);border-radius:7px;background:var(--card-bg);color:var(--forest);font-weight:700;">⬇️ CSV রিপোর্ট</button><button type="button" id="seoAuditAll" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">সব '+flagged.length+'টি দেখুন</button><button type="button" id="seoAuditClose" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">বন্ধ</button></div><div id="seoAuditRows">'+list+'</div>';
+    const renderAll=()=>{$('seoAuditRows').innerHTML=flagged.map(r=>'<div style="padding:7px 0;border-top:1px solid var(--line,#ddd);"><a href="?post='+encodeURIComponent(r.id)+'" target="_blank" rel="noopener" style="font-weight:700;color:var(--forest);text-decoration:none;">'+esc(r.title||'(শিরোনাম নেই)')+'</a><div style="font-size:12px;color:var(--muted);">'+r.words+' শব্দ · '+esc(r.issues.join(' · '))+'</div></div>').join('')||'সব পরীক্ষায় কোনো সমস্যা ধরা পড়েনি।';};
+    $('seoAuditCsv').onclick=()=>{
+      const lines=[['Post ID','Title','Word count','Issues'],...rows.map(r=>[r.id,r.title,r.words,r.issues.join('; ')])];
+      const csv='\uFEFF'+lines.map(row=>row.map(csvCell).join(',')).join('\r\n');
+      const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
+      const a=document.createElement('a');a.href=url;a.download='site-seo-audit.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
+    $('seoAuditAll').onclick=renderAll;$('seoAuditClose').onclick=()=>box.remove();
+    box.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function attach(){
+    const bt=$('bulkTools');if(!bt||$('xtSitewideSeoAudit'))return;
+    const b=document.createElement('button');b.type='button';b.id='xtSitewideSeoAudit';
+    b.textContent='📊 প্রকাশিত পোস্ট SEO অডিট';
+    b.style.cssText='padding:7px 12px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-weight:700;font-size:12.5px;';
+    b.addEventListener('click',audit);bt.appendChild(b);
+  }
+  setInterval(attach,1500);
+})();
+</script>
+
+<script id="sitemap-post-audit-v1">
+(function(){
+  'use strict';
+  const $=id=>document.getElementById(id);
+  const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  const posts=()=>((window.__adminPostsLast&&Array.isArray(window.__adminPostsLast.posts))?window.__adminPostsLast.posts:[]);
+  const slug=id=>String(id||'').replace(/[^a-zA-Z0-9]/g,'').slice(0,8).toLowerCase();
+  const cell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  async function run(){
+    const all=posts().filter(p=>p&&p.id&&!p.draft&&!p.private&&p.published!==false);
+    const anchor=$('bulkTools')||$('postsList');if(!anchor)return;
+    let box=$('sitemapPostAuditPanel');if(box)box.remove();
+    box=document.createElement('section');box.id='sitemapPostAuditPanel';
+    box.style.cssText='margin:10px 0;padding:12px;border:1.5px solid var(--forest,#1f4d3a);border-radius:12px;background:var(--card-bg,#fff);color:var(--ink,#222);font-size:13px;line-height:1.6;';
+    anchor.after(box);
+    if(!all.length){box.textContent='প্রকাশিত পোস্টের তালিকা পাওয়া যায়নি। পোস্ট ট্যাব খুলে আবার চালান।';return;}
+    box.textContent='🧭 Sitemap পরীক্ষা চলছে…';
+    try{
+      const res=await fetch('/sitemap.xml?_='+Date.now(),{cache:'no-store'});
+      if(!res.ok)throw new Error('HTTP '+res.status);
+      const xml=await res.text();
+      const doc=new DOMParser().parseFromString(xml,'application/xml');
+      if(doc.querySelector('parsererror'))throw new Error('Sitemap XML পড়া যায়নি');
+      const urls=Array.from(doc.getElementsByTagName('loc')).map(n=>String(n.textContent||'').trim());
+      const set=new Set(urls);
+      const missing=all.map(p=>({id:String(p.id),title:String(p.title||''),url:'https://alamingazi533.github.io/p/'+slug(p.id)+'.html'})).filter(x=>!set.has(x.url));
+      const postUrls=urls.filter(u=>/\/p\/[a-z0-9]+\.html(?:$|[?#])/i.test(u));
+      box.innerHTML='<b>🧭 Sitemap বনাম প্রকাশিত পোস্ট</b><div style="margin:5px 0 9px;">প্রকাশিত পোস্ট: <b>'+all.length+'</b> · Sitemap URL: <b>'+urls.length+'</b> · পোস্ট URL: <b>'+postUrls.length+'</b> · Sitemap-এ অনুপস্থিত: <b style="color:'+(missing.length?'#b3261e':'#1e6b34')+'">'+missing.length+'</b></div>'+
+      (missing.length?'<div style="font-weight:700;color:#b3261e;margin:7px 0;">Sitemap-এ নেই (কোড বা sitemap আপডেট প্রয়োজন হতে পারে):</div>'+missing.slice(0,100).map(x=>'<div style="padding:5px 0;border-top:1px solid var(--line);word-break:break-word;"><b>'+esc(x.title||x.id)+'</b><div style="font-size:12px;color:var(--muted);">'+esc(x.url)+'</div></div>').join(''):'<div style="color:#1e6b34;">সব প্রকাশিত পোস্ট Sitemap-এ পাওয়া গেছে ✓</div>')+
+      '<div style="font-size:11.5px;color:var(--muted);margin-top:8px;">এটি কেবল রিপোর্ট; কোনো ফাইল বা পোস্ট পরিবর্তন করে না। Sitemap-এ অতিরিক্ত URL থাকলেই তা ভুল—এমন নয়।</div>'+
+      '<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px;">'+(missing.length?'<button type="button" id="sitemapAuditCsv" style="padding:7px 10px;border:1px solid var(--forest);border-radius:7px;background:var(--card-bg);color:var(--forest);font-weight:700;">⬇️ অনুপস্থিত URL CSV</button>':'')+'<button type="button" id="sitemapAuditClose" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">বন্ধ</button></div>';
+      if(missing.length)$('sitemapAuditCsv').onclick=()=>{
+        const csv='\uFEFF'+[['Post ID','Title','Expected URL'],...missing.map(x=>[x.id,x.title,x.url])].map(row=>row.map(cell).join(',')).join('\r\n');
+        const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));const a=document.createElement('a');a.href=u;a.download='sitemap-missing-posts.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+      };
+      $('sitemapAuditClose').onclick=()=>box.remove();
+    }catch(e){box.textContent='Sitemap পরীক্ষা করা যায়নি: '+String(e&&e.message||e)+'. পরে আবার চেষ্টা করুন।';}
+  }
+  function attach(){
+    const bt=$('bulkTools');if(!bt||$('xtSitemapPostAudit'))return;
+    const b=document.createElement('button');b.type='button';b.id='xtSitemapPostAudit';b.textContent='🧭 Sitemap পরীক্ষা';
+    b.style.cssText='padding:7px 12px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-weight:700;font-size:12.5px;';
+    b.addEventListener('click',run);bt.appendChild(b);
+  }
+  setInterval(attach,1500);
+})();
+</script>
 
 </body>
 </html>
