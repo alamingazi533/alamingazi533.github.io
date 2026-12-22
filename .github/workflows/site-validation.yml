@@ -272,6 +272,9 @@ jobs:
               print(f"  {page}: {src}")
           PY
 
+      - name: Report accessibility review findings
+        run: python scripts/accessibility-audit.py
+
       - name: Setup Node.js for browser smoke tests
         uses: actions/setup-node@v4
         with:
