@@ -4116,16 +4116,16 @@ function insertPostImage(id){
       String(p.content || '').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/https?:\/\/[^\s)\]"'<>]+/g, u => { u = u.replace(/[.,;:!?]+$/, ''); if(/alamingazi533\.github\.io|script\.google\.com/.test(u)) return ''; (map[u] = map[u] || []).push(String(p.title).slice(0, 50)); return ''; });
     });
     const urls = Object.keys(map), panel = panelEl('linkPanel');
-    if(!urls.length){ panel.innerHTML = '<b>🔗 লিংক পরীক্ষা</b><div style="margin-top:6px;">পোস্টের ভেতরে কোনো বাইরের লিংক পাওয়া যায়নি।</div>' + closeBtn(panel); return; }
+    if(!urls.length){ panel.innerHTML = '<b>🔗 লিংক পরীক্ষা</b><div style="margin-top:6px;">পোস্টের ভেতরে কোনো অভ্যন্তরীণ বা বাইরের লিংক পাওয়া যায়নি।</div>' + closeBtn(panel); return; }
     const pw = sessionStorage.getItem('adminPw') || '', bad = [], unsure = []; let okc = 0;
     for(let i = 0; i < urls.length; i += 5){
-      panel.innerHTML = '<b>🔗 লিংক পরীক্ষা চলছে… ' + Math.min(i + 5, urls.length) + '/' + urls.length + '</b> (পাতা বন্ধ করবেন না)';
+      panel.innerHTML = '<b>🔗 নিজের সাইট ও বাইরের লিংক পরীক্ষা চলছে… ' + Math.min(i + 5, urls.length) + '/' + urls.length + '</b> (পাতা বন্ধ করবেন না)';
       try{
         const d = await (await fetch(SCRIPT_URL + '?action=checkLinks&password=' + encodeURIComponent(pw) + '&urls=' + encodeURIComponent(JSON.stringify(urls.slice(i, i + 5))) + '&_=' + Date.now(), {cache: 'no-store'})).json();
         ((d && d.results) || []).forEach(r => { const c = Number(r.code) || 0; if(c >= 200 && c < 400) okc++; else if(c === 0 || c === 404 || c === 410 || c >= 500) bad.push(r); else unsure.push(r); });
       }catch(_){ unsure.push({url: urls[i], code: 0, error: 'নেটওয়ার্ক'}); }
     }
-    panel.innerHTML = '<b>🔗 ফলাফল: ' + urls.length + 'টি লিংকের মধ্যে ✅ ' + okc + ' ঠিক, ❌ ' + bad.length + ' ভাঙা, ❔ ' + unsure.length + ' অনিশ্চিত</b>' +
+    panel.innerHTML = '<b>🔗 নিজের সাইট ও বাইরের লিংকের ফলাফল: ' + urls.length + 'টি লিংকের মধ্যে ✅ ' + okc + ' ঠিক, ❌ ' + bad.length + ' ভাঙা, ❔ ' + unsure.length + ' অনিশ্চিত</b>' +
       (bad.length ? '<div style="margin-top:8px; font-weight:700; color:#b3261e;">ভাঙা লিংক:</div>' + bad.map(r => '<div style="font-size:12.5px; padding:3px 0; word-break:break-all;">❌ ' + esc(r.url) + ' <span style="color:var(--muted);">(' + (r.code || r.error || 'সংযোগ হয়নি') + ')</span><br><span style="color:var(--muted);">পোস্ট: ' + esc((map[r.url] || []).join(', ')) + '</span></div>').join('') : '<div style="margin-top:6px; color:#1e6b34;">কোনো ভাঙা লিংক পাওয়া যায়নি ✓</div>') +
       (unsure.length ? '<div style="margin-top:8px; font-size:12px; color:var(--muted);">অনিশ্চিত = সাইট বট আটকায় (৪০১/৪০৩ ইত্যাদি), হাতে খুলে দেখে নিন: ' + unsure.slice(0, 5).map(r => esc(r.url.slice(0, 50))).join(', ') + '</div>' : '') + closeBtn(panel);
   };
