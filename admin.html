@@ -6670,13 +6670,13 @@ body.appShell #logoutBtn{display:none}
     box.innerHTML='<b>📊 প্রাথমিক SEO ও কনটেন্ট স্কোর: '+score+'/100</b>'
       +'<div style="height:7px;background:var(--line,#ddd);border-radius:99px;overflow:hidden;margin:6px 0 9px"><div style="height:100%;width:'+score+'%;background:'+(score>=80?'#23834b':score>=50?'#b8863b':'#b3261e')+'"></div></div>'
       +row(words>=goal,'শব্দ: '+words+' / লক্ষ্য '+goal+'+')
-      +row(tl>=30&&tl<=75,'শিরোনাম: '+tl+' অক্ষর (৩০–৭৫ ভালো)')
+      +row(tl>=30&&tl<=75,'শিরোনাম: '+tl+' অক্ষর (৩০–৭৫ সম্পাদকীয় নির্দেশক; Google-এর নির্দিষ্ট সীমা নয়)')
       +row(img,img?'ছবি আছে':'লেখায় কোনো ছবি নেই')
       +row(headings,headings?'উপশিরোনাম আছে':'## দিয়ে উপশিরোনাম যোগ করুন')
       +row(internal,internal?'নিজের সাইটের অভ্যন্তরীণ লিংক আছে':'প্রাসঙ্গিক পুরোনো পোস্টের লিংক যোগ করুন')
       +row(altOk&&descOk,altOk?'ছবির Alt text আছে':'ছবির Alt text যোগ করুন; লেখার সারাংশ অন্তত ১২০ অক্ষর রাখুন')
       +row(steps,steps?'"কী করবেন"/ধাপ অংশ আছে':'পাঠকের জন্য করণীয় ধাপ যোগ করুন')
-      +'<small style="color:var(--muted,#777)">এটি লেখার সময়ের প্রাথমিক স্কোর; Google র‍্যাঙ্কিং বা সম্পূর্ণ SEO অডিট নয়।</small>';
+      +'<small style="color:var(--muted,#777)">এটি লেখার সময়ের প্রাথমিক স্কোর; শিরোনামের অক্ষরসীমা সম্পাদকীয় নির্দেশক মাত্র—Google-এর নির্দিষ্ট নিয়ম নয়। এটি Google র‍্যাঙ্কিং বা সম্পূর্ণ SEO অডিট নয়।</small>';
   }
   setInterval(function(){ try{ fetchVisits(); paint(); }catch(e){} },2000);
   document.addEventListener('input',function(e){ var id=e.target&&e.target.id; if(id==='newPostTitle'||id==='newPostContent') check(); });
@@ -7303,7 +7303,7 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
       const title=String(p.title||'').trim(),body=String(p.content||''),plain=clean(body);
       const words=plain?plain.split(/\s+/).length:0,issues=[];
       if(title.length<30)issues.push('শিরোনাম ছোট');
-      if(title.length>75)issues.push('শিরোনাম দীর্ঘ');
+      if(title.length>75)issues.push('শিরোনাম দীর্ঘ (৭৫+ অক্ষর; সংক্ষিপ্ত করা যায় কি না দেখুন)');
       if(words<300)issues.push('লেখা ৩০০ শব্দের কম');
       if(!/(?:^##\s+|<h2\b)/im.test(body))issues.push('উপশিরোনাম নেই');
       const imgs=Array.from(body.matchAll(/!\[([^\]]*)\]\([^)]*\)/g));
