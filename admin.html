@@ -4117,20 +4117,20 @@ function insertPostImage(id){
       if (!u || /^(?:#|mailto:|tel:|javascript:|data:)/i.test(u)) return;
       try {
         const parsed = new URL(u, 'https://alamingazi533.github.io/');
-        if (!/^https?:$/.test(parsed.protocol) || /script\\.google\\.com/i.test(parsed.hostname)) return;
+        if (!/^https?:$/.test(parsed.protocol) || /script\.google\.com/i.test(parsed.hostname)) return;
         u = parsed.href;
         (map[u] = map[u] || []).push(String(title || '').slice(0, 50));
       } catch (_) {}
     };
     posts().filter(p => !p.draft && !p.private && !(p.publishAt && p.published === false)).forEach(p => {
-      const content = String(p.content || '').replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g, ' ');
+      const content = String(p.content || '').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ');
       const title = p.title;
       let m;
-      const md = /\\[[^\\]]*\\]\\(([^)\\s]+)(?:\\s+[^)]*)?\\)/g;
+      const md = /\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)/g;
       while ((m = md.exec(content))) addLink(m[1], title);
-      const html = /\\bhref\\s*=\\s*["']([^"'#]+)["']/gi;
+      const html = /\bhref\s*=\s*["']([^"'#]+)["']/gi;
       while ((m = html.exec(content))) addLink(m[1], title);
-      const bare = /https?:\\/\\/[^\\s)\\]"'<>]+/g;
+      const bare = /https?:\/\/[^\s)\]"'<>]+/g;
       while ((m = bare.exec(content))) addLink(m[0], title);
     });
     const urls = Object.keys(map), panel = panelEl('linkPanel');
