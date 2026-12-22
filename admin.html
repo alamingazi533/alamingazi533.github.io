@@ -4113,7 +4113,7 @@ function insertPostImage(id){
   window.__linkRun = async function(){
     const map = {};
     posts().filter(p => !p.draft && !p.private && !(p.publishAt && p.published === false)).forEach(p => {
-      String(p.content || '').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/https?:\/\/[^\s)\]"'<>]+/g, u => { u = u.replace(/[.,;:!?]+$/, ''); if(/alamingazi533\.github\.io|script\.google\.com/.test(u)) return ''; (map[u] = map[u] || []).push(String(p.title).slice(0, 50)); return ''; });
+      String(p.content || '').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/https?:\/\/[^\s)\]"'<>]+/g, u => { u = u.replace(/[.,;:!?]+$/, ''); if(/script\.google\.com/.test(u)) return ''; (map[u] = map[u] || []).push(String(p.title).slice(0, 50)); return ''; });
     });
     const urls = Object.keys(map), panel = panelEl('linkPanel');
     if(!urls.length){ panel.innerHTML = '<b>🔗 লিংক পরীক্ষা</b><div style="margin-top:6px;">পোস্টের ভেতরে কোনো অভ্যন্তরীণ বা বাইরের লিংক পাওয়া যায়নি।</div>' + closeBtn(panel); return; }
