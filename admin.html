@@ -1599,7 +1599,7 @@ function startEditPost(rowIndex){
       '<button type="button" onclick="insertPostImage(\'editContent' + rowIndex + '\')" style="margin:0 0 8px; padding:6px 10px; border:1.5px solid var(--line); border-radius:6px; background:transparent; font-family:inherit; font-size:12.5px; cursor:pointer;">🖼️ ছবি যোগ করুন</button>' +
     '<div style="border:1px dashed var(--line); border-radius:8px; padding:8px; margin-bottom:8px;">' +
       '<div style="font-size:12px; color:var(--muted); margin-bottom:5px;">কভার ছবি</div>' +
-      (p.imageUrl ? '<img src="' + thumbSmall(p.imageUrl, 300) + '" id="editImgPrev' + rowIndex + '" style="max-width:100%; max-height:140px; border-radius:8px; display:block; margin-bottom:6px;">' : '<div id="editImgPrev' + rowIndex + '" style="font-size:12px; color:var(--muted); margin-bottom:6px;">এখন কোনো কভার ছবি নেই।</div>') +
+      (p.imageUrl ? '<img src="' + thumbSmall(p.imageUrl, 300) + '" id="editImgPrev' + rowIndex + '" style="max-width:100%; max-height:140px; border-radius:8px; display:block; margin-bottom:6px;">' : '<div id="editImgPrev' + rowIndex + '" style="font-size:12px; color:var(--muted); margin-bottom:6px;">এখন কোনো কভার ছবি নেই (প্রয়োজন হলে প্রাসঙ্গিক ছবি যোগ করুন)।</div>') +
       '<div style="font-size:12px; color:var(--muted); margin-bottom:3px;">ছবি বদলান (নতুন ছবি বেছে নিন):</div>' +
       '<input type="file" accept="image/*" id="editImage' + rowIndex + '" onchange="window.__editImgData && delete window.__editImgData[' + rowIndex + ']; previewEditImage(' + rowIndex + ')" style="font-size:12.5px; width:100%;">' +
       '<button type="button" onclick="openEditImageEditor(' + rowIndex + ')" style="margin-top:6px; padding:6px 10px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest); font-size:12.5px;">🖼️ Edit ছবি (crop, ঘোরানো, লেখা)</button> <span id="editImgHint' + rowIndex + '" style="font-size:11.5px; color:var(--ok);"></span>' +
@@ -3844,7 +3844,7 @@ function insertPostImage(id){
     if(tl < 15) out.push('শিরোনাম খুব ছোট (' + tl + ' অক্ষর)');
     if(tl > 110) out.push('শিরোনাম খুব বড় (' + tl + ' অক্ষর) — গুগলে কেটে যাবে');
     if(!hasImage) out.push('কোনো ছবি নেই');
-    if(!/^##\s+/m.test(String(content || ''))) out.push('কোনো "##" উপশিরোনাম নেই (পড়তে সুবিধা হয়)');
+    if(!/^##\s+/m.test(String(content || ''))) out.push('কোনো "##" উপশিরোনাম নেই (দীর্ঘ লেখায় যোগ করা যেতে পারে) (পড়তে সুবিধা হয়)');
     const norm = s => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(), nt = norm(title);
     if(nt && posts().some(p => norm(p.title) === nt)) out.push('একই শিরোনামের পোস্ট আগে থেকেই আছে');
     return out;
@@ -5799,7 +5799,7 @@ function insertPostImage(id){
     if(/সতর্ক|সাবধান|মনে রাখ|⚠/.test(c)) s += 10; else miss.push('সতর্কতা নেই');
     if(/(^|\n)#{2,3}\s|\*\*[^*]{3,40}\*\*\s*\n/.test(c)) s += 10; else miss.push('উপশিরোনাম নেই');
     if(DISC.test(c)) s += 10; else miss.push('ডিসক্লেইমার নেই');
-    if(String(p.title||'').length >= 25) s += 10; else miss.push('শিরোনাম ছোট');
+    if(String(p.title||'').length >= 25) s += 10; else miss.push('শিরোনাম সংক্ষিপ্ত—আরও বর্ণনামূলক করা যায় কি না দেখুন');
     return {s, miss};
   }
   function runScore(){
@@ -7303,20 +7303,20 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
       const title=String(p.title||'').trim(),body=String(p.content||''),plain=clean(body);
       const words=plain?plain.split(/\s+/).length:0,issues=[];
       if(title.length<30)issues.push('শিরোনাম ছোট');
-      if(title.length>75)issues.push('শিরোনাম দীর্ঘ (৭৫+ অক্ষর; সংক্ষিপ্ত করা যায় কি না দেখুন)');
-      if(words<300)issues.push('লেখা ৩০০ শব্দের কম');
+      if(title.length>75)issues.push('শিরোনাম দীর্ঘ (৭৫+ অক্ষর; সম্পাদকীয়ভাবে পর্যালোচনা করুন)');
+      if(words<300)issues.push('লেখা সংক্ষিপ্ত (৩০০ শব্দের কম; বিষয় অনুযায়ী বাড়ানো যেতে পারে)');
       if(!/(?:^##\s+|<h2\b)/im.test(body))issues.push('উপশিরোনাম নেই');
       const imgs=Array.from(body.matchAll(/!\[([^\]]*)\]\([^)]*\)/g));
       const htmlImgs=Array.from(body.matchAll(/<img\b[^>]*>/gi));
       const hasImageUrl=/^https?:\/\//i.test(String(p.imageUrl||'').trim());
       if(!hasImageUrl&&!imgs.length&&!htmlImgs.length)issues.push('ছবি নেই');
       else if(imgs.some(m=>!String(m[1]||'').trim())||htmlImgs.some(m=>!/\balt\s*=\s*["'][^"']+["']/i.test(m[0])))issues.push('ছবির Alt text অসম্পূর্ণ');
-      if(!hasInternalLink(body))issues.push('অভ্যন্তরীণ লিংক নেই');
-      if(counts[norm(title)]>1)issues.push('একই শিরোনাম একাধিকবার');
+      if(!hasInternalLink(body))issues.push('অভ্যন্তরীণ লিংক নেই (প্রাসঙ্গিক হলে যোগ করুন)');
+      if(counts[norm(title)]>1)issues.push('একই শিরোনাম একাধিকবার (ডুপ্লিকেট কি না যাচাই করুন)');
       return {id:String(p.id),title,words,issues};
     });
     const flagged=rows.filter(r=>r.issues.length).sort((a,b)=>b.issues.length-a.issues.length);
-    const summary='<b>📊 প্রকাশিত পোস্টের SEO অডিট</b><div style="margin:5px 0 9px;color:var(--muted);">মোট '+rows.length+'টি পোস্ট পরীক্ষা করা হয়েছে · '+flagged.length+'টিতে উন্নতির সুযোগ · কোনো পোস্ট নিজে থেকে বদলানো হবে না।</div>';
+    const summary='<b>📊 প্রকাশিত পোস্টের SEO ও কনটেন্ট পর্যালোচনা</b><div style="margin:5px 0 9px;color:var(--muted);">মোট '+rows.length+'টি পোস্ট পরীক্ষা করা হয়েছে · '+flagged.length+'টিতে পর্যালোচনার পরামর্শ · কোনো পোস্ট নিজে থেকে বদলানো হবে না। শিরোনামের দৈর্ঘ্য, ৩০০ শব্দ, ছবি, উপশিরোনাম ও অভ্যন্তরীণ লিংকের পরীক্ষা সম্পাদকীয় নির্দেশক—এগুলো Google-এর বাধ্যতামূলক র‍্যাঙ্কিং নিয়ম নয়।</div>';
     const list=flagged.slice(0,80).map(r=>'<div style="padding:7px 0;border-top:1px solid var(--line,#ddd);"><a href="?post='+encodeURIComponent(r.id)+'" target="_blank" rel="noopener" style="font-weight:700;color:var(--forest);text-decoration:none;">'+esc(r.title||'(শিরোনাম নেই)')+'</a><div style="font-size:12px;color:var(--muted);">'+r.words+' শব্দ · '+esc(r.issues.join(' · '))+'</div></div>').join('');
     box.innerHTML=summary+'<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px;"><button type="button" id="seoAuditCsv" style="padding:7px 10px;border:1px solid var(--forest);border-radius:7px;background:var(--card-bg);color:var(--forest);font-weight:700;">⬇️ CSV রিপোর্ট</button><button type="button" id="seoAuditAll" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">সব '+flagged.length+'টি দেখুন</button><button type="button" id="seoAuditClose" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">বন্ধ</button></div><div id="seoAuditRows">'+list+'</div>';
     const renderAll=()=>{$('seoAuditRows').innerHTML=flagged.map(r=>'<div style="padding:7px 0;border-top:1px solid var(--line,#ddd);"><a href="?post='+encodeURIComponent(r.id)+'" target="_blank" rel="noopener" style="font-weight:700;color:var(--forest);text-decoration:none;">'+esc(r.title||'(শিরোনাম নেই)')+'</a><div style="font-size:12px;color:var(--muted);">'+r.words+' শব্দ · '+esc(r.issues.join(' · '))+'</div></div>').join('')||'সব পরীক্ষায় কোনো সমস্যা ধরা পড়েনি।';};
