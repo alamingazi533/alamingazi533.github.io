@@ -1844,6 +1844,13 @@ function cleanPostDate(dateStr){
     .trim();
 }
 
+// Escape backend-provided post dates and normalize numeric like counts before HTML rendering.
+function blogSafeDate(dateStr){ return blogEscape(cleanPostDate(dateStr)); }
+function blogSafeCount(value){
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+}
+
 function blogExcerpt(text, len){
   const t = String(text || '').trim();
   if(t.length <= len) return t;
@@ -1902,7 +1909,7 @@ function renderPhotoGrid(){
   wrap.innerHTML = withImages.map((p, i) =>
     '<a class="blog-photo-card' + (i === 0 ? ' is-lead' : '') + '" href="?post=' + encodeURIComponent(p.id) + '">' +
       '<img src="' + blogSafeUrl(p.imageUrl) + '" alt="' + blogEscape(p.title) + '"' + (i === 0 ? '' : ' loading="lazy" decoding="async"') + '>' +
-      (i === 0 ? '<div class="lead-meta">' + blogEscape(p.category || 'সাধারণ আপডেট') + ' · ' + blogEscape(cleanPostDate(p.date)) + '</div>' : '') +
+      (i === 0 ? '<div class="lead-meta">' + blogEscape(p.category || 'সাধারণ আপডেট') + ' · ' + blogSafeDate(p.date) + '</div>' : '') +
       '<div class="post-title">' + blogEscape(p.title) + '</div>' +
     '</a>'
   ).join('');
@@ -2090,7 +2097,7 @@ function renderCategorySections(){
         '<div class="blog-cat-block-body">' +
           '<a class="blog-cat-main-post" href="?post=' + encodeURIComponent(mainPost.id) + '">' +
             mainImg +
-            '<div class="post-date">' + cleanPostDate(mainPost.date) + '</div>' +
+            '<div class="post-date">' + blogSafeDate(mainPost.date) + '</div>' +
             '<div class="post-title">' + blogEscape(mainPost.title) + '</div>' +
             '<p class="post-excerpt">' + mainExcerpt + '</p>' +
             '<span class="blog-readmore">বিস্তারিত পড়ুন →</span>' +
@@ -2126,25 +2133,25 @@ function renderMagLead(p){
     '<div class="mag-body"><span class="mag-chip">' + magCat(p) + '</span>' +
     '<h3 class="mag-title">' + blogEscape(p.title) + '</h3>' +
     '<p class="mag-excerpt">' + blogEscape(blogExcerpt(p.content, 130)) + '</p>' +
-    '<span class="mag-date">' + cleanPostDate(p.date) + '</span></div></a>';
+    '<span class="mag-date">' + blogSafeDate(p.date) + '</span></div></a>';
 }
 function renderMagMini(p){
   return '<a class="mag-mini" ' + magLink(p) + '>' + magMedia(p) +
-    '<div class="mag-body"><span class="mag-date">' + magCat(p) + ' · ' + cleanPostDate(p.date) + '</span>' +
+    '<div class="mag-body"><span class="mag-date">' + magCat(p) + ' · ' + blogSafeDate(p.date) + '</span>' +
     '<h3 class="mag-title">' + blogEscape(p.title) + '</h3></div></a>';
 }
 function renderMagCard(p){
   return '<a class="mag-card" ' + magLink(p) + '>' + magMedia(p) +
     '<div class="mag-body"><span class="mag-chip">' + magCat(p) + '</span>' +
     '<h3 class="mag-title">' + blogEscape(p.title) + '</h3>' +
-    '<span class="mag-date">' + cleanPostDate(p.date) + '</span></div></a>';
+    '<span class="mag-date">' + blogSafeDate(p.date) + '</span></div></a>';
 }
 function renderMagRow(p){
   return '<a class="mag-row" ' + magLink(p) + '>' + magMedia(p) +
     '<div><span class="mag-chip">' + magCat(p) + '</span>' +
     '<h3 class="mag-title">' + blogEscape(p.title) + '</h3>' +
     '<p class="mag-excerpt">' + blogEscape(blogExcerpt(p.content, 120)) + '</p>' +
-    '<span class="mag-date">' + cleanPostDate(p.date) + '</span></div></a>';
+    '<span class="mag-date">' + blogSafeDate(p.date) + '</span></div></a>';
 }
 function renderHomeMagazine(posts){
   const cats = '<nav class="mag-cats" aria-label="বিভাগ">' +
@@ -2215,15 +2222,15 @@ function renderBlogCard(p, featured, small){
     : '';
   const eyebrow = small ? '' : '<span class="post-eyebrow">' + (featured ? '★ সর্বশেষ আপডেট' : 'আপডেট') + '</span>';
   const body =
-    '<div class="post-date">' + cleanPostDate(p.date) + '</div>' +
+    '<div class="post-date">' + blogSafeDate(p.date) + '</div>' +
     eyebrow +
     mediaTag +
     '<div class="post-title">' + safeTitle + '</div>' +
     (small ? '' : (
       '<p class="post-excerpt">' + excerpt + '</p>' +
       '<div class="post-meta-row">' +
-        '<span>❤️ ' + (p.likes || 0) + '</span>' +
-        '<span>💬 ' + (p.commentCount || 0) + '</span>' +
+        '<span>❤️ ' + (blogSafeCount(p.likes)) + '</span>' +
+        '<span>💬 ' + (blogSafeCount(p.commentCount)) + '</span>' +
       '</div>' +
       '<span class="blog-readmore">বিস্তারিত পড়ুন →</span>'
     ));
@@ -2563,7 +2570,7 @@ function renderFeatureHero(p){
     : '';
   return '<a class="blog-feature-main" href="' + href + '"' + clickAttr + '>' +
     thumbHtml +
-    '<div class="post-date">' + cleanPostDate(p.date) + '</div>' +
+    '<div class="post-date">' + blogSafeDate(p.date) + '</div>' +
     '<div class="post-title">' + safeTitle + '</div>' +
     '<p class="post-excerpt">' + excerpt + '</p>' +
     '<span class="blog-feature-btn">বিস্তারিত পড়ুন</span>' +
@@ -2580,7 +2587,7 @@ function renderThumbItem(p){
   return '<a class="blog-thumb-item" href="' + href + '"' + clickAttr + '>' +
     thumbHtml +
     '<div class="blog-thumb-text">' +
-      '<div class="blog-thumb-date">' + cleanPostDate(p.date) + '</div>' +
+      '<div class="blog-thumb-date">' + blogSafeDate(p.date) + '</div>' +
       '<div class="blog-thumb-title">' + safeTitle + '</div>' +
     '</div>' +
   '</a>';
@@ -2592,7 +2599,7 @@ function renderBlogListItem(p){
   const clickAttr = ' onclick="trackPostClick(\'' + String(p.id).replace(/'/g, "\\'") + '\')"';
   return '<a class="blog-list-item" href="' + href + '"' + clickAttr + '>' +
     '<span class="blog-list-title">' + safeTitle + '</span>' +
-    '<span class="blog-list-date">' + cleanPostDate(p.date) + '</span>' +
+    '<span class="blog-list-date">' + blogSafeDate(p.date) + '</span>' +
   '</a>';
 }
 
@@ -2658,8 +2665,8 @@ function showBlogDetail(postId){
         '<img src="profile.jpg" alt="মোঃ আলামিন ইসলাম" loading="lazy" decoding="async">' +
         '<div>' +
           '<div class="byline-name">মোঃ আলামিন ইসলাম</div>' +
-          '<div class="byline-date">' + cleanPostDate(post.date) + '</div>' +
-          ((post.updated && post.updated !== post.date) ? '<div class="byline-date">আপডেট: ' + blogEscape(cleanPostDate(post.updated)) + '</div>' : '') +
+          '<div class="byline-date">' + blogSafeDate(post.date) + '</div>' +
+          ((post.updated && post.updated !== post.date) ? '<div class="byline-date">আপডেট: ' + blogSafeDate(post.updated) + '</div>' : '') +
           '<div class="byline-date">' + blogReadMinutes(post.content) + ' মিনিটে পড়ুন</div>' +
         '</div>' +
       '</div>' +
@@ -2668,7 +2675,7 @@ function showBlogDetail(postId){
       videoHtml +
       '<div class="post-content">' + safeContent + '</div>' +
       '<div class="blog-engage-row">' +
-        '<button type="button" id="postLikeBtn" class="' + (alreadyLiked ? 'liked' : '') + '"' + (alreadyLiked ? ' disabled' : '') + '>' + likeLabel + ' (<span id="postLikeCount">' + (post.likes || 0) + '</span>)</button>' +
+        '<button type="button" id="postLikeBtn" class="' + (alreadyLiked ? 'liked' : '') + '"' + (alreadyLiked ? ' disabled' : '') + '>' + likeLabel + ' (<span id="postLikeCount">' + (blogSafeCount(post.likes)) + '</span>)</button>' +
         '<button type="button" id="postShareBtn">🔗 শেয়ার করুন</button>' +
         '<button type="button" id="postBookmarkBtn" aria-pressed="false">☆ সংরক্ষণ</button>' +
       '</div>' +
@@ -2686,7 +2693,7 @@ function showBlogDetail(postId){
       '<button type="button" id="askSend" data-id="' + blogEscape(String(post.id || '')) + '" data-t="' + blogEscape(String(post.title || '').replace(/<[^>]*>/g, '')) + '">পাঠান</button><em id="askM"></em>' +
       '<small>পাসওয়ার্ড, OTP বা লগইন কোড এখানে লিখবেন না।</small></details>' +
     '<div class="blog-comments">' +
-      '<h2>💬 কমেন্ট (<span id="commentCountLabel">' + (post.commentCount || 0) + '</span>)</h2>' +
+      '<h2>💬 কমেন্ট (<span id="commentCountLabel">' + (blogSafeCount(post.commentCount)) + '</span>)</h2>' +
       '<div id="commentsList"><p class="posts-empty">লোড হচ্ছে...</p></div>' +
       '<div class="comment-form">' +
         '<input type="text" id="commentNameInput" placeholder="আপনার নাম (ঐচ্ছিক)">' +
@@ -3227,10 +3234,10 @@ function refreshBlogDataSilently(){
           loadPostComments(postId); // নতুন কমেন্ট এলে দেখাবে, লেখার বক্স স্পর্শ করা হয় না
           const post = __allPosts.find(p => String(p.id) === String(postId));
           const countLabel = document.getElementById('commentCountLabel');
-          if(post && countLabel) countLabel.textContent = post.commentCount || 0;
+          if(post && countLabel) countLabel.textContent = blogSafeCount(post.commentCount);
           const likeCountEl = document.getElementById('postLikeCount');
           if(post && likeCountEl && !getLikedPostIds().includes(String(post.id))){
-            likeCountEl.textContent = post.likes || 0;
+            likeCountEl.textContent = blogSafeCount(post.likes);
           }
         }
       }
