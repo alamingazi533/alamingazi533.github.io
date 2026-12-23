@@ -7462,8 +7462,10 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
 
 <style id="admin-button-loading-guard-v1">
 @keyframes adminButtonSpin{to{transform:rotate(360deg)}}
-button.admin-action-loading{opacity:.72!important;cursor:wait!important;pointer-events:none!important}
-button.admin-action-loading::after{content:"";display:inline-block;width:12px;height:12px;margin-left:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:adminButtonSpin .7s linear infinite}
+button.admin-action-loading{opacity:.88!important;cursor:wait!important;pointer-events:none!important;position:relative}
+button.admin-action-loading::after{content:"";display:inline-block;width:13px;height:13px;margin-left:9px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:adminButtonSpin .7s linear infinite}
+button.admin-action-loading .admin-action-loading-label{display:inline-block;margin-left:5px;font-size:.92em;font-weight:700;white-space:nowrap}
+button.admin-action-loading:focus-visible{outline:2px solid var(--gold,#B8863B);outline-offset:3px}
 @media(prefers-reduced-motion:reduce){button.admin-action-loading::after{animation:none;border-right-color:currentColor}}
 </style>
 <script id="admin-button-loading-guard-v1">
@@ -7485,12 +7487,28 @@ button.admin-action-loading::after{content:"";display:inline-block;width:12px;he
   if(!button||!button.isConnected)return;
   var state=states.get(button);
   if(!state){state={pending:0,wasDisabled:!!button.disabled};states.set(button,state);}
-  state.pending++;button.classList.add('admin-action-loading');button.setAttribute('aria-busy','true');button.disabled=true;
+  state.pending++;
+  button.classList.add('admin-action-loading');
+  button.setAttribute('aria-busy','true');
+  if(!button.querySelector('.admin-action-loading-label')){
+   var label=document.createElement('span');
+   label.className='admin-action-loading-label';
+   label.setAttribute('aria-hidden','true');
+   label.textContent='চলছে…';
+   button.appendChild(label);
+  }
+  button.disabled=true;
  }
  function finish(button){
   if(!button)return;var state=states.get(button);if(!state)return;
   state.pending=Math.max(0,state.pending-1);
-  if(state.pending===0){button.classList.remove('admin-action-loading');button.removeAttribute('aria-busy');if(!state.wasDisabled)button.disabled=false;states.delete(button);}
+  if(state.pending===0){
+   button.classList.remove('admin-action-loading');
+   button.removeAttribute('aria-busy');
+   var label=button.querySelector('.admin-action-loading-label');if(label)label.remove();
+   if(!state.wasDisabled)button.disabled=false;
+   states.delete(button);
+  }
  }
  document.addEventListener('click',function(event){
   var target=event.target,button=target&&target.closest?target.closest('button'):null;
