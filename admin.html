@@ -3393,19 +3393,38 @@ if(sessionStorage.getItem('adminPw')){
     };
     document.getElementById('snapPublishBtn').onclick=function(){
       const btn=this, msg=document.getElementById('snapshotMsg');
-      btn.classList.add('is-loading');
-      btn.setAttribute('aria-busy','true');
-      btn.disabled=true;
-      msg.textContent='⏳ GitHub-এ পাঠানো হচ্ছে… (১০–৩০ সেকেন্ড)';
-      function finishSnapshotButton(){
-        btn.classList.remove('is-loading');
-        btn.removeAttribute('aria-busy');
-        btn.disabled=false;
-      }
+      const progress=document.getElementById('snapshotProgressCard');
+      const title=document.getElementById('snapshotProgressTitle');
+      const state=document.getElementById('snapshotProgressState');
+      const detail=document.getElementById('snapshotProgressDetail');
+      btn.classList.add('is-loading'); btn.setAttribute('aria-busy','true'); btn.disabled=true;
+      progress.hidden=false; progress.classList.remove('is-success','is-error');
+      title.textContent='📤 GitHub-এ Snapshot আপডেট হচ্ছে'; state.textContent='চলছে…';
+      detail.textContent='অনুরোধ পাঠানো হয়েছে • সার্ভারের উত্তর অপেক্ষা করছে';
+      msg.textContent='⏳ Snapshot আপডেটের কাজ চলছে…';
+      function finishSnapshotButton(){btn.classList.remove('is-loading');btn.removeAttribute('aria-busy');btn.disabled=false;}
       apiGet('publishSnapshot').then(function(d){
-        msg.textContent=d.success?('✅ snapshot ও পোস্ট পেজ GitHub-এ আপডেট হয়েছে। ১–২ মিনিটের মধ্যে সাইটে কার্যকর হবে।'+(d.pending?' আরও '+d.pending+'টি পেজ বাকি আছে — বোতামটা আবার চাপুন।':'')):(d.error||'আপডেট হয়নি।');
-        finishSnapshotButton(); snapStatus();
-      }).catch(function(){ msg.textContent='সংযোগে সমস্যা হয়েছে।'; finishSnapshotButton(); });
+        if(d&&d.success){
+          progress.classList.add('is-success'); state.textContent='সফল';
+          title.textContent='✅ Snapshot সফলভাবে আপডেট হয়েছে!';
+          detail.textContent='GitHub-এ snapshot ও পোস্ট পেজ পাঠানো হয়েছে।';
+          msg.textContent='✅ snapshot ও পোস্ট পেজ GitHub-এ আপডেট হয়েছে। ১–২ মিনিটের মধ্যে সাইটে কার্যকর হবে।'+(d.pending?' আরও '+d.pending+'টি পেজ বাকি আছে — বোতামটা আবার চাপুন।':'');
+          if(typeof window.__adminToast==='function')window.__adminToast('Snapshot সফলভাবে আপডেট হয়েছে!','ok');
+        }else{
+          progress.classList.add('is-error');state.textContent='ব্যর্থ';
+          title.textContent='⚠️ Snapshot আপডেট হয়নি';
+          detail.textContent=(d&&d.error)||'আবার চেষ্টা করুন。';
+          msg.textContent=(d&&d.error)||'আপডেট হয়নি।';
+          if(typeof window.__adminToast==='function')window.__adminToast('Snapshot আপডেট হয়নি। আবার চেষ্টা করুন।','err');
+        }
+        finishSnapshotButton();snapStatus();
+      }).catch(function(){
+        progress.classList.add('is-error');state.textContent='ব্যর্থ';
+        title.textContent='⚠️ সংযোগে সমস্যা হয়েছে';
+        detail.textContent='ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।';
+        msg.textContent='সংযোগে সমস্যা হয়েছে।';finishSnapshotButton();
+        if(typeof window.__adminToast==='function')window.__adminToast('সংযোগে সমস্যা হয়েছে।','err');
+      });
     };
   }
   window.loadMonthlySummary=function(){
@@ -3442,6 +3461,7 @@ if(sessionStorage.getItem('adminPw')){
       '<div id="snapTokenBox" style="display:none;margin-bottom:8px;"><div style="font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:6px;">একবার সেটআপ: GitHub → Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate। Repository: শুধু <b>alamingazi533.github.io</b>, Permissions → <b>Contents: Read and write</b>। তৈরি হওয়া টোকেন নিচে পেস্ট করে সেভ করুন।</div><input id="snapToken" type="password" autocomplete="off" placeholder="GitHub টোকেন পেস্ট করুন" style="width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);box-sizing:border-box;margin-bottom:6px;"><button type="button" id="snapTokenSave" style="padding:8px 12px;border:0;border-radius:8px;background:var(--forest);color:#fff;font-weight:700;cursor:pointer;">টোকেন সেভ</button></div>'+
       '<div style="display:flex;gap:7px;flex-wrap:wrap;"><button type="button" id="snapPublishBtn" style="padding:9px 14px;border:0;border-radius:8px;background:var(--forest);color:#fff;font-weight:700;cursor:pointer;">🔄 এখনই snapshot আপডেট করুন</button>'+
       '<button type="button" id="snapshotBtn" style="padding:9px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card-bg);color:var(--ink);font-weight:700;cursor:pointer;">snapshot.json ডাউনলোড (হাতে আপলোডের জন্য)</button><button type="button" id="snapTokenToggle" style="padding:9px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card-bg);color:var(--ink);font-weight:700;cursor:pointer;">🔑 টোকেন</button></div>'+
+      '<div id="snapshotProgressCard" class="snapshot-progress-card" hidden><div class="snapshot-progress-head"><span id="snapshotProgressTitle">📤 GitHub-এ Snapshot আপডেট হচ্ছে</span><span id="snapshotProgressState">চলছে…</span></div><div class="snapshot-progress-track"><div class="snapshot-progress-bar"></div></div><div id="snapshotProgressDetail" class="snapshot-progress-detail">অনুরোধ পাঠানো হয়েছে • সার্ভারের উত্তর অপেক্ষা করছে</div></div>' +
       '<div id="snapshotMsg" style="font-size:12.5px;margin-top:8px;color:var(--muted);"></div>';
     anchor.after(card);
     document.getElementById('snapshotBtn').onclick=function(){
@@ -7411,6 +7431,20 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
 </script>
 
 
+<style id="snapshot-inline-progress-v1">
+.snapshot-progress-card{margin-top:12px;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card-bg);color:var(--ink);box-shadow:0 3px 12px rgba(0,0,0,.06)}
+.snapshot-progress-card[hidden]{display:none!important}
+.snapshot-progress-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;font-weight:800;margin-bottom:10px}
+#snapshotProgressState{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.snapshot-progress-track{height:9px;border-radius:99px;overflow:hidden;background:rgba(128,128,128,.18)}
+.snapshot-progress-bar{height:100%;width:38%;border-radius:99px;background:linear-gradient(90deg,var(--gold,#B8863B),#4CAF7D,var(--gold-light,#D9AE6B));transform:translateX(-110%)}
+.snapshot-progress-card:not(.is-success):not(.is-error) .snapshot-progress-bar{animation:snapshotProgressSweep 1.2s ease-in-out infinite}
+.snapshot-progress-card.is-success .snapshot-progress-bar{width:100%;transform:none;background:#269B72;animation:none}
+.snapshot-progress-card.is-error .snapshot-progress-bar{width:100%;transform:none;background:#c62828;animation:none}
+.snapshot-progress-detail{font-size:11.5px;font-weight:600;color:var(--muted);margin-top:8px;line-height:1.5}
+@keyframes snapshotProgressSweep{0%{transform:translateX(-110%)}100%{transform:translateX(320%)}}
+@media(prefers-reduced-motion:reduce){.snapshot-progress-bar{animation:none!important}}
+</style>
 <style id="admin-progress-toast-v1">
 @keyframes adminProgressSweep{0%{transform:translateX(-110%)}100%{transform:translateX(320%)}}
 @keyframes adminToastEnter{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
@@ -7438,7 +7472,7 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
  var endpoint=String((typeof SCRIPT_URL!=='undefined'?SCRIPT_URL:window.SCRIPT_URL)||'');
  if(!endpoint||typeof window.fetch!=='function')return;
  var panel=null,active=0,completed=0,hideTimer=0,resetTimer=0,lastToastAt=0;
- var readOnly=new Set(['getStats','listSubscribers','listReviews','listComments','listPosts','getVisitStats','checkGoogleIndex','getGoogleStatus','listApps','listScheduledPosts','getRevenue','snapshotStatus','getMonthlySummary','getStatusMessages','getHomeData','getPosts','appSources','adminHealth','listTrash','getSiteSettings','getReceipt','getApplication','getApplications','getPublicApps','getPublicPosts','getDashboardStats','getBackupList']);
+ var readOnly=new Set(['publishSnapshot','getStats','listSubscribers','listReviews','listComments','listPosts','getVisitStats','checkGoogleIndex','getGoogleStatus','listApps','listScheduledPosts','getRevenue','snapshotStatus','getMonthlySummary','getStatusMessages','getHomeData','getPosts','appSources','adminHealth','listTrash','getSiteSettings','getReceipt','getApplication','getApplications','getPublicApps','getPublicPosts','getDashboardStats','getBackupList']);
  function getPanel(){
   if(panel&&panel.isConnected)return panel;
   panel=document.createElement('div');panel.id='adminWorkProgress';panel.setAttribute('role','status');panel.setAttribute('aria-live','polite');
