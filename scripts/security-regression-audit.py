@@ -63,7 +63,7 @@ check("Public blog media URLs reject non-HTTP(S) schemes",
     and "if(u.protocol !== 'https:' && u.protocol !== 'http:') return '';" in site,
     "blog media URLs must reject javascript:, data:, and other schemes")
 
-dangerous = re.compile(r"\\\\beval\\\\s*\\\\(|\\\\bnew\\\\s+Function\\\\s*\\\\(", re.I)
+dangerous = re.compile(r"\beval\s*\(|\bnew\s+Function\s*\(", re.I)
 check("No dynamic code execution sinks in admin/public scripts",
     not dangerous.search(admin) and not dangerous.search(site),
     "eval() and new Function() are not permitted")
