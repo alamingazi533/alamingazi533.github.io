@@ -95,6 +95,30 @@ check("Saved post links validate localStorage URLs",
     and "blogEscape(x.u)" not in site,
     "saved-post href values from localStorage must pass the HTTP(S)-only URL validator")
 
+
+# Public post navigation links are generated from encoded identifiers, never
+# copied from backend-provided URL fields.
+search_page = (ROOT / "search.html").read_text(encoding="utf-8")
+whats_new = (ROOT / "whats-new.html").read_text(encoding="utf-8")
+check("Public home post cards encode post identifiers in local query URLs",
+    "const href = '?post=' + encodeURIComponent(p.id);" in site
+    and "' + href + '" in site,
+    "home post-card destinations must be built from encoded post IDs")
+check("Public previous/next links encode post identifiers",
+    "'?post=' + encodeURIComponent(p.id)" in site
+    and "blogEscape(p.title)" in site,
+    "previous/next navigation must use encoded local post identifiers and escaped titles")
+check("Search results derive local post paths from sanitized identifiers",
+    "function slug(id){return String(id||'').replace(/[^a-zA-Z0-9]/g,'').slice(0,8).toLowerCase()}" in search_page
+    and "function urlOf(p){return plain(p.content).length>=300?'p/'+slug(p.id)+'.html':'index.html?post='+encodeURIComponent(p.id)}" in search_page
+    and "esc(p.u)" in search_page,
+    "search result links must be generated as local paths, not trusted snapshot URL fields")
+check("What's-new links derive local post paths from sanitized identifiers",
+    "function slug(id){return String(id||'').replace(/[^a-zA-Z0-9]/g,'').slice(0,8).toLowerCase()}" in whats_new
+    and "function urlOf(p){return plain(p.content).length>=300?'p/'+slug(p.id)+'.html':'index.html?post='+encodeURIComponent(p.id)}" in whats_new
+    and "esc(urlOf(p))" in whats_new,
+    "what's-new result links must be generated as local paths, not trusted snapshot URL fields")
+
 dangerous = re.compile(r"\beval\s*\(|\bnew\s+Function\s*\(", re.I)
 check("No dynamic code execution sinks in admin/public scripts",
     not dangerous.search(admin) and not dangerous.search(site),
