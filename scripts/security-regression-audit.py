@@ -62,6 +62,9 @@ check("Public blog media URLs reject non-HTTP(S) schemes",
     "function blogSafeUrl(s)" in site
     and "if(u.protocol !== 'https:' && u.protocol !== 'http:') return '';" in site,
     "blog media URLs must reject javascript:, data:, and other schemes")
+check("Public blog URLs reject embedded credentials",
+    "u.username || u.password" in site,
+    "HTTP(S) links and media URLs must not carry embedded username/password credentials")
 check("Public Markdown links validate and escape URL attributes",
     ".replace(/(?<!!)\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+|\\/[^\\s)]*|\\?[^\\s)]*)\\)/g, (m, label, href) =>" in site
     and "blogSafeUrl(href) || '#'" in site
