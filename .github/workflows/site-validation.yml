@@ -22,6 +22,7 @@ jobs:
         run: |
           node --check site-app.js
           node --check seo-admin-tools.js
+          node scripts/seo-index-classifier-test.js
       - name: Run admin security regression audit
         run: python scripts/security-regression-audit.py
       - name: Run backup and recovery safety audit
