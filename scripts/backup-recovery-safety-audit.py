@@ -76,7 +76,7 @@ check(
 )
 check(
     "Validation workflow has read-only repository permissions",
-    bool(re.search(r"(?m)^permissions:\\s*\\n\\s+contents:\\s*read\\s*$", workflow)),
+    bool(re.search(r"(?m)^permissions:\s*\n\s+contents:\s*read\s*$", workflow)),
     "the site validation workflow should retain contents: read only",
 )
 check(
@@ -86,7 +86,7 @@ check(
 )
 check(
     "Third-party workflow actions are pinned to immutable commit SHAs",
-    bool(re.search(r"(?m)^\\s+uses:\\s*[^#\\n]+@[0-9a-f]{40}\\s+#", workflow)),
+    bool(re.search(r"(?m)^\s+uses:\s*[^#\n]+@[0-9a-f]{40}\s+#", workflow)),
     "external actions should use full commit SHAs rather than mutable tags",
 )
 
