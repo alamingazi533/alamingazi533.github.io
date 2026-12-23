@@ -7484,7 +7484,7 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
   function done(failed){
    if(settled)return;settled=true;finish(failed);
    if(Date.now()-lastToastAt>1500&&lastToastAt===toastAtStart&&typeof window.__adminToast==='function'){
-    window.__adminToast(failed?'কাজটি সম্পন্ন হয়নি। আবার চেষ্টা করুন।':'সফলভাবে সম্পন্ন হয়েছে!',''+(failed?'err':'ok'));
+    window.__adminToast(failed?'কাজটি সম্পন্ন হয়নি। আবার চেষ্টা করুন।':'সফলভাবে সম্পন্ন হয়েছে!',failed?'err':'ok');
    }
   }
   return originalFetch(input,init).then(function(response){
