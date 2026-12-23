@@ -36,6 +36,13 @@ check("Recent visit timestamps are escaped before HTML rendering",
     "esc(v.time)" in admin,
     "recent visit timestamps from the API must be escaped before insertion into HTML")
 
+check("Hourly visit metrics are normalized before HTML rendering",
+    "const hourlyCounts = Array.isArray(data.hourly)" in admin
+    and "data.hourly.map(visitMetric)" in admin
+    and "hourlyCounts.map((n, h) =>" in admin
+    and "data.hourly.map((n, h) =>" not in admin,
+    "hourly visit values must be numeric before interpolation into chart attributes")
+
 render_requirements = {
     "subscriber email/date": ["esc(s&&s.email)", "esc(s&&s.date || '')"],
     "review name/text/date": ["esc(rev.name)", "esc(rev.text)", "esc(rev.date)"],
