@@ -7,10 +7,17 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 admin = (ROOT / "admin.html").read_text(encoding="utf-8")
 site = (ROOT / "site-app.js").read_text(encoding="utf-8")
+seo_tools = (ROOT / "seo-admin-tools.js").read_text(encoding="utf-8")
 checks = []
 
 def check(name, condition, detail):
     checks.append((name, bool(condition), detail))
+
+check("Bulk SEO editor validates post row indexes before opening the editor",
+    "const rowIndex=Number(d.p&&d.p.rowIndex);" in seo_tools
+    and "Number.isSafeInteger(rowIndex)||rowIndex<1" in seo_tools
+    and "window.startEditPost(rowIndex);" in seo_tools,
+    "bulk SEO editor must only open an existing post editor for a positive safe-integer row index")
 
 check("Admin secret-bearing requests are rewritten to POST",
     "new URLSearchParams(input.slice(SCRIPT_URL.length + 1))" in admin
