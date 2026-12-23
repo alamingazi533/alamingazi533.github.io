@@ -71,6 +71,12 @@ check("Public Markdown images validate and escape src attributes",
     "const safeSrc = blogSafeUrl(src);" in site
     and "if(!safeSrc) return cap;" in site,
     "Markdown image sources must pass through the HTTP(S)-only URL validator before HTML insertion")
+check("Saved post links validate localStorage URLs",
+    "const safeSaved = a.map((item, index) => ({item, index})).filter(entry => entry.item && blogSafeUrl(entry.item.u));" in site
+    and "blogSafeUrl(entry.item.u)" in site
+    and "data-sv=\"' + entry.index + '\"" in site
+    and "blogEscape(x.u)" not in site,
+    "saved-post href values from localStorage must pass the HTTP(S)-only URL validator")
 
 dangerous = re.compile(r"\beval\s*\(|\bnew\s+Function\s*\(", re.I)
 check("No dynamic code execution sinks in admin/public scripts",
