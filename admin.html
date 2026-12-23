@@ -958,7 +958,7 @@ function exportSubscribersCsv(){
 
 function exportCsv(){
   const rows = (window.__lastFilteredRows && window.__lastFilteredRows.length) ? window.__lastFilteredRows : allRows;
-  if(!rows.length){ alert('ডাউনলোড করার মতো কোনো এন্ট্রি নেই।'); return; }
+  if(!rows.length){ alert('ডাউনলোড করার মতো কোনো এন্ট্রি নেই।'); return false; }
   const headers = ['তারিখ','নাম','ফোন','জন্ম তারিখ','লিঙ্গ','ইমেইল','দেশ','বিভাগ / State','জেলা / City','থানা / উপজেলা / Locality','গ্রাম / এলাকা','মন্তব্য','পেমেন্ট মেথড','TxnID','প্রেরক নম্বর','আবেদন নম্বর','স্ট্যাটাস','প্রাইভেট নোট','ছবি লিংক','আইডি/প্রোফাইল লিংক'];
   const csvRows = [headers.join(',')];
   rows.forEach(r => {
@@ -978,6 +978,7 @@ function exportCsv(){
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
   updateBackupReminder();
+  return true;
 }
 
 function deleteEntry(rowIndex, fullName, cardEl){
@@ -4078,7 +4079,7 @@ function insertPostImage(id){
   // ---------- ব্যাকআপ ----------
   function dl(name, text, type){ const b = new Blob([text], {type: type + ';charset=utf-8'}), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
   const today = () => new Date().toISOString().slice(0, 10);
-  window.__backupJson = function(){ const ps = posts(); if(!ps.length) return __toast('আগে পোস্ট লোড হতে দিন', 'err'); dl('posts-backup-' + today() + '.json', JSON.stringify({exported: new Date().toISOString(), count: ps.length, posts: ps}, null, 1), 'application/json'); __toast('💾 ' + ps.length + 'টি পোস্টের ব্যাকআপ নামছে', 'ok'); };
+  window.__backupJson = function(){ const ps = posts(); if(!ps.length){ __toast('আগে পোস্ট লোড হতে দিন', 'err'); return false; } dl('posts-backup-' + today() + '.json', JSON.stringify({exported: new Date().toISOString(), count: ps.length, posts: ps}, null, 1), 'application/json'); __toast('💾 ' + ps.length + 'টি পোস্টের ব্যাকআপ নামছে', 'ok'); return true; };
   window.__backupTxt = function(){ const ps = posts().slice().reverse(); if(!ps.length) return __toast('আগে পোস্ট লোড হতে দিন', 'err'); const eq = '='.repeat(40); dl('posts-backup-' + today() + '.txt', ps.map((p, i) => eq + '\nপোস্ট ' + (i + 1) + '\n' + eq + '\n\nশিরোনাম:\n' + p.title + '\n\nবিভাগ: ' + (p.category || '') + '\nতারিখ: ' + (p.date || '') + (p.private ? '\n(আনপাবলিক)' : '') + (p.draft && !p.private ? '\n(খসড়া)' : '') + '\n\nলেখা:\n' + p.content + '\n').join('\n'), 'text/plain'); __toast('📄 ' + ps.length + 'টি পোস্টের টেক্সট ব্যাকআপ নামছে', 'ok'); };
 
   // ---------- ভিউ/লাইক রিপোর্ট ----------
@@ -5510,7 +5511,7 @@ function insertPostImage(id){
   // ---------- ৩. ব্যাকআপ স্মরণ: কোন ব্যাকআপ কখন নেওয়া হলো তা মনে রাখা ----------
   function track(fnName, key){
     const f = window[fnName]; if(typeof f !== 'function' || f.__tracked) return;
-    const w = function(){ const r = f.apply(this, arguments); LS.set(key, Date.now()); setTimeout(refreshBackupInfo, 300); return r; };
+    const w = function(){ const r = f.apply(this, arguments); if(r === true){ LS.set(key, Date.now()); setTimeout(refreshBackupInfo, 300); } return r; };
     w.__tracked = true; window[fnName] = w;
   }
   function trackAll(){ track('__backupJson','lastPostsBackup'); track('exportCsv','lastAppsBackup'); }
