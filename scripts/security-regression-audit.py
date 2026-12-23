@@ -56,6 +56,11 @@ check("Apps manager validates icon URLs and avoids backend data in inline handle
     and "onclick=\"editAppManager(" not in admin
     and "onclick=\"toggleAppHidden(" not in admin,
     "app icons must use HTTP(S)-only validation and app actions must read escaped data attributes instead of inline JavaScript")
+check("Scheduled post image URLs are protocol-validated",
+    "const scheduledImage=safeHttpUrl(thumbSmall(p.imageUrl,180))" in admin
+    and "scheduledImage?'<img src=\"'+esc(scheduledImage)" in admin
+    and "esc(thumbSmall(p.imageUrl,180))" not in admin,
+    "scheduled post thumbnails from backend data must pass the HTTP(S)-only validator before img src insertion")
 check("Admin post image URLs are protocol-validated",
     "const safeImageUrl = safeHttpUrl(p.imageUrl)" in admin
     and "function safeHttpUrl(u)" in admin
