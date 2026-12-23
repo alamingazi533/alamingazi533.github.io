@@ -4409,12 +4409,16 @@ function insertPostImage(id){
     let d = null;
     try{ d = await (await fetch(SCRIPT_URL + '?action=getSearchReport&password=' + encodeURIComponent(pwd()) + (fresh ? '&fresh=1' : '') + '&_=' + Date.now(), {cache: 'no-store'})).json(); }catch(e){ d = {success: false, error: 'নেটওয়ার্ক সমস্যা'}; }
     if(!d || !d.success){ panel.innerHTML = '<b>📊 গুগল সার্চ রিপোর্ট</b><div style="margin-top:6px; color:#b3261e;">❌ ' + esc((d && d.error) || 'আনা যায়নি') + '</div><div style="font-size:12px; color:var(--muted); margin-top:6px;">চেকার স্ক্রিপ্টে নতুন কোড (checker.gs) বসিয়ে New version ডিপ্লয় করেছেন কিনা দেখুন।</div>' + closeBtn(panel); return; }
-    const t = d.total || {c: 0, i: 0, ctr: 0, pos: 0}, byTitle = {}; posts().forEach(p => { byTitle[slug(p.id)] = p.title; });
-    const qs = d.queries || [], top = qs.slice().sort((a, b) => b.c - a.c || b.i - a.i).slice(0, 15);
+    const metric = value => { const n = Number(value); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0; };
+    const position = value => { const n = Number(value); return Number.isFinite(n) && n >= 0 ? Math.min(n, 1000000) : 0; };
+    const rawTotal = d.total || {}, t = {c: metric(rawTotal.c), i: metric(rawTotal.i), ctr: Math.max(0, Math.min(1, Number(rawTotal.ctr) || 0)), pos: position(rawTotal.pos)}, byTitle = {};
+    posts().forEach(p => { byTitle[slug(p.id)] = p.title; });
+    const qs = (Array.isArray(d.queries) ? d.queries : []).map(x => ({k: String(x && x.k || ''), c: metric(x && x.c), i: metric(x && x.i), pos: position(x && x.pos)}));
+    const top = qs.slice().sort((a, b) => b.c - a.c || b.i - a.i).slice(0, 15);
     const near = qs.filter(x => x.i >= 3 && x.pos >= 8 && x.pos <= 25).sort((a, b) => b.i - a.i).slice(0, 10);
     const nocl = qs.filter(x => x.c === 0 && x.i >= 5).sort((a, b) => b.i - a.i).slice(0, 8);
-    const days = (d.days || []).slice().sort((a, b) => a.k < b.k ? -1 : 1), mx = Math.max(1, ...days.map(x => x.i));
-    const tr = days.length ? '<div style="display:flex; align-items:flex-end; gap:2px; height:56px; margin:8px 0;">' + days.map(x => '<div title="' + esc(x.k) + ': ' + x.c + ' ক্লিক, ' + x.i + ' ইমপ্রেশন" style="flex:1; background:#4a90d9; opacity:.75; height:' + Math.max(3, Math.round(x.i * 100 / mx)) + '%;"></div>').join('') + '</div><div style="font-size:11px; color:var(--muted);">প্রতিটি দাগ = একদিনের ইমপ্রেশন</div>' : '';
+    const days = (Array.isArray(d.days) ? d.days : []).map(x => ({k: String(x && x.k || ''), c: metric(x && x.c), i: metric(x && x.i)})).sort((a, b) => a.k < b.k ? -1 : 1), mx = Math.max(1, ...days.map(x => x.i));
+    const pages = (Array.isArray(d.pages) ? d.pages : []).map(x => ({k: String(x && x.k || ''), c: metric(x && x.c), i: metric(x && x.i)}));
     const qRow = x => '<div style="font-size:12.5px; padding:2px 0;"><b>' + esc(x.k) + '</b> <span style="color:var(--muted);">— ক্লিক ' + x.c + ', ইমপ্রেশন ' + x.i + ', গড় অবস্থান ' + x.pos.toFixed(1) + '</span></div>';
     const pRow = x => { const m = String(x.k).match(/\/p\/([a-z0-9]{8})\.html/), ti = m && byTitle[m[1]]; return '<div style="font-size:12.5px; padding:2px 0;">' + esc(ti ? String(ti).slice(0, 60) : String(x.k).replace('https://alamingazi533.github.io', '') || '/') + ' <span style="color:var(--muted);">— ক্লিক ' + x.c + ', ইমপ্রেশন ' + x.i + '</span></div>'; };
     panel.innerHTML = '<b>📊 গুগল সার্চ রিপোর্ট</b> <span style="font-size:12px; color:var(--muted);">(' + esc((d.range || {}).start) + ' থেকে ' + esc((d.range || {}).end) + (d.cached ? ', সেভ করা ডেটা' : '') + ')</span>' +
@@ -4422,7 +4426,7 @@ function insertPostImage(id){
       (qs.length ? '<div style="font-weight:700; margin-top:8px;">🔍 মানুষ যা লিখে আপনাকে পাচ্ছে (শীর্ষ ' + top.length + ')</div>' + top.map(qRow).join('') : '<div style="margin-top:8px; color:var(--muted);">এখনো কোনো সার্চ ডেটা নেই। নতুন সাইটে কিছুদিন লাগে।</div>') +
       (near.length ? '<div style="font-weight:700; margin-top:10px;">🚀 প্রথম পাতার কাছাকাছি (অবস্থান ৮–২৫) — এই বিষয়ে লেখা আরও ভালো করুন</div>' + near.map(qRow).join('') : '') +
       (nocl.length ? '<div style="font-weight:700; margin-top:10px;">👀 দেখা যাচ্ছে কিন্তু ক্লিক নেই — শিরোনাম ভালো করুন</div>' + nocl.map(qRow).join('') : '') +
-      ((d.pages || []).length ? '<div style="font-weight:700; margin-top:10px;">📄 সবচেয়ে চলা পেজ</div>' + d.pages.slice(0, 10).map(pRow).join('') : '') +
+      ((pages || []).length ? '<div style="font-weight:700; margin-top:10px;">📄 সবচেয়ে চলা পেজ</div>' + pages.slice(0, 10).map(pRow).join('') : '') +
       '<div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;"><button type="button" id="srFresh" style="' + btnSt + '">🔄 নতুন করে আনুন</button><button type="button" id="srCopy" style="' + btnSt + '">📋 সার্চ শব্দ কপি</button></div>' + closeBtn(panel);
     document.getElementById('srFresh').onclick = () => window.__srRun(true);
     document.getElementById('srCopy').onclick = () => { try{ __copyText(qs.slice(0, 40).map(x => x.k).join('\n'), '📋 ' + Math.min(40, qs.length) + 'টি সার্চ শব্দ কপি হয়েছে'); }catch(_){} };
@@ -4708,10 +4712,10 @@ function insertPostImage(id){
     let d; try{ d = await (await fetch(SCRIPT_URL + '?action=listQuestions&password=' + encodeURIComponent(pwd()) + '&_=' + Date.now(), {cache: 'no-store'})).json(); }catch(e){ d = {success: false}; }
     const close = '<button type="button" onclick="this.closest(\'#qnPanel\').remove()" style="' + btn + ' margin-top:10px;">✖ বন্ধ করুন</button>';
     if(!d || !d.success){ p.innerHTML = '<b>❓ পাঠকের প্রশ্ন</b><div style="color:#b3261e;margin-top:6px;">❌ আনা যায়নি। Apps Script-এ নতুন Code.txt বসিয়ে New version করেছেন কিনা দেখুন।</div>' + close; return; }
-    const qs = d.questions || [], nw = qs.filter(q => q.status !== 'দেখা হয়েছে').length;
+    const qs = (Array.isArray(d.questions) ? d.questions : []).map(q => Object.assign({}, q, {_safeRow: Number(q && q.row)})).filter(q => Number.isSafeInteger(q._safeRow) && q._safeRow > 0), nw = qs.filter(q => q.status !== 'দেখা হয়েছে').length;
     p.innerHTML = '<b>❓ পাঠকের প্রশ্ন</b> <span style="font-size:12px;color:var(--muted);">(নতুন ' + nw + ', মোট ' + qs.length + ')</span>' +
-      (qs.length ? qs.map(q => '<div data-r="' + q.row + '" style="border-top:1px solid var(--line); padding:8px 0; font-size:13.5px;' + (q.status === 'দেখা হয়েছে' ? 'opacity:.55;' : '') + '"><div style="font-size:12px;color:var(--muted);">' + esc(q.time) + (q.postTitle ? ' · ' + esc(String(q.postTitle).slice(0, 50)) : '') + (q.contact ? ' · 📞 ' + esc(q.contact) : '') + '</div><div style="margin:4px 0; line-height:1.6;">' + esc(q.question) + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="qnCp" style="' + btn + '">📋 কপি</button><button type="button" class="qnDn" style="' + btn + '">' + (q.status === 'দেখা হয়েছে' ? '↩ আবার নতুন' : '✅ উত্তর দেওয়া হয়েছে') + '</button><button type="button" class="qnDl" style="' + btn + 'color:#b3261e;">🗑 মুছুন</button></div></div>').join('') : '<div style="margin-top:8px;color:var(--muted);">এখনো কোনো প্রশ্ন আসেনি।</div>') + '<div>' + close + '</div>';
-    const byRow = {}; qs.forEach(q => { byRow[q.row] = q; });
+      (qs.length ? qs.map(q => '<div data-r="' + q._safeRow + '" style="border-top:1px solid var(--line); padding:8px 0; font-size:13.5px;' + (q.status === 'দেখা হয়েছে' ? 'opacity:.55;' : '') + '"><div style="font-size:12px;color:var(--muted);">' + esc(q.time) + (q.postTitle ? ' · ' + esc(String(q.postTitle).slice(0, 50)) : '') + (q.contact ? ' · 📞 ' + esc(q.contact) : '') + '</div><div style="margin:4px 0; line-height:1.6;">' + esc(q.question) + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="qnCp" style="' + btn + '">📋 কপি</button><button type="button" class="qnDn" style="' + btn + '">' + (q.status === 'দেখা হয়েছে' ? '↩ আবার নতুন' : '✅ উত্তর দেওয়া হয়েছে') + '</button><button type="button" class="qnDl" style="' + btn + 'color:#b3261e;">🗑 মুছুন</button></div></div>').join('') : '<div style="margin-top:8px;color:var(--muted);">এখনো কোনো প্রশ্ন আসেনি।</div>') + '<div>' + close + '</div>';
+    const byRow = {}; qs.forEach(q => { byRow[q._safeRow] = q; });
     p.querySelectorAll('[data-r]').forEach(el => {
       const r = el.getAttribute('data-r'), q = byRow[r];
       el.querySelector('.qnCp').onclick = () => { try{ __copyText(q.question, '📋 প্রশ্ন কপি হয়েছে'); }catch(_){ navigator.clipboard && navigator.clipboard.writeText(q.question); } };
