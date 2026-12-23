@@ -137,7 +137,7 @@ check("Public blog URLs reject embedded credentials",
     "u.username || u.password" in site,
     "HTTP(S) links and media URLs must not carry embedded username/password credentials")
 check("Public Markdown links validate and escape URL attributes",
-    ".replace(/(?<!!)\\[([^\\]\n]+)\\]\\((https?:\\/\\/[^\\s)]+|\\/[^\\s)]*|\\?[^\\s)]*)\\)/g, (m, label, href) =>" in site
+    ".replace(/(?<!!)\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+|\\/[^\\s)]*|\\?[^\\s)]*)\\)/g, (m, label, href) =>" in site
     and "blogSafeUrl(href) || '#'" in site
     and not re.search(r"""<a href="\\$2""" , site),
     "Markdown link destinations must pass through the HTTP(S)-only URL validator before HTML insertion")
