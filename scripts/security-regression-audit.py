@@ -187,14 +187,14 @@ check("What's-new links derive local post paths from sanitized identifiers",
 
 dangerous = re.compile(r"\beval\s*\(|\bnew\s+Function\s*\(", re.I)
 check("Applications Trash validates row IDs before rendering destructive actions",
-    admin.includes("const validRow=Number.isSafeInteger(row)&&row>0;")
-    && admin.includes("const actions=validRow?'<button type=\"button\" onclick=\"restoreTrash('+row+')\"")
-    && !admin.includes("onclick=\"restoreTrash('+Number(x.rowIndex)")
-    && !admin.includes("onclick=\"deleteTrashForever('+Number(x.rowIndex)"),
+    "const validRow=Number.isSafeInteger(row)&&row>0;" in admin
+    and "const actions=validRow?'<button type=\\"button\\" onclick=\\"restoreTrash('+row+')\\"" in admin
+    and "onclick=\\"restoreTrash('+Number(x.rowIndex)" not in admin
+    and "onclick=\\"deleteTrashForever('+Number(x.rowIndex)" not in admin,
     "Trash actions must only be rendered for positive safe-integer row IDs")
 check("Applications Trash validates row IDs again at action boundaries",
-    (admin.match(/window\\.deleteTrashForever=function\\(row\\)\\{\\s*row=Number\\(row\\);\\s*if\\(!Number\\.isSafeInteger\\(row\\)\\|\\|row<=0\\)/)||[]).length>0
-    && (admin.match(/window\\.restoreTrash=function\\(row\\)\\{\\s*row=Number\\(row\\);\\s*if\\(!Number\\.isSafeInteger\\(row\\)\\|\\|row<=0\\)/)||[]).length>0,
+    re.search(r"window\\.deleteTrashForever=function\\(row\\)\\{\\s*row=Number\\(row\\);\\s*if\\(!Number\\.isSafeInteger\\(row\\)\\|\\|row<=0\\)", admin)
+    and re.search(r"window\\.restoreTrash=function\\(row\\)\\{\\s*row=Number\\(row\\);\\s*if\\(!Number\\.isSafeInteger\\(row\\)\\|\\|row<=0\\)", admin),
     "Trash restore and permanent-delete handlers must reject invalid row IDs before confirmation or API calls")
 
 check("No dynamic code execution sinks in admin/public scripts",
