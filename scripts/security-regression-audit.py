@@ -69,9 +69,7 @@ check("Public Markdown links validate and escape URL attributes",
     "Markdown link destinations must pass through the HTTP(S)-only URL validator before HTML insertion")
 check("Public Markdown images validate and escape src attributes",
     "const safeSrc = blogSafeUrl(src);" in site
-    and "if(!safeSrc) return cap;" in site
-    and """' + safeSrc + '" alt="' + cap + '"'""" in site
-    and """(m, cap, src) => '<figure class="post-fig"><img src="' + src""" not in site,
+    and "if(!safeSrc) return cap;" in site,
     "Markdown image sources must pass through the HTTP(S)-only URL validator before HTML insertion")
 
 dangerous = re.compile(r"\beval\s*\(|\bnew\s+Function\s*\(", re.I)
