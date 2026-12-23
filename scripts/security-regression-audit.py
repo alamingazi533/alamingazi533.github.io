@@ -47,6 +47,15 @@ for name, needles in render_requirements.items():
     check("Escaped dynamic HTML: " + name, all(n in admin for n in needles),
           "reviewed backend-controlled values must be escaped before innerHTML rendering")
 
+check("Apps manager validates icon URLs and avoids backend data in inline handlers",
+    "const appId=esc(String(a.id||''))" in admin
+    and "iconUrl=safeHttpUrl(a.icon)" in admin
+    and 'data-app-action="delete"' in admin
+    and "box.querySelectorAll('button[data-app-action]')" in admin
+    and "onclick=\"deleteAppManager(" not in admin
+    and "onclick=\"editAppManager(" not in admin
+    and "onclick=\"toggleAppHidden(" not in admin,
+    "app icons must use HTTP(S)-only validation and app actions must read escaped data attributes instead of inline JavaScript")
 check("Admin post image URLs are protocol-validated",
     "const safeImageUrl = safeHttpUrl(p.imageUrl)" in admin
     and "function safeHttpUrl(u)" in admin
