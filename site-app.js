@@ -3017,8 +3017,9 @@ function renderSavedPosts(){
     let el = document.getElementById('savedPosts');
     if(!a.length){ if(el) el.remove(); return; }
     if(!el){ el = document.createElement('section'); el.id = 'savedPosts'; el.className = 'saved-posts'; anchor.parentNode.insertBefore(el, anchor); }
-    el.innerHTML = '<h2>🔖 আমার সেভ করা পোস্ট</h2>' + a.slice(0, 6).map((x, i) =>
-      '<div class="sv-row"><a href="' + blogEscape(x.u) + '">' + blogEscape(String(x.t || '').replace(/<[^>]*>/g, '')) + '</a><button type="button" data-sv="' + i + '" aria-label="সরান">✖</button></div>').join('') +
+    const safeSaved = a.filter(x => x && blogSafeUrl(x.u));
+    el.innerHTML = '<h2>🔖 আমার সেভ করা পোস্ট</h2>' + safeSaved.slice(0, 6).map((x, i) =>
+      '<div class="sv-row"><a href="' + blogSafeUrl(x.u) + '">' + blogEscape(String(x.t || '').replace(/<[^>]*>/g, '')) + '</a><button type="button" data-sv="' + i + '" aria-label="সরান">✖</button></div>').join('') +
       (a.length > 6 ? '<div style="font-size:12.5px;color:var(--muted,#6B6752);padding-top:6px">আরও ' + (a.length - 6) + 'টি সেভ করা আছে</div>' : '');
     el.onclick = e => {
       const b = e.target.closest ? e.target.closest('button[data-sv]') : null; if(!b) return;
