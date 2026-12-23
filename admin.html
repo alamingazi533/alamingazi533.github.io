@@ -5365,7 +5365,7 @@ function insertPostImage(id){
      +'<details style="margin-bottom:8px;"><summary style="cursor:pointer;font-weight:700;">🔑 GitHub টোকেন (একবার, এই সেশনে)</summary><div style="font-size:12px;color:var(--muted);line-height:1.7;margin:6px 0;">GitHub → Settings → Developer settings → Fine-grained tokens → Generate। Repository শুধু <b>alamingazi533.github.io</b> বেছে Permissions-এ <b>Contents: Read and write</b> দিন। মেয়াদ ৩০ দিন রাখুন। টোকেন এই ব্রাউজার ট্যাব বন্ধ করলে মুছে যায়, কারও সাথে শেয়ার করবেন না।</div><input id="feTok" type="password" placeholder="github_pat_..." style="'+inp+'margin-bottom:6px;"><button type="button" id="feTokSave" style="'+btn+'">টোকেন রাখুন</button> <button type="button" id="feTokClear" style="'+btn+'">টোকেন মুছুন</button></details>'
      +'<select id="feFile" style="'+inp+'margin-bottom:6px;">'+FILES.map(function(f){return '<option>'+f+'</option>';}).join('')+'</select>'
      +'<div id="feWarn" style="font-size:12px;color:#b3261e;margin-bottom:6px;display:none;">⚠️ index.html হোমপেজ। ভুল হলে পুরো সাইট বিগড়ে যেতে পারে, সাবধানে বদলান।</div>'
-     +'<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px;"><button type="button" id="feLoad" style="'+btn+'">📂 খুলুন</button><button type="button" id="feHist" style="'+btn+'">🕘 আগের সংস্করণ</button><a id="feView" target="_blank" rel="noopener" style="'+btn+'text-decoration:none;">👁 সাইটে দেখুন</a></div>'
+     +'<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px;"><button type="button" id="feLoad" style="'+btn+'">📂 খুলুন</button><button type="button" id="feHist" style="'+btn+'">🕘 আগের সংস্করণ</button><a id="feView" target="_blank" rel="noopener noreferrer" style="'+btn+'text-decoration:none;">👁 সাইটে দেখুন</a></div>'
      +'<textarea id="feText" spellcheck="false" style="'+inp+'min-height:260px;font-family:monospace;font-size:12.5px;line-height:1.5;resize:vertical;" placeholder="ফাইল খুলুন…"></textarea>'
      +'<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;"><button type="button" id="feSave" style="padding:9px 13px;border:1px solid var(--forest);border-radius:8px;background:var(--forest);color:#fff;font-weight:800;cursor:pointer;">💾 সংরক্ষণ</button></div>'
      +'<div id="feMsg" style="font-size:12.5px;margin-top:6px;"></div><div id="feHistBox" style="margin-top:8px;"></div></div>';
@@ -5510,7 +5510,7 @@ function insertPostImage(id){
     const sec = (title, n, body) => '<div style="margin:10px 0 4px;font-weight:800;color:' + (n ? '#b3261e' : '#1e7a3c') + ';">' + (n ? '⚠️ ' : '✅ ') + title + ': ' + n + 'টি</div>' + body;
     const vw = p => Number(p.views||0);
     const slg = p => String(p.id||'').replace(/[^a-zA-Z0-9]/g,'').slice(0,8).toLowerCase();
-    const row = (p, mark) => '<div style="padding:8px 0;border-bottom:1px solid var(--line,#ddd);font-size:13px;line-height:1.5;">' + (mark ? '<div style="font-size:12px;font-weight:800;color:' + (mark[0]==='k' ? '#1e7a3c' : '#b3261e') + ';">' + (mark[0]==='k' ? '👍 এটা রাখুন' : '👎 এটা সরানোর প্রার্থী') + '</div>' : '') + esc(String(p.title).slice(0,90)) + '<div style="font-size:12px;color:var(--muted,#666);">' + statusOf(p) + (isSched(p) ? ' · ' + dstr(p.publishAt) : '') + ' · <b>👁 ' + vw(p) + ' ভিউ</b> · ' + wordsOf(p.content) + ' শব্দ</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;">' + editBtn(p) + (p.private ? '' : '<button type="button" class="fcPriv" data-row="' + p.rowIndex + '" style="' + btn + 'padding:5px 9px;font-size:12px;margin:0;">🔒 প্রাইভেট করুন</button>') + (!isSched(p) && !p.private && slg(p) ? '<a href="https://alamingazi533.github.io/p/' + slg(p) + '.html" target="_blank" rel="noopener" style="' + btn + 'padding:5px 9px;font-size:12px;margin:0;text-decoration:none;display:inline-block;">👁 খুলে দেখুন</a>' : '') + '</div></div>';
+    const row = (p, mark) => '<div style="padding:8px 0;border-bottom:1px solid var(--line,#ddd);font-size:13px;line-height:1.5;">' + (mark ? '<div style="font-size:12px;font-weight:800;color:' + (mark[0]==='k' ? '#1e7a3c' : '#b3261e') + ';">' + (mark[0]==='k' ? '👍 এটা রাখুন' : '👎 এটা সরানোর প্রার্থী') + '</div>' : '') + esc(String(p.title).slice(0,90)) + '<div style="font-size:12px;color:var(--muted,#666);">' + statusOf(p) + (isSched(p) ? ' · ' + dstr(p.publishAt) : '') + ' · <b>👁 ' + vw(p) + ' ভিউ</b> · ' + wordsOf(p.content) + ' শব্দ</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;">' + editBtn(p) + (p.private ? '' : '<button type="button" class="fcPriv" data-row="' + p.rowIndex + '" style="' + btn + 'padding:5px 9px;font-size:12px;margin:0;">🔒 প্রাইভেট করুন</button>') + (!isSched(p) && !p.private && slg(p) ? '<a href="https://alamingazi533.github.io/p/' + slg(p) + '.html" target="_blank" rel="noopener noreferrer" style="' + btn + 'padding:5px 9px;font-size:12px;margin:0;text-decoration:none;display:inline-block;">👁 খুলে দেখুন</a>' : '') + '</div></div>';
     const prow = x => { const a = x[0], b = x[1]; const sc = p => vw(p) * 1000 + wordsOf(p.content) + (isSched(p) ? -100000 : 0); const keepA = sc(a) >= sc(b); return '<div style="padding:8px 0;border-bottom:2px solid var(--line,#ddd);font-size:13px;"><div style="font-size:11.5px;color:#8a6100;font-weight:700;">' + x[2] + '</div>' + row(a, [keepA ? 'k' : 'd']) + row(b, [keepA ? 'd' : 'k']) + '</div>'; };
     out.innerHTML = '<div style="font-size:12.5px;color:var(--muted,#666);">মোট ' + all.length + 'টি পোস্ট (ড্রাফট বাদে) পরীক্ষা হয়েছে।</div>' +
       sec('একই বিষয়ের মনে হচ্ছে এমন জোড়া', pairs.length, pairs.slice(0,15).map(prow).join('') + (pairs.length > 15 ? '<div style="font-size:12px;color:var(--muted);">…আরও ' + (pairs.length-15) + 'টি আছে</div>' : '')) +
@@ -5691,7 +5691,7 @@ function insertPostImage(id){
     c.querySelector('#fcLSave').onclick = saveLog;
     c.querySelector('#fcPolBtn').onclick = runPolicy; c.querySelector('#fcTrackBtn').onclick = toggleTrack; renderTrack();
     const LINKS = [['🔎 Search Console','https://search.google.com/search-console?resource_id=' + encodeURIComponent('https://alamingazi533.github.io/')],['💰 AdSense','https://adsense.google.com/'],['🗺 সাইটম্যাপ','https://alamingazi533.github.io/sitemap.xml'],['🌐 গুগলে সাইটের পেজ (site:)','https://www.google.com/search?q=site%3Aalamingazi533.github.io'],['📣 গুগল সার্চ স্ট্যাটাস','https://status.search.google.com/'],['🏠 আমার সাইট','https://alamingazi533.github.io/']];
-    document.getElementById('fcLinks').innerHTML = LINKS.map(l => '<a href="' + l[1] + '" target="_blank" rel="noopener" style="display:inline-block;' + btn + 'text-decoration:none;">' + l[0] + '</a>').join('');
+    document.getElementById('fcLinks').innerHTML = LINKS.map(l => '<a href="' + l[1] + '" target="_blank" rel="noopener noreferrer" style="display:inline-block;' + btn + 'text-decoration:none;">' + l[0] + '</a>').join('');
     c.querySelector('#fcTAdd').onclick = () => { const n = prompt('নমুনার নাম:'); if(!n) return; const t = prompt('বার্তা লিখুন:'); if(!t) return; const a = getT().slice(); a.push([n.trim(), t.trim()]); LS.set('replyTemplates', a); renderT(); };
     c.querySelector('#fcLogout').onclick = () => { if(!confirm('এই ডিভাইস থেকে লগআউট করবেন?')) return; try{ sessionStorage.removeItem('adminPw'); }catch(_){} location.reload(); };
     renderLog(); renderT(); renderSched(); secInfo(); refreshBackupInfo();
@@ -5782,7 +5782,7 @@ function insertPostImage(id){
     return '<div style="padding:7px 0;border-bottom:1px solid var(--line,#ddd);font-size:13px;line-height:1.5;">' + (extra && extra.pre || '') + esc(String(p.title).slice(0,90)) + '<div style="font-size:12px;color:var(--muted,#666);">' + info + '</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">' +
       '<button type="button" class="xEdit" data-row="' + p.rowIndex + '" style="' + sbtn + '">✏️ Edit</button>' +
       (pub(p) ? '<button type="button" class="xPriv" data-row="' + p.rowIndex + '" style="' + sbtn + '">🔒 প্রাইভেট করুন</button>' : '') +
-      (pub(p) && slug(p) ? '<a href="https://alamingazi533.github.io/p/' + slug(p) + '.html" target="_blank" rel="noopener" style="' + sbtn + 'text-decoration:none;display:inline-block;">👁 দেখুন</a>' : '') + '</div></div>';
+      (pub(p) && slug(p) ? '<a href="https://alamingazi533.github.io/p/' + slug(p) + '.html" target="_blank" rel="noopener noreferrer" style="' + sbtn + 'text-decoration:none;display:inline-block;">👁 দেখুন</a>' : '') + '</div></div>';
   }
   function wire(box){
     [].forEach.call(box.querySelectorAll('.xEdit'), b => { b.onclick = () => { if(window.__fcOpenEdit) window.__fcOpenEdit(+b.getAttribute('data-row')); }; });
@@ -5961,7 +5961,7 @@ function insertPostImage(id){
   function rowHtml(p, info, extra){
     return '<div style="padding:7px 0;border-bottom:1px solid var(--line,#ddd);font-size:13px;line-height:1.5;">' + esc(String(p.title).slice(0,90)) + '<div style="font-size:12px;color:var(--muted,#666);">' + info + '</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">' +
       '<button type="button" class="yEdit" data-row="' + p.rowIndex + '" style="' + sbtn + '">✏️ Edit</button>' + (extra || '') +
-      (pub(p) && slug(p) ? '<a href="' + SITE + 'p/' + slug(p) + '.html" target="_blank" rel="noopener" style="' + sbtn + 'text-decoration:none;display:inline-block;">👁 দেখুন</a>' : '') + '</div></div>';
+      (pub(p) && slug(p) ? '<a href="' + SITE + 'p/' + slug(p) + '.html" target="_blank" rel="noopener noreferrer" style="' + sbtn + 'text-decoration:none;display:inline-block;">👁 দেখুন</a>' : '') + '</div></div>';
   }
   const wire = box => [].forEach.call(box.querySelectorAll('.yEdit'), b => { b.onclick = () => { if(window.__fcOpenEdit) window.__fcOpenEdit(+b.getAttribute('data-row')); }; });
   const needPosts = box => { if(!posts().length){ box.innerHTML = '<div style="color:#b3261e;font-size:13px;">আগে "পোস্ট" ট্যাবে পোস্ট লোড হতে দিন, তারপর আবার চাপুন।</div>'; return true; } return false; };
@@ -6512,7 +6512,7 @@ body.appShell #logoutBtn{display:none}
       +'<button type="button" data-a="sec">🔐 সুরক্ষা</button>'
       +'<button type="button" data-a="health">🩺 সাইট-স্বাস্থ্য</button>'
       +'<button type="button" data-a="src">📈 আবেদনের উৎস</button>'
-      +'<a href="./" target="_blank" rel="noopener">🌐 সাইট দেখুন</a>'
+      +'<a href="./" target="_blank" rel="noopener noreferrer">🌐 সাইট দেখুন</a>'
       +'<button type="button" data-a="theme">🌙 ডার্ক/লাইট</button></div>';
     document.body.appendChild(more);
     [].forEach.call(more.querySelectorAll('button'),function(b){ b.onclick=function(){
@@ -6528,7 +6528,7 @@ body.appShell #logoutBtn{display:none}
     var menu=document.createElement('div'); menu.id='profMenu';
     menu.innerHTML='<div class="hd"><img src="profile.jpg" alt="" onerror="this.style.display=\'none\'"><div><b>মোঃ আলামিন ইসলাম</b><small>অ্যাডমিন</small></div></div>'
       +'<button type="button" data-a="home">🏠 হোম</button>'
-      +'<a href="./" target="_blank" rel="noopener">🌐 সাইট দেখুন</a>'
+      +'<a href="./" target="_blank" rel="noopener noreferrer">🌐 সাইট দেখুন</a>'
       +'<button type="button" data-a="img">🖼️ সাইটের ছবি বদলান</button>'
       +'<button type="button" data-a="sec">🔐 সুরক্ষা ও 2FA</button>'
       +'<button type="button" data-a="theme">🌙 ডার্ক/লাইট মোড</button>'
@@ -6926,7 +6926,7 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
     var title=esc(d.name)+' – Contact, Website and Social Links';
     var same=[]; (d.groups[1]?d.groups[1].items:[]).forEach(function(it){ if(/^https:\/\//i.test(it.href) && it.href!==SITE) same.push(it.href); });
     var ld=JSON.stringify({'@context':'https://schema.org','@type':'Person',name:d.name,url:SITE,sameAs:same},null,2).replace(/</g,'\\u003c');
-    function li(it,gi){ var rel=gi===0?(/^https?:/i.test(it.href)?' rel="noopener"':''):(it.href===SITE?' rel="me"':' rel="me noopener"'); var v=it.value||autoVal(it.href);
+    function li(it,gi){ var rel=gi===0?(/^https?:/i.test(it.href)?' rel="noopener noreferrer"':''):(it.href===SITE?' rel="me"':' rel="me noopener"'); var v=it.value||autoVal(it.href);
       return '    <li><a class="link" href="'+esc(it.href)+'"'+rel+'><span class="label">'+esc(it.label)+'</span><span class="value">'+esc(v)+'</span></a></li>'; }
     var body=''; d.groups.forEach(function(g,gi){ body+='\n  <h2>'+esc(g.h)+'</h2>\n  <ul>\n'+g.items.map(function(it){return li(it,gi);}).join('\n')+'\n  </ul>\n'; });
     var ini=esc((d.name||'').split(/\s+/).map(function(w){return w.charAt(0);}).join('').slice(0,2).toUpperCase());
@@ -6987,7 +6987,7 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
     var c=document.createElement('div'); c.id='linksEditCard'; c.setAttribute('data-tab','set');
     c.style.cssText='background:var(--card-bg);border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0;';
     c.innerHTML='<div style="font-weight:800;color:var(--forest);margin-bottom:6px">🔗 লিংক পাতা (যোগাযোগ ও সোশ্যাল লিংক)</div>'
-      +'<div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:8px">এখানে লিংক যোগ, বদল বা মুছে "সাইটে সেভ করুন" চাপুন। পাতা: <a href="links.html" target="_blank" rel="noopener">links.html</a>। ইমেইল বা ফোন নম্বর Google-এর তথ্যে যায় না, শুধু পাতায় দেখায়।</div>'
+      +'<div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:8px">এখানে লিংক যোগ, বদল বা মুছে "সাইটে সেভ করুন" চাপুন। পাতা: <a href="links.html" target="_blank" rel="noopener noreferrer">links.html</a>। ইমেইল বা ফোন নম্বর Google-এর তথ্যে যায় না, শুধু পাতায় দেখায়।</div>'
       +'<div id="lkTokNeed" style="display:none;font-size:12.5px;margin-bottom:8px"><b>আগে টোকেন দিন:</b> "📝 ফাইল সম্পাদক" কার্ডে বা এখানে GitHub টোকেন সেভ করুন।<br><input type="password" id="lkTok" placeholder="GitHub টোকেন" style="'+inp+'margin-top:6px"><button type="button" id="lkTokSave" style="'+btn+'margin-top:6px">টোকেন সেভ</button></div>'
       +'<div id="lkBody"></div>'
       +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" id="lkLoad" style="'+btn+'">🔄 আবার লোড</button><button type="button" id="lkSave" style="padding:8px 12px;border:1px solid var(--forest);border-radius:8px;background:var(--forest);color:#fff;font-weight:800;cursor:pointer;font-family:inherit;font-size:13px">⬆️ সাইটে সেভ করুন</button></div>'
@@ -7359,9 +7359,9 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
     });
     const flagged=rows.filter(r=>r.issues.length).sort((a,b)=>b.issues.length-a.issues.length);
     const summary='<b>📊 প্রকাশিত পোস্টের SEO ও কনটেন্ট পর্যালোচনা</b><div style="margin:5px 0 9px;color:var(--muted);">মোট '+rows.length+'টি পোস্ট পরীক্ষা করা হয়েছে · '+flagged.length+'টিতে পর্যালোচনার পরামর্শ · কোনো পোস্ট নিজে থেকে বদলানো হবে না। শিরোনামের দৈর্ঘ্য, ৩০০ শব্দ, ছবি, উপশিরোনাম ও অভ্যন্তরীণ লিংকের পরীক্ষা সম্পাদকীয় নির্দেশক—এগুলো Google-এর বাধ্যতামূলক র‍্যাঙ্কিং নিয়ম নয়।</div>';
-    const list=flagged.slice(0,80).map(r=>'<div style="padding:7px 0;border-top:1px solid var(--line,#ddd);"><a href="?post='+encodeURIComponent(r.id)+'" target="_blank" rel="noopener" style="font-weight:700;color:var(--forest);text-decoration:none;">'+esc(r.title||'(শিরোনাম নেই)')+'</a><div style="font-size:12px;color:var(--muted);">'+r.words+' শব্দ · '+esc(r.issues.join(' · '))+'</div></div>').join('');
+    const list=flagged.slice(0,80).map(r=>'<div style="padding:7px 0;border-top:1px solid var(--line,#ddd);"><a href="?post='+encodeURIComponent(r.id)+'" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:var(--forest);text-decoration:none;">'+esc(r.title||'(শিরোনাম নেই)')+'</a><div style="font-size:12px;color:var(--muted);">'+r.words+' শব্দ · '+esc(r.issues.join(' · '))+'</div></div>').join('');
     box.innerHTML=summary+'<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px;"><button type="button" id="seoAuditCsv" style="padding:7px 10px;border:1px solid var(--forest);border-radius:7px;background:var(--card-bg);color:var(--forest);font-weight:700;">⬇️ CSV রিপোর্ট</button><button type="button" id="seoAuditAll" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">সব '+flagged.length+'টি দেখুন</button><button type="button" id="seoAuditClose" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">বন্ধ</button></div><div id="seoAuditRows">'+list+'</div>';
-    const renderAll=()=>{$('seoAuditRows').innerHTML=flagged.map(r=>'<div style="padding:7px 0;border-top:1px solid var(--line,#ddd);"><a href="?post='+encodeURIComponent(r.id)+'" target="_blank" rel="noopener" style="font-weight:700;color:var(--forest);text-decoration:none;">'+esc(r.title||'(শিরোনাম নেই)')+'</a><div style="font-size:12px;color:var(--muted);">'+r.words+' শব্দ · '+esc(r.issues.join(' · '))+'</div></div>').join('')||'সব পরীক্ষায় কোনো সমস্যা ধরা পড়েনি।';};
+    const renderAll=()=>{$('seoAuditRows').innerHTML=flagged.map(r=>'<div style="padding:7px 0;border-top:1px solid var(--line,#ddd);"><a href="?post='+encodeURIComponent(r.id)+'" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:var(--forest);text-decoration:none;">'+esc(r.title||'(শিরোনাম নেই)')+'</a><div style="font-size:12px;color:var(--muted);">'+r.words+' শব্দ · '+esc(r.issues.join(' · '))+'</div></div>').join('')||'সব পরীক্ষায় কোনো সমস্যা ধরা পড়েনি।';};
     $('seoAuditCsv').onclick=()=>{
       const lines=[['Post ID','Title','Word count','Issues'],...rows.map(r=>[r.id,r.title,r.words,r.issues.join('; ')])];
       const csv='\uFEFF'+lines.map(row=>row.map(csvCell).join(',')).join('\r\n');
