@@ -20,6 +20,8 @@ jobs:
           fetch-depth: 0
       - name: Check JavaScript syntax
         run: node --check site-app.js
+      - name: Run admin security regression audit
+        run: python scripts/security-regression-audit.py
       - name: Check inline JavaScript in HTML pages
         run: |
           python - <<'PY'
