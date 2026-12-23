@@ -258,6 +258,11 @@ jobs:
           print("Receipt privacy and Apps Script patch contract checks passed.")
           PY
 
+      - name: Audit intrinsic dimensions of post images
+        run: |
+          python -m pip install --disable-pip-version-check Pillow
+          python scripts/post-image-dimension-audit.py
+
       - name: Report large image assets
         run: |
           python - <<'PY'
