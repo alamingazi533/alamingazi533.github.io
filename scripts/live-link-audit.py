@@ -137,7 +137,8 @@ with ThreadPoolExecutor(max_workers=WORKERS) as pool:
 results.sort(key=lambda x: (x["kind"], x["url"]))
 
 def bad(x):
-    return x["status"] == 0 or x["status"] >= 400
+    # 429 is a rate-limit response, not proof that the target is dead.
+    return x["status"] == 0 or (x["status"] >= 400 and x["status"] != 429)
 
 summary = {}
 for kind in ("internal_page", "external_link", "image"):
@@ -146,6 +147,7 @@ for kind in ("internal_page", "external_link", "image"):
         "checked": len(group),
         "source_url_variants": sum(x.get("source_url_count", 1) for x in group) if kind == "external_link" else len(group),
         "broken_or_unreachable": sum(bad(x) for x in group),
+        "rate_limited": sum(x["status"] == 429 for x in group),
         "redirected": sum(x["redirected"] for x in group),
         "redirect_chains": sum(x["redirected"] and x["status"] < 400 for x in group),
     }
@@ -156,8 +158,18 @@ report = {
     "sitemap_urls": len(sitemap_urls),
     "html_files_scanned": len(html_files),
     "summary": summary,
-    "issues": [x for x in results if bad(x) or x["redirected"]],
+    "redirect_groups": {},
+    "issues": [x for x in results if bad(x) or x["status"] == 429 or x["redirected"]],
 }
+from collections import Counter
+redirect_counts = Counter(
+    (urlsplit(x["url"]).hostname or "", urlsplit(x["final_url"]).hostname or "")
+    for x in results if x["redirected"]
+)
+report["redirect_groups"] = [
+    {"from_host": source, "to_host": target, "count": count}
+    for (source, target), count in sorted(redirect_counts.items(), key=lambda item: (-item[1], item[0]))
+]
 out = ROOT / "artifacts" / "live-link-audit.json"
 out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -166,7 +178,7 @@ print(f"Sitemap URLs: {len(sitemap_urls)} | HTML source files scanned: {len(html
 for kind, data in summary.items():
     print(f"{kind}: checked={data['checked']} broken/unreachable={data['broken_or_unreachable']} redirects={data['redirected']}")
 for item in report["issues"][:160]:
-    status = item["status"] or "NETWORK_ERROR"
+    status = "RATE_LIMITED 429" if item["status"] == 429 else (item["status"] or "NETWORK_ERROR")
     print(f"{item['kind'].upper()} {status} {item['url']}" +
           (f" -> {item['final_url']}" if item["redirected"] else "") +
           (f" [{item.get('error')}]" if item.get("error") else ""))
