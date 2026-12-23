@@ -111,6 +111,16 @@ check("Admin post image URLs are protocol-validated",
     and "parsed.protocol !== 'https:'" in admin,
     "post image URLs must use the HTTP(S)-only validator")
 
+check("Review moderation validates backend row IDs before rendering actions",
+    "const row = Number(rev && rev.rowIndex);" in admin
+    and "const validRow = Number.isSafeInteger(row) && row > 0;" in admin
+    and "function reviewAction(row, status){\n  row = Number(row);\n  if(!Number.isSafeInteger(row) || row < 1 || !['approved','rejected','delete'].includes(status)) return;" in admin,
+    "review actions must be rendered and executed only for positive safe-integer row IDs and known statuses")
+check("Comment moderation validates backend row IDs before rendering actions",
+    "const row = Number(c && c.rowIndex);" in admin
+    and "function commentAction(row, status){\n  row = Number(row);\n  if(!Number.isSafeInteger(row) || row < 1 || !['approved','rejected','delete'].includes(status)) return;" in admin,
+    "comment actions must be rendered and executed only for positive safe-integer row IDs and known statuses")
+
 check("Admin URLs reject embedded credentials",
     "const parsed = new URL(candidate)" in admin
     and "parsed.username || parsed.password" in admin,
