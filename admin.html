@@ -1232,7 +1232,7 @@ function renderPostsAnalyticsSummary(posts){
   const topHtml = top3.length
     ? top3.map((p, i) => {
         const medal = ['🥇', '🥈', '🥉'][i] || '•';
-        const t = String(p.title || '').replace(/</g, '&lt;');
+        const t = esc(p.title || '');
         return '<div style="display:flex; justify-content:space-between; gap:8px; font-size:12.5px; padding:3px 0;">' +
           '<span>' + medal + ' ' + t + '</span>' +
           '<span style="color:var(--muted); white-space:nowrap;">👁 ' + (Number(p.views) || 0) + '</span>' +
