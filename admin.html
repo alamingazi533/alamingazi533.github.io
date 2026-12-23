@@ -3392,11 +3392,20 @@ if(sessionStorage.getItem('adminPw')){
       }).catch(function(){ msg.textContent='সংযোগে সমস্যা হয়েছে।'; });
     };
     document.getElementById('snapPublishBtn').onclick=function(){
-      const btn=this, msg=document.getElementById('snapshotMsg'); btn.disabled=true; msg.textContent='GitHub-এ পাঠানো হচ্ছে… (১০–৩০ সেকেন্ড)';
+      const btn=this, msg=document.getElementById('snapshotMsg');
+      btn.classList.add('is-loading');
+      btn.setAttribute('aria-busy','true');
+      btn.disabled=true;
+      msg.textContent='⏳ GitHub-এ পাঠানো হচ্ছে… (১০–৩০ সেকেন্ড)';
+      function finishSnapshotButton(){
+        btn.classList.remove('is-loading');
+        btn.removeAttribute('aria-busy');
+        btn.disabled=false;
+      }
       apiGet('publishSnapshot').then(function(d){
         msg.textContent=d.success?('✅ snapshot ও পোস্ট পেজ GitHub-এ আপডেট হয়েছে। ১–২ মিনিটের মধ্যে সাইটে কার্যকর হবে।'+(d.pending?' আরও '+d.pending+'টি পেজ বাকি আছে — বোতামটা আবার চাপুন।':'')):(d.error||'আপডেট হয়নি।');
-        btn.disabled=false; snapStatus();
-      }).catch(function(){ msg.textContent='সংযোগে সমস্যা হয়েছে।'; btn.disabled=false; });
+        finishSnapshotButton(); snapStatus();
+      }).catch(function(){ msg.textContent='সংযোগে সমস্যা হয়েছে।'; finishSnapshotButton(); });
     };
   }
   window.loadMonthlySummary=function(){
@@ -7412,7 +7421,12 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
 #adminWorkProgress.done .bar{width:100%;transform:none;animation:none}
 #adminWorkProgress.failed .bar{background:#c62828}
 #adminToast{animation:adminToastEnter .22s ease-out;max-width:min(92vw,460px);overflow-wrap:anywhere}
-@media(prefers-reduced-motion:reduce){#adminWorkProgress .bar,#adminToast{animation:none!important}}
+/* Snapshot action gets its own immediate, highly visible indicator (independent of fetch hooks). */
+@keyframes adminSnapshotSpin{to{transform:rotate(360deg)}}
+#snapPublishBtn.is-loading{opacity:1!important;cursor:wait!important}
+#snapPublishBtn.is-loading::before{content:"";display:inline-block;width:16px;height:16px;margin-right:9px;vertical-align:-3px;border:2.5px solid currentColor;border-top-color:transparent;border-radius:50%;animation:adminSnapshotSpin .7s linear infinite}
+#snapPublishBtn.is-loading::after{content:"আপডেট হচ্ছে…";display:inline-block;margin-left:5px;font-weight:700}
+@media(prefers-reduced-motion:reduce){#adminWorkProgress .bar,#adminToast,#snapPublishBtn.is-loading::before{animation:none!important}}
 </style>
 <script id="admin-progress-toast-v1">
 (function(){
