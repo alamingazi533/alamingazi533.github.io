@@ -50,7 +50,7 @@ for name, needles in render_requirements.items():
 check("Admin post image URLs are protocol-validated",
     "const safeImageUrl = safeHttpUrl(p.imageUrl)" in admin
     and "function safeHttpUrl(u)" in admin
-    and "if(/^https?:" in admin
+    and "if(/^https?:" in admin,
     "post image URLs must use the HTTP(S)-only validator")
 check("Public blog output escapes backend text",
     "function blogEscape(s)" in site
