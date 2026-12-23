@@ -81,6 +81,18 @@ try {
       throw new Error(profile.name + ': uncaught page errors: ' + pageErrors.join(' | '));
     }
 
+    // Verify the dedicated search page exposes a persistent accessible name.
+    const searchResponse = await page.goto(host + '/search.html', { waitUntil: 'domcontentloaded', timeout: 20000 });
+    if (!searchResponse?.ok()) throw new Error(profile.name + ': search page did not load.');
+    const searchInput = page.locator('#q');
+    await searchInput.waitFor({ state: 'visible', timeout: 10000 });
+    if (await searchInput.getAttribute('aria-label') !== 'সাইটে খুঁজুন') {
+      throw new Error(profile.name + ': search field accessible name is missing or changed.');
+    }
+    await page.locator('#res').waitFor({ state: 'attached', timeout: 10000 });
+    if (pageErrors.length) throw new Error(profile.name + ': search page errors: ' + pageErrors.join(' | '));
+    console.log('PASS ' + profile.name + ': dedicated search page loads and search field has an accessible name.');
+
     console.log('PASS ' + profile.name + ': homepage, responsive viewport, theme toggle, language toggle, no horizontal overflow, no uncaught page errors.');
 
     // Also render several real generated post pages at the same viewport.
