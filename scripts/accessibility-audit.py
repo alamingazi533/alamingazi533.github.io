@@ -104,8 +104,11 @@ class NameParser(HTMLParser):
                 if href and not href.startswith("#") and href != "javascript:void(0)" and not named:
                     self.unnamed_links.append(href)
 
-pages = [Path("index.html"), Path("admin.html")]
-pages += sorted(Path("p").glob("*.html"))
+SKIP_DIRS = {".git", "node_modules", "_site"}
+pages = sorted(
+    path for path in Path(".").rglob("*.html")
+    if path.is_file() and not (set(path.parts) & SKIP_DIRS)
+)
 unnamed_buttons = []
 unlabeled_fields = []
 placeholder_only = []
