@@ -32,6 +32,10 @@ check("Login submits the password by POST body",
     and "params:{action:'login', password:pw, otp:otp || ''}" in admin,
     "login password and optional OTP must be sent in the POST body")
 
+check("Recent visit timestamps are escaped before HTML rendering",
+    "esc(v.time)" in admin,
+    "recent visit timestamps from the API must be escaped before insertion into HTML")
+
 render_requirements = {
     "subscriber email/date": ["esc(s&&s.email)", "esc(s&&s.date || '')"],
     "review name/text/date": ["esc(rev.name)", "esc(rev.text)", "esc(rev.date)"],
