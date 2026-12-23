@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Regression checks for the public admin frontend's security boundaries."""
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+admin = (ROOT / "admin.html").read_text(encoding="utf-8")
+site = (ROOT / "site-app.js").read_text(encoding="utf-8")
+checks = []
+
+def check(name, condition, detail):
+    checks.append((name, bool(condition), detail))
+
+check("Admin secret-bearing requests are rewritten to POST",
+    "new URLSearchParams(input.slice(SCRIPT_URL.length + 1))" in admin
+    and "method: 'POST'" in admin
+    and "body: JSON.stringify({ __get: true, params: params })" in admin
+    and "password|newPassword|otp" in admin
+    and "POST ব্যর্থ হলে কখনোই পাসওয়ার্ড/টোকেনসহ GET-এ ফিরে যাওয়া হয় না" in admin,
+    "password/newPassword/otp query parameters must be converted to a POST body")
+check("Admin API requests disable browser caching and referrers",
+    "cache: 'no-store', referrerPolicy: 'no-referrer'" in admin,
+    "admin fetch wrapper must apply no-store and no-referrer")
+check("Admin stores the server-issued token in sessionStorage",
+    "sessionStorage.setItem('adminPw', data.token)" in admin
+    and "localStorage.setItem('adminPw'" not in admin
+    and "sessionStorage.removeItem('adminPw')" in admin,
+    "no persistent localStorage copy of the admin token")
+check("Login submits the password by POST body",
+    "method:'POST'" in admin
+    and "params:{action:'login', password:pw, otp:otp || ''}" in admin,
+    "login password and optional OTP must be sent in the POST body")
+
+render_requirements = {
+    "subscriber email/date": ["esc(s&&s.email)", "esc(s&&s.date || '')"],
+    "review name/text/date": ["esc(rev.name)", "esc(rev.text)", "esc(rev.date)"],
+    "comment name/text/date": ["esc(c.name)", "esc(c.text)", "esc(c.date)"],
+    "post title/content/id": ["const safeTitle = esc(p.title || '')",
+                              "const safeShortContent = esc(shortRaw)",
+                              "JSON.stringify(String(p.id || ''))"],
+    "activity action/date/details": ["esc(x&&x.action||'')", "esc(x&&x.date||'')",
+                                     "esc(x&&x.details||'')"],
+    "trash type/date": ["esc(x&&x.type)", "esc(x&&x.date)"],
+}
+for name, needles in render_requirements.items():
+    check("Escaped dynamic HTML: " + name, all(n in admin for n in needles),
+          "reviewed backend-controlled values must be escaped before innerHTML rendering")
+
+check("Admin post image URLs are protocol-validated",
+    "const safeImageUrl = safeHttpUrl(p.imageUrl)" in admin
+    and "function safeHttpUrl(u)" in admin
+    and "if(/^https?:\\/\\/[^\\s" + chr(34) + "'<>]+$/i.test(t)) return t;" in admin,
+    "post image URLs must use the HTTP(S)-only validator")
+check("Public blog output escapes backend text",
+    "function blogEscape(s)" in site
+    and ".replace(/&/g,'&amp;')" in site
+    and ".replace(/</g,'&lt;')" in site
+    and ".replace(/'/g,'&#39;')" in site,
+    "blog text must use blogEscape")
+check("Public blog media URLs reject non-HTTP(S) schemes",
+    "function blogSafeUrl(s)" in site
+    and "if(u.protocol !== 'https:' && u.protocol !== 'http:') return '';" in site,
+    "blog media URLs must reject javascript:, data:, and other schemes")
+
+dangerous = re.compile(r"\beval\s*\(|\bnew\s+Function\s*\(|document\.write\s*\(", re.I)
+check("No dynamic code execution sinks in admin/public scripts",
+    not dangerous.search(admin) and not dangerous.search(site),
+    "eval(), new Function(), and document.write() are not permitted")
+
+failed = [item for item in checks if not item[1]]
+for name, ok, detail in checks:
+    print(f"{'PASS' if ok else 'FAIL'}: {name}")
+    if not ok:
+        print(f"  {detail}")
+print(f"Security regression checks: {len(checks) - len(failed)}/{len(checks)} passed.")
+if failed:
+    sys.exit(1)
