@@ -70,7 +70,8 @@
 var $=function(i){return document.getElementById(i)},P=[],T;
 function hl(t,ws){var h=esc(t);ws.forEach(function(w){if(!w)return;var r=new RegExp('('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi');h=h.replace(r,'<mark>$1</mark>')});return h}
 function run(){var q=($('q').value||'').trim().toLowerCase(),ws=q.split(/\s+/).filter(Boolean);
- if(!ws.length){$('res').innerHTML='';$('cnt').textContent=P.length+'টি পোস্ট থেকে খোঁজা হবে';return}
+ if(!ws.length){$('res').innerHTML='';$('res').classList.remove('show');$('cnt').textContent=P.length+'টি পোস্ট থেকে খোঁজা হবে';return}
+ $('res').classList.add('show');
  var out=[];P.forEach(function(p){var all=ws.every(function(w){return p.tl.indexOf(w)>-1||p.tx.indexOf(w)>-1});var sc=0;ws.forEach(function(w){if(p.tl.indexOf(w)>-1)sc+=5;var i=-1,n=0;while((i=p.tx.indexOf(w,i+1))>-1&&n<10)n++;sc+=n});if(all)sc+=20;if(sc>0&&(all||ws.length===1))out.push({p:p,sc:sc})});
  out.sort(function(a,b){return b.sc-a.sc});
  $('cnt').textContent=out.length?out.length+'টি পোস্ট পাওয়া গেছে':'কোনো পোস্ট পাওয়া যায়নি। অন্য শব্দ দিয়ে চেষ্টা করুন।';
