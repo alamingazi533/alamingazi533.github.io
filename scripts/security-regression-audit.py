@@ -47,7 +47,9 @@ check("Search report metrics are normalized before HTML rendering",
     "const metric = value => { const n = Number(value);" in admin
     and "const position = value => { const n = Number(value);" in admin
     and "c: metric(x && x.c), i: metric(x && x.i)" in admin
-    and "d.pages.slice(0, 10)" not in admin,
+    and "d.pages.slice(0, 10)" not in admin
+    and "const tr = days.length ?" in admin
+    and "days.map(x =>" in admin,
     "API-provided search report counts and positions must be normalized to finite numbers before HTML interpolation")
 check("Reader question row identifiers are validated before HTML rendering",
     "Number.isSafeInteger(q._safeRow) && q._safeRow > 0" in admin
