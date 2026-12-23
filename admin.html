@@ -4214,7 +4214,7 @@ function insertPostImage(id){
         const parsed = new URL(u, 'https://alamingazi533.github.io/');
         if (!/^https?:$/.test(parsed.protocol) || /script\.google\.com/i.test(parsed.hostname)) return;
         u = parsed.href;
-        (map[u] = map[u] || []).push(String(title || '').slice(0, 50));
+        (map[u] = map[u] || []).push(String(title || '').slice(0, 80));
       } catch (_) {}
     };
     posts().filter(p => !p.draft && !p.private && !(p.publishAt && p.published === false)).forEach(p => {
@@ -4229,18 +4229,37 @@ function insertPostImage(id){
       while ((m = bare.exec(content))) addLink(m[0], title);
     });
     const urls = Object.keys(map), panel = panelEl('linkPanel');
-    if(!urls.length){ panel.innerHTML = '<b>🔗 লিংক পরীক্ষা</b><div style="margin-top:6px;">পোস্টের ভেতরে কোনো অভ্যন্তরীণ বা বাইরের লিংক পাওয়া যায়নি।</div>' + closeBtn(panel); return; }
-    const pw = sessionStorage.getItem('adminPw') || '', bad = [], unsure = []; let okc = 0;
+    if(!urls.length){ panel.innerHTML = '<b>🔗 লিংক পরীক্ষা</b><div style="margin-top:6px;">পোস্টের ভেতরে কোনো পরীক্ষা করার মতো লিংক পাওয়া যায়নি।</div>' + closeBtn(panel); return; }
+    const pw = sessionStorage.getItem('adminPw') || '', results = [];
     for(let i = 0; i < urls.length; i += 5){
-      panel.innerHTML = '<b>🔗 নিজের সাইট ও বাইরের লিংক পরীক্ষা চলছে… ' + Math.min(i + 5, urls.length) + '/' + urls.length + '</b> (পাতা বন্ধ করবেন না)';
+      panel.textContent = '🔗 নিজের সাইট ও বাইরের লিংক পরীক্ষা চলছে… ' + Math.min(i + 5, urls.length) + '/' + urls.length + ' (পাতা বন্ধ করবেন না)';
       try{
         const d = await (await fetch(SCRIPT_URL + '?action=checkLinks&password=' + encodeURIComponent(pw) + '&urls=' + encodeURIComponent(JSON.stringify(urls.slice(i, i + 5))) + '&_=' + Date.now(), {cache: 'no-store'})).json();
-        ((d && d.results) || []).forEach(r => { const c = Number(r.code) || 0; if(c >= 200 && c < 400) okc++; else if(c === 0 || c === 404 || c === 410 || c >= 500) bad.push(r); else unsure.push(r); });
-      }catch(_){ unsure.push({url: urls[i], code: 0, error: 'নেটওয়ার্ক'}); }
+        ((d && d.results) || []).forEach(r => {
+          const code = Number(r.code) || 0;
+          results.push({url:String(r.url||urls[i]||''),code,error:String(r.error||''),sources:map[r.url]||map[urls[i]]||[]});
+        });
+      }catch(_){
+        urls.slice(i,i+5).forEach(url=>results.push({url,code:0,error:'নেটওয়ার্কে যাচাই হয়নি',sources:map[url]||[]}));
+      }
     }
-    panel.innerHTML = '<b>🔗 নিজের সাইট ও বাইরের লিংকের ফলাফল: ' + urls.length + 'টি লিংকের মধ্যে ✅ ' + okc + ' ঠিক, ❌ ' + bad.length + ' ভাঙা, ❔ ' + unsure.length + ' অনিশ্চিত</b>' +
-      (bad.length ? '<div style="margin-top:8px; font-weight:700; color:#b3261e;">ভাঙা লিংক:</div>' + bad.map(r => '<div style="font-size:12.5px; padding:3px 0; word-break:break-all;">❌ ' + esc(r.url) + ' <span style="color:var(--muted);">(' + (r.code || r.error || 'সংযোগ হয়নি') + ')</span><br><span style="color:var(--muted);">পোস্ট: ' + esc((map[r.url] || []).join(', ')) + '</span></div>').join('') : '<div style="margin-top:6px; color:#1e6b34;">কোনো ভাঙা লিংক পাওয়া যায়নি ✓</div>') +
-      (unsure.length ? '<div style="margin-top:8px; font-size:12px; color:var(--muted);">অনিশ্চিত = সাইট বট আটকায় (৪০১/৪০৩ ইত্যাদি), হাতে খুলে দেখে নিন: ' + unsure.slice(0, 5).map(r => esc(r.url.slice(0, 50))).join(', ') + '</div>' : '') + closeBtn(panel);
+    const ok = results.filter(r=>r.code>=200&&r.code<400);
+    const bad = results.filter(r=>r.code===404||r.code===410);
+    const uncertain = results.filter(r=>r.code===0||r.code===401||r.code===403||r.code===408||r.code===429||r.code>=500);
+    const review = results.filter(r=>!(r.code>=200&&r.code<400)&&!bad.includes(r)&&!uncertain.includes(r));
+    const cell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+    const csv='\uFEFF'+[['URL','HTTP code','Classification','Source posts','Note'],...results.map(r=>[r.url,r.code||'',r.code===404||r.code===410?'Confirmed broken':r.code>=200&&r.code<400?'OK':uncertain.includes(r)?'Uncertain':'Review',r.sources.join(' | '),r.error])].map(row=>row.map(cell).join(',')).join('\r\n');
+    panel.innerHTML = '<b>🔗 লিংক পরীক্ষার ফলাফল: '+urls.length+'টি ইউনিক লিংক</b>'+
+      '<div style="margin:6px 0 9px;">✅ ঠিক '+ok.length+' · ❌ নিশ্চিত ভাঙা '+bad.length+' · ❔ অনিশ্চিত '+uncertain.length+' · ⚠️ হাতে যাচাই '+review.length+'</div>'+
+      '<div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;">শুধু HTTP 404/410-কে নিশ্চিত ভাঙা বলা হয়েছে। 401/403/429, 5xx ও নেটওয়ার্ক ব্যর্থতা অনিশ্চিত, কারণ এগুলো সাময়িক বা বট-সুরক্ষার কারণে হতে পারে।</div>'+
+      (bad.length?'<div style="margin-top:8px;font-weight:700;color:#b3261e;">নিশ্চিত ভাঙা লিংক:</div>'+bad.map(r=>'<div style="font-size:12.5px;padding:4px 0;word-break:break-all;">❌ '+esc(r.url)+' <span style="color:var(--muted);">('+r.code+')</span><br><span style="color:var(--muted);">পোস্ট: '+esc(r.sources.join(', '))+'</span></div>').join(''):'<div style="margin-top:6px;color:#1e6b34;">নিশ্চিত 404/410 পাওয়া যায়নি ✓</div>')+
+      (uncertain.length?'<details style="margin-top:8px;"><summary style="cursor:pointer;font-weight:700;color:var(--muted);">অনিশ্চিত ফলাফল ('+uncertain.length+')</summary>'+uncertain.slice(0,50).map(r=>'<div style="font-size:12px;padding:3px 0;word-break:break-all;">'+esc(r.url)+' ('+esc(r.code||r.error||'Unknown')+')</div>').join('')+'</details>':'')+
+      (review.length?'<details style="margin-top:8px;"><summary style="cursor:pointer;font-weight:700;">হাতে যাচাই প্রয়োজন ('+review.length+')</summary>'+review.slice(0,50).map(r=>'<div style="font-size:12px;padding:3px 0;word-break:break-all;">'+esc(r.url)+' ('+esc(r.code||r.error||'Unknown')+')</div>').join('')+'</details>':'')+
+      '<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px;"><button type="button" id="linkAuditCsv" style="'+btnSt+'">⬇️ CSV রিপোর্ট</button></div>'+closeBtn(panel);
+    panel.querySelector('#linkAuditCsv').onclick=()=>{
+      const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),u=URL.createObjectURL(blob),a=document.createElement('a');
+      a.href=u;a.download='broken-link-audit.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+    };
   };
 
   // টুল বাটন
@@ -7340,6 +7359,12 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
     try{document.execCommand('copy');}finally{ta.remove();}
     return Promise.resolve();
   }
+  function hasLinkTo(source,target){
+    const body=String(source&&source.content||'');
+    const id=String(target&&target.id||'');
+    const short=String(id).replace(/[^a-zA-Z0-9]/g,'').slice(0,8).toLowerCase();
+    return (short&&body.indexOf('/p/'+short+'.html')>=0)||(id&&body.indexOf('?post='+encodeURIComponent(id))>=0);
+  }
   function run(){
     const posts=getPosts().filter(p=>p&&p.id&&p.title&&!p.draft&&!p.private&&p.published!==false);
     const panel=document.getElementById('internalLinkAssistantPanel');
@@ -7352,7 +7377,7 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
     const source=all.slice(0,500);
     box.innerHTML='<b>🔗 অভ্যন্তরীণ লিংক সহকারী</b><div style="color:var(--muted);margin:3px 0 9px;">প্রকাশিত পোস্টের শিরোনাম ও লেখার মিল দেখে প্রাসঙ্গিক পুরোনো পোস্ট সাজেস্ট করে। কোনো পোস্ট নিজে থেকে বদলাবে না।</div>'+
       source.map((s,i)=>{
-        const matches=all.filter(x=>String(x.p.id)!==String(s.p.id)).map(x=>{
+        const matches=all.filter(x=>String(x.p.id)!==String(s.p.id)&&!hasLinkTo(s.p,x.p)).map(x=>{
           let score=0; s.title.forEach(t=>{if(x.titleSet.has(t))score+=3;if(x.bodySet.has(t))score+=1;});
           const denom=Math.max(3,new Set(x.title).size*3);
           return {p:x.p,score,rate:Math.round(Math.min(100,score/denom*100))};
@@ -7391,8 +7416,7 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
   const csvCell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
   function hasInternalLink(body){
     const source=String(body||'').replace(/!\[[^\]]*\]\([^)]*\)/g,' ');
-    const links=[];
-    let m;
+    const links=[];let m;
     const md=/\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)/g;
     const html=/\bhref\s*=\s*["']([^"']+)["']/gi;
     while((m=md.exec(source)))links.push(m[1]);
@@ -7416,29 +7440,46 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
     const rows=all.map(p=>{
       const title=String(p.title||'').trim(),body=String(p.content||''),plain=clean(body);
       const words=plain?plain.split(/\s+/).length:0,issues=[];
-      if(title.length<30)issues.push('শিরোনাম ছোট');
-      if(title.length>75)issues.push('শিরোনাম দীর্ঘ (৭৫+ অক্ষর; সম্পাদকীয়ভাবে পর্যালোচনা করুন)');
-      if(words<300)issues.push('লেখা সংক্ষিপ্ত (৩০০ শব্দের কম; বিষয় অনুযায়ী বাড়ানো যেতে পারে)');
-      if(!/(?:^##\s+|<h2\b)/im.test(body))issues.push('উপশিরোনাম নেই');
+      const hasHeading=/(?:^##\s+|<h2\b)/im.test(body);
       const imgs=Array.from(body.matchAll(/!\[([^\]]*)\]\([^)]*\)/g));
       const htmlImgs=Array.from(body.matchAll(/<img\b[^>]*>/gi));
       const hasImageUrl=/^https?:\/\//i.test(String(p.imageUrl||'').trim());
-      if(!hasImageUrl&&!imgs.length&&!htmlImgs.length)issues.push('ছবি নেই');
-      else if(imgs.some(m=>!String(m[1]||'').trim())||htmlImgs.some(m=>!/\balt\s*=\s*["'][^"']+["']/i.test(m[0])))issues.push('ছবির Alt text অসম্পূর্ণ');
-      if(!hasInternalLink(body))issues.push('অভ্যন্তরীণ লিংক নেই (প্রাসঙ্গিক হলে যোগ করুন)');
-      if(counts[norm(title)]>1)issues.push('একই শিরোনাম একাধিকবার (ডুপ্লিকেট কি না যাচাই করুন)');
-      return {id:String(p.id),title,words,issues};
+      const hasImage=hasImageUrl||imgs.length>0||htmlImgs.length>0;
+      const altOk=(!imgs.length||imgs.every(m=>String(m[1]||'').trim()))&&(!htmlImgs.length||htmlImgs.every(m=>/\balt\s*=\s*["'][^"']+["']/i.test(m[0])))&&(!hasImageUrl||!!title);
+      const internal=hasInternalLink(body);
+      const unique=counts[norm(title)]<=1;
+      const desc=plain.slice(0,155).replace(/\s+\S*$/,'').trim();
+      const descOk=desc.length>=50&&desc.length<=160;
+      const actionable=/(ধাপ|কী করবেন|সমাধান|step|what to do|how to)/i.test(plain);
+      const checks=[
+        {name:'শিরোনাম ৩০–৭৫ অক্ষর',ok:title.length>=30&&title.length<=75,weight:15},
+        {name:'প্রথম অংশ থেকে ৫০–১৬০ অক্ষরের বিবরণ',ok:descOk,weight:15},
+        {name:'কমপক্ষে ৩০০ শব্দ',ok:words>=300,weight:15},
+        {name:'উপশিরোনাম আছে',ok:hasHeading,weight:10},
+        {name:'প্রাসঙ্গিক অভ্যন্তরীণ লিংক আছে',ok:internal,weight:15},
+        {name:'ছবি আছে',ok:hasImage,weight:10},
+        {name:'ছবির Alt text আছে',ok:altOk,weight:10},
+        {name:'শিরোনাম অনন্য',ok:unique,weight:5},
+        {name:'করণীয়/ধাপের নির্দেশনা আছে',ok:actionable,weight:5}
+      ];
+      const score=checks.reduce((n,c)=>n+(c.ok?c.weight:0),0);
+      checks.filter(c=>!c.ok).forEach(c=>issues.push(c.name));
+      return {id:String(p.id),title,words,score,issues,description:desc};
     });
-    const flagged=rows.filter(r=>r.issues.length).sort((a,b)=>b.issues.length-a.issues.length);
-    const summary='<b>📊 প্রকাশিত পোস্টের SEO ও কনটেন্ট পর্যালোচনা</b><div style="margin:5px 0 9px;color:var(--muted);">মোট '+rows.length+'টি পোস্ট পরীক্ষা করা হয়েছে · '+flagged.length+'টিতে পর্যালোচনার পরামর্শ · কোনো পোস্ট নিজে থেকে বদলানো হবে না। শিরোনামের দৈর্ঘ্য, ৩০০ শব্দ, ছবি, উপশিরোনাম ও অভ্যন্তরীণ লিংকের পরীক্ষা সম্পাদকীয় নির্দেশক—এগুলো Google-এর বাধ্যতামূলক র‍্যাঙ্কিং নিয়ম নয়।</div>';
-    const list=flagged.slice(0,80).map(r=>'<div style="padding:7px 0;border-top:1px solid var(--line,#ddd);"><a href="?post='+encodeURIComponent(r.id)+'" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:var(--forest);text-decoration:none;">'+esc(r.title||'(শিরোনাম নেই)')+'</a><div style="font-size:12px;color:var(--muted);">'+r.words+' শব্দ · '+esc(r.issues.join(' · '))+'</div></div>').join('');
-    box.innerHTML=summary+'<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px;"><button type="button" id="seoAuditCsv" style="padding:7px 10px;border:1px solid var(--forest);border-radius:7px;background:var(--card-bg);color:var(--forest);font-weight:700;">⬇️ CSV রিপোর্ট</button><button type="button" id="seoAuditAll" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">সব '+flagged.length+'টি দেখুন</button><button type="button" id="seoAuditClose" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">বন্ধ</button></div><div id="seoAuditRows">'+list+'</div>';
-    const renderAll=()=>{$('seoAuditRows').innerHTML=flagged.map(r=>'<div style="padding:7px 0;border-top:1px solid var(--line,#ddd);"><a href="?post='+encodeURIComponent(r.id)+'" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:var(--forest);text-decoration:none;">'+esc(r.title||'(শিরোনাম নেই)')+'</a><div style="font-size:12px;color:var(--muted);">'+r.words+' শব্দ · '+esc(r.issues.join(' · '))+'</div></div>').join('')||'সব পরীক্ষায় কোনো সমস্যা ধরা পড়েনি।';};
+    const avg=Math.round(rows.reduce((n,r)=>n+r.score,0)/rows.length);
+    const strong=rows.filter(r=>r.score>=80).length,mid=rows.filter(r=>r.score>=60&&r.score<80).length,weak=rows.filter(r=>r.score<60).length;
+    const flagged=rows.filter(r=>r.issues.length).sort((a,b)=>a.score-b.score||b.issues.length-a.issues.length);
+    const summary='<b>📊 SEO Scorecard ও Content Quality</b><div style="margin:5px 0 9px;color:var(--muted);">প্রকাশিত '+rows.length+'টি পোস্ট · গড় স্কোর <b>'+avg+'/100</b> · ভালো '+strong+'টি · পর্যালোচনা '+mid+'টি · অগ্রাধিকার '+weak+'টি। '+flagged.length+'টিতে উন্নতির পরামর্শ। কোনো পোস্ট নিজে থেকে বদলানো হবে না।</div>'+
+      '<div style="height:8px;background:var(--line,#ddd);border-radius:99px;overflow:hidden;margin:6px 0 9px;"><div style="height:100%;width:'+avg+'%;background:'+(avg>=80?'#23834b':avg>=60?'#b8863b':'#b3261e')+';"></div></div>'+
+      '<div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;">স্কোরটি সম্পাদকীয় সহায়ক সূচক, Google-এর র‍্যাঙ্কিং স্কোর নয়। শব্দসংখ্যা, শিরোনাম ও বিবরণের দৈর্ঘ্য বিষয়ভেদে বিচার করতে হবে। বিবরণটি পোস্টের প্রথম অংশ থেকে আনুমানিক তৈরি।</div>';
+    const rowHtml=r=>'<div style="padding:7px 0;border-top:1px solid var(--line,#ddd);"><a href="?post='+encodeURIComponent(r.id)+'" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:var(--forest);text-decoration:none;">'+esc(r.title||'(শিরোনাম নেই)')+'</a><span style="margin-left:7px;font-weight:800;color:'+(r.score>=80?'#1e7a3c':r.score>=60?'#8a6100':'#b3261e')+';">'+r.score+'/100</span><div style="font-size:12px;color:var(--muted);">'+r.words+' শব্দ · '+esc(r.issues.join(' · '))+'</div></div>';
+    box.innerHTML=summary+'<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px;"><button type="button" id="seoAuditCsv" style="padding:7px 10px;border:1px solid var(--forest);border-radius:7px;background:var(--card-bg);color:var(--forest);font-weight:700;">⬇️ Scorecard CSV</button><button type="button" id="seoAuditAll" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">সব '+flagged.length+'টি দেখুন</button><button type="button" id="seoAuditClose" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">বন্ধ</button></div><div id="seoAuditRows">'+flagged.slice(0,80).map(rowHtml).join('')+'</div>';
+    const renderAll=()=>{$('seoAuditRows').innerHTML=flagged.map(rowHtml).join('')||'সব পরীক্ষায় কোনো সমস্যা ধরা পড়েনি।';};
     $('seoAuditCsv').onclick=()=>{
-      const lines=[['Post ID','Title','Word count','Issues'],...rows.map(r=>[r.id,r.title,r.words,r.issues.join('; ')])];
+      const lines=[['Post ID','Title','SEO Score','Word count','Estimated description','Issues'],...rows.map(r=>[r.id,r.title,r.score,r.words,r.description,r.issues.join('; ')])];
       const csv='\uFEFF'+lines.map(row=>row.map(csvCell).join(',')).join('\r\n');
       const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
-      const a=document.createElement('a');a.href=url;a.download='site-seo-audit.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      const a=document.createElement('a');a.href=url;a.download='site-seo-scorecard.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     };
     $('seoAuditAll').onclick=renderAll;$('seoAuditClose').onclick=()=>box.remove();
     box.scrollIntoView({behavior:'smooth',block:'start'});
@@ -7446,7 +7487,7 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
   function attach(){
     const bt=$('bulkTools');if(!bt||$('xtSitewideSeoAudit'))return;
     const b=document.createElement('button');b.type='button';b.id='xtSitewideSeoAudit';
-    b.textContent='📊 প্রকাশিত পোস্ট SEO অডিট';
+    b.textContent='📊 SEO Scorecard ও Content Quality';
     b.style.cssText='padding:7px 12px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-weight:700;font-size:12.5px;';
     b.addEventListener('click',audit);bt.appendChild(b);
   }
@@ -7683,5 +7724,6 @@ button.admin-action-loading:focus-visible{outline:2px solid var(--gold,#B8863B);
 })();
 </script>
 
+<script src="seo-admin-tools.js" defer></script>
 </body>
 </html>
