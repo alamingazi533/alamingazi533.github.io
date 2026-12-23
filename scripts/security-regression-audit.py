@@ -43,6 +43,19 @@ check("Hourly visit metrics are normalized before HTML rendering",
     and "data.hourly.map((n, h) =>" not in admin,
     "hourly visit values must be numeric before interpolation into chart attributes")
 
+check("Search report metrics are normalized before HTML rendering",
+    "const metric = value => { const n = Number(value);" in admin
+    and "const position = value => { const n = Number(value);" in admin
+    and "c: metric(x && x.c), i: metric(x && x.i)" in admin
+    and "d.pages.slice(0, 10)" not in admin,
+    "API-provided search report counts and positions must be normalized to finite numbers before HTML interpolation")
+check("Reader question row identifiers are validated before HTML rendering",
+    "Number.isSafeInteger(q._safeRow) && q._safeRow > 0" in admin
+    and "data-r=\"' + q._safeRow + '\"" in admin
+    and "data-r=\"' + q.row + '\"" not in admin
+    and "byRow[q._safeRow] = q" in admin,
+    "question row identifiers must be positive safe integers before use in data attributes and actions")
+
 render_requirements = {
     "subscriber email/date": ["esc(s&&s.email)", "esc(s&&s.date || '')"],
     "review name/text/date": ["esc(rev.name)", "esc(rev.text)", "esc(rev.date)"],
