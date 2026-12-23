@@ -2288,11 +2288,13 @@ function renderVisitInsights(data){
       '</div>';
   }
 
-  if(data.hourly && data.hourly.length === 24 && data.hourly.some(n => n > 0)){
-    const maxH = Math.max.apply(null, data.hourly.concat([1]));
+  const hourlyCounts = Array.isArray(data.hourly) && data.hourly.length === 24
+    ? data.hourly.map(visitMetric) : [];
+  if(hourlyCounts.some(n => n > 0)){
+    const maxH = Math.max.apply(null, hourlyCounts.concat([1]));
     html += head('🕒 কোন সময়ে বেশি ভিজিট (গত ৩০ দিন, বাংলাদেশ সময়)') +
       '<div style="display:flex; align-items:flex-end; gap:2px; height:90px; padding-top:6px;">' +
-      data.hourly.map((n, h) => {
+      hourlyCounts.map((n, h) => {
         const ht = Math.max(Math.round(n / maxH * 100), n > 0 ? 6 : 2);
         const lbl = (h % 3 === 0) ? ((h % 12 || 12) + (h < 12 ? 'AM' : 'PM')) : '';
         return '<div title="' + h + ':00 → ' + n + ' ভিজিট" style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%;">' +
