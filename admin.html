@@ -2328,24 +2328,31 @@ function loadVisitStats(){
     .then(data => {
       if(!data.success){ showVisitStatsError('ভিজিটের তথ্য লোড করা যায়নি।'); return; }
 
+      const visitMetric = value => Math.max(0, Math.floor(Number(value) || 0));
+      const totalVisits = visitMetric(data.total);
+      const todayVisits = visitMetric(data.today);
+      const liveVisits = visitMetric(data.liveNow);
+      const mobileVisits = visitMetric(data.mobile);
+      const desktopVisits = visitMetric(data.desktop);
+      const tabletVisits = visitMetric(data.tablet);
       const dash = document.getElementById('visitDashboard');
       dash.innerHTML =
-        '<div class="dash-item"><div class="num">' + data.total + '</div><div class="lbl">মোট ভিজিট</div></div>' +
-        '<div class="dash-item"><div class="num">' + data.today + '</div><div class="lbl">আজ</div></div>' +
-        '<div class="dash-item"><div class="num">' + data.liveNow + '</div><div class="lbl">এখন অনলাইন</div></div>' +
+        '<div class="dash-item"><div class="num">' + totalVisits + '</div><div class="lbl">মোট ভিজিট</div></div>' +
+        '<div class="dash-item"><div class="num">' + todayVisits + '</div><div class="lbl">আজ</div></div>' +
+        '<div class="dash-item"><div class="num">' + liveVisits + '</div><div class="lbl">এখন অনলাইন</div></div>' +
         '<div class="dash-item"><div class="num">' + fmtDur(data.avgDuration) + '</div><div class="lbl">গড় সময় (সব)</div></div>' +
         '<div class="dash-item"><div class="num">' + fmtDur(data.avgDurationToday) + '</div><div class="lbl">গড় সময় (আজ)</div></div>';
 
       const badgeEl = document.getElementById('liveNowBadge');
-      badgeEl.innerHTML = data.liveNow > 0
-        ? '<span style="background:var(--ok); color:#fff; font-size:11.5px; padding:2px 8px; border-radius:999px; margin-left:6px;">🟢 ' + data.liveNow + ' জন এখন আছে</span>'
+      badgeEl.innerHTML = liveVisits > 0
+        ? '<span style="background:var(--ok); color:#fff; font-size:11.5px; padding:2px 8px; border-radius:999px; margin-left:6px;">🟢 ' + liveVisits + ' জন এখন আছে</span>'
         : '';
 
       const deviceEl = document.getElementById('deviceBreakdown');
       deviceEl.innerHTML =
-        '<div class="dash-item" style="flex:1;"><div class="num">📱 ' + data.mobile + '</div><div class="lbl">মোবাইল</div></div>' +
-        '<div class="dash-item" style="flex:1;"><div class="num">💻 ' + data.desktop + '</div><div class="lbl">ডেস্কটপ</div></div>' +
-        '<div class="dash-item" style="flex:1;"><div class="num">📟 ' + data.tablet + '</div><div class="lbl">ট্যাবলেট</div></div>';
+        '<div class="dash-item" style="flex:1;"><div class="num">📱 ' + mobileVisits + '</div><div class="lbl">মোবাইল</div></div>' +
+        '<div class="dash-item" style="flex:1;"><div class="num">💻 ' + desktopVisits + '</div><div class="lbl">ডেস্কটপ</div></div>' +
+        '<div class="dash-item" style="flex:1;"><div class="num">📟 ' + tabletVisits + '</div><div class="lbl">ট্যাবলেট</div></div>';
 
       const trendBlock = document.getElementById('dailyTrendBlock');
       const trendChart = document.getElementById('dailyTrendChart');
@@ -2371,13 +2378,15 @@ function loadVisitStats(){
       const topLocList = document.getElementById('topLocationsList');
       if(data.topLocations && data.topLocations.length > 0){
         topLocBlock.style.display = 'block';
-        const maxCount = data.topLocations[0].count;
-        topLocList.innerHTML = data.topLocations.map(loc => {
-          const pct = Math.round((loc.count / maxCount) * 100);
-          const safeLoc = String(bnLoc(loc.location)).replace(/</g,'&lt;');
+        const topLocationCounts = data.topLocations.map(loc => visitMetric(loc && loc.count));
+        const maxCount = Math.max.apply(null, topLocationCounts.concat([1]));
+        topLocList.innerHTML = data.topLocations.map((loc, i) => {
+          const count = topLocationCounts[i];
+          const pct = Math.max(0, Math.min(100, Math.round((count / maxCount) * 100)));
+          const safeLoc = esc(bnLoc(loc && loc.location));
           return '<div style="margin-bottom:7px;">' +
             '<div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:3px;">' +
-              '<span>📍 ' + safeLoc + '</span><span style="color:var(--muted);">' + loc.count + '</span>' +
+              '<span>📍 ' + safeLoc + '</span><span style="color:var(--muted);">' + count + '</span>' +
             '</div>' +
             '<div style="background:var(--paper-dark); border-radius:5px; height:6px; overflow:hidden;">' +
               '<div style="background:var(--forest); height:100%; width:' + pct + '%;"></div>' +
