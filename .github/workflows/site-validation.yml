@@ -19,7 +19,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Check JavaScript syntax
-        run: node --check site-app.js
+        run: |
+          node --check site-app.js
+          node --check seo-admin-tools.js
       - name: Run admin security regression audit
         run: python scripts/security-regression-audit.py
       - name: Check inline JavaScript in HTML pages
@@ -356,6 +358,8 @@ jobs:
 
       - name: Report whole-site SEO metadata coverage
         run: python scripts/site-seo-audit.py
+      - name: Run whole-site SEO regression and duplicate-content audit
+        run: python scripts/seo-regression-audit.py
 
       - name: Report accessibility review findings
         run: python scripts/accessibility-audit.py
