@@ -349,6 +349,9 @@ jobs:
               print(f"  {page}: {src}")
           PY
 
+      - name: Report whole-site SEO metadata coverage
+        run: python scripts/site-seo-audit.py
+
       - name: Report accessibility review findings
         run: python scripts/accessibility-audit.py
 
