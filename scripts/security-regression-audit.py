@@ -186,15 +186,19 @@ check("What's-new links derive local post paths from sanitized identifiers",
     "what's-new result links must be generated as local paths, not trusted snapshot URL fields")
 
 dangerous = re.compile(r"\beval\s*\(|\bnew\s+Function\s*\(", re.I)
+trash_start = admin.find("// ---------------- Applications Trash / Restore ----------------")
+trash_end = admin.find("window.deleteEntry=function", trash_start)
+trash_section = admin[trash_start:trash_end] if trash_start >= 0 and trash_end > trash_start else ""
 check("Applications Trash validates row IDs before rendering destructive actions",
-    "const validRow=Number.isSafeInteger(row)&&row>0;" in admin
-    and "const actions=validRow?'<button type=\\"button\\" onclick=\\"restoreTrash('+row+')\\"" in admin
-    and "onclick=\\"restoreTrash('+Number(x.rowIndex)" not in admin
-    and "onclick=\\"deleteTrashForever('+Number(x.rowIndex)" not in admin,
+    "const validRow=Number.isSafeInteger(row)&&row>0;" in trash_section
+    and "const actions=validRow?" in trash_section
+    and "restoreTrash('+row+')" in trash_section
+    and "deleteTrashForever('+row+')" in trash_section
+    and "Number(x.rowIndex)" not in trash_section,
     "Trash actions must only be rendered for positive safe-integer row IDs")
 check("Applications Trash validates row IDs again at action boundaries",
-    re.search(r"window\\.deleteTrashForever=function\\(row\\)\\{\\s*row=Number\\(row\\);\\s*if\\(!Number\\.isSafeInteger\\(row\\)\\|\\|row<=0\\)", admin)
-    and re.search(r"window\\.restoreTrash=function\\(row\\)\\{\\s*row=Number\\(row\\);\\s*if\\(!Number\\.isSafeInteger\\(row\\)\\|\\|row<=0\\)", admin),
+    "window.deleteTrashForever=function(row){\\n    row=Number(row);\\n    if(!Number.isSafeInteger(row)||row<=0)" in trash_section
+    and "window.restoreTrash=function(row){\\n    row=Number(row);\\n    if(!Number.isSafeInteger(row)||row<=0)" in trash_section,
     "Trash restore and permanent-delete handlers must reject invalid row IDs before confirmation or API calls")
 
 check("No dynamic code execution sinks in admin/public scripts",
