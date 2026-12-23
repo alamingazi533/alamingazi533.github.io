@@ -186,6 +186,27 @@ check("What's-new links derive local post paths from sanitized identifiers",
     "what's-new result links must be generated as local paths, not trusted snapshot URL fields")
 
 dangerous = re.compile(r"\beval\s*\(|\bnew\s+Function\s*\(", re.I)
+trash_start = admin.find("// ---------------- Applications Trash / Restore ----------------")
+trash_end = admin.find("window.deleteEntry=function", trash_start)
+trash_section = admin[trash_start:trash_end] if trash_start >= 0 and trash_end > trash_start else ""
+delete_trash_start = trash_section.find("window.deleteTrashForever=function(row){")
+restore_trash_start = trash_section.find("window.restoreTrash=function(row){")
+delete_trash_fn = trash_section[delete_trash_start:restore_trash_start] if delete_trash_start >= 0 and restore_trash_start > delete_trash_start else ""
+restore_trash_fn = trash_section[restore_trash_start:] if restore_trash_start >= 0 else ""
+check("Applications Trash validates row IDs before rendering destructive actions",
+    "const validRow=Number.isSafeInteger(row)&&row>0;" in trash_section
+    and "const actions=validRow?" in trash_section
+    and "restoreTrash('+row+')" in trash_section
+    and "deleteTrashForever('+row+')" in trash_section
+    and "Number(x.rowIndex)" not in trash_section,
+    "Trash actions must only be rendered for positive safe-integer row IDs")
+check("Applications Trash validates row IDs again at action boundaries",
+    "row=Number(row);" in delete_trash_fn
+    and "if(!Number.isSafeInteger(row)||row<=0)" in delete_trash_fn
+    and "row=Number(row);" in restore_trash_fn
+    and "if(!Number.isSafeInteger(row)||row<=0)" in restore_trash_fn,
+    "Trash restore and permanent-delete handlers must reject invalid row IDs before confirmation or API calls")
+
 check("No dynamic code execution sinks in admin/public scripts",
     not dangerous.search(admin) and not dangerous.search(site),
     "eval() and new Function() are not permitted")
