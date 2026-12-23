@@ -7414,14 +7414,16 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
 <style id="admin-progress-toast-v1">
 @keyframes adminProgressSweep{0%{transform:translateX(-110%)}100%{transform:translateX(320%)}}
 @keyframes adminToastEnter{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
-#adminWorkProgress{position:fixed;top:0;left:0;width:100%;height:4px;z-index:100001;opacity:0;pointer-events:none;transition:opacity .18s}
+#adminWorkProgress{position:fixed;top:0;left:0;width:100%;z-index:100001;opacity:0;pointer-events:none;transition:opacity .18s;background:var(--card-bg,#fff);color:var(--ink,#222);box-shadow:0 3px 14px rgba(0,0,0,.14);padding:9px 14px 10px;box-sizing:border-box}
 #adminWorkProgress.active{opacity:1}
-#adminWorkProgress .bar{height:100%;width:34%;background:linear-gradient(90deg,var(--gold,#B8863B),#4CAF7D,var(--gold-light,#D9AE6B));transform:translateX(-110%)}
+#adminWorkProgress .progress-head{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12.5px;font-weight:800;margin-bottom:6px}
+#adminWorkProgress .progress-detail{font-size:11.5px;font-weight:600;color:var(--muted,#777);white-space:nowrap}
+#adminWorkProgress .track{height:5px;border-radius:99px;overflow:hidden;background:rgba(128,128,128,.2)}
+#adminWorkProgress .bar{height:100%;width:34%;border-radius:99px;background:linear-gradient(90deg,var(--gold,#B8863B),#4CAF7D,var(--gold-light,#D9AE6B));transform:translateX(-110%)}
 #adminWorkProgress.active .bar{animation:adminProgressSweep 1.15s ease-in-out infinite}
 #adminWorkProgress.done .bar{width:100%;transform:none;animation:none}
-#adminWorkProgress.failed .bar{background:#c62828}
+#adminWorkProgress.failed .bar{width:100%;transform:none;animation:none;background:#c62828}
 #adminToast{animation:adminToastEnter .22s ease-out;max-width:min(92vw,460px);overflow-wrap:anywhere}
-/* Snapshot action gets its own immediate, highly visible indicator (independent of fetch hooks). */
 @keyframes adminSnapshotSpin{to{transform:rotate(360deg)}}
 #snapPublishBtn.is-loading{opacity:1!important;cursor:wait!important}
 #snapPublishBtn.is-loading::before{content:"";display:inline-block;width:16px;height:16px;margin-right:9px;vertical-align:-3px;border:2.5px solid currentColor;border-top-color:transparent;border-radius:50%;animation:adminSnapshotSpin .7s linear infinite}
@@ -7435,21 +7437,32 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
  window.__adminProgressToastInstalled=true;
  var endpoint=String((typeof SCRIPT_URL!=='undefined'?SCRIPT_URL:window.SCRIPT_URL)||'');
  if(!endpoint||typeof window.fetch!=='function')return;
- var bar=null,active=0,showTimer=0,hideTimer=0;
+ var panel=null,active=0,completed=0,hideTimer=0,resetTimer=0,lastToastAt=0;
  var readOnly=new Set(['getStats','listSubscribers','listReviews','listComments','listPosts','getVisitStats','checkGoogleIndex','getGoogleStatus','listApps','listScheduledPosts','getRevenue','snapshotStatus','getMonthlySummary','getStatusMessages','getHomeData','getPosts','appSources','adminHealth','listTrash','getSiteSettings','getReceipt','getApplication','getApplications','getPublicApps','getPublicPosts','getDashboardStats','getBackupList']);
- function getBar(){
-  if(bar&&bar.isConnected)return bar;
-  bar=document.createElement('div');bar.id='adminWorkProgress';bar.setAttribute('role','progressbar');bar.setAttribute('aria-label','কাজের অগ্রগতি');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.innerHTML='<div class="bar"></div>';
-  (document.body||document.documentElement).appendChild(bar);return bar;
+ function getPanel(){
+  if(panel&&panel.isConnected)return panel;
+  panel=document.createElement('div');panel.id='adminWorkProgress';panel.setAttribute('role','status');panel.setAttribute('aria-live','polite');
+  panel.innerHTML='<div class="progress-head"><span class="progress-title">কাজের অগ্রগতি</span><span class="progress-detail">প্রস্তুত হচ্ছে…</span></div><div class="track"><div class="bar"></div></div>';
+  (document.body||document.documentElement).appendChild(panel);return panel;
+ }
+ function update(){
+  var el=getPanel(),detail=el.querySelector('.progress-detail');
+  detail.textContent='সম্পন্ন অনুরোধ: '+completed+'টি • চলমান: '+active+'টি';
+  el.setAttribute('aria-label','কাজের অগ্রগতি। সম্পন্ন অনুরোধ '+completed+'টি, চলমান '+active+'টি।');
  }
  function begin(){
-  active++;clearTimeout(hideTimer);var el=getBar();el.classList.remove('done','failed');el.setAttribute('aria-valuenow','35');clearTimeout(showTimer);
-  showTimer=setTimeout(function(){if(active>0)el.classList.add('active');},180);
+  clearTimeout(hideTimer);clearTimeout(resetTimer);
+  if(active===0&&completed===0)getPanel().classList.remove('done','failed');
+  active++;var el=getPanel();el.classList.add('active');el.classList.remove('done','failed');update();
  }
  function finish(failed){
-  active=Math.max(0,active-1);if(active)return;clearTimeout(showTimer);var el=getBar();
-  if(el.classList.contains('active')){el.classList.add(failed?'failed':'done');el.setAttribute('aria-valuenow','100');}
-  hideTimer=setTimeout(function(){if(!active){el.classList.remove('active','done','failed');el.setAttribute('aria-valuenow','0');}},failed?900:550);
+  active=Math.max(0,active-1);if(!failed)completed++;
+  var el=getPanel();update();
+  if(active===0){
+   el.classList.add(failed?'failed':'done');
+   resetTimer=setTimeout(function(){completed=0;},5000);
+   hideTimer=setTimeout(function(){if(!active){el.classList.remove('active','done','failed');}},failed?1800:1100);
+  }
  }
  function actionOf(input,init){
   var url='';try{url=typeof input==='string'?input:(input&&input.url)||'';}catch(e){}
@@ -7457,16 +7470,28 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
   try{if(init&&typeof init.body==='string'){var d=JSON.parse(init.body);return String(d.action||'');}}catch(e){}
   return '';
  }
+ if(typeof window.__adminToast==='function'){
+  var originalToast=window.__adminToast;
+  window.__adminToast=function(){lastToastAt=Date.now();return originalToast.apply(this,arguments);};
+ }
  var originalFetch=window.fetch.bind(window);
  window.fetch=function(input,init){
   var url='';try{url=typeof input==='string'?input:(input&&input.url)||'';}catch(e){}
   if(!url||url.indexOf(endpoint)!==0)return originalFetch(input,init);
   var action=actionOf(input,init),method=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();
   if(readOnly.has(action)||(!action&&method!=='POST'))return originalFetch(input,init);
-  begin();
-  var settled=false;function done(f){if(settled)return;settled=true;finish(f);}
+  begin();var settled=false,toastAtStart=lastToastAt;
+  function done(failed){
+   if(settled)return;settled=true;finish(failed);
+   if(Date.now()-lastToastAt>1500&&lastToastAt===toastAtStart&&typeof window.__adminToast==='function'){
+    window.__adminToast(failed?'কাজটি সম্পন্ন হয়নি। আবার চেষ্টা করুন।':'সফলভাবে সম্পন্ন হয়েছে!',''+(failed?'err':'ok'));
+   }
+  }
   return originalFetch(input,init).then(function(response){
-   response.clone().text().then(function(body){var failed=!response.ok;try{var data=JSON.parse(body);if(data&&data.success===false)failed=true;}catch(e){}done(failed);},function(){done(!response.ok);});
+   response.clone().text().then(function(body){
+    var failed=!response.ok,data=null;try{data=JSON.parse(body);if(data&&data.success===false)failed=true;}catch(e){}
+    done(failed);
+   },function(){done(!response.ok);});
    return response;
   }).catch(function(error){done(true);throw error;});
  };
