@@ -24,6 +24,8 @@ jobs:
           node --check seo-admin-tools.js
       - name: Run admin security regression audit
         run: python scripts/security-regression-audit.py
+      - name: Run backup and recovery safety audit
+        run: python scripts/backup-recovery-safety-audit.py
       - name: Check inline JavaScript in HTML pages
         run: |
           python - <<'PY'
