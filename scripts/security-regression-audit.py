@@ -62,6 +62,15 @@ check("Public blog media URLs reject non-HTTP(S) schemes",
     "function blogSafeUrl(s)" in site
     and "if(u.protocol !== 'https:' && u.protocol !== 'http:') return '';" in site,
     "blog media URLs must reject javascript:, data:, and other schemes")
+check("Public Markdown links validate and escape URL attributes",
+    ".replace(/(?<!!)\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+|\\/[^\\s)]*|\\?[^\\s)]*)\\)/g, (m, label, href) =>" in site
+    and "blogSafeUrl(href) || '#'" in site
+    and not re.search(r"""<a href="\\$2""" , site),
+    "Markdown link destinations must pass through the HTTP(S)-only URL validator before HTML insertion")
+check("Public Markdown images validate and escape src attributes",
+    "const safeSrc = blogSafeUrl(src);" in site
+    and "if(!safeSrc) return cap;" in site,
+    "Markdown image sources must pass through the HTTP(S)-only URL validator before HTML insertion")
 
 dangerous = re.compile(r"\beval\s*\(|\bnew\s+Function\s*\(", re.I)
 check("No dynamic code execution sinks in admin/public scripts",

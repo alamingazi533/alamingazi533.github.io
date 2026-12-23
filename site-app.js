@@ -2679,8 +2679,12 @@ function showBlogDetail(postId){
     .replace(/^---\s*$/gm, '<hr class="post-hr">')
     .replace(/^\*([^*\n]+)\*\s*$/gm, '<em>$1</em>')
     .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(?<!!)\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*|\?[^\s)]*)\)/g, '<a href="$2" rel="noopener">$1</a>')
-    .replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)/g, (m, cap, src) => '<figure class="post-fig"><img src="' + src + '" alt="' + cap + '" loading="lazy" decoding="async">' + (cap ? '<figcaption>' + cap + '</figcaption>' : '') + '</figure>');
+    .replace(/(?<!!)\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*|\?[^\s)]*)\)/g, (m, label, href) => '<a href="' + (blogSafeUrl(href) || '#') + '" rel="noopener">' + label + '</a>')
+    .replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)/g, (m, cap, src) => {
+      const safeSrc = blogSafeUrl(src);
+      if(!safeSrc) return cap;
+      return '<figure class="post-fig"><img src="' + safeSrc + '" alt="' + cap + '" loading="lazy" decoding="async">' + (cap ? '<figcaption>' + cap + '</figcaption>' : '') + '</figure>';
+    });
   const imageHtml = blogSafeUrl(post.imageUrl)
     ? '<img src="' + blogSafeUrl(post.imageUrl) + '" alt="' + safeTitle + '" loading="eager" fetchpriority="high" decoding="async" style="width:100%; border-radius:10px; margin-bottom:14px; display:block;">'
     : '';
