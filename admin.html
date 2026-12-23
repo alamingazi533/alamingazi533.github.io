@@ -1827,12 +1827,22 @@ function renderGoogleStatus(){
       } else if(post && plain.length < 300){
         sp.innerHTML = '<span style="' + bs + 'color:var(--muted); border:1px dashed var(--line);">ছোট পোস্ট — গুগল পেজ হয় না</span>';
       } else if(st[slug] === 'indexed'){
-        sp.innerHTML = '<span style="' + bs + 'background:var(--badge-done-bg); color:var(--ok); font-weight:700;">✅ গুগলে আছে</span> <button type="button" onclick="markGoogle(\'' + slug + '\',\'\')" style="padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:transparent; color:var(--muted); font-size:11px;">ভুল?</button>';
+        sp.innerHTML = '<span style="' + bs + 'background:var(--badge-done-bg); color:var(--ok); font-weight:700;">✅ গুগলে আছে</span> <button type="button" data-google-action="reset" data-google-slug="' + esc(slug) + '" style="padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:transparent; color:var(--muted); font-size:11px;">ভুল?</button>';
       } else if(st[slug] === 'submitted'){
-        sp.innerHTML = '<span style="' + bs + 'background:rgba(138,97,0,.12); color:#8a6100; font-weight:700;">⏳ জমা দেওয়া হয়েছে</span> <button type="button" onclick="markGoogle(\'' + slug + '\',\'indexed\')" style="padding:4px 8px; border:1px solid var(--forest); border-radius:6px; background:transparent; color:var(--forest); font-size:11px;">✅ গুগলে এসেছে</button> <button type="button" onclick="submitToGoogle(\'' + String(id).replace(/'/g,'') + '\')" style="padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:transparent; color:var(--muted); font-size:11px;">আবার</button>';
+        sp.innerHTML = '<span style="' + bs + 'background:rgba(138,97,0,.12); color:#8a6100; font-weight:700;">⏳ জমা দেওয়া হয়েছে</span> <button type="button" data-google-action="indexed" data-google-slug="' + esc(slug) + '" style="padding:4px 8px; border:1px solid var(--forest); border-radius:6px; background:transparent; color:var(--forest); font-size:11px;">✅ গুগলে এসেছে</button> <button type="button" data-google-action="submit" data-google-id="' + esc(String(id)) + '" style="padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:transparent; color:var(--muted); font-size:11px;">আবার</button>';
       } else {
-        sp.innerHTML = '<button type="button" onclick="submitToGoogle(\'' + String(id).replace(/'/g,'') + '\')" style="' + bs + 'border:1px solid var(--maroon); background:var(--card-bg); color:var(--maroon); font-weight:700;">🔍 গুগলে জমা দিন</button> <button type="button" onclick="markGoogle(\'' + slug + '\',\'indexed\')" style="padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:transparent; color:var(--muted); font-size:11px;">আছে</button>';
+        sp.innerHTML = '<button type="button" data-google-action="submit" data-google-id="' + esc(String(id)) + '" style="' + bs + 'border:1px solid var(--maroon); background:var(--card-bg); color:var(--maroon); font-weight:700;">🔍 গুগলে জমা দিন</button> <button type="button" data-google-action="indexed" data-google-slug="' + esc(slug) + '" style="padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:transparent; color:var(--muted); font-size:11px;">আছে</button>';
       }
+      sp.querySelectorAll('button[data-google-action]').forEach(button => {
+        button.addEventListener('click', event => {
+          event.stopPropagation();
+          const action = button.getAttribute('data-google-action');
+          const postSlug = button.getAttribute('data-google-slug') || '';
+          if(action === 'submit') submitToGoogle(button.getAttribute('data-google-id') || '');
+          else if(action === 'reset') markGoogle(postSlug, '');
+          else if(action === 'indexed') markGoogle(postSlug, 'indexed');
+        });
+      });
     });
     // গুগল স্ট্যাটাস অনুযায়ী পোস্টগুলো ৩টি ফোল্ডারে ভাগ করা: (১) জমা দিন, (২) জমা হয়েছে, (৩) অন্যান্য — ট্যাপ করলে খোলে/বন্ধ হয়
     try{
