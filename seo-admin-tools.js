@@ -69,9 +69,10 @@
           button('📋 Title কপি',()=>navigator.clipboard&&navigator.clipboard.writeText(d.title).then(()=>toast('SEO title কপি হয়েছে')).catch(()=>toast('কপি করা যায়নি','err'))),
           button('📋 Description কপি',()=>navigator.clipboard&&navigator.clipboard.writeText(d.description).then(()=>toast('Description কপি হয়েছে')).catch(()=>toast('কপি করা যায়নি','err'))),
           button('✏️ এডিট খুলুন',()=>{
-            if(!Number.isFinite(Number(d.p.rowIndex))||typeof window.startEditPost!=='function'){toast('এই পোস্টের বিদ্যমান এডিটর খোলা যায়নি','err');return;}
-            window.startEditPost(d.p.rowIndex);
-            setTimeout(()=>{const field=$('editTitle'+d.p.rowIndex);if(field){field.value=d.title;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();}},250);
+            const rowIndex=Number(d.p&&d.p.rowIndex);
+            if(!Number.isSafeInteger(rowIndex)||rowIndex<1||typeof window.startEditPost!=='function'){toast('এই পোস্টের বিদ্যমান এডিটর খোলা যায়নি','err');return;}
+            window.startEditPost(rowIndex);
+            setTimeout(()=>{const field=$('editTitle'+rowIndex);if(field){field.value=d.title;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();}},250);
           })
         );
         card.append(label,meta,title,desc,actions);list.appendChild(card);
