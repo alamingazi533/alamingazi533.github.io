@@ -112,11 +112,11 @@ check("Admin post image URLs are protocol-validated",
 check("Review moderation validates backend row IDs before rendering actions",
     "const row = Number(rev && rev.rowIndex);" in admin
     and "const validRow = Number.isSafeInteger(row) && row > 0;" in admin
-    and "function reviewAction(row, status){\\n  row = Number(row);\\n  if(!Number.isSafeInteger(row) || row < 1 || !['approved','rejected','delete'].includes(status)) return;" in admin,
+    and "function reviewAction(row, status){\n  row = Number(row);\n  if(!Number.isSafeInteger(row) || row < 1 || !['approved','rejected','delete'].includes(status)) return;" in admin,
     "review actions must be rendered and executed only for positive safe-integer row IDs and known statuses")
 check("Comment moderation validates backend row IDs before rendering actions",
     "const row = Number(c && c.rowIndex);" in admin
-    and "function commentAction(row, status){\\n  row = Number(row);\\n  if(!Number.isSafeInteger(row) || row < 1 || !['approved','rejected','delete'].includes(status)) return;" in admin,
+    and "function commentAction(row, status){\n  row = Number(row);\n  if(!Number.isSafeInteger(row) || row < 1 || !['approved','rejected','delete'].includes(status)) return;" in admin,
     "comment actions must be rendered and executed only for positive safe-integer row IDs and known statuses")
 
 check("Admin URLs reject embedded credentials",
@@ -137,7 +137,7 @@ check("Public blog URLs reject embedded credentials",
     "u.username || u.password" in site,
     "HTTP(S) links and media URLs must not carry embedded username/password credentials")
 check("Public Markdown links validate and escape URL attributes",
-    ".replace(/(?<!!)\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+|\\/[^\\s)]*|\\?[^\\s)]*)\\)/g, (m, label, href) =>" in site
+    ".replace(/(?<!!)\\[([^\\]\n]+)\\]\\((https?:\\/\\/[^\\s)]+|\\/[^\\s)]*|\\?[^\\s)]*)\\)/g, (m, label, href) =>" in site
     and "blogSafeUrl(href) || '#'" in site
     and not re.search(r"""<a href="\\$2""" , site),
     "Markdown link destinations must pass through the HTTP(S)-only URL validator before HTML insertion")
