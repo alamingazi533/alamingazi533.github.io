@@ -103,13 +103,13 @@
     return rows;
   }
   function classify(reason,name){
-    const s=(String(reason||'')+' '+String(name||'')).toLowerCase().replace(/\\s+/g,' ').trim();
-    if(/\\bindexed\\b/.test(s)&&!/(not indexed|currently not indexed|excluded)/.test(s))return 'Indexed';
-    if(/crawled\\s*-\\s*currently\\s+not\\s+indexed/.test(s))return 'Crawled - currently not indexed';
-    if(/discovered\\s*-\\s*currently\\s+not\\s+indexed/.test(s))return 'Discovered - currently not indexed';
-    if(/not found\\s*\\(404\\)|\\b404\\b|not found/.test(s))return 'Not found (404)';
-    if(/page with redirect|\\bredirect\\b/.test(s))return 'Page with redirect';
-    if(/excluded by.*noindex|noindex(?:\\s+tag)?/.test(s))return 'Excluded by noindex';
+    const s=(String(reason||'')+' '+String(name||'')).toLowerCase().replace(/\s+/g,' ').trim();
+    if(/\bindexed\b/.test(s)&&!/(not indexed|currently not indexed|excluded)/.test(s))return 'Indexed';
+    if(/crawled\s*-\s*currently\s+not\s+indexed/.test(s))return 'Crawled - currently not indexed';
+    if(/discovered\s*-\s*currently\s+not\s+indexed/.test(s))return 'Discovered - currently not indexed';
+    if(/not found\s*\(404\)|\b404\b|not found/.test(s))return 'Not found (404)';
+    if(/page with redirect|\bredirect\b/.test(s))return 'Page with redirect';
+    if(/excluded by.*noindex|noindex(?:\s+tag)?/.test(s))return 'Excluded by noindex';
     if(/excluded|duplicate|soft 404|blocked|server error|alternate page/.test(s))return 'Other excluded reason';
     if(/pending|started|in progress|validation/.test(s))return 'Validation pending';
     return 'Needs review';
