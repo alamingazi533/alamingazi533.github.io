@@ -1141,15 +1141,20 @@ function loadAdminReviews(){
         const statusColor = rev.status === 'approved' ? '#2C6B4F' : (rev.status === 'rejected' ? '#7A2E2E' : '#B8863B');
         const safeName = esc(rev.name);
         const safeText = esc(rev.text);
+        const row = Number(rev && rev.rowIndex);
+        const validRow = Number.isSafeInteger(row) && row > 0;
+        const actions = validRow
+          ? '<div style="display:flex; gap:6px;">' +
+            (rev.status !== 'approved' ? '<button onclick="reviewAction(' + row + ',\\'approved\\')" style="padding:6px 12px; border:none; border-radius:6px; background:var(--ok); color:#fff; font-size:12.5px;">অনুমোদন</button>' : '') +
+            (rev.status !== 'rejected' ? '<button onclick="reviewAction(' + row + ',\\'rejected\\')" style="padding:6px 12px; border:none; border-radius:6px; background:var(--maroon); color:#fff; font-size:12.5px;">বাতিল</button>' : '') +
+            '<button onclick="reviewAction(' + row + ',\\'delete\\')" style="padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:var(--card-bg); color:var(--ink); font-size:12.5px;">মুছুন</button>' +
+          '</div>'
+          : '<div style="font-size:11px;color:var(--muted);">এই রিভিউর সারি নম্বর যাচাই করা যায়নি; কোনো অ্যাকশন বন্ধ রাখা হয়েছে।</div>';
         return '<div style="border-bottom:1px solid var(--line); padding:10px 0;">' +
           '<div style="font-size:13px; color:' + statusColor + '; font-weight:700;">' + esc(rev.status) + ' • ' + stars + '</div>' +
           '<div style="font-size:13.5px; margin:6px 0;">' + safeText + '</div>' +
           '<div style="font-size:12px; color:var(--muted); margin-bottom:8px;">— ' + safeName + ' • ' + esc(rev.date) + '</div>' +
-          '<div style="display:flex; gap:6px;">' +
-            (rev.status !== 'approved' ? '<button onclick="reviewAction(' + Number(rev.rowIndex) + ',\'approved\')" style="padding:6px 12px; border:none; border-radius:6px; background:var(--ok); color:#fff; font-size:12.5px;">অনুমোদন</button>' : '') +
-            (rev.status !== 'rejected' ? '<button onclick="reviewAction(' + Number(rev.rowIndex) + ',\'rejected\')" style="padding:6px 12px; border:none; border-radius:6px; background:var(--maroon); color:#fff; font-size:12.5px;">বাতিল</button>' : '') +
-            '<button onclick="reviewAction(' + Number(rev.rowIndex) + ',\'delete\')" style="padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:var(--card-bg); color:var(--ink); font-size:12.5px;">মুছুন</button>' +
-          '</div>' +
+          actions +
         '</div>';
       }).join('');
     })
@@ -1157,6 +1162,8 @@ function loadAdminReviews(){
 }
 
 function reviewAction(row, status){
+  row = Number(row);
+  if(!Number.isSafeInteger(row) || row < 1 || !['approved','rejected','delete'].includes(status)) return;
   const pw = sessionStorage.getItem('adminPw') || '';
   fetch(SCRIPT_URL + '?action=reviewAction&password=' + encodeURIComponent(pw) + '&row=' + row + '&status=' + status)
     .then(r => r.json())
@@ -1188,15 +1195,20 @@ function loadAdminComments(){
         const statusColor = c.status === 'approved' ? '#2C6B4F' : (c.status === 'rejected' ? '#7A2E2E' : '#B8863B');
         const safeName = esc(c.name);
         const safeText = esc(c.text);
+        const row = Number(c && c.rowIndex);
+        const validRow = Number.isSafeInteger(row) && row > 0;
+        const actions = validRow
+          ? '<div style="display:flex; gap:6px;">' +
+            (c.status !== 'approved' ? '<button onclick="commentAction(' + row + ',\\'approved\\')" style="padding:6px 12px; border:none; border-radius:6px; background:var(--ok); color:#fff; font-size:12.5px;">অনুমোদন</button>' : '') +
+            (c.status !== 'rejected' ? '<button onclick="commentAction(' + row + ',\\'rejected\\')" style="padding:6px 12px; border:none; border-radius:6px; background:var(--maroon); color:#fff; font-size:12.5px;">বাতিল</button>' : '') +
+            '<button onclick="commentAction(' + row + ',\\'delete\\')" style="padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:var(--card-bg); color:var(--ink); font-size:12.5px;">মুছুন</button>' +
+          '</div>'
+          : '<div style="font-size:11px;color:var(--muted);">এই কমেন্টের সারি নম্বর যাচাই করা যায়নি; কোনো অ্যাকশন বন্ধ রাখা হয়েছে।</div>';
         return '<div style="border-bottom:1px solid var(--line); padding:10px 0;">' +
           '<div style="font-size:13px; color:' + statusColor + '; font-weight:700;">' + esc(c.status) + '</div>' +
           '<div style="font-size:13.5px; margin:6px 0;">' + safeText + '</div>' +
           '<div style="font-size:12px; color:var(--muted); margin-bottom:8px;">— ' + safeName + ' • ' + esc(c.date) + '</div>' +
-          '<div style="display:flex; gap:6px;">' +
-            (c.status !== 'approved' ? '<button onclick="commentAction(' + Number(c.rowIndex) + ',\'approved\')" style="padding:6px 12px; border:none; border-radius:6px; background:var(--ok); color:#fff; font-size:12.5px;">অনুমোদন</button>' : '') +
-            (c.status !== 'rejected' ? '<button onclick="commentAction(' + Number(c.rowIndex) + ',\'rejected\')" style="padding:6px 12px; border:none; border-radius:6px; background:var(--maroon); color:#fff; font-size:12.5px;">বাতিল</button>' : '') +
-            '<button onclick="commentAction(' + Number(c.rowIndex) + ',\'delete\')" style="padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:var(--card-bg); color:var(--ink); font-size:12.5px;">মুছুন</button>' +
-          '</div>' +
+          actions +
         '</div>';
       }).join('');
     })
@@ -1204,6 +1216,8 @@ function loadAdminComments(){
 }
 
 function commentAction(row, status){
+  row = Number(row);
+  if(!Number.isSafeInteger(row) || row < 1 || !['approved','rejected','delete'].includes(status)) return;
   const pw = sessionStorage.getItem('adminPw') || '';
   fetch(SCRIPT_URL + '?action=commentAction&password=' + encodeURIComponent(pw) + '&row=' + row + '&status=' + status)
     .then(r => r.json())
