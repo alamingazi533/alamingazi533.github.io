@@ -19,6 +19,8 @@ class Metadata(HTMLParser):
         self.canonical = []
         self.og_title = []
         self.og_description = []
+        self.noindex = False
+        self.redirect = False
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -31,7 +33,9 @@ class Metadata(HTMLParser):
         elif tag == "meta":
             name = (attrs.get("name") or "").lower()
             prop = (attrs.get("property") or "").lower()
-            if name == "viewport":
+            if name == "robots" and "noindex" in (attrs.get("content") or "").lower():
+                self.noindex = True
+            elif name == "viewport":
                 self.viewport = True
             elif name == "description":
                 self.description.append((attrs.get("content") or "").strip())
@@ -39,6 +43,8 @@ class Metadata(HTMLParser):
                 self.og_title.append((attrs.get("content") or "").strip())
             elif prop == "og:description":
                 self.og_description.append((attrs.get("content") or "").strip())
+        elif tag == "meta" and (attrs.get("http-equiv") or "").lower() == "refresh":
+            self.redirect = True
         elif tag == "link" and "canonical" in (attrs.get("rel") or "").lower().split():
             self.canonical.append((attrs.get("href") or "").strip())
 
@@ -56,13 +62,25 @@ pages = sorted(
 )
 issues = Counter()
 examples = {}
+skipped = Counter()
 for page in pages:
     parser = Metadata()
     try:
-        parser.feed(page.read_text(encoding="utf-8"))
+        source = page.read_text(encoding="utf-8")
+        if "google-site-verification:" in source:
+            skipped["Google site-verification token"] += 1
+            continue
+        parser.feed(source)
     except (OSError, UnicodeError) as exc:
         issues["unreadable HTML"] += 1
         examples.setdefault("unreadable HTML", []).append(f"{page.relative_to(ROOT)}: {exc}")
+        continue
+
+    if parser.noindex:
+        skipped["noindex page"] += 1
+        continue
+    if parser.redirect:
+        skipped["redirect page"] += 1
         continue
 
     title = " ".join("".join(parser.title).split())
@@ -91,4 +109,6 @@ for issue, count in sorted(issues.items()):
         print(f"  {page}")
 if not issues:
     print("No metadata coverage gaps detected.")
+for reason, count in sorted(skipped.items()):
+    print(f"Skipped intentionally non-indexable pages ({reason}): {count}")
 print("Report only: existing pages and content were not modified.")
