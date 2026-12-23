@@ -44,6 +44,7 @@ for page in pages:
             continue
 
         raw_path = unquote(parts.path).lstrip("/")
+        is_directory_url = parts.path.endswith("/") and bool(raw_path)
         if not raw_path:
             raw_path = "index.html"
         normalized = posixpath.normpath(raw_path)
@@ -53,9 +54,7 @@ for page in pages:
             continue
 
         target = ROOT / normalized
-        if parts.path.endswith("/"):
-            target = target / "index.html"
-        elif target.is_dir():
+        if is_directory_url or target.is_dir():
             target = target / "index.html"
 
         checked += 1
