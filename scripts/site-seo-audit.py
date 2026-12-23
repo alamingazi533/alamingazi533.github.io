@@ -31,6 +31,8 @@ class Metadata(HTMLParser):
         elif tag == "h1":
             self.h1_count += 1
         elif tag == "meta":
+            if (attrs.get("http-equiv") or "").lower() == "refresh":
+                self.redirect = True
             name = (attrs.get("name") or "").lower()
             prop = (attrs.get("property") or "").lower()
             if name == "robots" and "noindex" in (attrs.get("content") or "").lower():
@@ -43,8 +45,6 @@ class Metadata(HTMLParser):
                 self.og_title.append((attrs.get("content") or "").strip())
             elif prop == "og:description":
                 self.og_description.append((attrs.get("content") or "").strip())
-        elif tag == "meta" and (attrs.get("http-equiv") or "").lower() == "refresh":
-            self.redirect = True
         elif tag == "link" and "canonical" in (attrs.get("rel") or "").lower().split():
             self.canonical.append((attrs.get("href") or "").strip())
 
