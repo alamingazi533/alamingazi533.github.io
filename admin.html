@@ -2417,7 +2417,7 @@ function loadVisitStats(){
       listEl.innerHTML = data.recent.map(v =>
         '<div style="display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid var(--line); font-size:13px; gap:8px;">' +
           '<span>' + (deviceIcon[v.device] || '❔') + ' ' + esc(v.device) + (v.location ? ' • 📍 ' + esc(bnLoc(v.location)) : ' • 📍 অজানা') + (v.source ? ' • 🔗 ' + esc(v.source) : '') + '</span>' +
-          '<span style="color:var(--muted); white-space:nowrap;">' + v.time + (v.duration ? ' • ⏱ ' + fmtDur(v.duration) : '') + '</span>' +
+          '<span style="color:var(--muted); white-space:nowrap;">' + esc(v.time) + (v.duration ? ' • ⏱ ' + fmtDur(v.duration) : '') + '</span>' +
         '</div>'
       ).join('');
     })
