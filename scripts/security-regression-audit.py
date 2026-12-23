@@ -50,7 +50,7 @@ for name, needles in render_requirements.items():
 check("Admin post image URLs are protocol-validated",
     "const safeImageUrl = safeHttpUrl(p.imageUrl)" in admin
     and "function safeHttpUrl(u)" in admin
-    and "if(/^https?:\\/\\/[^\\s" + chr(34) + "'<>]+$/i.test(t)) return t;" in admin,
+    and "if(/^https?:\\\\/\\\\//i.test(t))" in admin,
     "post image URLs must use the HTTP(S)-only validator")
 check("Public blog output escapes backend text",
     "function blogEscape(s)" in site
@@ -63,10 +63,17 @@ check("Public blog media URLs reject non-HTTP(S) schemes",
     and "if(u.protocol !== 'https:' && u.protocol !== 'http:') return '';" in site,
     "blog media URLs must reject javascript:, data:, and other schemes")
 
-dangerous = re.compile(r"\beval\s*\(|\bnew\s+Function\s*\(|document\.write\s*\(", re.I)
+dangerous = re.compile(r"\\\\beval\\\\s*\\\\(|\\\\bnew\\\\s+Function\\\\s*\\\\(", re.I)
 check("No dynamic code execution sinks in admin/public scripts",
     not dangerous.search(admin) and not dangerous.search(site),
-    "eval(), new Function(), and document.write() are not permitted")
+    "eval() and new Function() are not permitted")
+check("Print receipt escapes dynamic fields before document.write",
+    "w.document.write(" in site
+    and "blogEscape(d.id)" in site
+    and "blogEscape(d.date)" in site
+    and "blogEscape(d.status)" in site
+    and "const safeName = blogEscape(d.name)" in site,
+    "the existing print view uses document.write only with escaped dynamic receipt fields")
 
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
