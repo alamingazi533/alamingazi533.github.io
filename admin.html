@@ -2351,13 +2351,16 @@ function loadVisitStats(){
       const trendChart = document.getElementById('dailyTrendChart');
       if (data.dailyTrend && data.dailyTrend.length > 0) {
         trendBlock.style.display = 'block';
-        const maxVal = Math.max.apply(null, data.dailyTrend.map(d => d.count), 1);
-        trendChart.innerHTML = data.dailyTrend.map(d => {
-          const h = maxVal > 0 ? Math.max(Math.round((d.count / maxVal) * 100), d.count > 0 ? 6 : 2) : 2;
-          return '<div title="' + d.date + ': ' + d.count + ' ভিজিট" ' +
+        const trendCounts = data.dailyTrend.map(d => Math.max(0, Math.floor(Number(d && d.count) || 0)));
+        const maxVal = Math.max.apply(null, trendCounts.concat([1]));
+        trendChart.innerHTML = data.dailyTrend.map((d, i) => {
+          const count = trendCounts[i];
+          const date = esc(d && d.date || '');
+          const h = maxVal > 0 ? Math.max(Math.round((count / maxVal) * 100), count > 0 ? 6 : 2) : 2;
+          return '<div title="' + date + ': ' + count + ' ভিজিট" ' +
             'style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%;">' +
             '<div style="width:100%; max-width:16px; height:' + h + '%; background:var(--forest); border-radius:3px 3px 0 0; min-height:2px;"></div>' +
-            '<div style="font-size:9px; color:var(--muted); margin-top:3px; writing-mode:vertical-rl; transform:rotate(180deg); white-space:nowrap;">' + d.date + '</div>' +
+            '<div style="font-size:9px; color:var(--muted); margin-top:3px; writing-mode:vertical-rl; transform:rotate(180deg); white-space:nowrap;">' + date + '</div>' +
           '</div>';
         }).join('');
       } else {
