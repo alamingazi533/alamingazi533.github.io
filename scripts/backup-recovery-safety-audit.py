@@ -99,3 +99,5 @@ print(f"Backup/recovery safety checks: {len(checks) - len(failed)}/{len(checks)}
 print("Scope: source-level guardrails only; no Drive backup or live restore was executed.")
 if failed:
     sys.exit(1)
+
+# Recovery copy and rollback remain manual, review-first operations.
