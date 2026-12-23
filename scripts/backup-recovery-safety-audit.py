@@ -70,8 +70,8 @@ check(
     "Emergency site recovery uses reviewed Git history, not one-click rollback",
     "commits/main/" in recovery_ui
     and "actions\"" in recovery_ui
-    and "স্বয়ংক্রিয় Restore নয়" in recovery_ui
-    and "এক-ক্লিক রিস্টোর চালু করা হয়নি" in recovery_ui,
+    and "এটি স্বয়ংক্রিয় Restore নয়" in recovery_ui
+    and "সরাসরি এক-ক্লিক রিস্টোর চালু করা হয়নি" in recovery_ui,
     "site rollback must remain a reviewed Git operation rather than an unreviewed destructive button",
 )
 check(
