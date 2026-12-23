@@ -7475,7 +7475,7 @@ button.admin-action-loading:focus-visible{outline:2px solid var(--gold,#B8863B);
  window.__adminButtonGuardInstalled=true;
  var endpoint=String((typeof SCRIPT_URL!=='undefined'?SCRIPT_URL:window.SCRIPT_URL)||'');
  if(!endpoint||typeof window.fetch!=='function')return;
- var activeButton=null,states=new WeakMap();
+ var activeButton=null,activeButtonExpiry=null,states=new WeakMap();
  var readOnly=new Set(['getStats','listSubscribers','listReviews','listComments','listPosts','getVisitStats','checkGoogleIndex','getGoogleStatus','listApps','listScheduledPosts','getRevenue','snapshotStatus','getMonthlySummary','getStatusMessages','getHomeData','getPosts','appSources','adminHealth','listTrash','getSiteSettings','getReceipt','getApplication','getApplications','getPublicApps','getPublicPosts','getDashboardStats','getBackupList']);
  function actionOf(input,init){
   var url='';try{url=typeof input==='string'?input:(input&&input.url)||'';}catch(e){}
@@ -7513,7 +7513,11 @@ button.admin-action-loading:focus-visible{outline:2px solid var(--gold,#B8863B);
  document.addEventListener('click',function(event){
   var target=event.target,button=target&&target.closest?target.closest('button'):null;
   if(!button||button.disabled)return;
-  activeButton=button;Promise.resolve().then(function(){if(activeButton===button)activeButton=null;});
+  activeButton=button;
+  if(activeButtonExpiry)clearTimeout(activeButtonExpiry);
+  // Some actions prepare files or pass through Promise chains before calling fetch.
+  // Keep the clicked button available long enough for that delayed write request.
+  activeButtonExpiry=setTimeout(function(){activeButton=null;activeButtonExpiry=null;},60000);
  },true);
  var previousFetch=window.fetch.bind(window);
  window.fetch=function(input,init){
