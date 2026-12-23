@@ -1873,7 +1873,7 @@ function blogSafeUrl(s){
   try{
     if(!String(s || '').trim()) return '';
     const u = new URL(String(s || ''), window.location.href);
-    if(u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+    if((u.protocol !== 'https:' && u.protocol !== 'http:') || u.username || u.password) return '';
     return blogEscape(u.href);
   }catch(e){ return ''; }
 }
