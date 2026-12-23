@@ -56,6 +56,14 @@ check("Apps manager validates icon URLs and avoids backend data in inline handle
     and "onclick=\"editAppManager(" not in admin
     and "onclick=\"toggleAppHidden(" not in admin,
     "app icons must use HTTP(S)-only validation and app actions must read escaped data attributes instead of inline JavaScript")
+check("Google indexing actions avoid inline JavaScript handlers",
+    'data-google-action="submit"' in admin
+    and 'data-google-id="\' + esc(String(id)) + \'"' in admin
+    and "button[data-google-action]" in admin
+    and "submitToGoogle(button.getAttribute('data-google-id') || '')" in admin
+    and not re.search(r'onclick="(?:markGoogle|submitToGoogle)\\(', admin),
+    "post IDs and slugs must use escaped data attributes and DOM listeners, not inline JavaScript")
+
 check("Scheduled post image URLs are protocol-validated",
     "const scheduledImage=safeHttpUrl(thumbSmall(p.imageUrl,180))" in admin
     and "scheduledImage?'<img src=\"'+esc(scheduledImage)" in admin
