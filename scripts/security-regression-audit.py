@@ -61,7 +61,8 @@ check("Google indexing actions avoid inline JavaScript handlers",
     and 'data-google-id="\' + esc(String(id)) + \'"' in admin
     and "button[data-google-action]" in admin
     and "submitToGoogle(button.getAttribute('data-google-id') || '')" in admin
-    and not re.search(r'onclick="(?:markGoogle|submitToGoogle)\\(', admin),
+    and 'onclick="markGoogle(' not in admin
+    and 'onclick="submitToGoogle(' not in admin,
     "post IDs and slugs must use escaped data attributes and DOM listeners, not inline JavaScript")
 
 check("Scheduled post image URLs are protocol-validated",
