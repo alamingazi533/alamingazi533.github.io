@@ -1,8 +1,9 @@
 /* Alamin AI Official — safe visual polish layer.
-   This file only enhances presentation; it does not change content, forms, links, or scripts. */
+   Presentation only: preserves content, forms, URLs, storage keys and application logic. */
 :root {
   --aa-radius: 16px;
   --aa-shadow: 0 12px 30px rgba(31,59,44,.09);
+  --aa-shadow-hover: 0 18px 38px rgba(31,59,44,.14);
 }
 html { scroll-behavior: smooth; }
 body { text-rendering: optimizeLegibility; }
@@ -16,9 +17,7 @@ body { text-rendering: optimizeLegibility; }
     -webkit-backdrop-filter: none;
   }
 }
-.profile-pic {
-  box-shadow: 0 8px 24px rgba(31,59,44,.16);
-}
+.profile-pic { box-shadow: 0 8px 24px rgba(31,59,44,.16); }
 .home-side-card, .faq-card, .testi-card, .status-card, .site-modal-card {
   border-radius: var(--aa-radius);
   box-shadow: var(--aa-shadow);
@@ -31,8 +30,8 @@ button, .btn, .cta-fill-btn, .whatsapp-btn, .facebook-btn, .chat-btn,
   transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
 }
 button:focus-visible, a:focus-visible, input:focus-visible,
-select:focus-visible, textarea:focus-visible {
-  outline: 3px solid rgba(184,134,59,.55);
+select:focus-visible, textarea:focus-visible, summary:focus-visible {
+  outline: 3px solid rgba(184,134,59,.62);
   outline-offset: 3px;
 }
 input[type=text], input[type=tel], input[type=email], input[type=date],
@@ -51,7 +50,174 @@ input[type=date]:focus, select:focus, textarea:focus {
     filter: brightness(1.03);
   }
   .home-side-card:hover, .faq-card:hover, .testi-card:hover {
-    box-shadow: 0 16px 34px rgba(31,59,44,.13);
+    box-shadow: var(--aa-shadow-hover);
+  }
+}
+
+/* Homepage reading hierarchy and quick-help panel */
+#homeQuick .hq-search input,
+.blog-search-input {
+  min-height: 46px;
+  border-radius: 999px;
+}
+#homeQuick .hq-search button { min-height: 46px; }
+.pop-posts, .help-guide, .tools-strip, .saved-posts {
+  border-radius: 18px;
+  box-shadow: var(--aa-shadow);
+}
+.pop-posts a, .hg-res a {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.home-side-card a, .home-side-card button { min-height: 42px; }
+
+/* Blog archive: clear hierarchy, calm cards and touch-friendly category filters */
+.blog-masthead {
+  background: linear-gradient(135deg, #1F3B2C 0%, #315B43 100%);
+}
+.blog-masthead-inner { padding-top: 28px; padding-bottom: 28px; }
+.blog-masthead-kicker { letter-spacing: .01em; }
+.blog-cat-nav {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 10px max(14px, calc((100% - 1120px)/2));
+  background: rgba(251,246,234,.96);
+  border-bottom: 1px solid var(--line, #DED0AE);
+  scrollbar-width: thin;
+}
+.blog-cat-pill {
+  flex: 0 0 auto;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 15px;
+  border: 1px solid var(--line, #DED0AE);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--forest, #1F3B2C);
+  font-weight: 700;
+  text-decoration: none;
+  transition: background .18s ease, color .18s ease, border-color .18s ease;
+}
+.blog-cat-pill.active {
+  color: #fff;
+  background: var(--forest, #1F3B2C);
+  border-color: var(--forest, #1F3B2C);
+}
+.blog-layout {
+  width: min(1160px, 100%);
+  margin-inline: auto;
+  padding-inline: 18px;
+}
+.blog-archive-wrap, .blog-detail { min-width: 0; }
+.blog-search-wrap { margin: 16px 0 20px; }
+.blog-search-input {
+  width: 100%;
+  padding: 11px 18px;
+  border: 1px solid var(--line, #DED0AE);
+  background: var(--card-bg, #fff);
+  color: var(--ink, #22281F);
+  font: inherit;
+}
+.blog-grid, .mag-grid { gap: 16px; }
+.blog-feature-main, .blog-thumb-item, .blog-photo-card,
+.mag-card, .mag-lead, .mag-mini {
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--card-bg, #fff);
+  box-shadow: 0 5px 20px rgba(31,59,44,.07);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.blog-feature-main img, .blog-thumb-item img, .blog-photo-card img,
+.mag-card img, .mag-lead img, .mag-mini img {
+  display: block;
+  max-width: 100%;
+}
+.blog-feature-main:focus-visible, .blog-thumb-item:focus-visible,
+.blog-photo-card:focus-visible, .mag-card:focus-visible {
+  outline: 3px solid rgba(184,134,59,.7);
+  outline-offset: 3px;
+}
+.blog-widget {
+  border-radius: 16px;
+  box-shadow: 0 5px 20px rgba(31,59,44,.07);
+}
+.blog-list-compact a, .blog-related-item, .blog-recent a {
+  min-height: 42px;
+}
+.blog-related-wrap {
+  margin-top: 30px;
+  padding-top: 22px;
+}
+.blog-related-item { border-radius: 12px; }
+.blog-back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+}
+.reader-progress-track, .reading-progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10000;
+}
+.reader-toc, .reader-recent {
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(31,59,44,.06);
+}
+.reader-toc summary {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+}
+.fs-btn, #postBookmarkBtn, #postLikeBtn, #postShareBtn {
+  min-width: 42px;
+  min-height: 42px;
+}
+.post-content {
+  overflow-wrap: anywhere;
+  line-height: 1.9;
+}
+.post-content img, .post-content video, .post-content iframe {
+  max-width: 100%;
+}
+.blog-related-grid { gap: 12px; }
+
+@media (max-width: 768px) {
+  .blog-layout { padding-inline: 12px; }
+  .blog-cat-nav { top: 0; padding-inline: 12px; }
+  .blog-masthead-inner { padding: 22px 14px; }
+  .blog-archive-wrap { padding-top: 14px; }
+  .blog-search-wrap { margin: 12px 0 16px; }
+  .blog-search-input { font-size: 16px; }
+  .blog-grid, .mag-grid { gap: 12px; }
+  .blog-feature-main, .blog-thumb-item, .blog-photo-card,
+  .mag-card, .mag-lead, .mag-mini { border-radius: 13px; }
+  .blog-sidebar { margin-top: 18px; }
+  .reader-toc, .reader-recent { padding: 12px; }
+  .post-content { line-height: 1.85; }
+}
+@media (max-width: 420px) {
+  .blog-layout { padding-inline: 10px; }
+  .blog-cat-pill { min-height: 42px; padding-inline: 13px; }
+  .blog-masthead-desc { font-size: 14px; }
+  .blog-related-grid { grid-template-columns: 1fr; }
+  .reader-toc ol { padding-left: 20px; }
+}
+@media (hover:hover) {
+  .blog-feature-main:hover, .blog-thumb-item:hover, .blog-photo-card:hover,
+  .mag-card:hover, .mag-lead:hover, .mag-mini:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--aa-shadow-hover);
   }
 }
 @media (prefers-reduced-motion: reduce) {
