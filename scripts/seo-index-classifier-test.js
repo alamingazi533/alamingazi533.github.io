@@ -4,9 +4,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('seo-admin-tools.js', 'utf8');
-const match = source.match(/function classify\\(reason,name\\)\\s*\\{[\\s\\S]*?\\n  \\}/);
-assert.ok(match, 'classify(reason,name) must exist in seo-admin-tools.js');
-const classify = vm.runInNewContext('(' + match[0].trim() + ')');
+const start = source.indexOf('  function classify(reason,name){');
+assert.notEqual(start, -1, 'classify(reason,name) must exist in seo-admin-tools.js');
+const end = source.indexOf('\n  }', start);
+assert.notEqual(end, -1, 'classify function must have a closing brace');
+const classifySource = source.slice(start, end + 4).trim();
+const classify = vm.runInNewContext('(' + classifySource + ')');
 const cases = [
   ['Submitted and indexed', '', 'Indexed'],
   ['Indexed', '', 'Indexed'],
