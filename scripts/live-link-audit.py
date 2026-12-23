@@ -82,7 +82,8 @@ sitemap = ET.parse(ROOT / "sitemap.xml").getroot()
 sitemap_urls = sorted({normalize(n.text.strip()) for n in sitemap.findall(".//{*}loc") if n.text})
 html_files = sorted(p for p in ROOT.rglob("*.html")
                     if p.is_file() and not (set(p.relative_to(ROOT).parts) & {".git", "node_modules", "_site"}))
-internal, external, images = set(sitemap_urls), set(), set()
+internal, images = set(sitemap_urls), set()
+external_variants = {}
 for file in html_files:
     parser = PageRefs()
     try:
@@ -98,7 +99,14 @@ for file in html_files:
         if is_local(target):
             internal.add(target)
         elif urlsplit(target).scheme in {"http", "https"}:
-            external.add(target)
+            # WhatsApp prefilled-message links differ only by their text payload.
+            # Probe the shared phone endpoint once; checking hundreds of message
+            # variants in parallel triggers provider rate limits and false alarms.
+            parts = urlsplit(target)
+            check_url = target
+            if (parts.hostname or "").lower() == "wa.me":
+                check_url = f"{parts.scheme}://{parts.netloc}{parts.path}"
+            external_variants.setdefault(check_url, set()).add(target)
     for raw in parser.images:
         if not raw or raw.startswith("data:"):
             continue
@@ -109,7 +117,7 @@ for file in html_files:
 # Include the main origin and sitemap pages in the page check; image URLs are checked
 # separately so the report distinguishes missing content from missing media.
 checks = {}
-for kind, values in (("internal_page", internal), ("external_link", external), ("image", images)):
+for kind, values in (("internal_page", internal), ("external_link", set(external_variants)), ("image", images)):
     for url in values:
         checks[(kind, url)] = url
 
@@ -120,6 +128,11 @@ with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         kind, _ = futures[future]
         item = future.result()
         item["kind"] = kind
+        if kind == "external_link":
+            variants = sorted(external_variants.get(item["url"], {item["url"]}))
+            item["source_url_count"] = len(variants)
+            if len(variants) > 1:
+                item["source_url_samples"] = variants[:3]
         results.append(item)
 results.sort(key=lambda x: (x["kind"], x["url"]))
 
@@ -131,6 +144,7 @@ for kind in ("internal_page", "external_link", "image"):
     group = [x for x in results if x["kind"] == kind]
     summary[kind] = {
         "checked": len(group),
+        "source_url_variants": sum(x.get("source_url_count", 1) for x in group) if kind == "external_link" else len(group),
         "broken_or_unreachable": sum(bad(x) for x in group),
         "redirected": sum(x["redirected"] for x in group),
         "redirect_chains": sum(x["redirected"] and x["status"] < 400 for x in group),
