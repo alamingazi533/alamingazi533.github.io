@@ -235,21 +235,21 @@ jobs:
           if missing:
               raise SystemExit(f"Required receipt fields missing: {missing}")
 
-          forbidden = re.compile(r"set\\(\\s*['\"]r-(?:dob|gender|email|address|comment|payment|transaction|photo|phone)", re.I)
+          forbidden = re.compile(r"set\(\s*['\"]r-(?:dob|gender|email|address|comment|payment|transaction|photo|phone)", re.I)
           if forbidden.search(js):
               raise SystemExit("Legacy sensitive field is still populated by receipt JavaScript")
 
           receipt_patch = Path("docs/APPS-SCRIPT-GETRECEIPT-PRIVACY-PATCH.gs.txt").read_text(encoding="utf-8")
-          match = re.search(r"receipt\\s*:\\s*\\{(.*?)\\n\\s*\\}", receipt_patch, re.S)
+          match = re.search(r"receipt\s*:\s*\{(.*?)\n\s*\}", receipt_patch, re.S)
           if not match:
               raise SystemExit("Apps Script receipt allowlist block not found")
-          keys = re.findall(r"^\\s*([A-Za-z_$][\\w$]*)\\s*:", match.group(1), re.M)
+          keys = re.findall(r"^\s*([A-Za-z_$][\w$]*)\s*:", match.group(1), re.M)
           if set(keys) != {"id", "date", "fullName", "platform"}:
               raise SystemExit(f"Unexpected Apps Script receipt response keys: {keys}")
 
           error_patch = Path("docs/APPS-SCRIPT-V6-ERROR-HANDLING-PATCH.gs.txt").read_text(encoding="utf-8")
           for endpoint in ("doPost", "doGet"):
-              if not re.search(rf"function\\s+{endpoint}\\s*\\(e\\).*?error\\s*:\\s*['\"]server_error['\"]", error_patch, re.S):
+              if not re.search(rf"function\s+{endpoint}\s*\(e\).*?error\s*:\s*['\"]server_error['\"]", error_patch, re.S):
                   raise SystemExit(f"{endpoint} does not return a generic public error")
           print("Receipt privacy and Apps Script patch contract checks passed.")
           PY
