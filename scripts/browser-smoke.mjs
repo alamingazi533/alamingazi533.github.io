@@ -90,8 +90,26 @@ try {
       throw new Error(profile.name + ': search field accessible name is missing or changed.');
     }
     await page.locator('#res').waitFor({ state: 'attached', timeout: 10000 });
+    await page.waitForFunction(
+      () => document.querySelector('#cnt')?.textContent.includes('পোস্ট থেকে খোঁজা হবে'),
+      null,
+      { timeout: 15000 }
+    );
+    await searchInput.fill('Facebook');
+    const firstResult = page.locator('#res a').first();
+    await firstResult.waitFor({ state: 'visible', timeout: 15000 });
+    const resultHref = await firstResult.getAttribute('href');
+    if (!resultHref || !/^(p\/[a-f0-9]+\.html|index\.html\?post=)/i.test(resultHref)) {
+      throw new Error(profile.name + ': search result has an unexpected destination: ' + resultHref);
+    }
+    const resultResponse = await page.goto(new URL(resultHref, host + '/search.html').toString(), {
+      waitUntil: 'domcontentloaded',
+      timeout: 20000
+    });
+    if (!resultResponse?.ok()) throw new Error(profile.name + ': first search result destination did not load.');
+    await page.locator('article h1, #postTitle').first().waitFor({ state: 'visible', timeout: 10000 });
     if (pageErrors.length) throw new Error(profile.name + ': search page errors: ' + pageErrors.join(' | '));
-    console.log('PASS ' + profile.name + ': dedicated search page loads and search field has an accessible name.');
+    console.log('PASS ' + profile.name + ': search loads snapshot data, returns Facebook results, and opens the first result.');
 
     console.log('PASS ' + profile.name + ': homepage, responsive viewport, theme toggle, language toggle, no horizontal overflow, no uncaught page errors.');
 
