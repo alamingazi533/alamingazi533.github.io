@@ -185,6 +185,75 @@ jobs:
           print("JavaScript syntax, sitemap XML, and receipt field checks passed.")
           PY
 
+      - name: Check receipt privacy and Apps Script patch contracts
+        run: |
+          python - <<'PY'
+          import re
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          html = Path("index.html").read_text(encoding="utf-8")
+          js = Path("site-app.js").read_text(encoding="utf-8")
+          receipt_start = html.find('<div id="receipt">')
+          if receipt_start < 0:
+              raise SystemExit("Receipt container not found")
+          receipt_html = html[receipt_start:]
+          receipt_html = receipt_html[:receipt_html.find('</div>') + 6] if '</div>' in receipt_html else receipt_html
+
+          class ReceiptIds(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.depth = 0
+                  self.ids = []
+                  self.done = False
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  if self.done:
+                      return
+                  if tag == "div" and attrs.get("id") == "receipt":
+                      self.depth = 1
+                      return
+                  if self.depth:
+                      if attrs.get("id"):
+                          self.ids.append(attrs["id"])
+                      if tag == "div":
+                          self.depth += 1
+              def handle_endtag(self, tag):
+                  if self.depth and tag == "div":
+                      self.depth -= 1
+                      if self.depth == 0:
+                          self.done = True
+
+          parser = ReceiptIds()
+          parser.feed(html[receipt_start:])
+          allowed_ids = {"r-status", "r-id", "r-date", "r-name", "r-platform", "r-qr"}
+          unexpected = sorted(set(parser.ids) - allowed_ids)
+          if unexpected:
+              raise SystemExit(f"Unexpected fields inside receipt: {unexpected}")
+          required_ids = {"r-id", "r-date", "r-name", "r-platform", "r-qr"}
+          missing = sorted(required_ids - set(parser.ids))
+          if missing:
+              raise SystemExit(f"Required receipt fields missing: {missing}")
+
+          forbidden = re.compile(r"set\\(\\s*['\"]r-(?:dob|gender|email|address|comment|payment|transaction|photo|phone)", re.I)
+          if forbidden.search(js):
+              raise SystemExit("Legacy sensitive field is still populated by receipt JavaScript")
+
+          receipt_patch = Path("docs/APPS-SCRIPT-GETRECEIPT-PRIVACY-PATCH.gs.txt").read_text(encoding="utf-8")
+          match = re.search(r"receipt\\s*:\\s*\\{(.*?)\\n\\s*\\}", receipt_patch, re.S)
+          if not match:
+              raise SystemExit("Apps Script receipt allowlist block not found")
+          keys = re.findall(r"^\\s*([A-Za-z_$][\\w$]*)\\s*:", match.group(1), re.M)
+          if set(keys) != {"id", "date", "fullName", "platform"}:
+              raise SystemExit(f"Unexpected Apps Script receipt response keys: {keys}")
+
+          error_patch = Path("docs/APPS-SCRIPT-V6-ERROR-HANDLING-PATCH.gs.txt").read_text(encoding="utf-8")
+          for endpoint in ("doPost", "doGet"):
+              if not re.search(rf"function\\s+{endpoint}\\s*\\(e\\).*?error\\s*:\\s*['\"]server_error['\"]", error_patch, re.S):
+                  raise SystemExit(f"{endpoint} does not return a generic public error")
+          print("Receipt privacy and Apps Script patch contract checks passed.")
+          PY
+
       - name: Report large image assets
         run: |
           python - <<'PY'
