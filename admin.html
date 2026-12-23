@@ -7036,9 +7036,23 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
   }
   window.__drvOpen=function(img){
     var id=img.getAttribute('data-drv'); if(!id) return;
-    var w=window.open('','_blank'); if(w) w.document.write('<title>ছবি</title><body style="margin:0;background:#111;color:#fff;font:16px sans-serif">লোড হচ্ছে…</body>');
-    get(id,'1000').then(function(u){ if(!w) return; w.document.body.innerHTML='<img src="'+u+'" style="max-width:100%;display:block;margin:auto">'; })
-      .catch(function(){ if(w) w.document.body.textContent='ছবি লোড হয়নি।'; });
+    var w=window.open('','_blank');
+    if(w){
+      var loading=w.document.createElement('p');
+      loading.textContent='লোড হচ্ছে…';
+      loading.style.cssText='margin:16px;background:#111;color:#fff;font:16px sans-serif';
+      w.document.body.replaceChildren(loading);
+    }
+    get(id,'1000').then(function(u){
+      if(!w) return;
+      // Never interpolate a server-returned image URL into HTML. Assign it as an image property.
+      if(typeof u!=='string'||!/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(u)) throw new Error('invalid image data');
+      var image=w.document.createElement('img');
+      image.alt='আবেদনের ছবি';
+      image.style.cssText='max-width:100%;display:block;margin:auto';
+      image.src=u;
+      w.document.body.replaceChildren(image);
+    }).catch(function(){ if(w) w.document.body.textContent='ছবি লোড হয়নি।'; });
   };
   new MutationObserver(function(m){ for(var i=0;i<m.length;i++){ if(m[i].addedNodes&&m[i].addedNodes.length){ scan(document); break; } } }).observe(document.body,{childList:true,subtree:true});
   scan(document);
