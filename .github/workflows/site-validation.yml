@@ -30,9 +30,13 @@ jobs:
           import subprocess
           import tempfile
 
+          html_pages = sorted(
+              path for path in Path(".").rglob("*.html")
+              if not any(part in {".git", "node_modules", "_site"} for part in path.parts)
+          )
           count = 0
           with tempfile.TemporaryDirectory() as tmp:
-              for html in Path(".").glob("*.html"):
+              for html in html_pages:
                   source = html.read_text(encoding="utf-8")
                   for match in re.finditer(r"<script\b([^>]*)>([\s\S]*?)</script\s*>", source, re.I):
                       attrs, code = match.group(1), match.group(2)
@@ -295,8 +299,10 @@ jobs:
                       if not {"noopener", "noreferrer"} & rel:
                           self.external_blank.append(a.get("href", "(no href)"))
 
-          pages = [Path("index.html"), Path("admin.html")]
-          pages += sorted(Path("p").glob("*.html"))
+          pages = sorted(
+              path for path in Path(".").rglob("*.html")
+              if not any(part in {".git", "node_modules", "_site"} for part in path.parts)
+          )
           image_count = 0
           no_alt = 0
           no_dimensions = 0
