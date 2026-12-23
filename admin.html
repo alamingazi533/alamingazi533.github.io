@@ -3108,9 +3108,15 @@ function esc(str){
 // শুধু বৈধ http/https লিংক ফেরত দেয় (javascript:, data: ইত্যাদি বা কোট/স্পেস থাকলে খালি); "facebook.com/xyz" লিখলে https:// বসে
 function safeHttpUrl(u){
   const t = String(u == null ? '' : u).trim();
-  if(/^https?:\/\/[^\s"'<>`]+$/i.test(t)) return t;
-  if(/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/[^\s"'<>`]*)?$/i.test(t)) return 'https://' + t;
-  return '';
+  const candidate = /^https?:\/\//i.test(t) && /^https?:\/\/[^\s"'<>\x60]+$/i.test(t)
+    ? t
+    : (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/[^\s"'<>\x60]*)?$/i.test(t) ? 'https://' + t : '');
+  if(!candidate) return '';
+  try{
+    const parsed = new URL(candidate);
+    if((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || parsed.username || parsed.password) return '';
+    return candidate;
+  }catch(e){ return ''; }
 }
 
 // ============ ডার্ক/লাইট মোড ============
