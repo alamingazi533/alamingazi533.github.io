@@ -75,6 +75,11 @@ check("Admin post image URLs are protocol-validated",
     and "function safeHttpUrl(u)" in admin
     and "if(/^https?:" in admin,
     "post image URLs must use the HTTP(S)-only validator")
+
+check("Admin URLs reject embedded credentials",
+    "const parsed = new URL(candidate)" in admin
+    and "parsed.username || parsed.password" in admin,
+    "HTTP(S) URLs containing embedded usernames or passwords must be rejected before rendering")
 check("Public blog output escapes backend text",
     "function blogEscape(s)" in site
     and ".replace(/&/g,'&amp;')" in site
