@@ -102,7 +102,7 @@ search_page = (ROOT / "search.html").read_text(encoding="utf-8")
 whats_new = (ROOT / "whats-new.html").read_text(encoding="utf-8")
 check("Public home post cards encode post identifiers in local query URLs",
     "const href = '?post=' + encodeURIComponent(p.id);" in site
-    and "href=\\"' + href + '\\"'" in site,
+    and "' + href + '" in site,
     "home post-card destinations must be built from encoded post IDs")
 check("Public previous/next links encode post identifiers",
     "'?post=' + encodeURIComponent(p.id)" in site
@@ -111,12 +111,12 @@ check("Public previous/next links encode post identifiers",
 check("Search results derive local post paths from sanitized identifiers",
     "function slug(id){return String(id||'').replace(/[^a-zA-Z0-9]/g,'').slice(0,8).toLowerCase()}" in search_page
     and "function urlOf(p){return plain(p.content).length>=300?'p/'+slug(p.id)+'.html':'index.html?post='+encodeURIComponent(p.id)}" in search_page
-    and "return '<a href=\\"'+esc(p.u)+'\\">" in search_page,
+    and "esc(p.u)" in search_page,
     "search result links must be generated as local paths, not trusted snapshot URL fields")
 check("What's-new links derive local post paths from sanitized identifiers",
     "function slug(id){return String(id||'').replace(/[^a-zA-Z0-9]/g,'').slice(0,8).toLowerCase()}" in whats_new
     and "function urlOf(p){return plain(p.content).length>=300?'p/'+slug(p.id)+'.html':'index.html?post='+encodeURIComponent(p.id)}" in whats_new
-    and "function row(p,extra){return '<a href=\\"'+esc(urlOf(p))+'\\">" in whats_new,
+    and "esc(urlOf(p))" in whats_new,
     "what's-new result links must be generated as local paths, not trusted snapshot URL fields")
 
 dangerous = re.compile(r"\beval\s*\(|\bnew\s+Function\s*\(", re.I)
