@@ -356,6 +356,8 @@ jobs:
 
       - name: Report whole-site SEO metadata coverage
         run: python scripts/site-seo-audit.py
+      - name: Run whole-site SEO regression and duplicate-content audit
+        run: python scripts/seo-regression-audit.py
 
       - name: Report accessibility review findings
         run: python scripts/accessibility-audit.py
