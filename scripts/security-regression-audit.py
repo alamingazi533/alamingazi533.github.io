@@ -71,6 +71,14 @@ for name, needles in render_requirements.items():
     check("Escaped dynamic HTML: " + name, all(n in admin for n in needles),
           "reviewed backend-controlled values must be escaped before innerHTML rendering")
 
+check("Apps manager click/share metrics are normalized before HTML rendering",
+    "Number.isSafeInteger(rawClicks)&&rawClicks>=0?rawClicks:0" in admin
+    and "Number.isSafeInteger(rawShares)&&rawShares>=0?rawShares:0" in admin
+    and "appClicks+' বার ক্লিক · 📤 '+appShares" in admin
+    and "(a.clicks||0)" not in admin
+    and "(a.shares||0)" not in admin,
+    "backend-provided click/share metrics must be non-negative safe integers before HTML interpolation")
+
 check("Apps manager validates icon URLs and avoids backend data in inline handlers",
     "const appId=esc(String(a.id||''))" in admin
     and "iconUrl=safeHttpUrl(a.icon)" in admin
