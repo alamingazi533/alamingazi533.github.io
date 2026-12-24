@@ -1,6 +1,10 @@
 name: Lighthouse performance audit
 
 on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: "23 3 * * 1"
@@ -26,25 +30,69 @@ jobs:
       - name: Install Lighthouse
         run: npm install --global lighthouse@12.8.2
 
-      - name: Run mobile and desktop Lighthouse audits
+      - name: Run comparable mobile and desktop Lighthouse audits
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p artifacts/lighthouse
-          urls=(
-            "https://alamingazi533.github.io/"
-            "https://alamingazi533.github.io/c/alerts.html"
-            "https://alamingazi533.github.io/c/monetization.html"
-            "https://alamingazi533.github.io/c/recovery.html"
-            "https://alamingazi533.github.io/p/09196ce8.html"
-            "https://alamingazi533.github.io/p/26161bc3.html"
+          paths=(
+            "/"
+            "/c/alerts.html"
+            "/c/monetization.html"
+            "/c/recovery.html"
+            "/p/09196ce8.html"
+            "/p/26161bc3.html"
           )
-          for url in "${urls[@]}"; do
-            slug=$(printf '%s' "$url" | sed 's#https://alamingazi533.github.io/##; s#[^A-Za-z0-9]#-#g; s#-\+#-#g; s#^-##; s#-$##')
-            slug=${slug:-home}
-            lighthouse "$url" --output=json --output=html --output-path="artifacts/lighthouse/${slug}-mobile" --chrome-flags="--headless --no-sandbox" --quiet
-            lighthouse "$url" --preset=desktop --output=json --output=html --output-path="artifacts/lighthouse/${slug}-desktop" --chrome-flags="--headless --no-sandbox" --quiet
-          done
+          run_audits() {
+            local label="$1"
+            local base="$2"
+            echo "Running $label Lighthouse audits against $base"
+            for path in "${paths[@]}"; do
+              local url="${base}${path}"
+              local slug
+              slug=$(printf '%s' "$path" | sed 's#[^A-Za-z0-9]#-#g; s#-\+#-#g; s#^-##; s#-$##')
+              slug=${slug:-home}
+              lighthouse "$url" --output=json --output=html --output-path="artifacts/lighthouse/${slug}-${label}-mobile" --chrome-flags="--headless --no-sandbox" --quiet
+              lighthouse "$url" --preset=desktop --output=json --output=html --output-path="artifacts/lighthouse/${slug}-${label}-desktop" --chrome-flags="--headless --no-sandbox" --quiet
+            done
+          }
+
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            git fetch origin main
+            git worktree add /tmp/lighthouse-before origin/main
+            python3 -m http.server 4173 --bind 127.0.0.1 --directory /tmp/lighthouse-before >/tmp/lighthouse-before.log 2>&1 &
+            server_pid=$!
+            for attempt in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+              sleep 1
+            done
+            run_audits before http://127.0.0.1:4173
+            kill "$server_pid" || true
+            python3 -m http.server 4173 --bind 127.0.0.1 --directory "$GITHUB_WORKSPACE" >/tmp/lighthouse-after.log 2>&1 &
+            server_pid=$!
+            for attempt in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+              sleep 1
+            done
+            run_audits after http://127.0.0.1:4173
+            kill "$server_pid" || true
+          else
+            if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+              deployed=false
+              for attempt in $(seq 1 18); do
+                if curl -fsS https://alamingazi533.github.io/c/alerts.html | grep -q 'display=optional'; then
+                  deployed=true
+                  break
+                fi
+                sleep 10
+              done
+              if [[ "$deployed" != true ]]; then
+                echo "GitHub Pages did not expose the optimized category page within 180 seconds."
+                exit 1
+              fi
+            fi
+            run_audits live https://alamingazi533.github.io
+          fi
 
       - name: Fetch optional PageSpeed Insights field and lab data
         env:
@@ -52,6 +100,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            echo "CrUX/PageSpeed field data is collected only from the public deployed site, not the local PR preview."
+            exit 0
+          fi
           if [[ -z "$PSI_API_KEY" ]]; then
             echo "No PAGESPEED_INSIGHTS_API_KEY secret: Lighthouse lab reports are still generated; CrUX field data is skipped."
             exit 0
