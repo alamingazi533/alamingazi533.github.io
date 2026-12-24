@@ -402,6 +402,8 @@ jobs:
       - name: Run desktop-only homepage, category, post, search and interaction regression
         run: node scripts/desktop-regression.mjs
 
+      - name: Regression test redirect classification and 429 handling
+        run: python scripts/redirect-audit-regression.py
       - name: Batch live audit of internal/external URLs, images and redirects
         run: python scripts/live-link-audit.py
       - name: Run mobile-only multi-viewport regression
