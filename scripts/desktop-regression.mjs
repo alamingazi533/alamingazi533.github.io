@@ -125,12 +125,43 @@ try {
   for (const id of ['#sgSave', '#sgFsM', '#sgFsP']) {
     if (!(await post.locator(id).isVisible())) throw new Error('Post reading control is missing: ' + id);
   }
-  const fontBefore = await post.locator('body').evaluate(el => getComputedStyle(el).fontSize);
+  // The reading-size CSS is applied to article (not body): article { font-size: calc(16px * var(--fs,1)) }.
+  // Measure the rendered reading content after a real click; body font-size is intentionally unchanged.
+  const article = post.locator('article');
+  const readFontSize = () => article.evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
+  const bodyFontBefore = await post.locator('body').evaluate(el => getComputedStyle(el).fontSize);
+  const fontBefore = await readFontSize();
   await post.locator('#sgFsP').click();
-  const fontAfter = await post.locator('body').evaluate(el => getComputedStyle(el).fontSize);
-  if (fontBefore === fontAfter) throw new Error('Post A+ reading control did not change text size.');
-  await post.locator('#sgSave').click();
-  console.log('PASS desktop post: article, breadcrumbs, reading controls, save control and footer.');
+  await post.waitForFunction(before => {
+    const el = document.querySelector('article');
+    return !!el && Number.parseFloat(getComputedStyle(el).fontSize) > before;
+  }, fontBefore, { timeout: 3000 });
+  const fontAfter = await readFontSize();
+  if (!(fontAfter > fontBefore)) {
+    throw new Error('Post A+ click did not increase computed article font-size: ' + fontBefore + 'px -> ' + fontAfter + 'px.');
+  }
+  const bodyFontAfter = await post.locator('body').evaluate(el => getComputedStyle(el).fontSize);
+  if (bodyFontAfter !== bodyFontBefore) {
+    throw new Error('Unexpected body font-size change; reading control should target article only: ' + bodyFontBefore + ' -> ' + bodyFontAfter + '.');
+  }
+  await post.locator('#sgFsM').click();
+  await post.waitForFunction(before => {
+    const el = document.querySelector('article');
+    return !!el && Math.abs(Number.parseFloat(getComputedStyle(el).fontSize) - before) < 0.01;
+  }, fontBefore, { timeout: 3000 });
+  const fontRestored = await readFontSize();
+  if (Math.abs(fontRestored - fontBefore) >= 0.01) {
+    throw new Error('Post A− click did not restore computed article font-size: expected ' + fontBefore + 'px, got ' + fontRestored + 'px.');
+  }
+  const saveButton = post.locator('#sgSave');
+  const saveBefore = await saveButton.textContent();
+  await saveButton.click();
+  await post.waitForFunction(() => document.querySelector('#sgSave')?.textContent.includes('সেভ করা আছে'));
+  const saveAfter = await saveButton.textContent();
+  if (saveAfter === saveBefore) throw new Error('Post save control click did not update its visible saved state.');
+  await saveButton.click();
+  await post.waitForFunction(() => document.querySelector('#sgSave')?.textContent.includes('পরে পড়ব'));
+  console.log('PASS desktop post: A+ increased computed article font-size (' + fontBefore + 'px -> ' + fontAfter + 'px), A− restored it, save toggled on/off, article, breadcrumbs and footer.');
 
   // Search: query results and navigation to a post, using only local static files.
   const search = await openPage(context, '/search.html', 'search');
