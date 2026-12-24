@@ -373,9 +373,21 @@
   .top-action-bar{
     display:flex;
     justify-content:flex-end;
+    align-items:center;
+    flex-wrap:nowrap;
     gap:8px;
+    width:100%;
     max-width:420px;
+    min-height:36px;
     margin:0 auto 6px;
+  }
+  .top-action-bar > .share-wrap,
+  .top-action-bar > .icon-btn{flex-shrink:0;}
+  .top-action-bar .icon-btn,
+  .top-action-bar .share-btn-new{
+    min-height:36px;
+    line-height:20px;
+    white-space:nowrap;
   }
   .icon-btn{
     display:inline-flex;
@@ -2533,6 +2545,16 @@
 <style id="first-paint-performance">
 /* Off-screen sections are laid out/painted only when needed; content remains fully available. */
 .posts-section,.services-section,.testi-card{content-visibility:auto;contain-intrinsic-size:620px;}
+/* Reserve the same geometry while asynchronous counters are populated. */
+.big-visit-count .bvc-num,
+.stats-bar .stat-num{
+  display:inline-block;
+  min-block-size:1.5em;
+  line-height:1.5;
+  font-variant-numeric:tabular-nums;
+  vertical-align:middle;
+}
+.big-visit-count .bvc-num{min-inline-size:6ch;}
 </style>
 <!-- Person data for Google. To add more profiles, add each URL inside "sameAs" (comma between items). -->
 <script type="application/ld+json">
