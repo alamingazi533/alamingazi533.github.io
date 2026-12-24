@@ -24,7 +24,7 @@ for name, config in PAGES.items():
     width, height = config["dimensions"]
     if config["font_url"] not in html:
         raise SystemExit(f"{name}: expected Bengali font URL missing")
-    if 'media="print" onload="this.media=\\'all\\'"' not in html:
+    if "media=\"print\" onload=\"this.media='all'\"" not in html:
         raise SystemExit(f"{name}: font stylesheet is not deferred")
     if "<noscript>" not in html or "</noscript>" not in html:
         raise SystemExit(f"{name}: no-JavaScript font fallback missing")
