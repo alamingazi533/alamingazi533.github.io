@@ -36,4 +36,49 @@ for raw in (
     if raw in html:
         raise SystemExit(f"FAIL: vendor script bypasses scheduled loader: {raw}")
 
-print("PASS: Analytics, OneSignal and AdSense remain configured and load through the idle scheduler; Google Fonts display=optional is preserved.")
+# Protect the remaining third-party integrations and verify their privacy disclosures.
+site_app = Path("site-app.js").read_text(encoding="utf-8")
+privacy = Path("privacy.html").read_text(encoding="utf-8")
+
+additional_required = {
+    "Tawk.to script host remains configured": "https://embed.tawk.to/",
+    "Tawk.to remains asynchronously loaded": "s1.async = true;",
+    "Tawk.to keeps its deferred idle loading": "requestIdleCallback(loadTawk,{timeout:3000})",
+}
+for label, needle in additional_required.items():
+    if needle not in html:
+        raise SystemExit(f"FAIL: {label} missing from index.html")
+
+geojs_endpoint = "https://get.geojs.io/v1/ip/geo.json"
+if geojs_endpoint not in site_app:
+    raise SystemExit("FAIL: expected GeoJS visit-location integration was not found in site-app.js")
+if "IP-ভিত্তিক একটি তৃতীয় পক্ষের সেবার মাধ্যমে" not in privacy or "আনুমানিক শহর/দেশ" not in privacy:
+    raise SystemExit("FAIL: privacy.html does not disclose the IP-based approximate city/country lookup")
+for label, needle in {
+    "Google Analytics disclosure": "Google Analytics",
+    "Google AdSense disclosure": "Google AdSense",
+    "OneSignal disclosure": "OneSignal",
+    "Tawk.to disclosure": "Tawk.to",
+    "Google Fonts disclosure": "Google Fonts",
+}.items():
+    if needle not in privacy:
+        raise SystemExit(f"FAIL: privacy.html is missing the {label}")
+
+# Catch accidental insecure literal third-party URLs in the primary runtime files.
+from urllib.parse import urlsplit
+import re
+insecure = []
+for path, source in (("index.html", html), ("site-app.js", site_app)):
+    for url in re.findall(r"""https?://[^\s"'<>]+""", source):
+        parsed = urlsplit(url.rstrip(");,"))
+        if parsed.scheme == "http" and parsed.hostname not in {"localhost", "127.0.0.1", "www.w3.org"}:
+            insecure.append((path, url))
+if insecure:
+    for path, url in insecure[:20]:
+        print(f"INSECURE_URL {path}: {url}")
+    raise SystemExit(f"FAIL: found {len(insecure)} literal non-local HTTP URL(s)")
+
+print("PASS: Analytics, OneSignal, AdSense and Tawk.to integrations remain configured with deferred/async loading.")
+print("PASS: GeoJS approximate-location processing and all checked vendor categories are disclosed in privacy.html.")
+print("PASS: no literal non-local HTTP URLs found in index.html or site-app.js.")
+
