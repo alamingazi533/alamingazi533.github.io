@@ -67,9 +67,6 @@ for filename, expected in PAGES.items():
     if expected["mode"] == "eager":
         if hero.get("loading") != "eager":
             raise SystemExit(f"{filename}: hero image must remain eager-loaded")
-        if "srcset" in hero or "srcset" in hero:
-            # Existing local WebP/JPEG picture source strategy is intentionally unchanged.
-            pass
         if any(identity in link.get("href", "") for link in parser.links
                if link.get("rel") == "preload" and link.get("as") == "image"):
             raise SystemExit(f"{filename}: unexpected new preload; keep this page's existing strategy unchanged")
