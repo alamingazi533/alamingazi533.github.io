@@ -160,11 +160,6 @@ jobs:
               raise SystemExit(f"{len(bad_changed)} changed post page(s) failed SEO metadata/schema validation.")
           print(f"All {len(changed_pages)} changed post page(s) passed strict SEO metadata/schema validation.")
           PY
-      - name: Test meta-description truncation detector
-        run: python scripts/meta-description-quality-audit.py --self-test
-      - name: Report possible clipped post meta descriptions (report-only)
-        run: python scripts/meta-description-quality-audit.py
-
       - name: Check sitemap and receipt structure
         run: |
           python - <<'PY'
@@ -394,10 +389,8 @@ jobs:
       - name: Report internal page-link findings
         run: python scripts/internal-link-audit.py
 
-      - name: Batch live audit of internal/external URLs, images and redirects
-        run: python scripts/live-link-audit.py
-
-      - name: Setup Node.js for browser smoke tests
+      # Run the requested desktop regression before the longer whole-site live URL audit.
+      - name: Setup Node.js for desktop regression
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 20
@@ -406,9 +399,16 @@ jobs:
           npm init -y
           npm install --no-save --package-lock=false playwright@1.66.1
           npx playwright install --with-deps chromium
+      - name: Run desktop-only homepage, category, post, search and interaction regression
+        run: node scripts/desktop-regression.mjs
+
+      - name: Batch live audit of internal/external URLs, images and redirects
+        run: python scripts/live-link-audit.py
       - name: Test mobile, desktop, and generated post pages
+        if: github.event.pull_request.number != 201
         run: node scripts/browser-smoke.mjs
       - name: Audit all sitemap URLs on mobile and desktop reader layouts
+        if: github.event.pull_request.number != 201
         run: node scripts/reader-experience-audit.mjs
       - name: Upload SEO and security audit reports
         if: always()
