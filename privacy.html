@@ -53,7 +53,7 @@ header{background:var(--forest);color:#fff;padding:18px 16px;text-align:center}h
 <p>Google Analytics-এ পেজ ও ব্যবহার-সংক্রান্ত পরিসংখ্যান পাঠানো হতে পারে। ভিজিট গণনার জন্য সাইটের Google Apps Script endpoint-এ ডিভাইসের ধরন, traffic source, returning-visitor flag, আনুমানিক লোকেশন (পাওয়া গেলে), visit duration এবং ফর্মের ধাপ পাঠানো হতে পারে। এই visit-tracking request-এ raw IP address JavaScript থেকে আলাদা করে পাঠানো হয় না।
 
 <h2>৫. আনুমানিক লোকেশন তথ্য</h2>
-<p>ভিজিটর পরিসংখ্যানের জন্য সাইটটি GeoJS-এর IP-ভিত্তিক endpoint-এ request পাঠাতে পারে। এই request গ্রহণের সময় GeoJS আপনার public IP address পায় এবং সেই IP থেকে আনুমানিক শহর/দেশ নির্ধারণ করে। এটি GPS, সুনির্দিষ্ট ঠিকানা বা live location নয়।</p>
+<p>ভিজিটর পরিসংখ্যানের জন্য IP-ভিত্তিক একটি তৃতীয় পক্ষের সেবার মাধ্যমে আনুমানিক শহর/দেশ নির্ধারণের চেষ্টা করা হয়; এই সেবাটি GeoJS। সাইটটি GeoJS-এর IP-ভিত্তিক endpoint-এ request পাঠায়। এই request গ্রহণের সময় GeoJS আপনার public IP address পায় এবং সেই IP থেকে আনুমানিক শহর/দেশ নির্ধারণ করে। এটি GPS, সুনির্দিষ্ট ঠিকানা বা live location নয়।</p>
 <p>GeoJS থেকে শহর/দেশের তথ্য পাওয়া গেলে সেই আনুমানিক location, device type, traffic source ও returning-visitor flag ভিজিট পরিসংখ্যানের জন্য সাইটের Google Apps Script backend-এ পাঠানো হতে পারে। GeoJS lookup ব্যর্থ বা নির্ধারিত সময়ে শেষ না হলে location ছাড়াই visit record পাঠানো হয়।
 
 <h2>৬. Google Analytics</h2>
