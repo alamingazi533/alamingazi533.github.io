@@ -369,6 +369,11 @@ jobs:
         run: python scripts/site-seo-audit.py
       - name: Run whole-site SEO regression and duplicate-content audit
         run: python scripts/seo-regression-audit.py
+      - name: Report BreadcrumbList coverage and orphan post candidates
+        run: python scripts/seo-structure-audit.py
+
+      - name: Inventory third-party script integrity
+        run: python scripts/security-supply-chain-audit.py
 
       - name: Report accessibility review findings
         run: python scripts/accessibility-audit.py
