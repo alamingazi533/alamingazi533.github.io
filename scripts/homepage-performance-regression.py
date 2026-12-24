@@ -13,6 +13,10 @@ if len(active_fonts) != 1 or "display=optional" not in active_fonts[0]:
     raise SystemExit("Homepage must keep one deferred Google Fonts stylesheet with display=optional")
 if "fonts.gstatic.com" not in html or 'rel="preconnect"' not in html:
     raise SystemExit("Google Fonts asset preconnect is missing")
+if ".top-action-bar{" not in html or "min-height:36px" not in html or "line-height:20px" not in html:
+    raise SystemExit("Homepage action bar must reserve a stable 36px row before the profile image")
+if ".big-visit-count .bvc-num" not in html or ".stats-bar .stat-num" not in html:
+    raise SystemExit("Dynamic homepage counters must reserve stable numeric geometry")
 if not ('class="profile-pic"' in html and 'width="150"' in html and 'height="150"' in html
         and 'loading="eager"' in html and 'fetchpriority="high"' in html):
     raise SystemExit("The above-the-fold profile image must keep reserved dimensions and high priority")
@@ -26,4 +30,4 @@ if 'width="1200" height="675"' not in js:
     raise SystemExit("Magazine image boxes must reserve their existing 16:9 layout geometry")
 if not all(x in js for x in ("=w320 320w", "=w640 640w", "=w960 960w", "=w1200 1200w")):
     raise SystemExit("Googleusercontent magazine images must expose responsive width candidates")
-print("PASS: homepage fonts, fixed image geometry, responsive candidates and loading priority.")
+print("PASS: homepage fonts, header/counter geometry, image sizing and loading priority.")
