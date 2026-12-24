@@ -122,6 +122,34 @@ jobs:
           done
           python scripts/compare-category-lighthouse.py artifacts/lighthouse/category-compare | tee artifacts/lighthouse/category-compare/comparison.md
 
+      - name: Compare four monitored post LCP values on main and PR
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main --depth=1
+          baseline_dir=$(mktemp -d)
+          git archive origin/main | tar -x -C "$baseline_dir"
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$baseline_dir" >/tmp/lighthouse-post-main.log 2>&1 &
+          main_pid=$!
+          python3 -m http.server 4174 --bind 127.0.0.1 --directory "$GITHUB_WORKSPACE" >/tmp/lighthouse-post-pr.log 2>&1 &
+          pr_pid=$!
+          trap 'kill "$main_pid" "$pr_pid" 2>/dev/null || true; rm -rf "$baseline_dir"' EXIT
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:4173/p/015e8dc1.html >/dev/null && curl -fsS http://127.0.0.1:4174/p/015e8dc1.html >/dev/null; then break; fi
+            sleep 0.25
+          done
+          mkdir -p artifacts/lighthouse/post-lcp-compare
+          for post_id in 015e8dc1 09196ce8 26161bc3 53cca926; do
+            for profile in mobile desktop; do
+              preset=()
+              if [[ "$profile" == "desktop" ]]; then preset=(--preset=desktop); fi
+              lighthouse "http://127.0.0.1:4173/p/$post_id.html" "${preset[@]}" --only-categories=performance --output=json --output-path="artifacts/lighthouse/post-lcp-compare/$post_id-main-$profile.json" --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --quiet
+              lighthouse "http://127.0.0.1:4174/p/$post_id.html" "${preset[@]}" --only-categories=performance --output=json --output-path="artifacts/lighthouse/post-lcp-compare/$post_id-pr-$profile.json" --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --quiet
+            done
+          done
+          python scripts/compare-post-lcp-lighthouse.py artifacts/lighthouse/post-lcp-compare | tee artifacts/lighthouse/post-lcp-compare/comparison.md
+
       - name: Run mobile and desktop Lighthouse audits
         shell: bash
         run: |
