@@ -55,3 +55,29 @@ print("PASS: FAQ answer text uses theme-aware contrast colors.")
 if "#landingBottom .section-label{color:var(--faq-text);}" not in html:
     raise SystemExit("Landing section headings must use the accessible theme-aware text color")
 print("PASS: landing section headings use theme-aware contrast colors.")
+
+# Load the main application bundle without making its execution a prerequisite
+# for the browser's first render opportunity. The preload keeps it available
+# quickly after the first paint; the load-event path covers browsers without RAF.
+if '<link rel="preload" as="script" href="site-app.js?v=25" fetchpriority="low">' not in html:
+    raise SystemExit("site-app.js must be preloaded at low priority")
+if '<script src="site-app.js?v=25"' in html:
+    raise SystemExit("site-app.js must not execute as a parser/defer script")
+loader_start = html.find("function startSiteApp()")
+loader_end = html.find("</script>", loader_start)
+if loader_start < 0 or loader_end < 0:
+    raise SystemExit("post-first-paint site-app loader is missing")
+loader = html[loader_start:loader_end]
+for required in (
+    "if(started) return;",
+    "script.src = 'site-app.js?v=25';",
+    "script.async = true;",
+    "document.body.appendChild(script);",
+    "window.requestAnimationFrame(function(){",
+    "window.requestAnimationFrame(startSiteApp);",
+    "window.addEventListener('load', startSiteApp, {once:true});",
+):
+    if required not in loader:
+        raise SystemExit(f"site-app first-paint loader contract missing: {required}")
+print("PASS: site-app.js is preloaded at low priority and executes after a first-paint opportunity.")
+
