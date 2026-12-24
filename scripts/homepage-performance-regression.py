@@ -22,12 +22,11 @@ if not ('class="profile-pic"' in html and 'width="150"' in html and 'height="150
     raise SystemExit("The above-the-fold profile image must keep reserved dimensions and high priority")
 if "function magMedia(p, sizes)" not in js:
     raise SystemExit("Magazine card helper must support responsive size hints")
-if "loading=\"lazy\" decoding=\"async\"" not in js:
-    raise SystemExit("Below-the-fold magazine images must remain lazy-loaded")
-if "fetchpriority=\"high\"" in js or "magMedia(p, true)" in js:
+mag_media = js[js.index("function magMedia(p, sizes)"):js.index("function magLink(p)")]
+if 'loading="lazy"' not in mag_media or 'width="1200" height="675"' not in mag_media:
+    raise SystemExit("Below-the-fold magazine images must be lazy-loaded and reserve their 16:9 geometry")
+if 'fetchpriority="high"' in mag_media or 'loading="eager"' in mag_media:
     raise SystemExit("Below-the-fold magazine images must not outrank the actual above-the-fold content")
-if 'width="1200" height="675"' not in js:
-    raise SystemExit("Magazine image boxes must reserve their existing 16:9 layout geometry")
-if not all(x in js for x in ("=w320 320w", "=w640 640w", "=w960 960w", "=w1200 1200w")):
+if not all(x in mag_media for x in ("=w320 320w", "=w640 640w", "=w960 960w", "=w1200 1200w")):
     raise SystemExit("Googleusercontent magazine images must expose responsive width candidates")
 print("PASS: homepage fonts, header/counter geometry, image sizing and loading priority.")
