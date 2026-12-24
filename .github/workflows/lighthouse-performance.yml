@@ -34,10 +34,15 @@ jobs:
         run: |
           set -euo pipefail
           deployed=false
+          check_dir=$(mktemp -d)
+          trap 'rm -rf "$check_dir"' EXIT
           for attempt in $(seq 1 36); do
-            if curl -fsS https://alamingazi533.github.io/ | grep -q 'display=optional' \
-              && curl -fsS https://alamingazi533.github.io/c/alerts.html | grep -q '112w' \
-              && curl -fsS https://alamingazi533.github.io/p/015e8dc1.html | grep -q 'srcset='; then
+            if curl -fsS -o "$check_dir/home.html" https://alamingazi533.github.io/ \
+              && curl -fsS -o "$check_dir/alerts.html" https://alamingazi533.github.io/c/alerts.html \
+              && curl -fsS -o "$check_dir/post.html" https://alamingazi533.github.io/p/015e8dc1.html \
+              && grep -q 'display=optional' "$check_dir/home.html" \
+              && grep -q '112w' "$check_dir/alerts.html" \
+              && grep -q 'srcset=' "$check_dir/post.html"; then
               deployed=true
               break
             fi
