@@ -7,8 +7,8 @@ html = Path("index.html").read_text(encoding="utf-8")
 required = {
     "shared idle loader": "window.__scheduleSiteVendor = window.__scheduleSiteVendor || function",
     "Google Analytics queued config": "gtag('config', 'G-9W1LPWBCYD')",
-    "Google tag scheduled": "'site-google-tag',1800",
-    "OneSignal scheduled": "'site-onesignal-sdk',3000",
+    "Google tag scheduled after initial render": "'site-google-tag',6000",
+    "OneSignal scheduled after initial render": "'site-onesignal-sdk',8000",
     "OneSignal initialization": "await OneSignal.init({",
     "OneSignal prompt remains enabled": "autoPrompt: true",
     "AdSense scheduled after initial render": "'site-adsense-sdk',5000",
@@ -18,6 +18,15 @@ required = {
 for label, needle in required.items():
     if needle not in html:
         raise SystemExit(f"FAIL: {label} missing from index.html")
+
+
+loader_start = html.index("window.__scheduleSiteVendor = window.__scheduleSiteVendor || function")
+loader_end = html.index("</script>", loader_start)
+loader = html[loader_start:loader_end]
+if "Math.max(0,Number(timeout)||0)" not in loader or "requestIdleCallback(run,{timeout:2500})" not in loader:
+    raise SystemExit("Vendor loader must apply a minimum post-load delay and then use an idle callback")
+if "window.dataLayer = window.dataLayer || []" not in html or "gtag('config', 'G-9W1LPWBCYD')" not in html:
+    raise SystemExit("Analytics events must remain queued before the vendor script loads")
 
 for raw in (
     'src="https://www.googletagmanager.com/gtag/js',
