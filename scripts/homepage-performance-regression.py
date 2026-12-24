@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guard homepage font loading and first visible magazine image priority."""
+"""Guard homepage font stability, reserved image geometry and correct loading priority."""
 from pathlib import Path
 
 html = Path("index.html").read_text(encoding="utf-8")
@@ -13,8 +13,17 @@ if len(active_fonts) != 1 or "display=optional" not in active_fonts[0]:
     raise SystemExit("Homepage must keep one deferred Google Fonts stylesheet with display=optional")
 if "fonts.gstatic.com" not in html or 'rel="preconnect"' not in html:
     raise SystemExit("Google Fonts asset preconnect is missing")
-if "function magMedia(p, prioritize)" not in js or "magMedia(p, true)" not in js:
-    raise SystemExit("Magazine lead image priority wiring is missing")
-if 'fetchpriority="high"' not in js or "prioritize ? 'eager' : 'lazy'" not in js:
-    raise SystemExit("Lead image must be eager/high priority and remaining images lazy")
-print("PASS: homepage font loading and lead image priority.")
+if not ('class="profile-pic"' in html and 'width="150"' in html and 'height="150"' in html
+        and 'loading="eager"' in html and 'fetchpriority="high"' in html):
+    raise SystemExit("The above-the-fold profile image must keep reserved dimensions and high priority")
+if "function magMedia(p, sizes)" not in js:
+    raise SystemExit("Magazine card helper must support responsive size hints")
+if "loading=\"lazy\" decoding=\"async\"" not in js:
+    raise SystemExit("Below-the-fold magazine images must remain lazy-loaded")
+if "fetchpriority=\"high\"" in js or "magMedia(p, true)" in js:
+    raise SystemExit("Below-the-fold magazine images must not outrank the actual above-the-fold content")
+if 'width="1200" height="675"' not in js:
+    raise SystemExit("Magazine image boxes must reserve their existing 16:9 layout geometry")
+if not all(x in js for x in ("=w320 320w", "=w640 640w", "=w960 960w", "=w1200 1200w")):
+    raise SystemExit("Googleusercontent magazine images must expose responsive width candidates")
+print("PASS: homepage fonts, fixed image geometry, responsive candidates and loading priority.")
