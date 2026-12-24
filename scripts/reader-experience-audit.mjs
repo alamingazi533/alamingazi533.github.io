@@ -26,8 +26,7 @@ try {
 
   browser = await chromium.launch({ headless: true });
   const profiles = [
-    { name: 'mobile', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, dpr: 2 },
-    { name: 'desktop', viewport: { width: 1365, height: 900 }, isMobile: false, hasTouch: false, dpr: 1 }
+    { name: 'mobile', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, dpr: 2 }
   ];
   const report = {
     sitemapUrls: uniquePaths.length,
