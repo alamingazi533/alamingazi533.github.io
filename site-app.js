@@ -2161,9 +2161,9 @@ function renderCategorySections(){
 
 
 // ============ ম্যাগাজিন-স্টাইল কার্ড/সারি (হোম ও ক্যাটাগরি তালিকা) ============
-function magMedia(p){
+function magMedia(p, prioritize){
   const u = blogSafeUrl(p.imageUrl);
-  if(u) return '<img class="mag-img" src="' + u + '" alt="' + blogEscape(p.title) + '" loading="lazy" decoding="async" onerror="this.onerror=null;this.removeAttribute(\'src\');this.classList.add(\'mag-broken\')">';
+  if(u) return '<img class="mag-img" src="' + u + '" alt="' + blogEscape(p.title) + '" loading="' + (prioritize ? 'eager' : 'lazy') + '" decoding="async"' + (prioritize ? ' fetchpriority="high"' : '') + ' onerror="this.onerror=null;this.removeAttribute(\'src\');this.classList.add(\'mag-broken\')">';
   const ch = String(p.category || 'সাধারণ আপডেট').charAt(0);
   return '<div class="mag-ph" aria-hidden="true">' + blogEscape(ch) + '</div>';
 }
@@ -2172,7 +2172,7 @@ function magLink(p){
 }
 function magCat(p){ return blogEscape(p.category || 'সাধারণ আপডেট'); }
 function renderMagLead(p){
-  return '<a class="mag-lead" ' + magLink(p) + '>' + magMedia(p) +
+  return '<a class="mag-lead" ' + magLink(p) + '>' + magMedia(p, true) +
     '<div class="mag-body"><span class="mag-chip">' + magCat(p) + '</span>' +
     '<h3 class="mag-title">' + blogEscape(p.title) + '</h3>' +
     '<p class="mag-excerpt">' + blogEscape(blogExcerpt(p.content, 130)) + '</p>' +
