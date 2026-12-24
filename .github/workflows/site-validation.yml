@@ -24,6 +24,7 @@ jobs:
           node --check seo-admin-tools.js
           node scripts/seo-index-classifier-test.js
           python scripts/performance-layout-regression.py
+          python scripts/homepage-performance-regression.py
       - name: Run admin security regression audit
         run: python scripts/security-regression-audit.py
       - name: Run backup and recovery safety audit
