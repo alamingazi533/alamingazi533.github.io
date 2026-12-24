@@ -98,6 +98,12 @@ export async function getCitiesOfState(){ return []; }`
       throw new Error(profile.name + ': review star picker did not update.');
     }
 
+    // Scrolling the blog section into view should start its deferred post request.
+    await page.locator('#postsContainer').scrollIntoViewIfNeeded();
+    if (!externalRequests.some(url => url.includes('action=getPosts'))) {
+      await page.waitForRequest(request => request.url().includes('action=getPosts'), { timeout: 10000 });
+    }
+
     // Location data must not download on a plain homepage visit.
     await page.waitForTimeout(350);
     const countryImportsBeforeForm = externalRequests.filter(url => url.includes('@countrystatecity/countries-browser'));
@@ -120,12 +126,6 @@ export async function getCitiesOfState(){ return []; }`
     });
     if (!formValidation.includes('চেক বক্সে ক্লিক করুন')) {
       throw new Error(profile.name + ': application form local validation did not run.');
-    }
-
-    // Scrolling the blog section into view should start its deferred post request.
-    await page.locator('#postsContainer').scrollIntoViewIfNeeded();
-    if (!externalRequests.some(url => url.includes('action=getPosts'))) {
-      await page.waitForRequest(request => request.url().includes('action=getPosts'), { timeout: 10000 });
     }
 
     await page.waitForTimeout(500);
