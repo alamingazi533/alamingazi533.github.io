@@ -42,3 +42,11 @@ if "},12000);" not in html:
 if "requestIdleCallback(loadTawk,{timeout:3000})" not in html:
     raise SystemExit("Tawk idle-load fallback is missing")
 print("PASS: Tawk is deferred but remains available on explicit chat request.")
+
+# FAQ answer text uses dedicated high-contrast colors in both themes.
+if "--faq-text:#59513F;" not in html or "--faq-text:#C7C1AE;" not in html:
+    raise SystemExit("FAQ answer contrast tokens must be defined for light and dark themes")
+faq_css = html[html.index(".faq-a{"):html.index(".faq-item.open .faq-a{")]
+if "color:var(--faq-text);" not in faq_css:
+    raise SystemExit("FAQ answers must use the dedicated accessible text color")
+print("PASS: FAQ answer text uses theme-aware contrast colors.")
