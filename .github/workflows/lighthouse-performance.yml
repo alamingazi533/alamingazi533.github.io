@@ -29,6 +29,8 @@ jobs:
 
       - name: Inventory local JPG, WebP, AVIF and PNG assets (read-only)
         run: python scripts/local-image-format-audit.py
+      - name: Check non-blocking category font loading
+        run: python scripts/category-font-loading-regression.py
 
       - name: Install Lighthouse
         run: npm install --global lighthouse@12.8.2
