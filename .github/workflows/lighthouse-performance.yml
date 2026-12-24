@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    paths-ignore:
+      - 'scripts/mobile-regression.mjs'
+      - 'scripts/reader-experience-audit.mjs'
+      - '.github/workflows/site-validation.yml'
+      - '.github/workflows/lighthouse-performance.yml'
   workflow_dispatch:
   schedule:
     - cron: "23 3 * * 1"

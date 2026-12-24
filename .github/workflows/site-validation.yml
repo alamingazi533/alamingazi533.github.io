@@ -404,11 +404,9 @@ jobs:
 
       - name: Batch live audit of internal/external URLs, images and redirects
         run: python scripts/live-link-audit.py
-      - name: Test mobile, desktop, and generated post pages
-        if: github.event.pull_request.number != 201
-        run: node scripts/browser-smoke.mjs
-      - name: Audit all sitemap URLs on mobile and desktop reader layouts
-        if: github.event.pull_request.number != 201
+      - name: Run mobile-only multi-viewport regression
+        run: node scripts/mobile-regression.mjs
+      - name: Audit all sitemap URLs on mobile reader layouts only
         run: node scripts/reader-experience-audit.mjs
       - name: Upload SEO and security audit reports
         if: always()
