@@ -1,0 +1,40 @@
+name: Generate homepage profile WebP
+on:
+  push:
+    branches:
+      - perf/homepage-profile-webp
+    paths-ignore:
+      - profile.webp
+permissions:
+  contents: write
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: perf/homepage-profile-webp
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Convert profile image
+        run: |
+          python -m pip install --disable-pip-version-check Pillow
+          python - <<'PY'
+          from PIL import Image
+          image = Image.open("profile.jpg").convert("RGB")
+          image.save("profile.webp", "WEBP", quality=82, method=6)
+          print(f"Created profile.webp: {image.width}x{image.height}")
+          PY
+      - name: Commit WebP asset
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add profile.webp
+          if git diff --cached --quiet; then
+            echo "profile.webp is already current"
+            exit 0
+          fi
+          git commit -m "Add optimized homepage profile WebP"
+          git push origin HEAD:perf/homepage-profile-webp
