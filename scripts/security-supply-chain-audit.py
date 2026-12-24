@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""Report-only static inventory of script tags and Subresource Integrity.
+"""Report-only static inventory of first- and third-party script loading.
 
-Same-origin first-party scripts are listed separately: SRI is primarily useful
-for externally hosted resources, while same-origin assets are protected by the
-site's own deployment and should not receive brittle fixed hashes by default.
-This inventory does not execute scripts or inspect runtime-created script tags.
+Finds script src attributes plus common runtime loader URL patterns used by
+the site's idle vendor scheduler and script.src assignments. It does not
+execute JavaScript or claim to discover every computed/runtime URL.
 """
-from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -15,12 +13,15 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 HOST = "alamingazi533.github.io"
 SKIP = {".git", "node_modules", "_site"}
+URL_PATTERNS = (
+    re.compile(r"""__scheduleSiteVendor\s*\(\s*['"]([^'"]+)['"]"""),
+    re.compile(r"""\.src\s*=\s*['"](https?://[^'"]+)['"]"""),
+)
 
 
 class ScriptParser(HTMLParser):
-    def __init__(self, page):
+    def __init__(self):
         super().__init__()
-        self.page = page
         self.scripts = []
 
     def handle_starttag(self, tag, attrs):
@@ -29,11 +30,16 @@ class ScriptParser(HTMLParser):
         a = dict(attrs)
         src = (a.get("src") or "").strip()
         if src:
-            self.scripts.append({
-                "src": src,
-                "integrity": (a.get("integrity") or "").strip(),
-                "crossorigin": (a.get("crossorigin") or "").strip(),
-            })
+            self.scripts.append((src, (a.get("integrity") or "").strip(), "script-src"))
+
+
+def is_first_party(src):
+    parts = urlsplit(src)
+    if src.startswith(("/", "./", "../")):
+        return True
+    if not parts.scheme and not parts.netloc:
+        return True
+    return (parts.hostname or "").lower() == HOST
 
 
 def main():
@@ -44,35 +50,34 @@ def main():
     first_party = []
     external = []
     for page in pages:
-        parser = ScriptParser(page)
         try:
-            parser.feed(page.read_text(encoding="utf-8"))
+            source = page.read_text(encoding="utf-8")
         except (OSError, UnicodeError) as exc:
             print(f"READ_ERROR {page.relative_to(ROOT)}: {exc}")
             continue
-        for item in parser.scripts:
-            src = item["src"]
-            if src.startswith(("/", "./", "../")) or not urlsplit(src).scheme:
-                first_party.append((page, item))
-                continue
-            host = (urlsplit(src).hostname or "").lower()
-            if host == HOST:
-                first_party.append((page, item))
-            else:
-                external.append((page, item))
+        parser = ScriptParser()
+        parser.feed(source)
+        found = {(src, integrity, kind) for src, integrity, kind in parser.scripts}
+        for pattern in URL_PATTERNS:
+            for match in pattern.finditer(source):
+                found.add((match.group(1).strip(), "", "runtime-loader"))
+        for src, integrity, kind in found:
+            entry = (page, src, integrity, kind)
+            (first_party if is_first_party(src) else external).append(entry)
 
-    unique_external = sorted({item["src"] for _, item in external})
-    missing_integrity = [(page, item) for page, item in external if not item["integrity"]]
+    unique_external = sorted({src for _, src, _, _ in external})
+    missing_integrity = [entry for entry in external if not entry[2]]
     print(f"HTML pages scanned: {len(pages)}")
-    print(f"First-party script references: {len(first_party)} (SRI not automatically required)")
-    print(f"Third-party script references: {len(external)}")
+    print(f"First-party script references: {len(first_party)}")
+    print(f"Third-party script references (static and detected runtime loaders): {len(external)}")
     print(f"Unique third-party script URLs: {len(unique_external)}")
-    print(f"Third-party script references without integrity: {len(missing_integrity)}")
+    print(f"Third-party references without SRI: {len(missing_integrity)}")
     for url in unique_external:
         print(f"  THIRD_PARTY {url}")
-    for page, item in missing_integrity[:100]:
-        print(f"  NO_SRI {page.relative_to(ROOT)}: {item['src']}")
-    print("Scope limitation: static HTML only; runtime-created scripts, Apps Script backend, HTTP response headers, and live penetration testing are not covered.")
+    for page, src, integrity, kind in missing_integrity[:120]:
+        print(f"  NO_SRI [{kind}] {page.relative_to(ROOT)}: {src}")
+    print("Scope limitation: static HTML and common literal URL patterns only; computed/runtime-created URLs, Apps Script backend, HTTP response headers, and live penetration testing are not covered.")
+    print("First-party same-origin files are inventoried but are not assigned fixed SRI hashes automatically.")
     print("Report only: no third-party service or site functionality was disabled.")
     return 0
 
