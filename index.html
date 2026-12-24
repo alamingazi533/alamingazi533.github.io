@@ -2598,6 +2598,7 @@
   ]
 }
 </script>
+  <link rel="preload" as="script" href="site-app.js?v=25" fetchpriority="low">
   <link rel="stylesheet" href="professional.css?v=1">
 </head>
 <body>
@@ -3311,7 +3312,30 @@
   </div>
 </div>
 
-<script src="site-app.js?v=25" defer></script>
+<script>
+/* Run the already-preloaded site application after the browser gets a first-paint opportunity. */
+(function(){
+  var started = false;
+  function startSiteApp(){
+    if(started) return;
+    started = true;
+    var script = document.createElement('script');
+    script.src = 'site-app.js?v=25';
+    script.async = true;
+    script.fetchPriority = 'low';
+    document.body.appendChild(script);
+  }
+  if(typeof window.requestAnimationFrame === 'function'){
+    window.requestAnimationFrame(function(){
+      window.requestAnimationFrame(startSiteApp);
+    });
+  }else if(document.readyState === 'complete'){
+    window.setTimeout(startSiteApp, 0);
+  }else{
+    window.addEventListener('load', startSiteApp, {once:true});
+  }
+})();
+</script>
 
 <!-- ============ Tawk.to লাইভ চ্যাট উইজেট ============
      নিচের YOUR_PROPERTY_ID এবং YOUR_WIDGET_ID বদলে আপনার নিজের ভ্যালু বসান।
