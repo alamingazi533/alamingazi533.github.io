@@ -27,6 +27,7 @@ function summarize(req){
 }
 function record(req){
   let x; try{x=summarize(req);}catch{return;}
+  if(x.host==='127.0.0.1'||x.host==='localhost')return;
   const k=x.host+x.path+' '+x.method, item=requests.get(k)||{...x,count:0,statuses:[],failures:[]};
   item.count++; requests.set(k,item);
 }
@@ -41,6 +42,7 @@ try{
   await context.addInitScript(()=>{
     try{Object.defineProperty(Navigator.prototype,'webdriver',{configurable:true,get:()=>false});}catch{}
     try{Object.defineProperty(navigator,'webdriver',{configurable:true,get:()=>false});}catch{}
+    try{const ua=navigator.userAgent.replace(/HeadlessChrome/ig,'Chrome');Object.defineProperty(Navigator.prototype,'userAgent',{configurable:true,get:()=>ua});Object.defineProperty(navigator,'userAgent',{configurable:true,get:()=>ua});}catch{}
     window.__privacyCapture={permissionCalls:0};
     try{Notification.requestPermission=function(){window.__privacyCapture.permissionCalls++;return Promise.resolve('default');};}catch{}
   });
@@ -69,7 +71,7 @@ try{
   await page.waitForLoadState('load',{timeout:30000}).catch(()=>{});
   await page.waitForFunction(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('/site-app.js')),null,{timeout:20000}).catch(()=>{});
   await page.waitForTimeout(1500);
-  const runtimeDiagnostics=await page.evaluate(()=>({webdriver:navigator.webdriver,siteAppLoaded:performance.getEntriesByType('resource').some(e=>e.name.includes('/site-app.js')),noTrack:localStorage.getItem('noTrack'),readyState:document.readyState}));
+  const runtimeDiagnostics=await page.evaluate(()=>({webdriver:navigator.webdriver,userAgent:navigator.userAgent,siteAppLoaded:performance.getEntriesByType('resource').some(e=>e.name.includes('/site-app.js')),noTrack:localStorage.getItem('noTrack'),readyState:document.readyState}));
   await page.mouse.move(420,360);
   await page.evaluate(()=>{window.dispatchEvent(new Event('mousemove'));window.dispatchEvent(new Event('scroll'));});
   await page.waitForTimeout(8000);
