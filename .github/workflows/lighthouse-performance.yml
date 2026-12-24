@@ -168,7 +168,7 @@ jobs:
           for url in "${urls[@]}"; do
             slug=$(printf '%s' "$url" | sed 's#https://alamingazi533.github.io/##; s#[^A-Za-z0-9]#-#g; s#-\+#-#g; s#^-##; s#-$##')
             slug=${slug:-home}
-            lighthouse "$url" --output=json --output=html --output-path="artifacts/lighthouse/${slug}-mobile" --chrome-flags="--headless --no-sandbox" --quiet
+            lighthouse "$url" --save-assets --output=json --output=html --output-path="artifacts/lighthouse/${slug}-mobile" --chrome-flags="--headless --no-sandbox" --quiet
             lighthouse "$url" --preset=desktop --output=json --output=html --output-path="artifacts/lighthouse/${slug}-desktop" --chrome-flags="--headless --no-sandbox" --quiet
           done
 
