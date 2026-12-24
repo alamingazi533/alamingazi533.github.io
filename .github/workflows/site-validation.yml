@@ -21,9 +21,11 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check site-app.js
+          node --check receipt-qr-fallback.js
           node --check seo-admin-tools.js
           node scripts/seo-index-classifier-test.js
           python scripts/performance-layout-regression.py
+          python scripts/site-app-lazy-loading-regression.py
           python scripts/third-party-loading-regression.py
           python scripts/homepage-performance-regression.py
           python scripts/post-responsive-image-audit.py

@@ -33,6 +33,40 @@ jobs:
       - name: Install Lighthouse
         run: npm install --global lighthouse@12.8.2
 
+      - name: Compare local PR homepage with main using identical Lighthouse settings
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/lighthouse/local-compare
+          git fetch --no-tags origin main --depth=1
+          baseline_dir=$(mktemp -d)
+          git archive origin/main | tar -x -C "$baseline_dir"
+
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$baseline_dir" >/tmp/lighthouse-main-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$baseline_dir"' EXIT
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 0.25
+          done
+          lighthouse http://127.0.0.1:4173/ --only-categories=performance --output=json --output-path=artifacts/lighthouse/local-compare/main-mobile.json --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --quiet
+          lighthouse http://127.0.0.1:4173/ --preset=desktop --only-categories=performance --output=json --output-path=artifacts/lighthouse/local-compare/main-desktop.json --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --quiet
+          kill "$server_pid"
+          wait "$server_pid" 2>/dev/null || true
+          trap 'rm -rf "$baseline_dir"' EXIT
+
+          python3 -m http.server 4174 --bind 127.0.0.1 --directory "$GITHUB_WORKSPACE" >/tmp/lighthouse-pr-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$baseline_dir"' EXIT
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:4174/ >/dev/null; then break; fi
+            sleep 0.25
+          done
+          lighthouse http://127.0.0.1:4174/ --only-categories=performance --output=json --output-path=artifacts/lighthouse/local-compare/pr-mobile.json --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --quiet
+          lighthouse http://127.0.0.1:4174/ --preset=desktop --only-categories=performance --output=json --output-path=artifacts/lighthouse/local-compare/pr-desktop.json --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --quiet
+          python3 scripts/compare-local-lighthouse.py artifacts/lighthouse/local-compare/main-mobile.json artifacts/lighthouse/local-compare/pr-mobile.json artifacts/lighthouse/local-compare/main-desktop.json artifacts/lighthouse/local-compare/pr-desktop.json | tee artifacts/lighthouse/local-compare/comparison.md
+
       - name: Wait for GitHub Pages to publish the merged performance changes
         if: github.event_name == 'push'
         shell: bash
