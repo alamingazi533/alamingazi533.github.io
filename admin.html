@@ -2541,10 +2541,15 @@ function backupAll(){
   try{ backupNow(); }catch(e){}
   setTimeout(function(){ if(b){b.disabled=false;b.textContent='🛡️ সব ব্যাকআপ একসাথে নিন';} },5000);
 }
-function backupNow(){const b=document.getElementById('backupNowBtn'),m=document.getElementById('backupNowMsg');if(!b||!m)return;if(b.disabled)return;if(!confirm('Google Drive-এ নতুন CSV ব্যাকআপ তৈরি করবেন?'))return;const pw=sessionStorage.getItem('adminPw')||'';if(!pw){m.textContent='✕ সেশন শেষ হয়েছে। আবার লগইন করুন।';m.style.color='var(--maroon)';return;}b.disabled=true;b.textContent='ব্যাকআপ তৈরি হচ্ছে...';m.textContent='ব্যাকআপের অনুরোধ পাঠানো হয়েছে—শেষ হওয়া পর্যন্ত অপেক্ষা করুন।';m.style.color='var(--muted)';fetch(SCRIPT_URL+'?action=backupNow&password='+encodeURIComponent(pw)).then(r=>r.json()).then(d=>{if(d.success){m.textContent='✓ '+d.folderName+' তৈরি হয়েছে ('+(d.files||[]).length+'টি ফাইল)। Google Drive-এর “সাইট এর সকল ফাইল” ফোল্ডারে আছে।';m.style.color='var(--ok)';localStorage.setItem('lastDriveBackup',String(Date.now()));updateBackupReminder();}else{m.textContent='✕ '+(d.error||'ব্যাকআপ ব্যর্থ হয়েছে।');m.style.color='var(--maroon)';}}).catch(()=>{m.textContent='✕ সংযোগে সমস্যা হয়েছে। ব্যাকআপ সম্পন্ন হয়েছে কি না Drive-এ যাচাই করুন।';m.style.color='var(--maroon)';}).finally(()=>{b.disabled=false;b.textContent='☁️ Google Drive-এ ব্যাকআপ নিন';});}
+function backupNow(){const b=document.getElementById('backupNowBtn'),m=document.getElementById('backupNowMsg');if(!b||!m)return;if(b.disabled)return;if(!confirm('Google Drive-এ নতুন CSV ব্যাকআপ তৈরি করবেন?'))return;const pw=sessionStorage.getItem('adminPw')||'';if(!pw){m.textContent='✕ সেশন শেষ হয়েছে। আবার লগইন করুন।';m.style.color='var(--maroon)';return;}b.disabled=true;b.textContent='ব্যাকআপ তৈরি হচ্ছে...';m.textContent='ব্যাকআপের অনুরোধ পাঠানো হয়েছে—শেষ হওয়া পর্যন্ত অপেক্ষা করুন।';m.style.color='var(--muted)';fetch(SCRIPT_URL+'?action=backupNow&password='+encodeURIComponent(pw)).then(r=>r.json()).then(d=>{if(d.success){m.textContent='✓ '+d.folderName+' তৈরি হয়েছে ('+(d.files||[]).length+'টি ফাইল)। Google Drive-এর “সাইট এর সকল ফাইল” ফোল্ডারে আছে।';m.style.color='var(--ok)';try{localStorage.setItem('lastDriveBackup',String(Date.now()));updateBackupReminder();}catch(storageError){const reminder=document.getElementById('backupReminder');if(reminder){reminder.textContent='ব্যাকআপ সফল হয়েছে, তবে এই ব্রাউজারে ব্যাকআপের তারিখ সংরক্ষণ করা যায়নি।';reminder.style.color='var(--muted)';}}}else{m.textContent='✕ '+(d.error||'ব্যাকআপ ব্যর্থ হয়েছে।');m.style.color='var(--maroon)';}}).catch(()=>{m.textContent='✕ সংযোগে সমস্যা হয়েছে। ব্যাকআপ সম্পন্ন হয়েছে কি না Drive-এ যাচাই করুন।';m.style.color='var(--maroon)';}).finally(()=>{b.disabled=false;b.textContent='☁️ Google Drive-এ ব্যাকআপ নিন';});}
 function updateBackupReminder(){
   const el = document.getElementById('backupReminder');
-  const last = localStorage.getItem('lastDriveBackup');
+  let last='';
+  try{ last=localStorage.getItem('lastDriveBackup')||''; }catch(storageError){
+    el.textContent='ব্যাকআপের তারিখ এই ব্রাউজারে পড়া যাচ্ছে না। Google Drive-এ যাচাই করুন।';
+    el.style.color='var(--muted)';
+    return;
+  }
   if(!last){
     el.textContent = '⚠️ এখনো Google Drive ব্যাকআপের রেকর্ড নেই — উপরের ব্যাকআপ বাটন ব্যবহার করুন।';
     el.style.color = 'var(--maroon)';

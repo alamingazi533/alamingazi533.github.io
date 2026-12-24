@@ -53,6 +53,12 @@ check(
     "a network failure must not be presented as a successful backup",
 )
 check(
+    "Local browser storage failure cannot turn a successful Drive backup into a reported network failure",
+    "try{localStorage.setItem('lastDriveBackup',String(Date.now()));updateBackupReminder();}catch(storageError)" in backup_fn
+    and "try{ last=localStorage.getItem('lastDriveBackup')||''; }catch(storageError)" in admin,
+    "backup success must remain successful even when localStorage is blocked or full; reminder display must handle read failures",
+)
+check(
     "Daily backup setup requires confirmation and prevents duplicate requests",
     "confirm('প্রতিদিনের automatic backup চালু করার অনুরোধ পাঠাবেন?')" in daily_fn
     and "__dailyBackupSetupBusy" in daily_fn
