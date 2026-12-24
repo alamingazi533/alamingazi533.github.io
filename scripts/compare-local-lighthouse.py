@@ -24,6 +24,8 @@ def read(path):
             js_parts[group] = js_parts.get(group, 0.0) + float(duration)
     js_execution = js_parts.get("scriptEvaluation", 0.0)
     js_parse = js_parts.get("scriptParseCompile", 0.0)
+    bootup_items = ((audits.get("bootup-time") or {}).get("details") or {}).get("items", [])
+    site_app = next((item for item in bootup_items if "site-app.js" in str(item.get("url", ""))), {})
     return {
         "performance": round(performance * 100) if isinstance(performance, (int, float)) else None,
         "tbt_ms": metric("total-blocking-time"),
@@ -32,6 +34,9 @@ def read(path):
         "js_execution_ms": js_execution,
         "js_parse_compile_ms": js_parse,
         "js_total_ms": js_execution + js_parse,
+        "site_app_execution_ms": float(site_app["scripting"]) if isinstance(site_app.get("scripting"), (int, float)) else None,
+        "site_app_parse_compile_ms": float(site_app["scriptParseCompile"]) if isinstance(site_app.get("scriptParseCompile"), (int, float)) else None,
+        "site_app_total_ms": float(site_app["total"]) if isinstance(site_app.get("total"), (int, float)) else None,
     }
 
 labels = ["Mobile", "Desktop"]
@@ -48,6 +53,9 @@ for label, (before_path, after_path) in zip(labels, pairs):
         ("js_execution_ms", "JS execution", " ms"),
         ("js_parse_compile_ms", "JS parse/compile", " ms"),
         ("js_total_ms", "JS execution + parse", " ms"),
+        ("site_app_execution_ms", "site-app.js execution", " ms"),
+        ("site_app_parse_compile_ms", "site-app.js parse/compile", " ms"),
+        ("site_app_total_ms", "site-app.js total", " ms"),
     ]:
         b, a = before[key], after[key]
         if b is None or a is None:
