@@ -3437,17 +3437,18 @@ window.addEventListener('load', function(){
 
 // ============ WhatsApp/Facebook বাটনের নিচের "লাইভ চ্যাট করুন" বাটন ============
 function openLiveChat(){
+  // Load immediately when a visitor explicitly requests live chat.
+  if (typeof window.__loadTawk === 'function') window.__loadTawk();
   if (window.Tawk_API && typeof Tawk_API.maximize === 'function') {
     Tawk_API.maximize();
   } else {
-    // widget script তখনও লোড হচ্ছে হয়তো, একটু পর আবার চেষ্টা করা হচ্ছে
     var tries = 0;
     var waitForTawk = setInterval(function(){
       tries++;
       if (window.Tawk_API && typeof Tawk_API.maximize === 'function') {
         Tawk_API.maximize();
         clearInterval(waitForTawk);
-      } else if (tries > 20) {
+      } else if (tries > 40) {
         clearInterval(waitForTawk);
       }
     }, 300);
@@ -3463,8 +3464,12 @@ function openLiveChat(){
     s1.charset = 'UTF-8';
     s0.parentNode.insertBefore(s1, s0);
   }
-  if('requestIdleCallback' in window) requestIdleCallback(loadTawk,{timeout:5000});
-  else setTimeout(loadTawk,5000);
+  // Keep chat available without competing with the initial hero/LCP render.
+  window.__loadTawk = loadTawk;
+  window.setTimeout(function(){
+    if('requestIdleCallback' in window) requestIdleCallback(loadTawk,{timeout:3000});
+    else loadTawk();
+  },12000);
 })();
 </script>
 
