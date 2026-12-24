@@ -1,0 +1,79 @@
+name: DevTools-throttled LCP verification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/lighthouse-devtools-lcp.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/lighthouse-devtools-lcp.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  devtools-lcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Install Lighthouse
+        run: npm install --global lighthouse@13.6.0
+
+      - name: Run real DevTools-throttled mobile LCP audits
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/devtools-lcp
+          for post_id in 015e8dc1 53cca926; do
+            lighthouse "https://alamingazi533.github.io/p/${post_id}.html" \
+              --throttling-method=devtools \
+              --throttling.rttMs=150 \
+              --throttling.throughputKbps=1638.4 \
+              --throttling.cpuSlowdownMultiplier=4 \
+              --only-categories=performance \
+              --save-assets \
+              --output=json --output=html \
+              --output-path="artifacts/devtools-lcp/${post_id}-mobile" \
+              --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" \
+              --quiet
+          done
+
+      - name: Summarize DevTools LCP results
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, glob, os
+          print("| Post | Performance | LCP | TBT | CLS |")
+          print("|---|---:|---:|---:|---:|")
+          for path in sorted(glob.glob("artifacts/devtools-lcp/*-mobile.report.json")):
+              report = json.load(open(path, encoding="utf-8"))
+              audits = report.get("audits", {})
+              print("|", os.path.basename(path).replace("-mobile.report.json", ""),
+                    "|", round((report.get("categories", {}).get("performance", {}).get("score") or 0) * 100),
+                    "|", audits.get("largest-contentful-paint", {}).get("displayValue", "n/a"),
+                    "|", audits.get("total-blocking-time", {}).get("displayValue", "n/a"),
+                    "|", audits.get("cumulative-layout-shift", {}).get("displayValue", "n/a"), "|")
+          PY
+
+      - name: Upload DevTools traces and reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: devtools-throttled-lcp-reports
+          path: artifacts/devtools-lcp/
+          if-no-files-found: warn
+          retention-days: 30
