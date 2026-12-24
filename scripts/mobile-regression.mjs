@@ -11,6 +11,7 @@ const routes = [
   { name: 'search', path: '/search.html', heading: 'h1' }
 ];
 const server = spawn('python3', ['-m', 'http.server', '4173', '--bind', '127.0.0.1'], { stdio: 'ignore' });
+const requiredLocalAssets = ['logo-watermark.png', 'profile.webp'];
 let browser;
 const failures = [];
 async function waitForServer() {
@@ -22,6 +23,15 @@ async function waitForServer() {
 }
 try {
   await waitForServer();
+  for (const asset of requiredLocalAssets) {
+    const assetResponse = await fetch(`${origin}/${asset}`);
+    const contentType = assetResponse.headers.get('content-type') || '';
+    if (!assetResponse.ok || !contentType.startsWith('image/')) {
+      failures.push(`local test server asset path failed: /${asset} (HTTP ${assetResponse.status}, content-type ${contentType || 'missing'})`);
+    } else {
+      console.log(`LOCAL ASSET PASS: /${asset} -> HTTP ${assetResponse.status} (${contentType})`);
+    }
+  }
   browser = await chromium.launch({ headless: true });
   for (const width of profiles) {
     const context = await browser.newContext({
@@ -57,20 +67,35 @@ try {
       await page.locator(route.heading).first().waitFor({ state: 'visible', timeout: 12000 }).catch(() => {
         failures.push(`${width}px ${route.name}: expected visible content selector "${route.heading}" missing`);
       });
-      const layout = await page.evaluate(() => {
+      const layout = await page.evaluate(async () => {
         const doc = document.documentElement;
         const body = document.body;
         const viewport = doc.clientWidth;
+        // Only document-level scroll width is a true page horizontal overflow.
+        // Child elements may extend inside clipped or intentionally scrollable cards.
         const overflowing = [...document.querySelectorAll('body *')].filter(el => {
           const r = el.getBoundingClientRect();
-          const s = getComputedStyle(el);
-          return r.width > 0 && r.right > viewport + 2 && s.position !== 'fixed' && s.position !== 'absolute';
+          if (!(r.width > 0 && r.right > viewport + 2)) return false;
+          for (let parent = el.parentElement; parent && parent !== body; parent = parent.parentElement) {
+            const overflowX = getComputedStyle(parent).overflowX;
+            if (['hidden', 'clip', 'auto', 'scroll'].includes(overflowX)) return false;
+          }
+          return true;
         }).slice(0, 8).map(el => ({ tag: el.tagName, id: el.id, className: String(el.className).slice(0, 80), right: Math.round(el.getBoundingClientRect().right) }));
         const images = [...document.images].filter(img => img.currentSrc || img.getAttribute('src'));
-        const brokenLocalImages = images.filter(img => {
+        // Force lazy local images to load before checking decode state; otherwise
+        // complete=false is a not-yet-requested image, not evidence of a broken file.
+        const brokenLocalImages = (await Promise.all(images.map(async img => {
+          img.loading = 'eager';
           const url = img.currentSrc || img.src;
-          return url.startsWith(location.origin) && (!img.complete || img.naturalWidth === 0);
-        }).map(img => img.currentSrc || img.src);
+          if (!url.startsWith(location.origin)) return null;
+          try {
+            await img.decode();
+            return null;
+          } catch {
+            return url;
+          }
+        }))).filter(Boolean);
         return {
           viewport, documentWidth: doc.scrollWidth, bodyWidth: body.scrollWidth,
           overflowing, brokenLocalImages,
