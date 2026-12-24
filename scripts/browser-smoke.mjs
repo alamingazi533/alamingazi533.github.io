@@ -37,9 +37,27 @@ try {
     const pageErrors = [];
 
     // Keep the smoke test deterministic and prevent requests to live services.
+    // The location library is mocked so form initialization can be tested without a CDN/backend.
+    const externalRequests = [];
+    page.on('request', request => {
+      const url = request.url();
+      if (!url.startsWith(host)) externalRequests.push(url);
+    });
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
-      return url.hostname === '127.0.0.1' ? route.continue() : route.abort();
+      if (url.hostname === '127.0.0.1') return route.continue();
+      if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('@countrystatecity/countries-browser')) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/javascript',
+          headers: { 'access-control-allow-origin': '*' },
+          body: `export async function getCountries(){ return [{iso2:'BD',name:'Bangladesh',emoji:'🇧🇩'}]; }
+export async function getStatesOfCountry(){ return []; }
+export async function getCitiesOfCountry(){ return []; }
+export async function getCitiesOfState(){ return []; }`
+        });
+      }
+      return route.abort();
     });
     page.on('pageerror', error => pageErrors.push(error.message));
 
@@ -67,6 +85,50 @@ try {
     await page.locator('#langToggleBtn').click();
     if (await page.locator('html').getAttribute('lang') !== 'bn') {
       throw new Error(profile.name + ': Bangla language toggle did not restore.');
+    }
+
+    // Noncritical homepage work must stay idle until its section or form is requested.
+    await page.waitForTimeout(350);
+    if (externalRequests.some(url => url.includes('action=getPosts'))) {
+      throw new Error(profile.name + ': blog posts loaded before the posts section was approached.');
+    }
+    const countryImportsBeforeForm = externalRequests.filter(url => url.includes('@countrystatecity/countries-browser'));
+    if (countryImportsBeforeForm.length) {
+      throw new Error(profile.name + ': country/location library loaded before the application form was opened.');
+    }
+
+    // Scrolling the blog section into view should start its deferred post request.
+    await page.locator('#postsContainer').scrollIntoViewIfNeeded();
+    if (!externalRequests.some(url => url.includes('action=getPosts'))) {
+      await page.waitForRequest(request => request.url().includes('action=getPosts'), { timeout: 10000 });
+    }
+
+    // Review validation and star selection are checked without sending a review to production.
+    await page.locator('#reviewSubmitBtn').click();
+    const reviewValidation = await page.locator('#reviewMsg').textContent();
+    if (!reviewValidation.includes('রেটিং দিন')) {
+      throw new Error(profile.name + ': review rating validation did not run.');
+    }
+    await page.locator('#starPicker span[data-val="5"]').click();
+    if (!(await page.locator('#starPicker span[data-val="5"]').textContent()).includes('★')) {
+      throw new Error(profile.name + ': review star picker did not update.');
+    }
+
+    // Opening the form should initialize country options and keep local validation active.
+    await page.locator('#showFormBtn').click();
+    await page.waitForFunction(() => {
+      const country = document.getElementById('country');
+      return country && !country.disabled && Array.from(country.options).some(option => option.value === 'BD');
+    }, null, { timeout: 10000 });
+    if (!externalRequests.some(url => url.includes('@countrystatecity/countries-browser'))) {
+      throw new Error(profile.name + ': country/location library was not loaded when the form opened.');
+    }
+    const formValidation = await page.locator('#regForm').evaluate(form => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      return document.getElementById('status')?.textContent || '';
+    });
+    if (!formValidation.includes('চেক বক্সে ক্লিক করুন')) {
+      throw new Error(profile.name + ': application form local validation did not run.');
     }
 
     await page.waitForTimeout(500);
