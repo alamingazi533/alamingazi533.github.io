@@ -47,12 +47,15 @@ jobs:
           done
 
       - name: Fetch optional PageSpeed Insights field and lab data
-        if: ${{ secrets.PAGESPEED_INSIGHTS_API_KEY != '' }}
         env:
           PSI_API_KEY: ${{ secrets.PAGESPEED_INSIGHTS_API_KEY }}
         shell: bash
         run: |
           set -euo pipefail
+          if [[ -z "$PSI_API_KEY" ]]; then
+            echo "No PAGESPEED_INSIGHTS_API_KEY secret: Lighthouse lab reports are still generated; CrUX field data is skipped."
+            exit 0
+          fi
           mkdir -p artifacts/pagespeed-insights
           urls=(
             "https://alamingazi533.github.io/"
@@ -78,12 +81,6 @@ jobs:
                 -o "artifacts/pagespeed-insights/${slug}-${strategy}.json"
             done
           done
-
-      - name: Explain field-data availability when PSI key is not configured
-        if: ${{ secrets.PAGESPEED_INSIGHTS_API_KEY == '' }}
-        run: |
-          echo "PAGESPEED_INSIGHTS_API_KEY is not configured. Lighthouse lab reports are still generated."
-          echo "CrUX field data is not fabricated or inferred; configure the repository secret to collect PSI field data."
 
       - name: Upload Lighthouse and PageSpeed reports
         if: always()
