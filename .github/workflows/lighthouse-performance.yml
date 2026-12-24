@@ -33,7 +33,7 @@ jobs:
         run: python scripts/category-font-loading-regression.py
 
       - name: Install Lighthouse
-        run: npm install --global lighthouse@12.8.2
+        run: npm install --global lighthouse@13.6.0
 
       - name: Compare local PR homepage with main using identical Lighthouse settings
         if: github.event_name == 'pull_request'
