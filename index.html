@@ -2722,12 +2722,10 @@
     #homeQuick .hq-trust h3{margin:0 0 2px;font-size:16px;color:var(--forest);}
     #homeQuick .hq-trust .loc{font-size:12.5px;color:var(--muted);margin:0 0 8px;}
     #homeQuick .hq-trust ul{list-style:none;margin:0 0 8px;padding:0;font-size:13.5px;line-height:1.7;}
-    #homeQuick .hq-trust>div{flex:1 1 auto;min-width:0;max-width:100%;box-sizing:border-box;}
-    #homeQuick .hq-trust .loc,#homeQuick .hq-trust li{overflow-wrap:anywhere;}
-    #homeQuick .hq-links{display:flex;flex-wrap:wrap;gap:2px 12px;max-width:100%;font-size:13px;line-height:1.9;}
-    #homeQuick .hq-links a{color:var(--forest);text-decoration:none;margin:0;white-space:normal;overflow-wrap:anywhere;}
+    #homeQuick .hq-links{font-size:13px;line-height:1.9;}
+    #homeQuick .hq-links a{color:var(--forest);text-decoration:none;margin-right:12px;white-space:nowrap;}
     #homeQuick .hq-links a:hover{text-decoration:underline;}
-    @media (max-width:420px){ #homeQuick .hq-trust{flex-direction:column;align-items:center;text-align:center;} #homeQuick .hq-links{justify-content:center;} }
+    @media (max-width:420px){ #homeQuick .hq-trust{flex-direction:column;align-items:center;text-align:center;} #homeQuick .hq-links a{margin:0 6px;} }
   </style>
   <form class="hq-search" id="homeSearchForm" role="search" action="" method="get">
     <input type="search" id="homeSearchInput" name="q" placeholder="🔍 সমস্যা বা ত্রুটি বার্তা লিখে খুঁজুন" aria-label="সাইটে খুঁজুন" maxlength="120" autocomplete="off">
