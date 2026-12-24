@@ -408,6 +408,8 @@ jobs:
         run: node scripts/mobile-regression.mjs
       - name: Audit all sitemap URLs on mobile reader layouts only
         run: node scripts/reader-experience-audit.mjs
+      - name: Capture third-party privacy runtime and network evidence
+        run: node scripts/privacy-runtime-audit.mjs
       - name: Upload SEO and security audit reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
