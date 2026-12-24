@@ -160,6 +160,8 @@ jobs:
               raise SystemExit(f"{len(bad_changed)} changed post page(s) failed SEO metadata/schema validation.")
           print(f"All {len(changed_pages)} changed post page(s) passed strict SEO metadata/schema validation.")
           PY
+      - name: Test meta-description truncation detector
+        run: python scripts/meta-description-quality-audit.py --self-test
       - name: Report possible clipped post meta descriptions (report-only)
         run: python scripts/meta-description-quality-audit.py
 
