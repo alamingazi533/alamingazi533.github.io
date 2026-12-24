@@ -87,6 +87,17 @@ export async function getCitiesOfState(){ return []; }`
       throw new Error(profile.name + ': Bangla language toggle did not restore.');
     }
 
+    // Review validation and star selection are checked without sending a review to production.
+    await page.locator('#reviewSubmitBtn').click();
+    const reviewValidation = await page.locator('#reviewMsg').textContent();
+    if (!reviewValidation.includes('রেটিং দিন')) {
+      throw new Error(profile.name + ': review rating validation did not run.');
+    }
+    await page.locator('#starPicker span[data-val="5"]').click();
+    if (!(await page.locator('#starPicker span[data-val="5"]').textContent()).includes('★')) {
+      throw new Error(profile.name + ': review star picker did not update.');
+    }
+
     // Location data must not download on a plain homepage visit.
     await page.waitForTimeout(350);
     const countryImportsBeforeForm = externalRequests.filter(url => url.includes('@countrystatecity/countries-browser'));
@@ -109,17 +120,6 @@ export async function getCitiesOfState(){ return []; }`
     });
     if (!formValidation.includes('চেক বক্সে ক্লিক করুন')) {
       throw new Error(profile.name + ': application form local validation did not run.');
-    }
-
-    // Review validation and star selection are checked without sending a review to production.
-    await page.locator('#reviewSubmitBtn').click();
-    const reviewValidation = await page.locator('#reviewMsg').textContent();
-    if (!reviewValidation.includes('রেটিং দিন')) {
-      throw new Error(profile.name + ': review rating validation did not run.');
-    }
-    await page.locator('#starPicker span[data-val="5"]').click();
-    if (!(await page.locator('#starPicker span[data-val="5"]').textContent()).includes('★')) {
-      throw new Error(profile.name + ': review star picker did not update.');
     }
 
     // Scrolling the blog section into view should start its deferred post request.
