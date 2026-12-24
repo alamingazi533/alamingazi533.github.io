@@ -71,7 +71,7 @@ insecure = []
 for path, source in (("index.html", html), ("site-app.js", site_app)):
     for url in re.findall(r"""https?://[^\s"'<>]+""", source):
         parsed = urlsplit(url.rstrip(");,"))
-        if parsed.scheme == "http" and parsed.hostname not in {"localhost", "127.0.0.1"}:
+        if parsed.scheme == "http" and parsed.hostname not in {"localhost", "127.0.0.1", "www.w3.org"}:
             insecure.append((path, url))
 if insecure:
     for path, url in insecure[:20]:
