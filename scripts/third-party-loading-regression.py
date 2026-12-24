@@ -11,7 +11,7 @@ required = {
     "OneSignal scheduled": "'site-onesignal-sdk',3000",
     "OneSignal initialization": "await OneSignal.init({",
     "OneSignal prompt remains enabled": "autoPrompt: true",
-    "AdSense scheduled": "'site-adsense-sdk',2500",
+    "AdSense scheduled after initial render": "'site-adsense-sdk',5000",
     "AdSense publisher id preserved": "ca-pub-9446828545506016",
     "Google Fonts optional display preserved": "display=optional",
 }
