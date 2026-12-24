@@ -50,3 +50,8 @@ faq_css = html[html.index(".faq-a{"):html.index(".faq-item.open .faq-a{")]
 if "color:var(--faq-text);" not in faq_css:
     raise SystemExit("FAQ answers must use the dedicated accessible text color")
 print("PASS: FAQ answer text uses theme-aware contrast colors.")
+
+# Landing-page section headings also need theme-aware accessible contrast.
+if "#landingBottom .section-label{color:var(--faq-text);}" not in html:
+    raise SystemExit("Landing section headings must use the accessible theme-aware text color")
+print("PASS: landing section headings use theme-aware contrast colors.")
