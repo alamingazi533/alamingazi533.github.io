@@ -46,7 +46,7 @@ try{
   const page=await context.newPage();
   page.on('request',record);
   page.on('requestfailed',req=>{
-    const u=new URL(req.url()),k=u.hostname+u.pathname+' '+req.method();
+    const u=new URL(req.url());if(u.hostname==='127.0.0.1'||u.hostname==='localhost')return;const k=u.hostname+u.pathname+' '+req.method();
     const item=requests.get(k)||{host:u.hostname,path:u.pathname,method:req.method(),resourceType:req.resourceType(),queryKeys:[],query:{},body:null,count:0,statuses:[],failures:[]};
     item.failures.push(req.failure()?.errorText||'request failed');requests.set(k,item);
   });
