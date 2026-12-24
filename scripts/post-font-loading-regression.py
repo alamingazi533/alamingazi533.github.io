@@ -1,9 +1,9 @@
 from pathlib import Path
 
-PAGES = ("p/015e8dc1.html", "p/53cca926.html")
+PAGES = {"p/015e8dc1.html": (1200, 630), "p/53cca926.html": (720, 1600)}
 FONT_URL = "https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@600;700&display=optional"
 
-for name in PAGES:
+for name, (width, height) in PAGES.items():
     html = Path(name).read_text(encoding="utf-8")
     if FONT_URL not in html:
         raise SystemExit(f"{name}: expected Bengali font URL missing")
@@ -11,7 +11,7 @@ for name in PAGES:
         raise SystemExit(f"{name}: font stylesheet is not deferred")
     if "<noscript>" not in html or "</noscript>" not in html:
         raise SystemExit(f"{name}: no-JavaScript font fallback missing")
-    if 'fetchpriority="high"' not in html or 'width="1200" height="630"' not in html:
+    if 'fetchpriority="high"' not in html or f'width="{width}" height="{height}"' not in html:
         raise SystemExit(f"{name}: existing hero image priority/dimensions changed")
     if "display=optional" not in html:
         raise SystemExit(f"{name}: optional font-display behavior changed")
