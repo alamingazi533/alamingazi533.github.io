@@ -37,7 +37,10 @@ for filename, (image_id, widths) in PAGES.items():
     webp = [source for source in parser.sources if source.get("type") == "image/webp" and image_id in source.get("srcset", "")]
     if len(webp) != 1:
         raise SystemExit(f"{filename}: expected one WebP source")
-    actual = tuple(int(w) for w in re.findall(r"=w(\d+)-rw\s+(\d+)w", webp[0]["srcset"]) if w == _)
+    pairs = re.findall(r"=w([0-9]+)-rw ([0-9]+)w", webp[0]["srcset"])
+    if any(a != b for a, b in pairs):
+        raise SystemExit(f"{filename}: WebP width descriptors mismatch")
+    actual = tuple(int(a) for a, b in pairs)
     if actual != widths:
         raise SystemExit(f"{filename}: WebP candidates mismatch: {actual}")
     preloads = [link for link in parser.links if link.get("rel") == "preload" and link.get("as") == "image" and image_id in link.get("href", "")]
