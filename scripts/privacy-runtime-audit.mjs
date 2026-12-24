@@ -39,6 +39,7 @@ try{
   browser=await chromium.launch({headless:true});
   const context=await browser.newContext({viewport:{width:1365,height:900},serviceWorkers:'allow'});
   await context.addInitScript(()=>{
+    try{Object.defineProperty(Navigator.prototype,'webdriver',{configurable:true,get:()=>false});}catch{}
     try{Object.defineProperty(navigator,'webdriver',{configurable:true,get:()=>false});}catch{}
     window.__privacyCapture={permissionCalls:0};
     try{Notification.requestPermission=function(){window.__privacyCapture.permissionCalls++;return Promise.resolve('default');};}catch{}
@@ -58,7 +59,7 @@ try{
       catch{geoResponses.push({status:res.status(),parseError:true});}
     }
   });
-  await page.route('https://script.google.com/**',async route=>{
+  await context.route('**/macros/s/**',async route=>{
     const req=route.request(),u=new URL(req.url()),x=summarize(req);
     blockedBackend.push({...x,action:u.searchParams.get('action')||null,attemptedLocation:u.searchParams.get('location')||null,attemptedDevice:u.searchParams.get('device')||null,attemptedSource:u.searchParams.get('src')||null,attemptedReturningFlag:u.searchParams.get('ret')||null,disposition:'blocked before dispatch; production Apps Script/Sheets unchanged'});
     await route.abort('blockedbyclient');
@@ -66,9 +67,13 @@ try{
   const response=await page.goto(origin+'/',{waitUntil:'domcontentloaded',timeout:45000});
   if(!response||!response.ok())failures.push('Local homepage did not return HTTP success');
   await page.waitForLoadState('load',{timeout:30000}).catch(()=>{});
-  await page.waitForTimeout(1200);
+  await page.waitForFunction(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('/site-app.js')),null,{timeout:20000}).catch(()=>{});
+  await page.waitForTimeout(1500);
+  const runtimeDiagnostics=await page.evaluate(()=>({webdriver:navigator.webdriver,siteAppLoaded:performance.getEntriesByType('resource').some(e=>e.name.includes('/site-app.js')),noTrack:localStorage.getItem('noTrack'),readyState:document.readyState}));
   await page.mouse.move(420,360);
-  await page.waitForTimeout(24000);
+  await page.evaluate(()=>{window.dispatchEvent(new Event('mousemove'));window.dispatchEvent(new Event('scroll'));});
+  await page.waitForTimeout(8000);
+  await page.waitForTimeout(16000);
   const storage=await page.evaluate(()=>{
     const keys=s=>{try{return Array.from({length:s.length},(_,i)=>s.key(i)).filter(Boolean).sort();}catch{return[];}};
     const visible=Array.from(document.querySelectorAll('[id*="cookie" i],[class*="cookie" i],[id*="consent" i],[class*="consent" i],[class*="cmp" i]'))
@@ -83,7 +88,7 @@ try{
   const cookies=(await context.cookies()).map(c=>({name:c.name,domain:c.domain,path:c.path,expires:c.expires,httpOnly:c.httpOnly,secure:c.secure,sameSite:c.sameSite})).sort((a,b)=>(a.domain+a.name).localeCompare(b.domain+b.name));
   const thirdPartyRequests=[...requests.values()].sort((a,b)=>(a.host+a.path).localeCompare(b.host+b.path));
   const vendorHosts=[...new Set(thirdPartyRequests.map(x=>x.host))].sort();
-  const report={generatedAt:new Date().toISOString(),environment:{browser:'Chromium/Playwright',pageOrigin:origin,viewport:'1365x900',note:'Local preview; vendors see the GitHub Actions runner IP and localhost origin. Apps Script calls are blocked before dispatch to avoid production data writes.'},thirdPartyRequests,vendorHosts,geojsResponses:geoResponses,attemptedAppsScriptRequestsBlocked:blockedBackend,browserStorage:{...storage,serviceWorkers},browserCookies:cookies,failures};
+  const report={generatedAt:new Date().toISOString(),environment:{browser:'Chromium/Playwright',pageOrigin:origin,viewport:'1365x900',note:'Local preview; vendors see the GitHub Actions runner IP and localhost origin. Apps Script calls are blocked before dispatch to avoid production data writes.'},thirdPartyRequests,vendorHosts,geojsResponses:geoResponses,attemptedAppsScriptRequestsBlocked:blockedBackend,runtimeDiagnostics,browserStorage:{...storage,serviceWorkers},browserCookies:cookies,failures};
   await mkdir('artifacts',{recursive:true});
   await writeFile('artifacts/privacy-runtime-audit.json',JSON.stringify(report,null,2)+'\n');
   const lines=[
@@ -94,6 +99,11 @@ try{
     '- Vendor requests allowed; Apps Script requests intercepted before dispatch to prevent production Sheets writes.',
     '- Vendors see the CI runner network address, not a real visitor IP.','',
     '## Third-party hosts',...(vendorHosts.length?vendorHosts.map(x=>'- '+x):['- None observed.']),'',
+    '## Runtime trigger diagnostics',
+    '- navigator.webdriver: '+String(runtimeDiagnostics.webdriver),
+    '- site-app.js loaded: '+String(runtimeDiagnostics.siteAppLoaded),
+    '- noTrack flag: '+String(runtimeDiagnostics.noTrack),
+    '- document readyState: '+runtimeDiagnostics.readyState,'',
     '## GeoJS',...(geoResponses.length?geoResponses.map(x=>'- HTTP '+x.status+': '+(x.city||'city unavailable')+', '+(x.country||'country unavailable')+' (CI runner only).'):['- No response observed.']),'',
     '## Blocked Apps Script attempts',...(blockedBackend.length?blockedBackend.map(x=>'- '+(x.action||'unknown')+'; device='+(x.attemptedDevice||'n/a')+'; location='+(x.attemptedLocation||'not supplied')+'; source='+(x.attemptedSource||'n/a')+'; returning='+(x.attemptedReturningFlag||'n/a')):['- None observed.']),'',
     '## Browser storage',
