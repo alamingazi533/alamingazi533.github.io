@@ -29,6 +29,7 @@ jobs:
           python scripts/third-party-loading-regression.py
           python scripts/homepage-performance-regression.py
           python scripts/post-responsive-image-audit.py
+          python scripts/post-font-loading-regression.py
       - name: Run admin security regression audit
         run: python scripts/security-regression-audit.py
       - name: Run backup and recovery safety audit
