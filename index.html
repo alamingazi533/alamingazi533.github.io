@@ -2533,6 +2533,18 @@
 <style id="first-paint-performance">
 /* Off-screen sections are laid out/painted only when needed; content remains fully available. */
 .posts-section,.services-section,.testi-card{content-visibility:auto;contain-intrinsic-size:620px;}
+/* Reserve stable space for values populated after the initial HTML paint. */
+.big-visit-count .bvc-num {
+  min-block-size: 1.1em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.stats-bar .stat-num {
+  min-block-size: 1.5em;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
 </style>
 <!-- Person data for Google. To add more profiles, add each URL inside "sameAs" (comma between items). -->
 <script type="application/ld+json">
