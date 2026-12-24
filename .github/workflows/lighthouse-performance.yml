@@ -92,6 +92,22 @@ jobs:
             exit 1
           fi
 
+      - name: Compare category-page Lighthouse before and after the PR
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/lighthouse/category-compare
+          for slug in alerts monetization recovery; do
+            for profile in mobile desktop; do
+              preset=()
+              if [[ "$profile" == "desktop" ]]; then preset=(--preset=desktop); fi
+              lighthouse "http://127.0.0.1:4173/c/$slug.html" "${preset[@]}" --only-categories=performance --output=json --output-path="artifacts/lighthouse/category-compare/${slug}-main-${profile}.json" --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --quiet
+              lighthouse "http://127.0.0.1:4174/c/$slug.html" "${preset[@]}" --only-categories=performance --output=json --output-path="artifacts/lighthouse/category-compare/${slug}-pr-${profile}.json" --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --quiet
+            done
+          done
+          python scripts/compare-category-lighthouse.py artifacts/lighthouse/category-compare | tee artifacts/lighthouse/category-compare/comparison.md
+
       - name: Run mobile and desktop Lighthouse audits
         shell: bash
         run: |
