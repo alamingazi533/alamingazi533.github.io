@@ -62,7 +62,7 @@ for path in workflow_files:
             indent = len(line) - len(line.lstrip())
             block = []
             for child in lines[index + 1:]:
-                if child.strip() and len(child) - len(child.lstrip()) <= indent:
+                if child.strip() and len(child) - len(child.lstrip()) < indent:
                     break
                 block.append(child)
             if not re.search(r"(?m)^\s+persist-credentials:\s*false\s*(?:#.*)?$", "\n".join(block)):
