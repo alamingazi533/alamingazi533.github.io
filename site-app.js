@@ -2161,9 +2161,15 @@ function renderCategorySections(){
 
 
 // ============ ম্যাগাজিন-স্টাইল কার্ড/সারি (হোম ও ক্যাটাগরি তালিকা) ============
-function magMedia(p, prioritize){
+function magMedia(p, sizes){
   const u = blogSafeUrl(p.imageUrl);
-  if(u) return '<img class="mag-img" src="' + u + '" alt="' + blogEscape(p.title) + '" loading="' + (prioritize ? 'eager' : 'lazy') + '" decoding="async"' + (prioritize ? ' fetchpriority="high"' : '') + ' onerror="this.onerror=null;this.removeAttribute(\'src\');this.classList.add(\'mag-broken\')">';
+  if(u){
+    const responsive = /^https:\/\/lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]+(?:=w\d+)?$/.test(u);
+    const base = responsive ? u.replace(/=w\d+$/, '') : '';
+    const srcset = base ? ' srcset="' + base + '=w320 320w, ' + base + '=w640 640w, ' + base + '=w960 960w, ' + base + '=w1200 1200w"' : '';
+    const sizeHint = (base && sizes) ? ' sizes="' + sizes + '"' : '';
+    return '<img class="mag-img" src="' + u + '"' + srcset + sizeHint + ' width="1200" height="675" alt="' + blogEscape(p.title) + '" loading="lazy" decoding="async" onerror="this.onerror=null;this.removeAttribute(\'src\');this.classList.add(\'mag-broken\')">';
+  }
   const ch = String(p.category || 'সাধারণ আপডেট').charAt(0);
   return '<div class="mag-ph" aria-hidden="true">' + blogEscape(ch) + '</div>';
 }
@@ -2172,25 +2178,25 @@ function magLink(p){
 }
 function magCat(p){ return blogEscape(p.category || 'সাধারণ আপডেট'); }
 function renderMagLead(p){
-  return '<a class="mag-lead" ' + magLink(p) + '>' + magMedia(p, true) +
+  return '<a class="mag-lead" ' + magLink(p) + '>' + magMedia(p, '(max-width: 760px) calc(100vw - 32px), 55vw') +
     '<div class="mag-body"><span class="mag-chip">' + magCat(p) + '</span>' +
     '<h3 class="mag-title">' + blogEscape(p.title) + '</h3>' +
     '<p class="mag-excerpt">' + blogEscape(blogExcerpt(p.content, 130)) + '</p>' +
     '<span class="mag-date">' + blogSafeDate(p.date) + '</span></div></a>';
 }
 function renderMagMini(p){
-  return '<a class="mag-mini" ' + magLink(p) + '>' + magMedia(p) +
+  return '<a class="mag-mini" ' + magLink(p) + '>' + magMedia(p, '(max-width: 760px) 30vw, 22vw') +
     '<div class="mag-body"><span class="mag-date">' + magCat(p) + ' · ' + blogSafeDate(p.date) + '</span>' +
     '<h3 class="mag-title">' + blogEscape(p.title) + '</h3></div></a>';
 }
 function renderMagCard(p){
-  return '<a class="mag-card" ' + magLink(p) + '>' + magMedia(p) +
+  return '<a class="mag-card" ' + magLink(p) + '>' + magMedia(p, '(max-width: 760px) 45vw, 25vw') +
     '<div class="mag-body"><span class="mag-chip">' + magCat(p) + '</span>' +
     '<h3 class="mag-title">' + blogEscape(p.title) + '</h3>' +
     '<span class="mag-date">' + blogSafeDate(p.date) + '</span></div></a>';
 }
 function renderMagRow(p){
-  return '<a class="mag-row" ' + magLink(p) + '>' + magMedia(p) +
+  return '<a class="mag-row" ' + magLink(p) + '>' + magMedia(p, '(max-width: 760px) 35vw, 240px') +
     '<div><span class="mag-chip">' + magCat(p) + '</span>' +
     '<h3 class="mag-title">' + blogEscape(p.title) + '</h3>' +
     '<p class="mag-excerpt">' + blogEscape(blogExcerpt(p.content, 120)) + '</p>' +
