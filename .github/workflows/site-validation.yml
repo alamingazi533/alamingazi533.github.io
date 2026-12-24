@@ -394,3 +394,6 @@ jobs:
           path: artifacts/*.json
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Audit CLS and responsive image markup
+        run: python scripts/performance-markup-audit.py
