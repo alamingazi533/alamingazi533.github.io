@@ -47,6 +47,14 @@ check(
     "manual backup must ask for confirmation and stop when the admin session is absent",
 )
 check(
+    "Local backup history updates only after an export starts",
+    "if(r === true){ LS.set(key, Date.now());" in admin
+    and "if(!ps.length){ __toast('আগে পোস্ট লোড হতে দিন', 'err'); return false; }" in admin
+    and "if(!rows.length){ alert('ডাউনলোড করার মতো কোনো এন্ট্রি নেই।'); return false; }" in admin
+    and "return true;" in admin[admin.find("function exportCsv(){"):admin.find("\\nfunction deleteEntry", admin.find("function exportCsv(){"))],
+    "empty exports must not update the backup-history timestamp; successful export initiation returns true",
+)
+check(
     "Backup reports uncertain network outcome without claiming success",
     "ব্যাকআপ সম্পন্ন হয়েছে কি না Drive-এ যাচাই করুন" in backup_fn
     and "d.success" in backup_fn,
