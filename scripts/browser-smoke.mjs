@@ -87,6 +87,22 @@ export async function getCitiesOfState(){ return []; }`
       throw new Error(profile.name + ': Bangla language toggle did not restore.');
     }
 
+    // Noncritical homepage work must stay idle until its section or form is requested.
+    await page.waitForTimeout(350);
+    if (externalRequests.some(url => url.includes('action=getPosts'))) {
+      throw new Error(profile.name + ': blog posts loaded before the posts section was approached.');
+    }
+    const countryImportsBeforeForm = externalRequests.filter(url => url.includes('@countrystatecity/countries-browser'));
+    if (countryImportsBeforeForm.length) {
+      throw new Error(profile.name + ': country/location library loaded before the application form was opened.');
+    }
+
+    // Scrolling the blog section into view should start its deferred post request.
+    await page.locator('#postsContainer').scrollIntoViewIfNeeded();
+    if (!externalRequests.some(url => url.includes('action=getPosts'))) {
+      await page.waitForRequest(request => request.url().includes('action=getPosts'), { timeout: 10000 });
+    }
+
     // Review validation and star selection are checked without sending a review to production.
     await page.locator('#reviewSubmitBtn').click();
     const reviewValidation = await page.locator('#reviewMsg').textContent();
@@ -96,19 +112,6 @@ export async function getCitiesOfState(){ return []; }`
     await page.locator('#starPicker span[data-val="5"]').click();
     if (!(await page.locator('#starPicker span[data-val="5"]').textContent()).includes('★')) {
       throw new Error(profile.name + ': review star picker did not update.');
-    }
-
-    // Scrolling the blog section into view should start its deferred post request.
-    await page.locator('#postsContainer').scrollIntoViewIfNeeded();
-    if (!externalRequests.some(url => url.includes('action=getPosts'))) {
-      await page.waitForRequest(request => request.url().includes('action=getPosts'), { timeout: 10000 });
-    }
-
-    // Location data must not download on a plain homepage visit.
-    await page.waitForTimeout(350);
-    const countryImportsBeforeForm = externalRequests.filter(url => url.includes('@countrystatecity/countries-browser'));
-    if (countryImportsBeforeForm.length) {
-      throw new Error(profile.name + ': country/location library loaded before the application form was opened.');
     }
 
     // Opening the form should initialize country options and keep local validation active.
