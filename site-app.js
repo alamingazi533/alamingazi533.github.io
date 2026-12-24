@@ -2421,7 +2421,7 @@ if(__blogRouteRequested){
     };
     const __postsObserver = new IntersectionObserver(entries=>{
       if(entries.some(entry=>entry.isIntersecting)) __startPostsLoad();
-    },{rootMargin:'650px 0px'});
+    },{rootMargin:'250px 0px'});
     __postsObserver.observe(__postsSection);
   }else{
     afterFirstPaint(loadPosts,1800);
