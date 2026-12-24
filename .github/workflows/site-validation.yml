@@ -369,6 +369,13 @@ jobs:
         run: python scripts/site-seo-audit.py
       - name: Run whole-site SEO regression and duplicate-content audit
         run: python scripts/seo-regression-audit.py
+      - name: Report BreadcrumbList coverage and orphan post candidates
+        run: |
+          mkdir -p artifacts
+          python scripts/seo-structure-audit.py | tee artifacts/seo-structure-audit.txt
+
+      - name: Inventory third-party script integrity
+        run: python scripts/security-supply-chain-audit.py | tee artifacts/security-supply-chain-audit.txt
 
       - name: Report accessibility review findings
         run: python scripts/accessibility-audit.py
@@ -392,6 +399,14 @@ jobs:
         run: node scripts/browser-smoke.mjs
       - name: Audit all sitemap URLs on mobile and desktop reader layouts
         run: node scripts/reader-experience-audit.mjs
+      - name: Upload SEO and security audit reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: seo-security-audit-reports
+          path: artifacts/*.txt
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Upload link and reader audit reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
