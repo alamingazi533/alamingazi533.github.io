@@ -40,10 +40,10 @@ for page in category_pages:
 if thumbnail_count < 300:
     raise SystemExit(f"Expected at least 300 responsive category thumbnails, found {thumbnail_count}")
 
-for name in ("p/09196ce8.html", "p/26161bc3.html"):
+for name in ("p/09196ce8.html", "p/26161bc3.html", "p/015e8dc1.html", "p/53cca926.html"):
     page = Path(name)
     html = page.read_text(encoding="utf-8")
     if "display=optional" not in html:
         raise SystemExit(f"{page}: Google Fonts must use display=optional to avoid late font swaps")
 
-print(f"PASS: {len(category_pages)} category pages, {thumbnail_count} responsive thumbnails and 2 sampled post font layouts.")
+print(f"PASS: {len(category_pages)} category pages, {thumbnail_count} responsive thumbnails and 4 sampled post font layouts.")
