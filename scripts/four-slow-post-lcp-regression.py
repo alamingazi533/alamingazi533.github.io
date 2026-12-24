@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 
 PAGES = {
-    "p/015e8dc1.html": ("1pB-EzRc97lPLG2pOxrsYYGkPUPiwdH2u", (480, 800, 1200)),
+    "p/015e8dc1.html": ("1pB-EzRc97lPLG2pOxrsYYGkPUPiwdH2u", (480, 720)),
     "p/53cca926.html": ("15o4FfF_q0EiROnXRNwrhH6RdLIYs9pZS", (480, 720)),
 }
 
