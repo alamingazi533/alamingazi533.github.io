@@ -32,7 +32,7 @@ require("if(countrySelect.options.length <= 1) await loadGlobalCountries();" in 
 # Blog data is route-aware and viewport-aware; explicit post/archive URLs remain immediate.
 require("const __blogRouteRequested" in app and "if(__blogRouteRequested)" in app,
         "direct post/archive route no longer starts loading immediately")
-require("new IntersectionObserver" in app and "rootMargin:'650px 0px'" in app,
+require("new IntersectionObserver" in app and "rootMargin:'250px 0px'" in app,
         "homepage blog list is not lazy-loaded near its viewport")
 require("function loadPosts()" in app and "initBlogRouter();" in app,
         "blog loading/router functions are missing")
