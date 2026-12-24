@@ -376,6 +376,8 @@ jobs:
         run: |
           mkdir -p artifacts
           python scripts/seo-structure-audit.py | tee artifacts/seo-structure-audit.txt
+      - name: Enforce BreadcrumbList JSON-LD regression checks
+        run: python scripts/breadcrumb-structured-data-regression.py
 
       - name: Inventory third-party script integrity
         run: python scripts/security-supply-chain-audit.py | tee artifacts/security-supply-chain-audit.txt
