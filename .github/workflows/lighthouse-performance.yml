@@ -3,6 +3,8 @@ name: Lighthouse performance audit
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: "23 3 * * 1"
@@ -24,6 +26,9 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 20
+
+      - name: Inventory local JPG, WebP, AVIF and PNG assets (read-only)
+        run: python scripts/local-image-format-audit.py
 
       - name: Install Lighthouse
         run: npm install --global lighthouse@12.8.2
@@ -74,6 +79,10 @@ jobs:
             lighthouse "$url" --output=json --output=html --output-path="artifacts/lighthouse/${slug}-mobile" --chrome-flags="--headless --no-sandbox" --quiet
             lighthouse "$url" --preset=desktop --output=json --output=html --output-path="artifacts/lighthouse/${slug}-desktop" --chrome-flags="--headless --no-sandbox" --quiet
           done
+
+      - name: Summarize Lighthouse scores and lab metrics
+        if: always()
+        run: python scripts/summarize-lighthouse.py
 
       - name: Fetch optional PageSpeed Insights field and lab data
         env:
