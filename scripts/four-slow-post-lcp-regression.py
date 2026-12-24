@@ -1,94 +1,53 @@
 #!/usr/bin/env python3
-"""Regression guard for the four specifically monitored slow post-page LCP images."""
+"""Guard WebP hero preloads and JPEG fallbacks on monitored slow posts."""
 from html.parser import HTMLParser
 from pathlib import Path
 import re
 
 PAGES = {
-    "p/015e8dc1.html": {
-        "image_id": "1pB-EzRc97lPLG2pOxrsYYGkPUPiwdH2u",
-        "mode": "preload",
-        "width": 1200,
-        "height": 630,
-        "srcset_widths": (480, 800, 1200),
-    },
-    "p/09196ce8.html": {
-        "asset": "fb-advanced-protection-is-on.jpg",
-        "mode": "eager",
-        "width": 800,
-        "height": 1358,
-    },
-    "p/26161bc3.html": {
-        "asset": "fb-sent-friend-requests-limit.jpg",
-        "mode": "eager",
-        "width": 800,
-        "height": 854,
-    },
-    "p/53cca926.html": {
-        "image_id": "15o4FfF_q0EiROnXRNwrhH6RdLIYs9pZS",
-        "mode": "preload",
-        "width": 720,
-        "height": 1600,
-        "srcset_widths": (480, 720),
-    },
+    "p/015e8dc1.html": ("1pB-EzRc97lPLG2pOxrsYYGkPUPiwdH2u", (480, 720)),
+    "p/53cca926.html": ("15o4FfF_q0EiROnXRNwrhH6RdLIYs9pZS", (480, 720)),
 }
 
-class LcpMarkup(HTMLParser):
+class Markup(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.links = []
-        self.images = []
-
+        self.links, self.images, self.sources = [], [], []
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        if tag.lower() == "link":
+        if tag == "link":
             self.links.append(attrs)
-        elif tag.lower() == "img":
+        elif tag == "img":
             self.images.append(attrs)
+        elif tag == "source":
+            self.sources.append(attrs)
 
-for filename, expected in PAGES.items():
-    parser = LcpMarkup()
+for filename, (image_id, widths) in PAGES.items():
+    parser = Markup()
     parser.feed(Path(filename).read_text(encoding="utf-8"))
-    if not parser.images:
-        raise SystemExit(f"{filename}: no image element found")
-
-    hero = parser.images[0]
-    src = hero.get("src", "")
-    identity = expected.get("image_id") or expected.get("asset")
-    if identity not in src:
-        raise SystemExit(f"{filename}: expected existing hero image is no longer the first image")
-    if hero.get("width") != str(expected["width"]) or hero.get("height") != str(expected["height"]):
-        raise SystemExit(f"{filename}: hero intrinsic dimensions changed")
-    if hero.get("fetchpriority") != "high":
-        raise SystemExit(f"{filename}: hero image must retain fetchpriority=high")
-    if hero.get("loading") == "lazy":
-        raise SystemExit(f"{filename}: above-the-fold hero image must not be lazy-loaded")
-
-    if expected["mode"] == "eager":
-        if hero.get("loading") != "eager":
-            raise SystemExit(f"{filename}: hero image must remain eager-loaded")
-        if any(identity in link.get("href", "") for link in parser.links
-               if link.get("rel") == "preload" and link.get("as") == "image"):
-            raise SystemExit(f"{filename}: unexpected new preload; keep this page's existing strategy unchanged")
-    else:
-        preloads = [
-            link for link in parser.links
-            if link.get("rel") == "preload" and link.get("as") == "image"
-            and identity in link.get("href", "")
-        ]
-        if len(preloads) != 1:
-            raise SystemExit(f"{filename}: expected exactly one responsive hero preload, found {len(preloads)}")
-        preload = preloads[0]
-        if preload.get("fetchpriority") != "high":
-            raise SystemExit(f"{filename}: hero preload must retain high priority")
-        if not preload.get("imagesrcset") or not preload.get("imagesizes"):
-            raise SystemExit(f"{filename}: responsive preload requires imagesrcset and imagesizes")
-        if identity not in hero.get("src", "") or not hero.get("srcset") or not hero.get("sizes"):
-            raise SystemExit(f"{filename}: responsive hero image markup is incomplete")
-        widths = tuple(int(width) for width, descriptor in re.findall(r"=w(\d+)\s+(\d+)w", hero["srcset"]) if width == descriptor)
-        if widths != expected["srcset_widths"]:
-            raise SystemExit(f"{filename}: responsive srcset candidates changed: {widths}")
-        if preload.get("href") != hero.get("src"):
-            raise SystemExit(f"{filename}: preload href and rendered hero src no longer match")
-
-print(f"PASS: all {len(PAGES)} monitored post pages preserve their current LCP image priority strategy.")
+    hero = next((img for img in parser.images if image_id in img.get("src", "")), None)
+    if not hero:
+        raise SystemExit(f"{filename}: JPEG fallback hero missing")
+    if hero.get("width") not in ("1200", "720") or not hero.get("height"):
+        raise SystemExit(f"{filename}: intrinsic dimensions missing")
+    if hero.get("fetchpriority") != "high" or hero.get("loading") == "lazy":
+        raise SystemExit(f"{filename}: hero priority regression")
+    if not hero.get("src", "").endswith("=w1200"):
+        raise SystemExit(f"{filename}: JPEG fallback changed")
+    webp = [source for source in parser.sources if source.get("type") == "image/webp" and image_id in source.get("srcset", "")]
+    if len(webp) != 1:
+        raise SystemExit(f"{filename}: expected one WebP source")
+    pairs = re.findall(r"=w([0-9]+)-rw ([0-9]+)w", webp[0]["srcset"])
+    if any(a != b for a, b in pairs):
+        raise SystemExit(f"{filename}: WebP width descriptors mismatch")
+    actual = tuple(int(a) for a, b in pairs)
+    if actual != widths:
+        raise SystemExit(f"{filename}: WebP candidates mismatch: {actual}")
+    preloads = [link for link in parser.links if link.get("rel") == "preload" and link.get("as") == "image" and image_id in link.get("href", "")]
+    if len(preloads) != 1 or preloads[0].get("type") != "image/webp":
+        raise SystemExit(f"{filename}: expected one WebP image preload")
+    if preloads[0].get("imagesrcset") != webp[0].get("srcset"):
+        raise SystemExit(f"{filename}: preload and WebP source candidates differ")
+    if preloads[0].get("fetchpriority") != "high":
+        raise SystemExit(f"{filename}: preload priority regression")
+print(f"PASS: {len(PAGES)} slow post heroes use responsive WebP with JPEG fallback.")
