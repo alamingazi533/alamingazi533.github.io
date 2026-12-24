@@ -12,14 +12,19 @@
       var s=document.createElement('script'); s.id=id; s.src=src; s.async=true;
       document.head.appendChild(s);
     };
+    // Treat timeout as a minimum post-load delay, then wait for an idle
+    // slot. This keeps vendor initialization away from the critical render
+    // window while preserving queued Analytics events and service setup.
     var afterLoad=function(){
-      if('requestIdleCallback' in window) requestIdleCallback(run,{timeout:timeout||2500});
-      else setTimeout(run,timeout||1200);
+      window.setTimeout(function(){
+        if('requestIdleCallback' in window) requestIdleCallback(run,{timeout:2500});
+        else run();
+      },Math.max(0,Number(timeout)||0));
     };
     if(document.readyState==='complete') afterLoad();
     else window.addEventListener('load',afterLoad,{once:true});
   };
-  window.__scheduleSiteVendor('https://www.googletagmanager.com/gtag/js?id=G-9W1LPWBCYD','site-google-tag',1800);
+  window.__scheduleSiteVendor('https://www.googletagmanager.com/gtag/js?id=G-9W1LPWBCYD','site-google-tag',6000);
 </script>
 <script>
   window.dataLayer = window.dataLayer || [];
@@ -255,7 +260,7 @@
 
 <!-- ============ OneSignal Web Push (নতুন পোস্টের নোটিফিকেশন) ============ -->
 <script>
-  window.__scheduleSiteVendor('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js','site-onesignal-sdk',3000);
+  window.__scheduleSiteVendor('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js','site-onesignal-sdk',8000);
 </script>
 <script>
   window.OneSignalDeferred = window.OneSignalDeferred || [];
