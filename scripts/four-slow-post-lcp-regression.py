@@ -85,7 +85,7 @@ for filename, expected in PAGES.items():
             raise SystemExit(f"{filename}: responsive preload requires imagesrcset and imagesizes")
         if identity not in hero.get("src", "") or not hero.get("srcset") or not hero.get("sizes"):
             raise SystemExit(f"{filename}: responsive hero image markup is incomplete")
-        widths = tuple(int(value) for value in re.findall(r"=w(\d+)\s+(\d+)w", hero["srcset"]) if value[0] == value[1])
+        widths = tuple(int(width) for width, descriptor in re.findall(r"=w(\d+)\s+(\d+)w", hero["srcset"]) if width == descriptor)
         if widths != expected["srcset_widths"]:
             raise SystemExit(f"{filename}: responsive srcset candidates changed: {widths}")
         if preload.get("href") != hero.get("src"):
