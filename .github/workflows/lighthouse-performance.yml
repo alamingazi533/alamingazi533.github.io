@@ -1,6 +1,8 @@
 name: Lighthouse performance audit
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: "23 3 * * 1"
@@ -26,6 +28,26 @@ jobs:
       - name: Install Lighthouse
         run: npm install --global lighthouse@12.8.2
 
+      - name: Wait for GitHub Pages to publish the merged performance changes
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          set -euo pipefail
+          deployed=false
+          for attempt in $(seq 1 36); do
+            if curl -fsS https://alamingazi533.github.io/ | grep -q 'display=optional' \
+              && curl -fsS https://alamingazi533.github.io/c/alerts.html | grep -q '112w' \
+              && curl -fsS https://alamingazi533.github.io/p/015e8dc1.html | grep -q 'srcset='; then
+              deployed=true
+              break
+            fi
+            sleep 10
+          done
+          if [[ "$deployed" != true ]]; then
+            echo "GitHub Pages did not expose the optimized homepage/category/post markup within 360 seconds."
+            exit 1
+          fi
+
       - name: Run mobile and desktop Lighthouse audits
         shell: bash
         run: |
@@ -38,6 +60,8 @@ jobs:
             "https://alamingazi533.github.io/c/recovery.html"
             "https://alamingazi533.github.io/p/09196ce8.html"
             "https://alamingazi533.github.io/p/26161bc3.html"
+            "https://alamingazi533.github.io/p/015e8dc1.html"
+            "https://alamingazi533.github.io/p/53cca926.html"
           )
           for url in "${urls[@]}"; do
             slug=$(printf '%s' "$url" | sed 's#https://alamingazi533.github.io/##; s#[^A-Za-z0-9]#-#g; s#-\+#-#g; s#^-##; s#-$##')
@@ -64,6 +88,8 @@ jobs:
             "https://alamingazi533.github.io/c/recovery.html"
             "https://alamingazi533.github.io/p/09196ce8.html"
             "https://alamingazi533.github.io/p/26161bc3.html"
+            "https://alamingazi533.github.io/p/015e8dc1.html"
+            "https://alamingazi533.github.io/p/53cca926.html"
           )
           for url in "${urls[@]}"; do
             slug=$(printf '%s' "$url" | sed 's#https://alamingazi533.github.io/##; s#[^A-Za-z0-9]#-#g; s#-\+#-#g; s#^-##; s#-$##')
