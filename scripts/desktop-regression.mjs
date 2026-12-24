@@ -110,8 +110,11 @@ try {
   if (!firstPostHref || !/\/p\/[a-f0-9]+\.html$/i.test(new URL(firstPostHref, host).pathname)) {
     throw new Error('Category first post link has an unexpected destination: ' + firstPostHref);
   }
+  const categoryThemeBefore = await category.locator('html').getAttribute('data-theme');
   await category.locator('#sgTheme').click();
-  if (await category.locator('html').getAttribute('data-theme') !== 'dark') throw new Error('Category desktop theme button did not activate dark mode.');
+  const categoryThemeAfter = await category.locator('html').getAttribute('data-theme');
+  const categoryThemeExpected = categoryThemeBefore === 'dark' ? null : 'dark';
+  if (categoryThemeAfter !== categoryThemeExpected) throw new Error('Category desktop theme button did not toggle the current theme.');
   console.log('PASS desktop category: category navigation, post list, theme control and footer.');
 
   // Post: breadcrumb, article, images, reading controls and footer. No form submission or write request.
