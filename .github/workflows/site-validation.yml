@@ -399,6 +399,8 @@ jobs:
           npm init -y
           npm install --no-save --package-lock=false playwright@1.66.1
           npx playwright install --with-deps chromium
+      - name: Capture third-party privacy runtime and network evidence
+        run: node scripts/privacy-runtime-audit.mjs
       - name: Run desktop-only homepage, category, post, search and interaction regression
         run: node scripts/desktop-regression.mjs
 
