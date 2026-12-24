@@ -1,6 +1,6 @@
 from pathlib import Path
 
-PAGES = {"p/015e8dc1.html": (1200, 630), "p/53cca926.html": (720, 1600)}
+PAGES = {"p/015e8dc1.html": (1200, 630), "p/09196ce8.html": (800, 1358), "p/26161bc3.html": (800, 854), "p/53cca926.html": (720, 1600)}
 FONT_URL = "https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@600;700&display=optional"
 
 for name, (width, height) in PAGES.items():
