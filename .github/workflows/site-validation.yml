@@ -28,6 +28,7 @@ jobs:
           python scripts/site-app-lazy-loading-regression.py
           python scripts/third-party-loading-regression.py
           python scripts/homepage-performance-regression.py
+          python scripts/post-lcp-image-priority-regression.py
           python scripts/post-responsive-image-audit.py
           python scripts/post-font-loading-regression.py
       - name: Run admin security regression audit
