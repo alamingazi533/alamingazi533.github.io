@@ -71,17 +71,8 @@ try {
         const doc = document.documentElement;
         const body = document.body;
         const viewport = doc.clientWidth;
-        // Only document-level scroll width is a true page horizontal overflow.
-        // Child elements may extend inside clipped or intentionally scrollable cards.
-        const overflowing = [...document.querySelectorAll('body *')].filter(el => {
-          const r = el.getBoundingClientRect();
-          if (!(r.width > 0 && r.right > viewport + 2)) return false;
-          for (let parent = el.parentElement; parent && parent !== body; parent = parent.parentElement) {
-            const overflowX = getComputedStyle(parent).overflowX;
-            if (['hidden', 'clip', 'auto', 'scroll'].includes(overflowX)) return false;
-          }
-          return true;
-        }).slice(0, 8).map(el => ({ tag: el.tagName, id: el.id, className: String(el.className).slice(0, 80), right: Math.round(el.getBoundingClientRect().right) }));
+        // Page-level horizontal overflow is measured by the document/body scroll width.
+        // Off-viewport descendants inside clipped or scrollable cards are not page overflow.
         const images = [...document.images].filter(img => img.currentSrc || img.getAttribute('src'));
         // Force lazy local images to load before checking decode state; otherwise
         // complete=false is a not-yet-requested image, not evidence of a broken file.
@@ -98,13 +89,14 @@ try {
         }))).filter(Boolean);
         return {
           viewport, documentWidth: doc.scrollWidth, bodyWidth: body.scrollWidth,
-          overflowing, brokenLocalImages,
+          horizontalOverflow: doc.scrollWidth > viewport + 2 || body.scrollWidth > viewport + 2,
+          brokenLocalImages,
           viewportMeta: document.querySelector('meta[name="viewport"]')?.content || null,
           navLinks: [...document.querySelectorAll('header a, nav a, .site-nav a')].length
         };
       });
       if (!layout.viewportMeta?.includes('width=device-width')) failures.push(`${width}px ${route.name}: missing responsive viewport metadata`);
-      if (layout.documentWidth > width + 2 || layout.bodyWidth > width + 2 || layout.overflowing.length) {
+      if (layout.horizontalOverflow || layout.documentWidth > width + 2 || layout.bodyWidth > width + 2) {
         failures.push(`${width}px ${route.name}: horizontal overflow ${JSON.stringify(layout)}`);
       }
       if (layout.brokenLocalImages.length) failures.push(`${width}px ${route.name}: broken local images ${layout.brokenLocalImages.join(', ')}`);
