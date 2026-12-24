@@ -30,3 +30,15 @@ if 'fetchpriority="high"' in mag_media or 'loading="eager"' in mag_media:
 if not all(x in mag_media for x in ("=w320 320w", "=w640 640w", "=w960 960w", "=w1200 1200w")):
     raise SystemExit("Googleusercontent magazine images must expose responsive width candidates")
 print("PASS: homepage fonts, header/counter geometry, image sizing and loading priority.")
+
+# Live chat remains user-triggerable while its heavy widget waits until after
+# the initial homepage render window.
+if "window.__loadTawk = loadTawk" not in html:
+    raise SystemExit("Tawk user-triggered loader hook is missing")
+if "window.__loadTawk();" not in html:
+    raise SystemExit("Live chat button no longer triggers Tawk loading")
+if "},12000);" not in html:
+    raise SystemExit("Tawk initial-load delay is missing")
+if "requestIdleCallback(loadTawk,{timeout:3000})" not in html:
+    raise SystemExit("Tawk idle-load fallback is missing")
+print("PASS: Tawk is deferred but remains available on explicit chat request.")
