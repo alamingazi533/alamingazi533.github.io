@@ -97,6 +97,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          git fetch --no-tags origin main --depth=1
+          baseline_dir=$(mktemp -d)
+          git archive origin/main | tar -x -C "$baseline_dir"
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$baseline_dir" >/tmp/lighthouse-category-main.log 2>&1 &
+          main_pid=$!
+          python3 -m http.server 4174 --bind 127.0.0.1 --directory "$GITHUB_WORKSPACE" >/tmp/lighthouse-category-pr.log 2>&1 &
+          pr_pid=$!
+          trap 'kill "$main_pid" "$pr_pid" 2>/dev/null || true; rm -rf "$baseline_dir"' EXIT
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:4173/c/recovery.html >/dev/null && curl -fsS http://127.0.0.1:4174/c/recovery.html >/dev/null; then break; fi
+            sleep 0.25
+          done
           mkdir -p artifacts/lighthouse/category-compare
           for slug in alerts monetization recovery; do
             for profile in mobile desktop; do
