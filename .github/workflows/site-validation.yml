@@ -401,6 +401,8 @@ jobs:
           npm init -y
           npm install --no-save --package-lock=false playwright@1.66.1
           npx playwright install --with-deps chromium
+      - name: Run desktop-only homepage, category, post, search and interaction regression
+        run: node scripts/desktop-regression.mjs
       - name: Test mobile, desktop, and generated post pages
         run: node scripts/browser-smoke.mjs
       - name: Audit all sitemap URLs on mobile and desktop reader layouts
