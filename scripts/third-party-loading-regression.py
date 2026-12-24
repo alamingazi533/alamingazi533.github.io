@@ -69,7 +69,7 @@ from urllib.parse import urlsplit
 import re
 insecure = []
 for path, source in (("index.html", html), ("site-app.js", site_app)):
-    for url in re.findall(r"https?://[^\\s\\\\"'<>]+", source):
+    for url in re.findall(r"""https?://[^\s"'<>]+""", source):
         parsed = urlsplit(url.rstrip(");,"))
         if parsed.scheme == "http" and parsed.hostname not in {"localhost", "127.0.0.1"}:
             insecure.append((path, url))
