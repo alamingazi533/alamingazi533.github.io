@@ -4358,3 +4358,41 @@ These are 1,000 structured code-review checkpoints, not 1,000 independent runtim
 ### Outcome
 
 No repository source, Apps Script, Google Sheets, posts, applications, customer data, settings, backups, live site content or deployments were changed. No PR or merge was created. No Pages deployment was triggered. Main was verified at 7c13f5c94dec62db376bac8b25181a93707f195c; this report-only batch is confined to the separate audit branch.
+
+
+## Batch 7001–9000 — 2,000 new home, post-directory and category-page review checkpoints (25 December 2026)
+
+### Scope and non-duplication check
+
+This batch adds **2,000 structured source-review checkpoints**, arranged as 8 previously unbatched page-source reviews × 250 review lenses each. The reviewed files are: `index.html`, `posts.html`, `c/alerts.html`, `c/monetization.html`, `c/recovery.html`, `c/tax.html`, `c/tips.html`, and `c/updates.html`. These page templates were not among the earlier 3001–4000 public-page batch, which reviewed a different set of 20 information/help pages; nor were they the prior 5001–7000 QR/admin source targets.
+
+Review lenses covered page metadata/canonical/hreflang, JSON-LD parsing and type consistency, route-specific manifest behavior, analytics scheduling, stylesheet and font loading, image attributes and layout reservation, above-the-fold resource priority, lazy-loading policy, navigation destinations and fragments, card/link uniqueness, language-specific post discovery, category membership, static index freshness, accessibility labels, external-target safety, ad script loading, theme initialization, mobile layout CSS, and consistency between the home, all-post, English-post and category directories.
+
+These are structured source-review checkpoints, not 2,000 independent browser/device tests. The additional cross-page reconciliation used `en.html`, `snapshot.json`, and `sitemap.xml` only to verify listing coverage; those files are not counted as new review targets in this batch and prior findings about them are not repeated.
+
+### Findings and observations
+
+1. **Low/medium — all six Bengali category directories mark the first card thumbnail as lazy-loaded.** In `c/alerts.html`, `c/monetization.html`, `c/recovery.html`, `c/tax.html`, `c/tips.html`, and `c/updates.html`, the first image in document order has `loading="lazy"` and no `fetchpriority` override. The card CSS reserves a fixed 112×74 image box, so this is not an observed missing-space/layout-shift defect; the concern is that the first visible/near-visible category thumbnail may be deferred and compete poorly for Largest Contentful Paint on slower mobile connections. Recommendation: make only the first card image eager (or high priority when confirmed to be the LCP candidate) while retaining lazy loading for the remaining cards. No image loading was changed or browser performance test run.
+
+2. **Low — the home page includes the same Google Fonts stylesheet URL twice.** `index.html` declares one copy with `media="print"` and an onload switch to `all`, then a second ordinary stylesheet link to the same Google Fonts CSS URL. The second declaration appears to defeat the intended deferred-loading path and duplicates the stylesheet reference. Recommendation: retain one deliberate loading strategy and verify font rendering/performance on mobile before removing the duplicate. No stylesheet was edited.
+
+3. **Informational — home-page image geometry is mostly reserved; one dynamic preview intentionally has no fixed dimensions.** The profile/brand/watermark images inspected have explicit width and height. `#photoPreview` has no intrinsic dimensions because it is populated only after a user selects an image; its presentation should continue to be constrained by its preview CSS. This is not classified as a defect without a browser reproduction.
+
+4. **Informational — Bengali and English post directories reconcile exactly with the current snapshot and sitemap.** `posts.html` contains 388 unique post links; `en.html` contains 26 unique English post links; the two sets do not overlap. Together they account for all 414 snapshot posts and all 414 sitemap post URLs. The six Bengali category pages contain 388 unique category-card links in total, with no duplicate post IDs within an individual category page. The 26 English posts are not missing: they are linked from the separate English directory. This specifically avoids misclassifying the language split as an orphan-page issue.
+
+5. **Informational — category-page image alternatives and structured data are present in the inspected source.** All category-card images in the six pages have non-empty alt text and use lazy loading; the category pages each contain valid JSON-LD blocks for `CollectionPage` and `BreadcrumbList`. No duplicate element IDs, duplicate category post IDs, malformed JSON-LD, or broken local file paths were detected in the checked source.
+
+6. **Informational — navigation and external target protections passed static checks.** The inspected pages have one canonical URL each. The links checked against the repository tree resolve to existing local paths; fragment links in these page sources resolve to present IDs. All `_blank` links found in `index.html` include `noopener` in their rel attributes. These are source-level checks and do not establish that every external destination remains online.
+
+### Safeguards and limitations
+
+- No repository source, post content, generated page, image, Apps Script, Google Sheets, application, customer record, backup, setting or live site content was changed.
+- No PR, merge or Pages deployment was created.
+- Category image CSS uses a fixed display box; therefore the absence of width/height HTML attributes was not reported as a CLS defect.
+- First-image lazy loading is a potential performance concern, not a measured LCP regression. Confirm with mobile Lighthouse/field data before changing it.
+- The duplicate font declaration is a static markup observation; browser cache behavior may prevent a second network transfer, but the duplicate stylesheet reference remains unnecessary and the normal link bypasses the stated deferred strategy.
+- All post-directory counts were reconciled against the current snapshot and sitemap at the same main revision.
+
+### Outcome
+
+No source or production data changed. Main was verified at 7c13f5c94dec62db376bac8b25181a93707f195c; the new review section is appended only to the separate audit branch.
