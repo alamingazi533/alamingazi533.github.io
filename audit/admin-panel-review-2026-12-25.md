@@ -7179,3 +7179,133 @@ This phase audits the standalone English article directory `en.html`: page ident
 
 ### Outcome
 Phase 609 records exactly 100 distinct source-grounded checks focused on the English article archive feature. Only the separate audit report was updated; the main repository tree SHA remained `7c13f5c94dec62db376bac8b25181a93707f195c`.
+
+
+## Phase 610: Custom 404 page — recovery navigation, legacy-path redirect, accessibility and responsive presentation (100-check focused audit, 26 December 2026)
+
+### Scope and non-duplication boundary
+This phase performs a feature-specific review of the standalone custom not-found page `404.html`, focusing on visitor recovery actions, the legacy `/fb-help` redirect, markup semantics, responsive styling, keyboard focus and source-only verification limits. Source snapshot: `404.html` blob `b3843fd71360dadee9044b7be383bb9b67ac2e03`. Earlier audits referenced this file only for its `noindex`/canonical treatment and a general keyboard-focus inventory; those SEO and cross-page checks are not repeated as findings here. No live HTTP routing behavior is claimed as tested.
+
+### 100 distinct checks
+1. HTML5 doctype is present.
+2. Root html declares Bengali language (`lang="bn"`).
+3. UTF-8 charset is declared.
+4. Responsive viewport metadata is declared.
+5. Robots metadata explicitly sets `noindex`.
+6. Theme-color metadata is present.
+7. Theme color is `#16201a`.
+8. Document title identifies a not-found page.
+9. Document title uses Bengali wording.
+10. Document title retains the site's social-media-help identity.
+11. An inline redirect script is in the document head.
+12. The redirect script is wrapped in an immediately invoked function.
+13. The redirect script reads `location.pathname`.
+14. The condition matches exact `/fb-help`.
+15. The condition matches paths beginning `/fb-help/`.
+16. The redirect uses `location.replace`.
+17. The redirect destination is `/`.
+18. The current query string is appended to the destination.
+19. The current hash fragment is appended to the destination.
+20. Unrelated pathnames do not satisfy the redirect condition.
+21. The redirect script appears before body markup.
+22. The redirect does not wait for DOMContentLoaded.
+23. The redirect makes no network request.
+24. The redirect does not read cookies.
+25. The redirect does not access localStorage.
+26. The redirect does not access sessionStorage.
+27. The redirect does not inspect document.referrer.
+28. The redirect has no confirmation step.
+29. The redirect has no explicit try/catch.
+30. The redirect is limited to the `/fb-help` namespace.
+31. One embedded style block is present.
+32. Universal CSS applies border-box sizing.
+33. Body margin is reset to zero.
+34. Body minimum height is 100vh.
+35. Body uses CSS Grid.
+36. Body centers grid content with place-items.
+37. Body has 24px padding.
+38. Body text is centered.
+39. Body uses a system-ui font stack.
+40. Body background is dark green.
+41. Body foreground is a light text color.
+42. The main content container uses the semantic `main` element.
+43. Main width is capped at 520px.
+44. Main width remains fluid below the cap.
+45. Main has 36px vertical padding.
+46. Main has 24px horizontal padding.
+47. Main has a translucent border.
+48. Main uses a 20px corner radius.
+49. Main has a box shadow.
+50. The error code text is `404`.
+51. The error code is in a dedicated `.code` element.
+52. Error code font size uses responsive clamp sizing.
+53. Error code line-height is 1.
+54. Error code font weight is 800.
+55. Error code letter spacing is tightened.
+56. Error code uses the green accent.
+57. Error code has aria-label `Error 404`.
+58. One visible h1 is present.
+59. The h1 says the page could not be found.
+60. The h1 uses responsive clamp sizing.
+61. The h1 has explicit margins.
+62. The explanatory paragraph mentions an old link as a possible cause.
+63. The paragraph mentions an incorrect link as a possible cause.
+64. The paragraph mentions a removed post as a possible cause.
+65. The paragraph invites the visitor to choose a next step.
+66. Paragraph line-height is 1.7.
+67. Paragraph text uses a muted color.
+68. The action group uses `.actions`.
+69. The action group is a flex layout.
+70. The action group allows wrapping.
+71. The action group centers its children.
+72. The action group uses a 10px gap.
+73. The Home action is an anchor.
+74. The Home action links to `/`.
+75. The Home action label is Bengali.
+76. The All Posts action is an anchor.
+77. The All Posts action links to `/posts.html`.
+78. The All Posts action label is Bengali.
+79. The previous-page action is a native button.
+80. The previous-page button has `type="button"`.
+81. The previous-page handler checks `history.length > 1`.
+82. The handler calls `history.back()` when history length exceeds one.
+83. The handler navigates to `/` otherwise.
+84. The handler does not call `history.go(-1)`.
+85. The previous-page action does not open a new tab.
+86. The previous-page button uses an inline click handler.
+87. All actions share a font declaration.
+88. All actions use bold font weight.
+89. All actions have rounded corners.
+90. All actions use a pointer cursor.
+91. The primary action has a green background.
+92. The primary action uses dark text.
+93. The secondary actions have a translucent background.
+94. The secondary actions have a translucent border.
+95. Links and button share a focus-visible rule.
+96. Keyboard focus outline is 3px.
+97. Focus outline uses pale gold.
+98. Focus outline is offset by 3px.
+99. No custom hover state is defined.
+100. No custom pressed state is defined.
+
+### Findings and observations
+1. **Medium — legacy redirect scope needs migration confirmation.** Every path equal to `/fb-help` or beginning `/fb-help/` is redirected to the homepage while preserving query and hash. Confirm that all such legacy URLs are genuinely equivalent to the homepage; otherwise use a more relevant destination or explicit mapping.
+2. **Medium — browser history length does not guarantee a useful previous page.** A session can contain history entries that do not lead to relevant site content. Validate the current back behavior in browsers, or consider a safer fallback strategy.
+3. **Low — recovery choices are limited.** Home, All Posts and Back are available, but there is no direct search or contact route on the error page.
+4. **Low — no deliberate screen-reader focus/announcement behavior is defined.** The h1 exists, but no `aria-live` region or focus management is provided. Test actual browser announcement behavior before adding redundant ARIA.
+5. **Low — pointer and motion states rely on browser defaults.** Keyboard focus is styled, but dedicated hover/pressed styling and reduced-motion policy are absent.
+6. **Informational — actual HTTP 404 delivery is outside this HTML source.** File presence does not prove GitHub Pages serves it with the correct status for every missing URL; verify deployed routing separately.
+
+### Positive controls confirmed
+- Bengali, responsive, self-contained page with no external script, stylesheet, image or font dependency.
+- Direct Home and All Posts links plus browser-back action with a root fallback.
+- Legacy `/fb-help` namespace is handled before body rendering and uses history replacement.
+- Document is marked `noindex`; no canonical URL is declared, consistent with the earlier not-found SEO observation.
+- Visible keyboard-focus outline is defined for links and buttons.
+- No personal, login, payment or application data is requested or displayed.
+
+### Verification limits and safety boundary
+This is a static source audit only. No live missing URL, browser/device test or assistive-technology test was run; deployed HTTP status and redirect behavior remain unverified. No source code, Apps Script, Google Sheets, posts, applications, customer records, or production deployment was changed. Only the audit report on the separate audit branch is updated.
+
+### Main-branch integrity
+Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. This phase changes only the audit report on `audit/admin-panel-review-20261225`.
