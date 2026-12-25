@@ -4905,3 +4905,41 @@ New targets:
 ### Outcome
 
 All 415 unique generated post pages in this repository have now been included in the audit series: 320 were reviewed before this final batch, and these last 95 are newly reviewed. The final 9,500 available checkpoints are recorded here. No 500 additional checkpoints were fabricated or duplicated to force the requested 10,000 total. Production main remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`.
+
+
+## Phase 24: admin SEO drafting and Search Console CSV importer review (25 December 2026)
+
+### Source and scope
+- Reviewed the complete current-main `seo-admin-tools.js` file at the production source revision `7c13f5c94dec62db376bac8b25181a93707f195c`.
+- Traced the Bulk SEO Draft panel, post-list filtering/pagination, title-editor handoff, CSV export, Search Console CSV file selection, CSV parsing, status classification, report rendering, and download behavior.
+- This is a static source review. The authenticated admin panel, browser clipboard permissions, actual Search Console exports, and live Apps Script backend were not exercised.
+
+### Positive controls confirmed
+- The SEO tools are explicitly read-only with respect to post data and do not call the Apps Script backend.
+- Post titles, imported URLs, and imported reason strings are rendered using `textContent`; imported CSV values are not inserted as HTML.
+- The CSV export quotes every field and doubles embedded double quotes.
+- Search Console CSV results are presented as an offline analysis of an uploaded export, and the UI explicitly says it is not a live API result.
+- The “Edit” action validates the row index as a safe integer and checks that the existing editor function is available before opening it. The draft title is placed into the existing title field; the tool does not silently save the post.
+- The CSV report displays only the first 60 rows while preserving the full parsed dataset for export, and this limit is disclosed.
+
+### Findings
+1. **Low/medium — malformed CSV quoting is accepted without validation.** The custom `parseCsv` parser toggles its quoted state whenever it sees a quote outside a quoted field, even when that quote occurs in the middle of an unquoted cell. It also returns the final row when end-of-file is reached while still inside a quoted field. It does not reject unterminated quotes, illegal quote placement, or characters after a closing quote. A malformed export can therefore be silently interpreted with shifted/merged columns and then assigned misleading indexing statuses. This is a separate frontend parser from the backup/restore CSV parser reviewed in Phase 19.
+2. **Low — empty or unusable Search Console imports can produce an apparently successful empty report.** After detecting a Page/URL header, the importer filters out every row whose URL is not an HTTP(S) string, but it does not distinguish “valid export with zero affected URLs” from “wrong/malformed CSV or all rows rejected.” The panel can therefore display “URL পাওয়া গেছে ০টি” without explaining whether the file was empty, malformed, or contained unsupported URL values.
+3. **Low — clipboard fallback is incomplete.** If `navigator.clipboard` is unavailable, the title/description copy handlers do nothing and show no fallback message. Promise rejection is handled when the Clipboard API exists, but browsers without that API receive no feedback.
+4. **Informational — title-editor handoff depends on a fixed delay.** After opening the editor, the tool waits 250 ms before looking up the title field and assigning the draft. If the editor renders more slowly, the draft is not inserted; if it renders faster, the fixed wait is unnecessary. The code does show an error when the row/editor prerequisites are missing, but it does not verify that the title field appeared after the delay.
+
+### Recommended safe correction (not applied)
+- Replace the permissive CSV parser with a strict parser or add explicit quote-state validation: reject unterminated quoted fields, quotes inside unquoted fields, and non-delimiter characters after a closing quote. Show a clear row/column error rather than producing a partial report.
+- Validate required header structure and report separate counts for parsed rows, valid HTTP(S) URLs, rejected rows, and malformed rows. Distinguish a genuinely empty report from an invalid export.
+- Add a copy fallback using a temporary selected text field and `document.execCommand('copy')` only where supported, or show an explicit “copy unavailable” message.
+- Replace the fixed 250 ms editor delay with an editor-ready callback/event or a bounded element wait that is cancelled cleanly if the editor never appears.
+- Preserve the tool's read-only boundary and never auto-save generated SEO drafts.
+
+### Safeguards and limitations
+- Reviewed production source only; no source code or user data was changed.
+- No CSV was uploaded, no post was edited, no clipboard data was read, and no Apps Script request was sent.
+- No PR, merge, or deployment was created.
+- This phase does not repeat the post-page metadata audit or the backend backup CSV parser review; it inspects a separate admin-side CSV import implementation.
+
+### Outcome
+The next unique admin-panel source-review phase is recorded in this audit-only branch. Production `main` remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`; the audit branch is being updated only with this report.
