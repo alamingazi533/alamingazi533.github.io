@@ -348,3 +348,28 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Safety boundary
 - No live Trash items, posts, applications, customer records, or other data were deleted/restored for testing.
 - No Apps Script project, deployment, or Google Sheet was changed.
+
+
+## Phase 13: application and app deletion backend review (25 December 2026)
+
+### Saved V6 Apps Script handlers reviewed
+- `deleteRow` (application Trash) validates the requested Main-sheet row before acquiring the script lock, then validates that the same numeric row is still within bounds after acquiring the lock. It reads that row, appends the payload to Trash, deletes the Main-sheet row, clears summary caches, and logs the action.
+- The second bounds check protects against the row becoming out of range while waiting for the lock, but it does not verify that the row still belongs to the application originally selected by the user. A different record can occupy that same valid row after an earlier row deletion.
+- `deleteApp` behaves more safely: it resolves the current row from the app's stable ID while holding the script lock, then copies the row to Trash and deletes it. This avoids relying on a stale displayed row number for the app record itself.
+- Both handlers preserve the Trash-before-delete sequence. If writing the Trash payload fails, the original row is not deleted.
+
+### Assessment
+- Application deletion has the same confirmed stale-row design weakness as post and Trash deletion.
+- App deletion uses a stable app ID lookup and does not share that specific stale-row weakness in the reviewed handler.
+- The Main-sheet row guard is useful for invalid/out-of-range input but is not a stable identity check.
+- No live application or app record was deleted or modified. This review used only the saved V6 artifact and does not establish the deployed Apps Script version.
+
+### Recommended correction (not applied)
+- Add/derive an immutable application ID and have the backend resolve it under the lock before moving the application to Trash.
+- Keep row numbers for display only; do not use them as the authority for destructive operations.
+- Preserve existing password, script-lock, Trash-before-delete, cache invalidation, and audit-log behavior.
+- Test stale-list and two-admin-session cases with disposable test data only.
+
+### Release tracking
+- PR #218 is merged to `main` (merge commit `0c79641b4af0c5f4f4b55ba551c67f24dc554ca4`). Its main-branch Lighthouse and push validation were still in progress at the latest status poll, and Pages deployment was queued. Release is not yet marked fully deployed.
+- PR #219's seven PR checks are now all successful, including Lighthouse. However, its branch has diverged from `main` by one commit in each direction after PR #218 merged. It is not safe to merge until the branch is updated/rebased and required checks are rerun against the new base.
