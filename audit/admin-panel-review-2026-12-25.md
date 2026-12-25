@@ -942,3 +942,21 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 
 ### Safety
 - No admin HTML, Apps Script, Google Sheets, site content, user/application/customer records, or settings were changed. No PR or merge was created in this phase.
+
+
+## Phase 31 — Admin navigation semantics and keyboard focus indicators
+
+### Scope
+- Reviewed current-main `admin.html` navigation generation and styling.
+- Source snapshot: main `7c13f5c94dec62db376bac8b25181a93707f195c`; admin blob `e801069bdcf989283bb9777eb008fd953d995267`.
+
+### Findings
+1. **Active navigation state is visual-only.** The main tab bar and mobile bottom bar toggle the CSS class `.on`, but the generated buttons do not expose `aria-current`, `aria-pressed`, `aria-selected`, or tablist/tab semantics. Screen-reader users can hear the navigation labels but are not told which section is currently selected. The two navigation bars should use a consistent, semantically appropriate current-page state (prefer `aria-current="page"` for navigation buttons/links, rather than adding tab roles to ordinary navigation).
+2. **Keyboard focus styling needs explicit confirmation.** The admin UI has a global input focus rule that removes the native outline and substitutes a box-shadow. The style may remain visible, but its contrast and behavior in both themes and on every control type have not been measured in a browser. The bottom navigation and profile/menu controls also need a keyboard focus-visible test. This is a verification gap, not a proven absence of all focus indication.
+3. **Menus and overlays need a coordinated keyboard pass.** The profile menu and “More” sheet are shown/hidden by inline display changes and a backdrop. Their Escape handling, focus placement/restoration, and focus containment were not confirmed in the source review. The earlier modal focus finding also applies to the app-details and privacy dialogs; these should be tested using one shared interaction checklist.
+
+### Decision
+- Confirmed missing programmatic announcement of the selected admin section in the generated navigation.
+- No new admin option is warranted; this is an accessibility improvement to existing navigation, not a new feature.
+- No code was changed in this phase because the change should be verified against both desktop and mobile navigation states and the menu/dialog keyboard behavior as a complete interaction test.
+- No Apps Script, Google Sheets, production content, applications, customer records, or site settings were changed. No PR or merge was created.
