@@ -960,3 +960,54 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - No new admin option is warranted; this is an accessibility improvement to existing navigation, not a new feature.
 - No code was changed in this phase because the change should be verified against both desktop and mobile navigation states and the menu/dialog keyboard behavior as a complete interaction test.
 - No Apps Script, Google Sheets, production content, applications, customer records, or site settings were changed. No PR or merge was created.
+
+
+## Phase 32 — PWA manifests, icons, and offline service-worker behavior
+
+### Scope
+- Reviewed `sw.js`, `manifest.json`, `admin-manifest.json`, root/admin manifest links, and the checked-in asset tree.
+- Source snapshot: main `7c13f5c94dec62db376bac8b25181a93707f195c`; `sw.js` blob `c4a4ab971bf8a849ff0b8f58ced5a43004e31145`; `manifest.json` blob `c330baa42c0c965435e64f1e6ac394fa927e8c51`.
+
+### Findings
+1. Both public and admin manifests exist and are linked from their intended pages. Both refer to the root `icon-192.png` and `icon-512.png`; both assets exist in the repository tree.
+2. The worker uses network-first for same-origin GET requests and deliberately bypasses `admin.html`; this is consistent with the stated goal of avoiding stale admin code.
+3. On offline navigation, an uncached document falls back to cached `index.html`. This can show the homepage while the address bar still contains a different requested route, rather than showing a clearly identified offline page. This is a user-experience concern, not evidence of data loss.
+4. The worker imports the OneSignal service-worker script from a third-party CDN before registering its own handlers. If that import cannot be fetched, worker installation may fail; removing it without testing would risk breaking push notifications.
+
+### Decision
+- No PWA or cache change made. Offline behavior and OneSignal push must be tested together on real browsers before changing this dependency.
+- No user data, site content, Apps Script, or Google Sheets changed.
+
+## Phase 33 — Lighthouse gate root-cause confirmation
+
+### Scope
+- Rechecked the current-main Lighthouse workflow, its category font regression script, all six named category pages, and the failing run `51809873043` job `160172133294`.
+- Main snapshot: `7c13f5c94dec62db376bac8b25181a93707f195c`.
+
+### Findings
+1. The Lighthouse workflow executes `scripts/category-font-loading-regression.py` before installing Lighthouse or starting any browser audit.
+2. The regression script requires all six category pages to contain a font stylesheet preload, onload stylesheet activation, and a no-JavaScript fallback.
+3. The six current pages (`c/alerts.html`, `c/monetization.html`, `c/recovery.html`, `c/tax.html`, `c/tips.html`, `c/updates.html`) use a direct Google Fonts stylesheet link instead. The first assertion fails on `c/alerts.html`.
+4. The failing job log confirms the exact assertion and confirms that Lighthouse itself never ran. The artifact summarizer consequently reports zero Lighthouse lab reports. No performance score can be inferred from this run.
+5. The category pages are generated/static outputs. A safe fix must identify and update the canonical source/generator and verify all six generated pages; editing only one output or weakening the assertion would leave the mismatch unresolved.
+
+### Decision
+- Confirmed a deterministic CI test/source mismatch, not a Lighthouse measurement failure and not a transient runner failure.
+- No code changed. Need trace the category-page generator/source and test actual rendering, including no-JavaScript behavior, before proposing a PR.
+- No performance score or performance regression is claimed from the failed run.
+
+## Phase 34 — CI audit workflow coverage and artifact reliability
+
+### Scope
+- Reviewed current-main `.github/workflows/site-validation.yml`, `.github/workflows/lighthouse-performance.yml`, and the Lighthouse failure log.
+- Main snapshot: `7c13f5c94dec62db376bac8b25181a93707f195c`.
+
+### Findings
+1. The Site Safety workflow runs syntax checks, security and backup/restore audits, inline-JavaScript syntax checks, SEO and structured-data checks, supply-chain inventory, accessibility reporting, internal-link checks, desktop/mobile browser regressions, live-link checks, and reader-layout audits. It is a broad static and browser-based safety suite.
+2. The Lighthouse workflow is separate and measures the homepage, three category pages, and four selected post pages in mobile and desktop profiles. It also has comparison paths for pull requests.
+3. The Lighthouse job's early category-font assertion currently prevents all browser measurements, but its `if: always()` summarizer and artifact-upload steps still run; the resulting artifact contains no Lighthouse reports. This is transparent in the log but can be mistaken for a completed performance audit if the artifact is not checked.
+4. The workflow permissions are read-only for repository contents, and checkout disables persisted credentials in the reviewed workflow definitions.
+
+### Decision
+- No workflow change made in this audit. A future improvement could make the summary explicitly state “measurement skipped because preflight failed” and avoid presenting an empty report as an audit result; this is lower priority than fixing the confirmed font-source mismatch.
+- No PR or merge created. No production data or Apps Script changed.
