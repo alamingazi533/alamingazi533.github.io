@@ -5100,3 +5100,95 @@ Reviewed 50 additional frontend behaviors in `admin.html` at production commit `
 
 ### Outcome
 Phase 27 records 50 additional review areas and 14 new findings. The highest-priority issue is the GitHub token being transmitted in a query string; schedule validation and image-editor initialization/memory controls are the next frontend priorities.
+
+
+## Phase 28: Admin File Editor feature — complete frontend workflow audit (25 December 2026)
+
+### Scope: 50 distinct checks
+Reviewed the File Editor feature in `admin.html` at production commit `7c13f5c94dec62db376bac8b25181a93707f195c`. Checks cover editor lifecycle, credential handling, file allowlist, GitHub API contract, safe-save guards, and history workflow. This feature-focused batch does not repeat earlier app-link manager, image-editor, scheduled-publishing, snapshot, application-timeline, or SEO-tool reviews.
+
+1. File Editor initialization and duplicate-card guard.
+2. settings-tab placement and feature visibility.
+3. collapse/expand state and arrow synchronization.
+4. repository owner/name and target repository scope.
+5. hard-coded production main branch target.
+6. fixed 18-file allowlist inventory.
+7. allowlist root-path restriction.
+8. index.html homepage warning.
+9. file-selector change clears loaded SHA.
+10. file-selector change clears unsaved textarea content.
+11. file-selector change clears history output.
+12. file-selector change updates live-view destination.
+13. index.html live-view root URL mapping.
+14. live-view new-tab opener protection.
+15. GitHub token password-field masking.
+16. empty token input validation.
+17. sessionStorage token-save failure handling.
+18. token-save visible-field clearing.
+19. token-save status message semantics.
+20. token-clear exception handling and feedback.
+21. token stored in sessionStorage rather than persistent localStorage.
+22. shared ghFeTok credential scope across admin GitHub features.
+23. token required before read, save, and history requests.
+24. Authorization header use instead of URL query.
+25. GitHub Accept header and no-store cache policy.
+26. GitHub API HTTP error handling.
+27. GitHub API malformed JSON/error response handling.
+28. UTF-8 base64 decoding and encoding path.
+29. large-file memory and size limits.
+30. file-load SHA/content response validation.
+31. file-load duplicate-click/in-flight protection.
+32. file-load stale-response race after selector change.
+33. file-load error feedback.
+34. save requires loaded matching file and SHA.
+35. blank-content save rejection.
+36. unchanged-content save short-circuit.
+37. HTML wrapper-presence safety guard.
+38. ads.txt publisher declaration guard.
+39. robots.txt global Disallow guard.
+40. homepage destructive-edit confirmation strength.
+41. save request method, branch and prior-SHA contract.
+42. save duplicate-click/in-flight protection.
+43. save response SHA validation and read-back verification.
+44. stale-SHA conflict behavior.
+45. history request path and branch scoping.
+46. history result validation and eight-commit cap.
+47. history commit metadata rendering safety.
+48. history response race after selected-file change.
+49. historical version staging versus actual restore semantics.
+50. GitHub Contents API base64 encoding field and UTF-8 decode assumptions.
+
+### New findings
+1. **High — File Editor writes directly to production `main`.** The feature hard-codes `BR='main'` and the Contents API PUT explicitly sets `branch:BR`. A mistaken or incomplete edit can alter the live site without a PR, CI review, or staging preview. Prefer a dedicated edit branch and PR validation for high-impact files.
+2. **High — homepage warning is informational, not a strong safety gate.** `index.html` is in the allowlist and displays a warning, but the save flow uses the same generic confirmation as other files. There is no diff preview, typed confirmation, or required backup checkpoint before a direct production write.
+3. **Medium — switching files silently discards unsaved editor content.** The selector change handler clears the textarea and loaded SHA without checking whether the current text differs from `st.orig`. Detect dirty state and ask before discarding.
+4. **Medium — concurrent file loads can race and show the wrong file.** The Open button has no in-flight guard or request sequence. An earlier slower response can overwrite the textarea after a later file has been selected. Render only the latest selected filename.
+5. **Medium — save has no duplicate-click/in-flight guard.** Two rapid PUT requests can race using the same blob SHA; one may succeed while the other returns a conflict, leaving confusing feedback and stale local state. Disable while saving and reconcile the returned SHA.
+6. **Medium — history results can repopulate the panel for a different selected file.** A pending history response is not invalidated when the file selector changes and can render old-file commits in the new file's panel. Track request filename/sequence.
+7. **Medium — historical version selection is not clearly distinguished from restore.** “এটা খুলুন” replaces the textarea with old content but does not update `st.orig` or `st.sha`; production changes only if Save is pressed afterward. There is no diff or prominent pending-restore state.
+8. **Medium — editor has no file-size/resource cap.** Full base64 content is decoded into binary and UTF-8 strings; saving creates another full encoded copy. No size limit protects mobile browsers from memory pressure.
+9. **Low/medium — GitHub API response structures are trusted without validation.** Load assumes `sha` and `content`; save assumes `content.sha`; history assumes an array of commit objects and nested metadata. Validate required fields before updating state or showing success.
+10. **Low/medium — token-clear can report success after a storage exception.** The handler swallows exceptions from `sessionStorage.removeItem` and then always says the token was deleted. Show success only if removal completes.
+11. **Low/medium — token save means “stored”, not “verified”.** Any non-empty string is stored and reported as saved; validity, expiration, repository restriction, and Contents permissions are discovered only on a later request. Clarify the message or validate with a harmless read.
+12. **Low — HTML safety guard is only a wrapper check.** It checks opening `<html`, closing `</html>`, and `</body>`, but cannot detect removal of critical metadata, scripts, stylesheets, navigation, or structured data.
+13. **Low — robots.txt guard checks only one exact global-disallow pattern.** It blocks `Disallow: /`, but does not parse complete robots syntax or preview effective crawler directives.
+14. **Low — history silently limits results to eight commits.** The endpoint requests `per_page=8` without pagination or a clear “latest eight only” notice.
+15. **Low — no unsaved-change warning when leaving or collapsing the editor.** The panel can be hidden while text differs from the loaded baseline, with no dirty indicator or recovery draft.
+
+### Controls confirmed
+- The normal UI offers a fixed allowlist of 18 repository-root files; it does not expose a free-form path input.
+- GitHub credentials are transmitted in the `Authorization: Bearer` header, not as a URL query parameter; requests use `cache:'no-store'`.
+- The token is held in `sessionStorage`, the input is password-masked, and the visible token field is cleared after storage.
+- Save requires a previously loaded matching file/SHA, rejects blank content, and skips exact no-change submissions.
+- The PUT includes the previously loaded blob SHA, providing a stale-version conflict check, and explicitly identifies the target branch.
+- History commit text is inserted using text nodes/textContent; UTF-8 TextEncoder/TextDecoder are used around GitHub's base64 file representation.
+- No token was entered and no file load/save/history-restore operation was performed through the live admin UI.
+
+### Safeguards and limitations
+- Static frontend source review only. Real token scopes, repository permissions, branch-protection enforcement, GitHub API behavior under an authenticated user, and browser memory behavior were not tested.
+- Apps Script, Google Sheets, Drive, and application/payment data were not accessed.
+- No repository source file, public page, token, post, application, or user data was changed. No PR, merge, or deployment was created.
+- Production `main` remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`; only the audit report branch is updated.
+
+### Outcome
+Phase 28 records 50 distinct File Editor checks and 15 findings. Highest priority: direct production-branch writes and insufficient protection for `index.html`. Credential transport is correctly header-based, but token verification, race protection, response validation, and safe historical restore UX need improvement.
