@@ -373,3 +373,34 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Release tracking
 - PR #218 is merged to `main` (merge commit `0c79641b4af0c5f4f4b55ba551c67f24dc554ca4`). Its main-branch Lighthouse and push validation were still in progress at the latest status poll, and Pages deployment was queued. Release is not yet marked fully deployed.
 - PR #219's seven PR checks are now all successful, including Lighthouse. However, its branch has diverged from `main` by one commit in each direction after PR #218 merged. It is not safe to merge until the branch is updated/rebased and required checks are rerun against the new base.
+
+
+## Phase 14: application status, payment/refund status, and follow-up updates (25 December 2026)
+
+### Saved Apps Script V6 candidate reviewed
+- Reviewed the saved 22 Dec V6 TOTP-security source artifact, not the live Apps Script deployment. Its POST and GET-compatible `updateStatus` handlers validate the four allowed application states and validate row bounds for row-based updates.
+- The application-ID path searches the Main sheet for the ID and then writes to the matching row. This is safer than trusting a displayed row number, but the read/resolve/write sequence is not protected by a script lock in the reviewed handler; a concurrent row insertion/deletion could change which record occupies that row between lookup and write.
+- `updatePaymentStatus` accepts a fixed allowlist, including the two refund states, and validates the supplied Main-sheet row. However, it writes by row number without resolving a stable application ID under a lock. The payment update handler also sends a verification email when the state newly becomes `ভেরিফাইড`; the email is attempted after the sheet write and failures are logged separately.
+- `updateFollowup` validates the date and row bounds, then writes/clears the follow-up date and logs history. It also relies on a row number and does not resolve a stable application ID under a lock.
+- `bulkUpdateStatus` validates the requested status, filters invalid row numbers, then processes the remaining rows sequentially. It does not reject duplicate row numbers, does not bind each row to a stable application ID, and does not acquire one lock for the batch. Its reported `updated` count is the number of filtered row entries, not a count of independently verified record identities.
+- The duplicate GET/POST handler structure should be kept synchronized; the reviewed candidate has parallel implementations with slightly different surrounding behavior. This makes regression testing both request paths important.
+
+### Assessment
+1. **Confirmed design risk in the saved candidate:** application status, payment/refund status, follow-up, and bulk status changes are row-addressed and susceptible to stale-row targeting. The application-ID route reduces this risk but needs lock-protected resolution and write.
+2. **Bulk status clarity risk:** duplicate row numbers can cause repeated processing/notifications, while invalid rows are silently dropped from the count rather than individually reported.
+3. **Payment notification partial-failure behavior:** the payment state can be saved even if the email send fails; the handler logs the email failure and still returns the successful status update. The UI should distinguish “payment state saved” from “notification email sent” where that result is surfaced.
+4. These are findings against a saved candidate source only. They do not establish that the currently deployed Apps Script has the same code.
+
+### Recommended safe correction (not applied)
+- Use immutable application IDs as the authoritative target for all status, payment, follow-up, and bulk updates; resolve each ID under a script lock immediately before writing.
+- For bulk updates, reject duplicates, return per-item success/failure results, and avoid repeating notification side effects for the same application.
+- Keep allowlists, password/session checks, activity/history logging, cache invalidation, and notification safeguards.
+- Test both GET-compatible and POST paths with disposable records and concurrent/stale-list scenarios before any Apps Script deployment.
+
+### Release tracking update
+- PR #218 main-branch Lighthouse, Push validation, and Pages Deployment runs have all completed successfully. Pages deployment is confirmed successful.
+- PR #220 (session-scoped GitHub editor token cleanup) is open on the latest main, mergeable, and has six checks. At the latest poll, CodeQL, workflow-security, and the three language analyses were successful; `validate` and `lighthouse` remained in progress. Do not merge until both finish successfully and the full check set is green.
+- PR #219 was closed unmerged as superseded by PR #220. No change from PR #219 was merged.
+
+### Safety boundary
+- No Apps Script project, deployment, Google Sheet, application, payment, refund, customer, or post data was changed.
