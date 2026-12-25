@@ -2314,3 +2314,624 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 
 - Activation deletes older caches with the site's `alamin-ai-` prefix, but it does not prune entries inside the current `alamin-ai-v6` cache.
 - The fetch handler caches same-origin HTML, JavaScript/JSON, and static assets as they are visited. Cache growth over long use was not measured.
+
+## Phase 251–300 — Public blog routing, metadata, and reader navigation (25 December 2026)
+
+### Phase 251 — Source-level checkpoint
+
+- ডাইনামিক পোস্ট রুটে canonical URL `?post=` আকারে বদলায়; query-URL এবং `/p/` স্থির পেজের canonical সমন্বয় আলাদা করে যাচাই দরকার।
+
+### Phase 252 — Source-level checkpoint
+
+- ডাইনামিক পোস্ট রুটে `og:url` canonical-এর সঙ্গে বদলায়; Twitter card URL আলাদা meta হিসেবে না থাকায় parity নিশ্চিত নয়।
+
+### Phase 253 — Source-level checkpoint
+
+- পোস্ট খোলার সময় document title-এ পোস্টের title সরাসরি বসে; title-এর অস্বাভাবিক দৈর্ঘ্য/ফাঁকা মানের সীমা এই স্তরে নেই।
+
+### Phase 254 — Source-level checkpoint
+
+- Meta description পোস্টের প্রথম অংশ থেকে ১৫৫ অক্ষরে তৈরি; এটি সম্পাদকীয়ভাবে বাছাই করা description নয়।
+
+### Phase 255 — Source-level checkpoint
+
+- ডাইনামিক description update-এ `meta[name=description]` বদলায়; Twitter description একই সঙ্গে update হয় না।
+
+### Phase 256 — Source-level checkpoint
+
+- ডাইনামিক OG title update হয়; Twitter title update হয় না—শেয়ার কার্ডের metadata parity ঘাটতি।
+
+### Phase 257 — Source-level checkpoint
+
+- পোস্ট excerpt তৈরির helper-এর output HTML-escape নয়, তবে meta attribute-এ `setAttribute` দিয়ে বসানো হয়; attribute injection-এর পথ সীমিত।
+
+### Phase 258 — Source-level checkpoint
+
+- পোস্ট title document.title-এ plain text হিসেবে বসে; HTML parsing sink নয়।
+
+### Phase 259 — Source-level checkpoint
+
+- ডাইনামিক canonical update helper কেবল প্রথম canonical link পায়; একাধিক canonical থাকলে অতিরিক্তটি থেকে যেতে পারে।
+
+### Phase 260 — Source-level checkpoint
+
+- ডাইনামিক OG URL helper কেবল প্রথম `og:url` পায়; duplicate metadata থাকলে তা পরিষ্কার করে না।
+
+### Phase 261 — Source-level checkpoint
+
+- রাউটার `post`, `p`, `blog`, hash—একাধিক route parameter সমর্থন করে; conflicting parameter precedence আলাদা করে নথিবদ্ধ নেই।
+
+### Phase 262 — Source-level checkpoint
+
+- একই URL-এ `post` ও `blog` থাকলে post route অগ্রাধিকার পায়; এটি বর্তমান কোডের নির্দিষ্ট precedence।
+
+### Phase 263 — Source-level checkpoint
+
+- Legacy short key-তে punctuation বাদ দিয়ে প্রথম ১২ অক্ষর নেওয়া হয়; collision-সম্ভাবনা dataset দিয়ে আলাদা যাচাই করা দরকার।
+
+### Phase 264 — Source-level checkpoint
+
+- UUID থেকে Base64url key তৈরি হয়; malformed UUID হলে মূল ID string-ই short key হিসেবে ব্যবহৃত হয়।
+
+### Phase 265 — Source-level checkpoint
+
+- UUID decoder ১৬ byte তৈরি করে; UUID version/variant bits আলাদা করে যাচাই করে না—route lookup-এর জন্য প্রয়োজনীয়তা অনির্ধারিত।
+
+### Phase 266 — Source-level checkpoint
+
+- Short-key lookup `__allPosts`-এ linear `.find()` ব্যবহার করে; ৪১৪ পোস্টে কার্যকর হলেও বড় হলে index প্রয়োজন হতে পারে।
+
+### Phase 267 — Source-level checkpoint
+
+- Route parameter-এ অজানা post ID থাকলে detail route খোলা থাকে; স্পষ্ট 404/পোস্ট-না-পাওয়ার UI path এখানে নিশ্চিত নয়।
+
+### Phase 268 — Source-level checkpoint
+
+- পোস্ট data আসার আগে detail route-এ loading text দেখায়; loading-এর নির্দিষ্ট retry action `location.reload()`।
+
+### Phase 269 — Source-level checkpoint
+
+- Hash যদি DOM element ID-র সঙ্গে মেলে, সেটিকে post key না ধরে section anchor হিসেবে বিবেচনা করা হয়।
+
+### Phase 270 — Source-level checkpoint
+
+- Section anchor scroll ৪০০ ms পরে হয়; slow font/layout shift হলে scroll offset পুনরায় সমন্বয় করা হয় না।
+
+### Phase 271 — Source-level checkpoint
+
+- Router route change-এ landing sections hide করে; browser back/forward history listener এই function-এ নেই।
+
+### Phase 272 — Source-level checkpoint
+
+- Router `window.scrollTo` ব্যবহার করে top-এ নেয়; focus management বা screen-reader announcement যোগ করে না।
+
+### Phase 273 — Source-level checkpoint
+
+- Archive route-এ category query এবং post query আলাদা; URL query-এর malformed encoding browser parser-এর ওপর নির্ভর করে।
+
+### Phase 274 — Source-level checkpoint
+
+- Post list load-এ direct route থাকলে ৩০ সেকেন্ড timeout, অন্যথায় ১৫ সেকেন্ড; network condition অনুযায়ী adaptive নয়।
+
+### Phase 275 — Source-level checkpoint
+
+- Posts section IntersectionObserver দিয়ে lazy-load হয়; observer callback-এ প্রথম intersection-এ disconnect করা হয়।
+
+### Phase 276 — Source-level checkpoint
+
+- IntersectionObserver না থাকলে afterFirstPaint fallback আছে; fallback timing requestIdleCallback availability-নির্ভর।
+
+### Phase 277 — Source-level checkpoint
+
+- Direct post route lazy-load bypass করে সঙ্গে সঙ্গে loadPosts চালায়; deep-link initial load-এর জন্য এটি ইতিবাচক।
+
+### Phase 278 — Source-level checkpoint
+
+- Cached posts render হওয়ার পরও backend request হয়; stale cache freshness যাচাই ছাড়াই প্রথম paint-এ দেখাতে পারে (Phase 191-এর সঙ্গে সম্পর্কিত)।
+
+### Phase 279 — Source-level checkpoint
+
+- Cache JSON parse failure নীরবে উপেক্ষা হয়; ব্যবহারকারীকে cache corruption সম্পর্কে জানানো হয় না।
+
+### Phase 280 — Source-level checkpoint
+
+- Old cache keys V2–V4 পড়া হয়; পুরোনো schema-এর post object field migration এখানে দৃশ্যমান নয়।
+
+### Phase 281 — Source-level checkpoint
+
+- নতুন cache V5-এ লেখা হয়; পুরোনো cache keys সফল refresh-এর পরে remove করা হয় না।
+
+### Phase 282 — Source-level checkpoint
+
+- Reader progress bar scroll ও resize event শোনে; `requestAnimationFrame` throttling নেই, scroll-heavy device-এ অতিরিক্ত update হতে পারে।
+
+### Phase 283 — Source-level checkpoint
+
+- Reading progress calculation document height নয়, content element-এর scrollHeight ও viewport ব্যবহার করে; content-এর বাইরে comments পড়ার অগ্রগতি গণনায় নেই।
+
+### Phase 284 — Source-level checkpoint
+
+- Reader progress bar `aria-valuenow` update করে; বারটির keyboard interaction নেই, যা read-only progressbar-এর জন্য স্বাভাবিক।
+
+### Phase 285 — Source-level checkpoint
+
+- Reader TOC কেবল `h2.post-sub` headings নেয়; `h3` বা অন্য heading level বাদ পড়ে।
+
+### Phase 286 — Source-level checkpoint
+
+- TOC-তে heading textContent নেওয়া হয়; HTML markup বাদ যায়, তবে heading text খালি হলে fallback label ব্যবহৃত হয়।
+
+### Phase 287 — Source-level checkpoint
+
+- TOC heading ID আগে থাকলে সেটি পুনর্ব্যবহার করে; একই content-এ duplicate existing IDs থাকলে TOC target ambiguity হতে পারে।
+
+### Phase 288 — Source-level checkpoint
+
+- TOC সবসময় `open=true` দিয়ে তৈরি হয়; ব্যবহারকারীর collapse preference মনে রাখা হয় না।
+
+### Phase 289 — Source-level checkpoint
+
+- Reader TOC style একবার inject হয়; একই ID আগে অন্য markup-এ থাকলে style injection skip হতে পারে।
+
+### Phase 290 — Source-level checkpoint
+
+- Reader progress handler global window property-তে রাখা হয়; নতুন post render-এ আগের scroll handler সরানো হয়, duplicate handler কমায়।
+
+### Phase 291 — Source-level checkpoint
+
+- Reader enhancement পুরোটা try/catch-এ; enhancement ব্যর্থ হলেও মূল post render চলতে পারে—availability ভালো, failure দৃশ্যমান নয়।
+
+### Phase 292 — Source-level checkpoint
+
+- Bookmark button-এর initial aria-pressed false; paint() পরে localStorage state অনুযায়ী সেট করে—প্রাথমিক DOM update-এর আগে ক্ষণিক mismatch হতে পারে।
+
+### Phase 293 — Source-level checkpoint
+
+- Bookmark storage JSON array না হলে খালি array ধরা হয়; corrupt value স্বয়ংক্রিয়ভাবে মেরামত বা overwrite করা হয় না।
+
+### Phase 294 — Source-level checkpoint
+
+- Bookmark storage ২০০ ID-তে সীমিত; নতুন bookmark সামনে যোগ হয়, পুরোনোতম বাদ যায়।
+
+### Phase 295 — Source-level checkpoint
+
+- Bookmark list-এ প্রথম ২০টি valid post দেখায়; বাকি saved ID-র জন্য show-all/pagination নেই।
+
+### Phase 296 — Source-level checkpoint
+
+- Bookmark heading count stale ID-সহ সব stored ID গণনা করে; দৃশ্যমান valid post সংখ্যার সঙ্গে count আলাদা হতে পারে।
+
+### Phase 297 — Source-level checkpoint
+
+- Post আর না থাকলে bookmark list থেকে সেটি বাদ পড়ে, কিন্তু localStorage থেকে ID মুছে যায় না।
+
+### Phase 298 — Source-level checkpoint
+
+- Bookmark state browser localStorage-এ; account/device জুড়ে sync নেই।
+
+### Phase 299 — Source-level checkpoint
+
+- Bookmark toggle storage write ব্যর্থ হলে button text বদলায়; aria-pressed ও CSS state আগের মতো থাকতে পারে।
+
+### Phase 300 — Source-level checkpoint
+
+- Recent history localStorage-এ সর্বোচ্চ ৩০ ID রাখে; history clear করার reader control দেখা যায়নি।
+
+
+## Phase 301–350 — Reader controls, bookmarks, comments, and engagement (25 December 2026)
+
+### Phase 301 — Source-level checkpoint
+
+- Recent history duplicate current ID সরিয়ে সামনে যোগ করে; অন্য duplicate ID আগেই থাকলে একাধিক পুরোনো duplicate থেকে যেতে পারে।
+
+### Phase 302 — Source-level checkpoint
+
+- Recent history list-এ বর্তমান post বাদে সর্বোচ্চ পাঁচটি item দেখায়; আরও item-এর জন্য expand control নেই।
+
+### Phase 303 — Source-level checkpoint
+
+- Recent history heading item count দেখায় না; সংরক্ষিত bookmark count-এর সঙ্গে UX একরকম নয়।
+
+### Phase 304 — Source-level checkpoint
+
+- Reader font-size preference ছয়টি নির্দিষ্ট মানে সীমাবদ্ধ; storage value invalid হলে default index ২ নেয়।
+
+### Phase 305 — Source-level checkpoint
+
+- Reader font-size control localStorage write ব্যর্থ হলেও UI-তে error message দেখায় না; বর্তমান page-এ style apply চলতে পারে।
+
+### Phase 306 — Source-level checkpoint
+
+- Print action সরাসরি `window.print()`; print CSS কোন browser-এ কীভাবে render হয় তা runtime-এ পরীক্ষা করা হয়নি।
+
+### Phase 307 — Source-level checkpoint
+
+- Reader share URL স্থির `/p/{৮ অক্ষরের slug}.html`; UUID-এর প্রথম ৮ hex অক্ষর থেকে slug collision আলাদা করে পরীক্ষা করা হয়নি।
+
+### Phase 308 — Source-level checkpoint
+
+- Post ID না থাকলে share URL homepage-এ fallback করে; ভুল/অসম্পূর্ণ post record-এ share করলে ভুল গন্তব্য হতে পারে।
+
+### Phase 309 — Source-level checkpoint
+
+- Share row-তে Facebook ও WhatsApp link নতুন tab-এ যায় এবং `rel=noopener` আছে; noreferrer যোগ করা হয়নি।
+
+### Phase 310 — Source-level checkpoint
+
+- Share link-এর title `encodeURIComponent` দিয়ে encode হয়; URL-এ title আলাদা query field নয়, WhatsApp text-এ যায়।
+
+### Phase 311 — Source-level checkpoint
+
+- WhatsApp share-এ URL ও title encode করা হয়; বাংলা title-এর UTF-8 encoding browser URL API-তে নির্ভরশীল।
+
+### Phase 312 — Source-level checkpoint
+
+- Web Share API বাতিল করলে catch নীরবে কাজ শেষ করে; cancellation ও actual share failure আলাদা করে দেখানো হয় না।
+
+### Phase 313 — Source-level checkpoint
+
+- Clipboard fallback ব্যর্থ হলে alert-এ পূর্ণ share URL দেখায়; লম্বা URL-এ mobile alert ব্যবহার অসুবিধাজনক হতে পারে।
+
+### Phase 314 — Source-level checkpoint
+
+- Native share API থাকলেও browser/platform permission বা share target availability আগাম যাচাই করা হয় না।
+
+### Phase 315 — Source-level checkpoint
+
+- Install prompt event একবার ধরে রাখা হয়; prompt click-এর পরে event null করা হয়, পুনরায় ব্যবহার প্রতিরোধ করে।
+
+### Phase 316 — Source-level checkpoint
+
+- Install prompt-এর userChoice ফলাফল await করা হলেও accepted/rejected ফল আলাদা করে UI-তে দেখানো হয় না।
+
+### Phase 317 — Source-level checkpoint
+
+- Install prompt error নীরবে catch হয়; install বাটন সরিয়ে ফেলার পর ব্যর্থ হলে পুনরায় চেষ্টা করার UI থাকে না।
+
+### Phase 318 — Source-level checkpoint
+
+- Post detail render-এ `renderInstallButton()` চলে; prompt event পরে এলে listener আবার button যোগ করতে পারে।
+
+### Phase 319 — Source-level checkpoint
+
+- Comment list fetch-এ HTTP `ok` পরীক্ষা নেই; non-JSON response catch-এ যায়, JSON error body success:false ছাড়া empty list হতে পারে।
+
+### Phase 320 — Source-level checkpoint
+
+- Comment list renderer `data.success` সত্য না হলে empty array দেখায়; backend error ও সত্যিকারের no-comments অবস্থা আলাদা নয়।
+
+### Phase 321 — Source-level checkpoint
+
+- Comment name/text/date output `blogEscape` দিয়ে escape হয়; XSS প্রতিরোধে এটি ইতিবাচক source-level control।
+
+### Phase 322 — Source-level checkpoint
+
+- Comment text line break preservation আলাদা করে দেখা যায়নি; textContent/escaped HTML renderer line formatting সীমিত করতে পারে।
+
+### Phase 323 — Source-level checkpoint
+
+- Comment list pagination parameter পাঠায় না; backend কতগুলো comment ফেরায় তা source-only review থেকে জানা যায় না।
+
+### Phase 324 — Source-level checkpoint
+
+- Comment list auto-refresh ৯০ সেকেন্ডে হয়; tab visible হলেই fetch, কিন্তু network request আগে থেকেই চলছে কি না guard নেই।
+
+### Phase 325 — Source-level checkpoint
+
+- Silent refresh-এ archive search input-এর বর্তমান value পুনরায় render-এ পাঠানো হয়; search query ধরে রাখার ব্যবস্থা আছে।
+
+### Phase 326 — Source-level checkpoint
+
+- Silent refresh detail view-এ comments reload করে; user typing input-এ হাত না দেওয়ার intention আছে, কিন্তু runtime পরীক্ষা হয়নি।
+
+### Phase 327 — Source-level checkpoint
+
+- Silent refresh post data update করে; বর্তমানে খোলা post content পুনরায় render করে না, তাই edited content page reload না করা পর্যন্ত stale থাকতে পারে।
+
+### Phase 328 — Source-level checkpoint
+
+- Silent refresh post likes count update করে কেবল locally not-liked post-এর ক্ষেত্রে; already-liked state count refresh path আলাদা।
+
+### Phase 329 — Source-level checkpoint
+
+- Silent refresh fetch-এ `cache:no-store` নেই; HTTP cache policy response freshness-এ প্রভাব ফেলতে পারে।
+
+### Phase 330 — Source-level checkpoint
+
+- Silent refresh backend response-এ `data.posts` truthy পরীক্ষা করে; empty array truthy হওয়ায় empty list render হতে পারে।
+
+### Phase 331 — Source-level checkpoint
+
+- Comment submit-এ text trim করা হয়; name optional, text-এর সর্বোচ্চ client-side maxlength markup-এ নেই।
+
+### Phase 332 — Source-level checkpoint
+
+- Comment form input-এ explicit `maxlength` নেই; backend সীমা/validation contract আলাদা যাচাই প্রয়োজন।
+
+### Phase 333 — Source-level checkpoint
+
+- Comment captcha server token নেয়; UI-side যোগফলও মিলিয়ে দেখে, কিন্তু প্রকৃত নিরাপত্তা backend validation-নির্ভর।
+
+### Phase 334 — Source-level checkpoint
+
+- Comment captcha response sequence ID দিয়ে stale response উপেক্ষা করে; দ্রুত নতুন প্রশ্ন নিলে পুরোনো callback state overwrite করতে পারে না।
+
+### Phase 335 — Source-level checkpoint
+
+- Comment captcha request ব্যর্থ হলে requestServerCaptcha fallback local math প্রশ্ন দিতে পারে; server-side token ছাড়া backend কীভাবে গ্রহণ করে তা V6 server source ছাড়া নিশ্চিত নয়।
+
+### Phase 336 — Source-level checkpoint
+
+- Comment captcha answer parseInt দিয়ে তুলনা হয়; `12abc`-এর মতো input parseInt-এ ১২ হতে পারে—পূর্ণ numeric-string validation নেই।
+
+### Phase 337 — Source-level checkpoint
+
+- Comment submit button request চলাকালে disabled হয়; response JSON parse failure null হলে success/failure branch নির্ভর করে পরবর্তী handler-এ।
+
+### Phase 338 — Source-level checkpoint
+
+- Comment submission request-এ fetch response HTTP status আগে যাচাই করা হয় না; JSON body parse-ই প্রধান signal।
+
+### Phase 339 — Source-level checkpoint
+
+- Comment submit success path-এ input clear ও list reload হয়; server response-এর created comment ID যাচাই করা হয় না।
+
+### Phase 340 — Source-level checkpoint
+
+- Comment submit failure-এ নতুন captcha তৈরি হয় কি না response branch অনুযায়ী; সব network/JSON failure-এ একরকম recovery নিশ্চিত নয়।
+
+### Phase 341 — Source-level checkpoint
+
+- Comment honeypot input visually hidden এবং tabindex -1; screen-reader hidden attribute সব জায়গায় সমানভাবে প্রয়োগ করা হয়নি।
+
+### Phase 342 — Source-level checkpoint
+
+- Question form-এ contact optional এবং maxlength ১০০; email/phone format client-side validate হয় না।
+
+### Phase 343 — Source-level checkpoint
+
+- Question form-এর question maxlength ৬০০; minimum ১০ অক্ষর client-side পরীক্ষা করা হয়।
+
+### Phase 344 — Source-level checkpoint
+
+- Question form rate limit localStorage-এ UTC date key; browser storage clear বা device change হলে client limit reset হয়।
+
+### Phase 345 — Source-level checkpoint
+
+- Question form local count request response null হলেও বাড়ে—malformed JSON false-success ঝুঁকি Phase 197-এও নথিবদ্ধ।
+
+### Phase 346 — Source-level checkpoint
+
+- Question submit button তিন সেকেন্ড পরে enable হয়; request তিন সেকেন্ডের বেশি চললে duplicate click সম্ভব হতে পারে।
+
+### Phase 347 — Source-level checkpoint
+
+- Question submit network error-এ input রাখা হয়; ব্যবহারকারী retry করতে পারেন, server-side duplicate handling জানা নেই।
+
+### Phase 348 — Source-level checkpoint
+
+- Question title data attribute escape করা হয়; post ID-ও HTML attribute escape করা হয়।
+
+### Phase 349 — Source-level checkpoint
+
+- Question contact field-এর value fetch body-তে plain text JSON হিসেবে যায়; URL query string-এ যুক্ত হয় না।
+
+### Phase 350 — Source-level checkpoint
+
+- Like request `no-cors` opaque response পায়; `.then()` মানেই server accept করেছে এমন নয়—false success Phase 195-এ নথিবদ্ধ।
+
+
+## Phase 351–375 — Analytics, privacy, and subscription behavior (25 December 2026)
+
+### Phase 351 — Source-level checkpoint
+
+- Like button শুরুতেই disabled; fetch reject হলে পুনরায় enable হয়, কিন্তু resolved opaque error response বোঝা যায় না।
+
+### Phase 352 — Source-level checkpoint
+
+- Like ID localStorage-এ array হিসেবে রাখা হয়; malformed JSON হলে empty array ধরা হয়।
+
+### Phase 353 — Source-level checkpoint
+
+- Like IDs-এর storage cap নেই; দীর্ঘমেয়াদে browser localStorage value বাড়তে পারে—Phase 185-এর সঙ্গে সম্পর্কিত।
+
+### Phase 354 — Source-level checkpoint
+
+- Like action optimistic নয়, response resolve হওয়ার পরে count বাড়ায়; কিন্তু opaque response resolution-এ server confirmation অনুপস্থিত।
+
+### Phase 355 — Source-level checkpoint
+
+- Like count local object-এ update হয়; reload-এর আগে UI state ও backend state ভিন্ন হতে পারে।
+
+### Phase 356 — Source-level checkpoint
+
+- Like click-এর জন্য per-post request-in-flight Set নেই; disabled button DOM state-এর ওপর duplicate prevention নির্ভর করে।
+
+### Phase 357 — Source-level checkpoint
+
+- Share action post title parameter নেয়; URL তৈরির সময় current post list থেকে post object আবার খোঁজে।
+
+### Phase 358 — Source-level checkpoint
+
+- Share title fallback generic text; title empty থাকলেও share flow চালু থাকে।
+
+### Phase 359 — Source-level checkpoint
+
+- Post view tracking `sessionStorage.srcPost` update করে; same tab-এ আগের attribution overwrite হতে পারে (Phase 188)।
+
+### Phase 360 — Source-level checkpoint
+
+- Post view tracking per-day dedupe helper ব্যবহার করে; day key UTC-based, Bangladesh day boundary আলাদা।
+
+### Phase 361 — Source-level checkpoint
+
+- Post click tracking view tracking থেকে আলাদা dedupe key ব্যবহার করে; একদিনে একই post-এর view ও click দুটোই পাঠানো যায়।
+
+### Phase 362 — Source-level checkpoint
+
+- Tracking requests `no-cors` ব্যবহার করে; backend success/error browser-এ যাচাই করা যায় না।
+
+### Phase 363 — Source-level checkpoint
+
+- Tracking fetch catch নীরব; tracking failure ব্যবহারকারীকে দেখানো হয় না, যা non-critical analytics-এর জন্য গ্রহণযোগ্য।
+
+### Phase 364 — Source-level checkpoint
+
+- Page visit tracking visitor interaction-এর আগে শুরু হয় না; scroll/touch/mousemove/click/keydown যেকোনো একটিতে trigger হয়।
+
+### Phase 365 — Source-level checkpoint
+
+- Visit tracking bot/user-agent regex-এ নির্ভর করে; unknown automation বা spoofed user-agent বাদ পড়বে—এ নিশ্চয়তা নেই।
+
+### Phase 366 — Source-level checkpoint
+
+- `nostat` marker localStorage-এ স্থায়ী `noTrack=1` রাখে; UI reset control নেই (Phase 187)।
+
+### Phase 367 — Source-level checkpoint
+
+- নিজের device বাদ দেওয়ার marker localStorage-এ; অন্য browser/device-এ আলাদা করে সেট করতে হয়।
+
+### Phase 368 — Source-level checkpoint
+
+- Returning visitor marker localStorage-এ timestamp লেখে; cross-device visitor identity তৈরি করে না।
+
+### Phase 369 — Source-level checkpoint
+
+- Traffic source UTM/src string ৩০ অক্ষরে truncate হয়; উৎসের canonical taxonomy enforce হয় না।
+
+### Phase 370 — Source-level checkpoint
+
+- Traffic source referrer hostname-এ site hostname substring থাকলে direct ধরা হয়; lookalike hostname edge case পরীক্ষা দরকার।
+
+### Phase 371 — Source-level checkpoint
+
+- Referrer না থাকলে direct; privacy browser referrer stripping করলে source attribution কম নির্ভুল হতে পারে।
+
+### Phase 372 — Source-level checkpoint
+
+- GeoJS IP geolocation visitor IP থেকে approximate city/country আনে; provider-কে visitor IP প্রকাশ হয়—privacy notice-এ provider-specific disclosure যাচাই দরকার।
+
+### Phase 373 — Source-level checkpoint
+
+- GeoJS lookup ৩ সেকেন্ডে timeout হলেও underlying fetch abort করা হয় না; race শেষের পরও request চলতে পারে।
+
+### Phase 374 — Source-level checkpoint
+
+- GeoJS response JSON parse হয়; HTTP status বা content-type আগে যাচাই করা হয় না।
+
+### Phase 375 — Source-level checkpoint
+
+- GeoJS location city ও country একত্র করে; region/accuracy/confidence field ব্যবহার হয় না।
+
+
+## Phase 376–400 — Registration, receipt recovery, and admin image editor (25 December 2026)
+
+### Phase 376 — Source-level checkpoint
+
+- GeoJS failure হলে location বাদ দিয়ে tracking চলে; analytics resilience ইতিবাচক।
+
+### Phase 377 — Source-level checkpoint
+
+- Visit tracking request-এ device, source, returning flag যায়; ব্যক্তিগত নাম/ফোন এই tracking request-এ যুক্ত নয়।
+
+### Phase 378 — Source-level checkpoint
+
+- Visit ID পাওয়া গেলে pending form stage flush হয়; duplicate flush প্রতিরোধে sentStage memory state ব্যবহার করে।
+
+### Phase 379 — Source-level checkpoint
+
+- Form stage tracking `no-cors` GET query ব্যবহার করে; backend confirmation বা response validation নেই।
+
+### Phase 380 — Source-level checkpoint
+
+- Active duration visibility state দিয়ে হিসাব হয়; hidden অবস্থার সময় গণনা বাদ দেওয়া হয়।
+
+### Phase 381 — Source-level checkpoint
+
+- Active duration pagehide ও visibilitychange-এ পাঠায়; browser process force-kill হলে final beacon নাও পৌঁছাতে পারে।
+
+### Phase 382 — Source-level checkpoint
+
+- Active duration প্রতি ৪৫ সেকেন্ডে পাঠায়; page unload-এর শেষ interval guarantee নেই।
+
+### Phase 383 — Source-level checkpoint
+
+- Duration tracker `__lastSentSec` একই সেকেন্ডের duplicate এড়ায়; server-side max/monotonic validation দেখা যায় না।
+
+### Phase 384 — Source-level checkpoint
+
+- Device type user-agent regex দিয়ে নির্ধারিত; নতুন foldable/tablet UA desktop হিসেবে classify হতে পারে।
+
+### Phase 385 — Source-level checkpoint
+
+- Device classification analytics-only; form eligibility বা access control-এ ব্যবহার হয় না।
+
+### Phase 386 — Source-level checkpoint
+
+- Subscriber count load-এ HTTP status পরীক্ষা নেই; JSON parse failure নীরবে catch হয়।
+
+### Phase 387 — Source-level checkpoint
+
+- Subscriber count response `success` সত্য হলে count সরাসরি textContent-এ বসে; HTML injection ঝুঁকি কম।
+
+### Phase 388 — Source-level checkpoint
+
+- Subscribe form email regex সাধারণ; internationalized domain বা plus addressing গ্রহণযোগ্যতা browser regex-এর ওপর নির্ভর করে।
+
+### Phase 389 — Source-level checkpoint
+
+- Subscribe request email query parameter-এ পাঠায়; URL logging/history/referrer leakage ঝুঁকি POST body-র তুলনায় বেশি।
+
+### Phase 390 — Source-level checkpoint
+
+- Subscribe button response আসা পর্যন্ত disabled; timeout/abort নেই, দীর্ঘ pending হলে button আটকে থাকতে পারে।
+
+### Phase 391 — Source-level checkpoint
+
+- Subscribe response `success` true হলে email field clear হয়, pending confirmation mail পাঠানো না গেলেও field clear হয়।
+
+### Phase 392 — Source-level checkpoint
+
+- Subscribe response pending+mailed false হলে failure message দেখায়; তবুও input clear হয়ে গেছে—retry-র আগে email আবার লিখতে হবে।
+
+### Phase 393 — Source-level checkpoint
+
+- Subscribe success message `already` ও `pending` আলাদা করে; confirmation link click status এখানে যাচাই হয় না।
+
+### Phase 394 — Source-level checkpoint
+
+- Subscriber count refresh success path-এ ডাকা হয়; backend delayed confirmation হলে count সঙ্গে সঙ্গে নাও বদলাতে পারে।
+
+### Phase 395 — Source-level checkpoint
+
+- Review submission `no-cors` POST; fetch resolve হলে success দেখায়, server-side rejection browser-এ ধরা যায় না।
+
+### Phase 396 — Source-level checkpoint
+
+- Review form rating ১-এর নিচে হলে reject; upper bound star picker implementation-এর ওপর নির্ভর করে।
+
+### Phase 397 — Source-level checkpoint
+
+- Review text empty check আছে; client-side maximum length সীমা এই handler-এ নেই।
+
+### Phase 398 — Source-level checkpoint
+
+- Review submission-এ name optional; name-এর length/character normalization এখানে নেই।
+
+### Phase 399 — Source-level checkpoint
+
+- Review submission button finally-তে পুনরায় enable হয়; response opaque হলেও success message দেখানো হয়।
+
+### Phase 400 — Source-level checkpoint
+
+- Review success message moderation pending বলে; public display সঙ্গে সঙ্গে হবে এমন প্রতিশ্রুতি দেয় না।
+
+
+## Batch 251–400 conclusion
+
+- Completed 150 additional source-level audit checkpoints across public blog routing/metadata, reader controls, bookmarks, comments, engagement, analytics, subscription/review flows, registration/CAPTCHA/image handling, receipt recovery, and the admin site-image editor.
+- These are static source findings and verification checkpoints, not 150 confirmed defects. Several are positive controls or runtime/backend verification boundaries; related themes from earlier phases are cross-referenced rather than presented as new fixes.
+- Priority follow-up candidates: POST instead of query-string email for blog subscription; explicit backend confirmation for no-cors likes/reviews/analytics; stale attribution and client-only limits; signed CAPTCHA enforcement for fallback cases; stricter date/phone/URL/schema validation; and robust timeout/cleanup for receipt and image processing.
+- Runtime checks still required: authenticated admin browser navigation, Apps Script response contracts, actual CAPTCHA enforcement, Drive/GitHub upload behavior, browser storage failure modes, and mobile share/download/install behavior.
+- Source reviewed: `main` at `7c13f5c94dec62db376bac8b25181a93707f195c`. Audit report remains on `audit/admin-panel-review-20261225` and outside the live website.
+- No code, workflows, posts, Apps Script, Sheets, applications, customer records, production settings, or live site data were changed. No PR or merge was created.
