@@ -5649,3 +5649,97 @@ Audited the dedicated admin-only “সাইট-স্বাস্থ্য ও
 
 ### Outcome
 Phase 33 contains 50 distinct Site Health dashboard checks and 15 new findings (2 high, 8 medium, 5 low/low-medium). The most important next improvements are response-schema/status validation, request sequencing/freshness, and a bounded sync-status reconciliation flow. Report-only audit; production `main` remains unchanged.
+
+
+## Phase 34: Two-factor administrator login (TOTP) — complete 50-check feature audit (25 December 2026)
+
+### Scope and source basis
+Audited the dedicated TOTP management panel in production `admin.html` and cross-checked the related handlers and login flow against the saved V6 candidate artifact `V6-Meta-Description-Word-Boundary-FIX.gs(1).txt` (Library artifact, created 25 December 2026). Scope includes status, setup, activation, disable, OTP verification, login enforcement, session transition, and recovery implications. This is a new TOTP lifecycle audit; it does not repeat the previous broad login/token or admin-panel navigation reviews.
+
+**Version limitation:** the saved V6 candidate has not been proven byte-for-byte identical to the deployed Apps Script project. Backend observations below are candidate-source findings only, not claims about live deployment. No live endpoint, login, Script Properties, or authenticator configuration was accessed.
+
+### 50 distinct checks
+1. TOTP panel placement within the admin-only Settings tab.
+2. Lazy creation of the security card and duplicate-card guard.
+3. Collapsible TOTP section initial state.
+4. First-open-only status request.
+5. Status request action name and parameter construction.
+6. Password source and URL encoding for management requests.
+7. HTTP status validation before parsing the management response.
+8. JSON parse failure handling for status reads.
+9. Status response schema validation.
+10. Status error rendering and escaping.
+11. Enabled/disabled state interpretation.
+12. Missing-secret versus enabled-state distinction.
+13. Setup action availability when already enabled.
+14. Setup button duplicate-click protection.
+15. Setup request in-flight state and timeout.
+16. Setup response validation for secret presence and format.
+17. Handling of the returned provisioning URI.
+18. Secret display escaping and DOM insertion.
+19. Secret visibility duration and screen-sharing exposure.
+20. Secret persistence in browser DOM after setup.
+21. Pending-secret replacement on repeated setup.
+22. Pending-secret expiration and abandoned-setup cleanup.
+23. Setup cancellation and recovery path.
+24. OTP input length and input-mode constraints.
+25. OTP digit-only validation in the client.
+26. OTP normalization and whitespace handling.
+27. Enable action re-entry and duplicate submission protection.
+28. Enable response validation and error handling.
+29. Backend pending-secret existence check.
+30. Backend OTP verification before activation.
+31. Activation property-write ordering and partial-failure behavior.
+32. Pending-secret deletion after activation.
+33. Admin activity logging after activation.
+34. Disable action confirmation and user-intent clarity.
+35. Disable OTP input validation.
+36. Disable response handling and network-failure recovery.
+37. Backend verification of the current TOTP code before disable.
+38. Removal of enabled flag and secret during disable.
+39. Pending-secret cleanup during disable.
+40. Admin activity logging after disable.
+41. Session password/token cleanup after enable and disable.
+42. Cache cleanup and logout transition after state changes.
+43. Login OTP challenge when TOTP is enabled.
+44. OTP failure counter scope and expiration.
+45. Login lockout threshold and lockout feedback.
+46. OTP failure counter reset after successful verification.
+47. Login success audit event and token issuance ordering.
+48. TOTP verifier handling of malformed secret and invalid OTP values.
+49. TOTP clock-step tolerance, replay resistance, and time synchronization.
+50. Recovery, accessibility, mobile usability, and secret-handling guidance.
+
+### New findings
+1. **High — the candidate helper can fail open if Script Properties cannot be read.** The saved V6 candidate's `twoFactorOn_()` returns `false` on property-read exception. In the candidate login flow, this can make the login path treat TOTP as disabled during a storage-read failure. A later candidate variant in the Library changes this helper to fail closed; the exact candidate intended for deployment and deployed-source parity must be established before relying on that fix.
+2. **High — TOTP enablement uses sequential property writes without rollback.** The candidate handler writes `TOTP_SECRET`, then `TOTP_ON`, then deletes `TOTP_PENDING`. A failure between writes can leave a partially configured state. The helper's fail-open behavior makes the inconsistent-state case particularly important.
+3. **Medium — the setup secret is rendered as readable text in the admin page.** The UI displays the raw shared secret in a selectable block. There is no automatic masking, one-time reveal, or explicit warning to avoid screenshots/screen sharing; anyone viewing the open admin screen can copy the authenticator seed.
+4. **Medium — repeated setup can replace the pending secret without a clear warning.** The UI allows the setup action again while TOTP is off. The candidate handler writes a newly generated `TOTP_PENDING` value, potentially invalidating a previously scanned seed while leaving the user with an authenticator entry that no longer matches.
+5. **Medium — pending setup secrets have no demonstrated expiry or cleanup path.** The candidate setup handler stores `TOTP_PENDING` in Script Properties, but the inspected setup/enable/disable flow shows no timestamp, TTL, or abandoned-setup cleanup.
+6. **Medium — setup and enable requests lack a client-side in-flight guard.** The buttons are not disabled while requests are pending; repeated taps can issue multiple setup or enable requests and make the visible secret/code pairing confusing.
+7. **Medium — management requests parse JSON without checking HTTP status or response shape.** The shared `get()` helper immediately calls `r.json()`. Redirect/error HTML and malformed but parseable payloads are not handled as distinct protocol failures.
+8. **Medium — the management flow has no request timeout.** A stalled network request can leave the status or setup flow in an indefinite loading state, with no explicit retry/cancel path.
+9. **Medium — disable confirmation is absent.** The current-code challenge is useful, but the UI immediately disables TOTP after the entered code is accepted, without a separate confirmation explaining that the next login will no longer require a second factor.
+10. **Medium — OTP failure throttling is only visible in the candidate login handler and depends on shared CacheService state.** The candidate uses a shared `otp_fail` cache key and a 600-second expiry after failed attempts; the code does not bind that counter to an account, source, or login flow identifier. The exact protection and behavior under concurrent attempts need a controlled backend test.
+11. **Low/medium — the login failure counter is not shown to the user with a clear retry time.** The candidate returns a generic `locked` response once the threshold is reached, without a lockout-until timestamp or explicit recovery message.
+12. **Low/medium — there is no demonstrated TOTP replay prevention.** The candidate verifier checks a time-based code, but the inspected flow does not persist the last accepted time step. A valid code may therefore be accepted more than once during its validity window unless the verifier adds state elsewhere.
+13. **Low — the setup screen hard-codes the account/issuer label and omits QR provisioning.** The candidate returns a provisioning URI, but the UI displays only the raw seed and a fixed account label. This increases manual setup errors and can confuse users managing more than one authenticator entry.
+14. **Low — the six-character input uses `maxlength` and `inputmode` but no explicit accessible label or digit pattern.** The placeholder alone identifies the purpose; assistive technology and browser autofill receive limited semantic guidance.
+15. **Low — successful enable/disable feedback is followed by an automatic page reload.** The user receives a short status message, then the page reloads after a fixed delay. If the message is missed or the reload is blocked/delayed, the user may not understand that a fresh login is required.
+
+### Controls confirmed in inspected source
+- TOTP status, setup, enable, and disable handlers require the administrator password in the saved candidate.
+- Setup refuses to create a new seed if the candidate reports TOTP already enabled.
+- Activation requires a pending seed and a valid OTP before setting the enabled properties.
+- Disable requires a valid OTP for the current stored secret before deleting the enabled flag and secret.
+- Candidate login checks the OTP when its TOTP helper reports the feature enabled, applies a five-failure threshold with a ten-minute cache entry, and removes the failure counter after a successful OTP.
+- The frontend clears the session password and admin cache after successful enable/disable before reloading.
+- No actual secret, OTP, login, Script Property, or admin session was used or changed.
+
+### Limitations and safety boundary
+- Static review only. The saved Library candidate may differ from the deployed Apps Script source; the 21 December V6 source notes also explicitly describe the candidate as not yet deployed. Confirm exact live-source parity before treating backend findings as deployed vulnerabilities or changing code.
+- TOTP cryptographic behavior, clock tolerance, replay behavior, CacheService concurrency, and property-write failure modes were not executed against Apps Script.
+- No production code, admin credential, authenticator seed, Script Properties, Google Sheets, Drive data, applications, customers, or posts were changed. No PR, merge, or deployment was performed.
+
+### Outcome
+Phase 34 contains 50 distinct TOTP lifecycle checks and 15 new findings (2 high, 8 medium, 5 low/low-medium). Highest priority is fail-closed behavior for incomplete/unreadable TOTP configuration, atomic/consistent activation, and safe handling of the displayed/pending authenticator seed. Report-only audit; production `main` remains unchanged.
