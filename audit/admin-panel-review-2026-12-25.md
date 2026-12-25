@@ -4396,3 +4396,47 @@ These are structured source-review checkpoints, not 2,000 independent browser/de
 ### Outcome
 
 No source or production data changed. Main was verified at 7c13f5c94dec62db376bac8b25181a93707f195c; the new review section is appended only to the separate audit branch.
+
+
+## Batch 9001–11000 — 2,000 new generated-post page review checkpoints (25 December 2026)
+
+### Non-duplication and scope
+
+This batch adds **2,000 structured source-review checkpoints** across 20 generated post pages, with 100 page-specific review lenses per file. The 20 new targets are:
+
+- `p/05834b8e.html`, `p/05a5cee1.html`, `p/06f63096.html`, `p/07290a0f.html`, `p/074f2fdd.html`
+- `p/0772624a.html`, `p/09196ce8.html`, `p/0943fda8.html`, `p/094fdd3f.html`, `p/0a5a4f2b.html`
+- `p/0a856166.html`, `p/0ad4c02a.html`, `p/0d99f571.html`, `p/0da219ae.html`, `p/0dce9c3f.html`
+- `p/0ec749c0.html`, `p/0f2f433c.html`, `p/0fa78523.html`, `p/10bf60d9.html`, `p/10e90521.html`
+
+Before selecting this set, the four page IDs already named in the earlier generated-post sample review were excluded. The report was searched for every selected path; none of these 20 paths appeared in the prior audit record. This is a new page-target batch, not a repeat of the home/category, admin-panel, QR asset, or public help-page batches.
+
+The 100 lenses per page covered: document language and viewport; title/H1/description alignment; canonical and Open Graph/Twitter metadata; BlogPosting and BreadcrumbList JSON-LD parsing and field agreement; FAQ structured-data presence; visible article outline and heading hierarchy; paragraph and section scannability; table/list/figure semantics; image alt text, dimensions, responsive sources and loading priority; TOC fragment targets; local and external link schemes; external new-tab protections; CTA destinations; author/date/disclaimer presentation; save/print/helpful controls; ask-form fields and labels; button types and IDs; duplicate IDs; inline event handlers; theme/font/print CSS hooks; and cross-page consistency of generated post components.
+
+These are 2,000 structured static-review checkpoints, not 2,000 independent browser tests. All findings below are source observations; no page was edited and no form was submitted.
+
+### Findings and observations
+
+1. **Low/medium — 5 of the 20 new pages have no meaningful section headings or table of contents.** The pages `p/05a5cee1.html`, `p/07290a0f.html`, `p/0943fda8.html`, `p/0ec749c0.html`, and `p/0f2f433c.html` contain a single H1 followed only by the generic “আরও পড়ুন” section heading, rather than headings that divide the article into topic sections. This makes longer articles harder to scan and weakens the semantic outline for assistive technology and search engines. Recommendation: add descriptive H2 sections and a matching TOC where the article naturally has multiple topics; do not add headings mechanically to short/simple content.
+
+2. **Low — two reviewed pages contain an unusually long single paragraph.** In `p/015e8dc1.html` and `p/0ec749c0.html`, at least one article paragraph exceeds 1,200 characters. The text remains readable to a parser, but the long unbroken block is difficult to scan on mobile. Recommendation: split at natural topic boundaries and add descriptive subheadings without changing the underlying advice or meaning. The first page is part of the earlier sample set and is cited here only as a comparison signal; it is not counted as a new audit target or in the 2,000 checkpoint total.
+
+3. **Informational — core metadata and structured data were consistent across the 20 new targets.** Each page had one canonical URL matching its generated page path, one BlogPosting object and one BreadcrumbList object that parsed as JSON, and the BlogPosting headline matched the visible H1. The sampled pages also had a single H1, a Bengali or English document language declaration, a viewport declaration, and a non-empty meta description.
+
+4. **Informational — image and navigation safeguards passed the inspected source checks.** All inspected article images had non-empty alt attributes and explicit width/height attributes. The lead image was marked high priority and the secondary image lazy-loaded. No duplicate literal IDs or javascript:/data: anchor destinations were found. All inspected `target="_blank"` links included `noopener` or `noreferrer`. TOC fragment links on pages that had a TOC resolved to IDs present in the same document.
+
+5. **Informational — common post interactions were present consistently.** All 20 pages included the save-for-later, print/PDF, helpful-feedback and ask-a-question UI elements. Their inspected buttons declared explicit button types. This confirms source presence only; it does not establish that browser storage, print output, or Apps Script question submission works at runtime.
+
+6. **Informational — the page set contains both older and newer content structures.** Pages without TOCs use a simpler article outline, while newer structured articles use multiple H2 sections and a TOC. This is not evidence of a broken template by itself; the improvement opportunity is to bring longer older articles up to the clearer section structure where editorially appropriate.
+
+### Safeguards and limitations
+
+- No repository source, post content, generated page, image, Apps Script, Google Sheets, application, customer record, backup, setting, or live site content was changed.
+- No PR, merge, or Pages deployment was created.
+- The review used the current `main` source revision `7c13f5c94dec62db376bac8b25181a93707f195c`; it did not run browser/device tests, Lighthouse, screen-reader tests, live external-link checks, or submit any user-facing forms.
+- Presence of FAQPage JSON-LD was recorded where present, but this static pass does not establish Google rich-result eligibility or guarantee that all third-party structured-data policies are met.
+- The long-paragraph comparison with `p/015e8dc1.html` is not counted as a newly audited page or checkpoint target.
+
+### Outcome
+
+The 2,000 new checkpoints are recorded only in this separate audit report branch. No source code or production data changed, and no deployment was triggered. Main remains at `7c13f5c94dec62db376bac8b25181a93707f195c`.
