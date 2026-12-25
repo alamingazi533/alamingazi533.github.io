@@ -7036,3 +7036,146 @@ This phase is a source-level review of the local fallback QR encoder in `receipt
 
 ### Outcome
 Phase 608 records exactly 100 distinct source-grounded checks focused on the local receipt QR fallback encoder and its export integration. Only the separate audit report was updated; the main repository tree SHA remained `7c13f5c94dec62db376bac8b25181a93707f195c`.
+
+
+## Phase 609: English article archive — directory structure, navigation, content coverage, theme and accessibility review (100-check focused audit, 26 December 2026)
+
+### Scope and non-duplication boundary
+This phase audits the standalone English article directory `en.html`: page identity, metadata, navigation, article-list structure and coverage, styling, theme persistence, print behavior, and visible interaction surface. Source snapshot: `en.html` blob `7178e6b81653382979d89a953ff9d13cbd5db5df`. Earlier cross-page inventory used this file only to reconcile English article URLs against the snapshot and sitemap; that count/parity exercise is not repeated as the feature audit. Earlier homepage hreflang observations are context only and are not re-audited here. No post-body content, sitemap generation, generated-post SEO, or Bengali archive internals are assessed.
+
+### 100 distinct checks
+1. HTML5 doctype is present.
+2. Root html declares lang=en.
+3. UTF-8 charset is declared.
+4. Responsive viewport is declared.
+5. Theme bootstrap runs in the document head.
+6. Theme bootstrap reads localStorage theme.
+7. Saved dark theme is restored.
+8. System dark preference is checked when no theme is saved.
+9. Theme bootstrap catches initialization errors.
+10. Font scale is read from localStorage sgFs.
+11. Font scale is applied only from 0.85 through 1.5.
+12. Document title identifies English Articles.
+13. Title names Social Media Problems & Solutions.
+14. Meta description describes English step-by-step guides.
+15. Description names Facebook.
+16. Description names Instagram.
+17. Description names WhatsApp.
+18. Description names YouTube.
+19. Description names TikTok.
+20. Canonical URL points to en.html.
+21. RSS alternate link points to feed.xml.
+22. Favicon points to profile.jpg.
+23. Google Fonts preconnect is declared.
+24. Google Fonts static host preconnect is declared.
+25. Hind Siliguri weights 400–700 are requested.
+26. Noto Serif Bengali weights 600–700 are requested.
+27. CSS defines paper color variable.
+28. CSS defines card color variable.
+29. CSS defines ink color variable.
+30. CSS defines forest accent variable.
+31. CSS defines gold accent variable.
+32. CSS defines line color variable.
+33. CSS defines muted text variable.
+34. Universal selector applies border-box sizing.
+35. Body margin is zero.
+36. Body background uses paper variable.
+37. Body text uses ink variable.
+38. Body font stack begins with Hind Siliguri.
+39. Body line-height is 1.8.
+40. Body base font size is 16px.
+41. Header background uses forest variable.
+42. Header text is centered.
+43. Header link points to en.html.
+44. Header link reads Social Media Help.
+45. Top navigation includes English Articles.
+46. Top navigation links to posts.html for Bengali.
+47. Top navigation includes About.
+48. Top navigation contains a theme toggle.
+49. Theme toggle ID is sgTheme.
+50. Theme toggle has Dark/Light mode aria-label.
+51. Main wrapper uses class more.
+52. Main wrapper max-width is 760px.
+53. Breadcrumb reads English Articles.
+54. One primary h1 is present.
+55. H1 reads English Articles.
+56. Article archive uses an unordered list.
+57. Archive contains 26 article list items.
+58. Each list item contains a generated post link.
+59. Each entry includes a small excerpt.
+60. First entry covers changing a Facebook name.
+61. Second entry covers Facebook Marketplace scams.
+62. Third entry covers WhatsApp Delete for Everyone.
+63. Fourth entry covers WhatsApp chat backup and restore.
+64. Fifth entry covers feature limits across platforms.
+65. Sixth entry covers two-step verification problems.
+66. Seventh entry covers Instagram two-factor authentication.
+67. Eighth entry covers Google Account Security Checkup.
+68. Ninth entry compares Facebook Page and personal profile.
+69. Tenth entry compares WhatsApp and WhatsApp Business.
+70. Eleventh entry covers Instagram Reel upload failure.
+71. Twelfth entry covers TikTok For You eligibility.
+72. Thirteenth entry covers WhatsApp disappearing messages and View Once.
+73. Fourteenth entry covers YouTube Shorts monetization.
+74. Fifteenth entry covers Facebook login alerts.
+75. Sixteenth entry covers WhatsApp linked-device failure.
+76. Seventeenth entry covers identifying possible social-platform blocks.
+77. Eighteenth entry covers monetization policy appeals.
+78. Nineteenth entry covers reporting fake profiles.
+79. Twentieth entry explains Facebook Page roles.
+80. Twenty-first entry covers WhatsApp two-step verification reset links.
+81. Twenty-second entry covers a WhatsApp one-grey-tick message.
+82. Twenty-third entry covers an Instagram request error.
+83. Twenty-fourth entry covers WhatsApp phone-number bans.
+84. Twenty-fifth entry covers Facebook monetization appeals.
+85. Twenty-sixth entry covers Facebook confirmation codes not arriving.
+86. Generated article links use /p/ paths.
+87. Article links use the site's HTTPS host.
+88. First excerpt visibly ends with an ellipsis.
+89. Entries do not show publication dates.
+90. Entries do not show category labels.
+91. Visible markup has no search input.
+92. Visible markup has no pagination controls.
+93. Visible markup has no category filter control.
+94. Language navigation links to Bengali archive.
+95. Footer includes a copyright line.
+96. Footer links to the English archive.
+97. Footer includes Privacy link.
+98. Footer includes Terms link.
+99. Footer does not visibly include Contact link.
+100. Print CSS hides header.
+
+### Findings and observations
+1. **Medium — no discovery controls on the English archive.** The 26 links are presented as one long static list with no search, category grouping, filters, or pagination. This may become harder to browse as the English collection grows.
+2. **Medium — archive entries omit useful scan metadata.** The list shows a title and short excerpt but no publication/update date or category label, making recency and topic harder to judge at a glance.
+3. **Medium — excerpt truncation is editorially abrupt.** The first visible excerpt ends with an ellipsis; all entries should be checked for consistent sentence-aware truncation rather than mid-word or mid-thought cuts.
+4. **Low — English page typography still requests Bengali-focused fonts.** Hind Siliguri and Noto Serif Bengali are requested even though the page declares English content and uses Georgia for the h1. Confirm whether these font requests are needed.
+5. **Low — navigation has no direct Contact link.** The visible footer provides Privacy and Terms; top navigation provides English archive, Bengali archive, and About.
+6. **Low — theme control lacks an explicit programmatic pressed state.** The icon changes between moon and sun, but the button does not expose aria-pressed or an equivalent toggle state.
+7. **Informational — the English archive is a directory, not a one-to-one English homepage.** Hreflang mapping should reflect actual page purpose; reciprocal tags should not be added mechanically.
+
+### Positive controls confirmed
+- The page declares English as its document language and has a self-canonical URL.
+- The archive links to the Bengali directory and has a clear English archive heading.
+- All 26 visible entries link to generated post pages on the site's HTTPS host.
+- Theme initialization and theme-toggle persistence catch storage-related exceptions.
+- The page includes a responsive viewport and print-specific styling.
+- The visible archive does not collect applicant details, payment information, login credentials, or email addresses.
+
+### Recommended fix order (not applied)
+1. Add lightweight search/filter or category grouping if the English collection expands, without duplicating existing Bengali archive features.
+2. Add consistent category and date metadata if reliable source fields are available.
+3. Standardize excerpt length and truncate at sentence boundaries.
+4. Confirm whether the English page needs the current Bengali font downloads; remove unused font requests only after visual verification.
+5. Add a Contact link if it is intended as a primary support route.
+6. Add aria-pressed or equivalent state announcement to the theme toggle and test keyboard operation.
+7. Keep hreflang mapping aligned with actual page purpose and identify a true English homepage before adding reciprocal alternate tags.
+
+### Limitations and production boundary
+- Static source review only; no browser rendering, assistive-technology, keyboard, print-dialog, or mobile-device test was run.
+- Post article bodies and correctness of their advice were not reviewed in this phase.
+- Earlier cross-page URL counts are not presented as new checks.
+- No production HTML/JS/CSS, posts, Apps Script, Google Sheets, application/customer data, or deployment was changed. No merge or deployment was performed.
+
+### Outcome
+Phase 609 records exactly 100 distinct source-grounded checks focused on the English article archive feature. Only the separate audit report was updated; the main repository tree SHA remained `7c13f5c94dec62db376bac8b25181a93707f195c`.
