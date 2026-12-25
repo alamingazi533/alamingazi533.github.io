@@ -656,3 +656,44 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Scope and safety
 - Reviewed current main-branch static source only. No external vendor account, subscriber list, browser storage, push permission, Apps Script deployment, or production data was changed.
 - No code fix was applied in this phase; the OneSignal service-worker dependency needs real-browser fallback testing before a safe change can be proposed.
+
+
+
+## Phase 23: service-worker cache, offline behavior, and PWA resilience (25 December 2026)
+
+### Current main-branch files reviewed
+- `sw.js` blob: `c4a4ab971bf8a849ff0b8f58ced5a43004e31145`.
+- `index.html` blob: `92b2af5cadc018ba4c6281d97b854e84bf71c58b`.
+- `manifest.json` blob: `c330baa42c0c965435e64f1e6ac394fa927e8c51`.
+- Confirmed the app-shell files `index.html`, `manifest.json`, `404.html`, `about.html`, `privacy.html`, and `terms.html` exist on main.
+- OneSignal v16 is the service-worker registration/management path visible in the public page; its configuration points to `sw.js` and uses the current path as the worker scope. No separate direct `navigator.serviceWorker.register()` call was found in the reviewed public page.
+- This remains a static source audit. No device/browser offline simulation, push subscription, or live service-worker storage was accessed.
+
+### Cache and lifecycle behavior
+- Cache name is versioned as `alamin-ai-v6`. On activation, the worker deletes only older cache names beginning `alamin-ai-`, preserving unrelated origin caches, then claims clients.
+- Install uses `cache.addAll(APP_SHELL)` and calls `skipWaiting()` only after all app-shell requests succeed. A single missing/failed shell resource can reject the install; the six current shell paths were confirmed to exist in the repository, but deployed HTTP responses were not tested.
+- Same-origin GET requests are handled network-first. JS/JSON and common static extensions are cached after successful responses; HTML/document responses are cached and use the cached request or `./index.html` as offline fallback. Non-GET and cross-origin requests are not intercepted. `/admin.html` explicitly bypasses the worker cache.
+- Cache writes are best-effort and are not awaited before returning the network response. This avoids delaying online rendering but means a sudden worker termination may skip that cache update.
+- Cache matching uses the full request URL by default, including query strings. Arbitrary same-origin query variants can therefore create separate cache entries; no explicit cache-size/entry-count bound or eviction policy exists.
+- The generic navigation fallback can return the cached home page for an unavailable route. That is a deliberate resilience fallback, but may make an offline missing/deep link appear as the home page rather than a clear offline/404 state.
+- CSS/font stacks use generic `sans-serif` / `serif` fallbacks. Google Fonts failure should therefore fall back to system fonts, although Bengali font appearance and layout quality still require real-device testing.
+- The top-level OneSignal `importScripts()` dependency remains: if its hosted script cannot be fetched or evaluated, the site's worker script may fail before its own install logic can run. A fallback worker cannot safely be introduced without confirming OneSignal's required worker behavior and testing existing subscriptions.
+
+### Findings
+1. **Unbounded cache variants:** same-origin query-string variants can accumulate distinct cached entries; there is no explicit cap or cleanup within the active cache.
+2. **Generic offline route fallback:** failed document requests may resolve to cached `index.html`, which can mask a missing route or show the wrong offline context.
+3. **Install availability dependency:** app-shell `addAll()` is all-or-nothing, and OneSignal's external worker import is a prerequisite. Either network/vendor failure can delay or prevent worker installation/update.
+4. **Best-effort cache writes:** cache updates are not awaited; a worker shutdown can leave the newest successful network response uncached.
+5. **No confirmed private-data cache path:** POST requests are excluded, cross-origin Apps Script calls are not intercepted, and `admin.html` bypasses cache. This is positive source evidence, not a guarantee about every future same-origin endpoint.
+6. **Offline typography fallback exists:** generic system font families are present; visual readability with network fonts blocked has not been tested.
+
+### Recommended safe follow-up (not applied)
+- Consider limiting cache writes to known public routes/assets and excluding unnecessary query variants; preserve query-dependent public post/form navigation behavior before changing cache keys.
+- Consider a small explicit offline page or route-aware fallback only after checking the site's existing 404 and post/form routing.
+- Keep the OneSignal worker import and scope unchanged until vendor configuration and real-browser subscription tests are available.
+- Test install/update, offline home/post/form navigation, missing routes, admin bypass, and Bengali typography on Android Chrome and at least one desktop browser before any worker change.
+- If adding cache limits or an offline fallback, use a new cache version and verify activation cleanup, old-client behavior, and push delivery before release.
+
+### Scope and safety
+- No source code, cache storage, browser settings, push permission/subscription, OneSignal configuration, Apps Script, Sheets, posts, applications, customers, or production data was changed.
+- No fix was justified for automatic merge in this phase because cache-key policy and offline routing need real-browser tests to avoid breaking query-based routes or push behavior.
