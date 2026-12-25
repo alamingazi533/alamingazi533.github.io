@@ -165,3 +165,21 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 2. Continue review of the remaining API-fed dynamic HTML sinks and URL-bearing attributes.
 3. Complete live admin navigation checks for the Tools Hub and one-page child panels; static code inspection alone cannot verify the user's actual panel-isolation behavior.
 4. Recheck PR #218 and PR #219 after Lighthouse/validation finish; neither is merged.
+
+
+## Phase 6: backend contract cross-check (25 December 2026)
+
+### Cross-check against the saved V6 Apps Script source
+- Located the saved V6 Apps Script source in the Library and inspected the matching `listBlocked`, `removeBlocked`, and `appSources` handlers.
+- `listBlocked` constructs each `row` as `i + 1`, so the returned row is an integer derived from the sheet loop, not a free-form Sheet cell value.
+- `removeBlocked` independently parses the requested row and rejects values below row 2 or beyond the current last row before deleting. This backend guard is present in the saved V6 source.
+- `appSources` calculates `total`, `tracked`, and each `count` from array lengths and numeric increments; these values are numeric aggregates in the saved V6 source.
+- Therefore, the two Phase 5 observations are not confirmed vulnerabilities under the inspected V6 backend contract. Client-side positive-safe-integer checks and numeric display normalization remain optional defense-in-depth, not urgent fixes.
+
+### Important source-version limitation
+- The V6 file is a saved Library artifact. This review did not establish that it is byte-for-byte identical to the currently deployed Apps Script project. Do not treat this cross-check as proof of live deployment state.
+- No Apps Script project, deployment, Sheet, or production data was accessed or changed.
+
+### Updated assessment
+- No confirmed exploitable XSS issue was established in the reviewed HTML sinks or the matching saved V6 backend handlers.
+- The next high-value review is to continue through the remaining URL-bearing render paths and complete actual admin navigation/runtime checks. Static inspection cannot prove that every Tools Hub child page is isolated in the live browser.
