@@ -490,3 +490,35 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Release tracking
 - PR #220 remains open and mergeable. Six checks are successful; Lighthouse is still in progress. It has not been merged or deployed.
 - No applicant, customer, payment, receipt, subscriber, review, comment, Apps Script deployment, or Google Sheet data was accessed or changed.
+
+
+
+## Phase 18: public registration controls and uploaded-file validation (25 December 2026)
+
+### Saved Apps Script V6 candidate reviewed
+- Reviewed registration input validation, CAPTCHA/honeypot checks, block-list matching, duplicate checks, registration rate limiting, private applicant-image uploads, and blog post media uploads.
+- Registration validates name/phone/email/transaction ID and bounds several text fields; server-side signed CAPTCHA and honeypot checks run before registration proceeds.
+- Applicant screenshot/photo uploads use `validateUpload_`: MIME allowlist, base64 character validation, byte-size limit, and file-signature sniffing. Applicant files are explicitly stored as Drive private with no public sharing.
+- Duplicate transaction IDs and pending phone/email applications are checked before insertion. The registration path then uses a script lock for the final duplicate/append section.
+- **Confirmed fail-open block-list path:** `findRegistrationDuplicate_` wraps `blockedMatch_(data)` in a try/catch and ignores any exception. If the block-list sheet cannot be read or the check otherwise fails, registration continues rather than rejecting safely. This weakens the admin's block-list control during storage/API errors.
+- **Rate-limit hardening gap:** registration has a global hourly best-effort counter via `globalRateLimited_`, whose helper intentionally fails open on CacheService errors and may race under concurrent requests. The phone/email-specific counter is a separate cache get/put without a lock, so simultaneous requests can race around the per-contact threshold. This is abuse-resistance hardening, not proof of a successful bypass.
+- **Blog post media validation gap:** the reviewed post creation path base64-decodes images/videos and enforces byte-size limits, but does not reuse the stricter applicant `validateUpload_` helper. Image/video MIME values and file signatures are not checked against a server-side allowlist before files are created and shared as anyone-with-link. This can allow mislabeled or unsupported content to enter public media storage. No upload was attempted.
+- Registration screenshot/photo folders are private, which is a positive privacy safeguard. Blog media is intentionally public by link, so stricter content-type validation is important.
+
+### Assessment
+1. **High-priority fail-open behavior:** block-list read/check exceptions are swallowed, allowing an application to proceed without a successful block-list decision.
+2. **Rate-limit concurrency/failure gaps:** the global registration limiter fails open on cache errors; per-contact count is not atomic.
+3. **Positive upload safeguards:** applicant uploads validate actual image signatures and size, and files remain private.
+4. **Post media validation gap:** post image/video uploads enforce size only; MIME/signature allowlisting is not consistently applied before public sharing.
+5. Findings are based on the saved V6 candidate only. The live Apps Script deployment was not inspected or modified.
+
+### Recommended safe correction (not applied)
+- Make block-list lookup fail closed for registration when the block-list cannot be checked; return a temporary, non-revealing retry message and log the technical error privately.
+- Make per-contact/global registration rate reservations atomic or otherwise race-resistant; decide and document fail-open/fail-closed behavior for cache outages.
+- Reuse strict server-side file validation for post images and videos: allowlisted MIME types, verified file signatures (including supported video formats), decoded byte limits, safe filename handling, and clear rejection of unsupported content.
+- Preserve applicant-upload privacy. Keep blog-media public sharing only for successfully validated media.
+- Test only with disposable data and non-production Drive folders before any deployment.
+
+### Release tracking
+- PR #220 remains open; six checks succeeded and Lighthouse remains in progress at the latest check. No merge or deployment was performed.
+- No registration, block-list, Drive media, applicant, customer, or Google Sheet data was created, read from production, or changed during this static source review.
