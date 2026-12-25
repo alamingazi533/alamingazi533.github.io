@@ -549,6 +549,7 @@ function __clearAdminCache(){
     Object.keys(sessionStorage).forEach(k => { if(k.indexOf(__CACHE_PREFIX) === 0) sessionStorage.removeItem(k); });
     sessionStorage.removeItem('adminPostsCacheV1');
     sessionStorage.removeItem('adminSearchQuery');
+    sessionStorage.removeItem('ghFeTok'); // লগআউট/সেশন শেষ হলে GitHub ফাইল-এডিটর টোকেনও মুছুন।
     // পুরোনো স্থায়ী পোস্ট-ক্যাশ ও সার্চ শব্দও সরিয়ে দিন।
     localStorage.removeItem('adminPostsCacheV1');
     localStorage.removeItem('adminSearchQuery');
@@ -3189,7 +3190,7 @@ document.getElementById('pwInput').addEventListener('keydown', (e)=>{
 // পেজ লোড হলে আগে থেকে লগইন করা থাকলে সরাসরি প্যানেলে ঢুকিয়ে দিন
 try{
   const savedTok = sessionStorage.getItem('adminPw');
-  if(savedTok && savedTok.indexOf('tk_') !== 0){ sessionStorage.removeItem('adminPw'); }
+  if(savedTok && savedTok.indexOf('tk_') !== 0){ sessionStorage.removeItem('adminPw'); sessionStorage.removeItem('ghFeTok'); }
   if(!sessionStorage.getItem('adminPw')){ document.documentElement.classList.remove('has-session'); }  // আসল পাসওয়ার্ড আর ফোনে রাখা হয় না
 }catch(err){}
 if(sessionStorage.getItem('adminPw')){
@@ -5821,7 +5822,7 @@ function insertPostImage(id){
     const LINKS = [['🔎 Search Console','https://search.google.com/search-console?resource_id=' + encodeURIComponent('https://alamingazi533.github.io/')],['💰 AdSense','https://adsense.google.com/'],['🗺 সাইটম্যাপ','https://alamingazi533.github.io/sitemap.xml'],['🌐 গুগলে সাইটের পেজ (site:)','https://www.google.com/search?q=site%3Aalamingazi533.github.io'],['📣 গুগল সার্চ স্ট্যাটাস','https://status.search.google.com/'],['🏠 আমার সাইট','https://alamingazi533.github.io/']];
     document.getElementById('fcLinks').innerHTML = LINKS.map(l => '<a href="' + l[1] + '" target="_blank" rel="noopener noreferrer" style="display:inline-block;' + btn + 'text-decoration:none;">' + l[0] + '</a>').join('');
     c.querySelector('#fcTAdd').onclick = () => { const n = prompt('নমুনার নাম:'); if(!n) return; const t = prompt('বার্তা লিখুন:'); if(!t) return; const a = getT().slice(); a.push([n.trim(), t.trim()]); LS.set('replyTemplates', a); renderT(); };
-    c.querySelector('#fcLogout').onclick = () => { if(!confirm('এই ডিভাইস থেকে লগআউট করবেন?')) return; try{ sessionStorage.removeItem('adminPw'); }catch(_){} location.reload(); };
+    c.querySelector('#fcLogout').onclick = () => { if(!confirm('এই ডিভাইস থেকে লগআউট করবেন?')) return; try{ sessionStorage.removeItem('adminPw'); __clearAdminCache(); }catch(_){} location.reload(); };
     renderLog(); renderT(); renderSched(); secInfo(); refreshBackupInfo();
   }
   setInterval(function(){ try{ build(); trackAll(); recLogin(); watchFail(); refreshBackupInfo(); }catch(e){} }, 1500);
@@ -6430,14 +6431,14 @@ function insertPostImage(id){
       if(!d.success){ b.innerHTML='<span style="color:#b3261e;">'+esc(d.error||'লোড হয়নি')+'</span>'; return; }
       if(d.on){
         b.innerHTML='<div style="margin-bottom:8px;">অবস্থা: <b style="color:#1e6b34;">✅ চালু</b></div><input id="secTfaOff" inputmode="numeric" maxlength="6" placeholder="বন্ধ করতে বর্তমান ৬ সংখ্যার কোড" style="'+inp+'"><button type="button" id="secTfaOffBtn" style="'+btnBad+'">দুই ধাপ বন্ধ করুন</button>';
-        $('secTfaOffBtn').onclick=function(){ get('totpDisable',{otp:$('secTfaOff').value.trim()}).then(function(x){ if(x.success){ msg('secTfaMsg','বন্ধ করা হয়েছে। আবার লগইন করুন।',true); try{ sessionStorage.removeItem('adminPw'); }catch(e){} setTimeout(function(){ location.reload(); },1200); } else msg('secTfaMsg','❌ '+(x.error||'হয়নি'),false); }); };
+        $('secTfaOffBtn').onclick=function(){ get('totpDisable',{otp:$('secTfaOff').value.trim()}).then(function(x){ if(x.success){ msg('secTfaMsg','বন্ধ করা হয়েছে। আবার লগইন করুন।',true); try{ sessionStorage.removeItem('adminPw'); __clearAdminCache(); }catch(e){} setTimeout(function(){ location.reload(); },1200); } else msg('secTfaMsg','❌ '+(x.error||'হয়নি'),false); }); };
       } else {
         b.innerHTML='<div style="margin-bottom:8px;">অবস্থা: <b>বন্ধ</b> (শুধু পাসওয়ার্ডে লগইন)</div><button type="button" id="secTfaStart" style="'+btnOn+'">চালু করার ধাপ শুরু করুন</button><div id="secTfaStep" style="margin-top:8px;"></div>';
         $('secTfaStart').onclick=function(){
           get('totpSetup').then(function(x){
             if(!x.success){ msg('secTfaMsg','❌ '+(x.error||'হয়নি'),false); return; }
             $('secTfaStep').innerHTML='<div style="font-size:13px;line-height:1.7;">১) ফোনে <b>Google Authenticator</b> (বা অন্য অথেনটিকেটর অ্যাপ) খুলুন → <b>+</b> → <b>সেটআপ কী দিন</b>।<br>২) নাম: Facebook Help, কী নিচেরটা:<div style="font-size:16px;font-weight:800;letter-spacing:1px;word-break:break-all;background:var(--cream,#f4f1ea);padding:8px;border-radius:8px;margin:6px 0;user-select:all;">'+esc(x.secret)+'</div>৩) অ্যাপে যে ৬ সংখ্যা দেখাবে সেটা এখানে দিন:</div><input id="secTfaOn" inputmode="numeric" maxlength="6" placeholder="৬ সংখ্যার কোড" style="'+inp+'"><button type="button" id="secTfaOnBtn" style="'+btnOn+'">নিশ্চিত করে চালু করুন</button>';
-            $('secTfaOnBtn').onclick=function(){ get('totpEnable',{otp:$('secTfaOn').value.trim()}).then(function(y){ if(y.success){ msg('secTfaMsg','✅ চালু হয়েছে। এখন থেকে লগইনে কোড লাগবে। আবার লগইন করুন।',true); try{ sessionStorage.removeItem('adminPw'); }catch(e){} setTimeout(function(){ location.reload(); },1800); } else msg('secTfaMsg','❌ '+(y.error||'হয়নি'),false); }); };
+            $('secTfaOnBtn').onclick=function(){ get('totpEnable',{otp:$('secTfaOn').value.trim()}).then(function(y){ if(y.success){ msg('secTfaMsg','✅ চালু হয়েছে। এখন থেকে লগইনে কোড লাগবে। আবার লগইন করুন।',true); try{ sessionStorage.removeItem('adminPw'); __clearAdminCache(); }catch(e){} setTimeout(function(){ location.reload(); },1800); } else msg('secTfaMsg','❌ '+(y.error||'হয়নি'),false); }); };
           });
         };
       }
