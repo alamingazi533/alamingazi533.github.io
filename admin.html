@@ -710,9 +710,23 @@ function loadAdminSection(id){
 function toggleSection(id, headerEl){
   const body = document.getElementById(id);
   if(!body) return;
-  const arrow = headerEl.querySelector('.secArrow');
   const opening = body.style.display === 'none';
+  // একই প্যানেলের অন্য খোলা সেকশন বন্ধ করুন; আলাদা প্যানেলের অবস্থা অক্ষত থাকবে।
+  if(opening && body.parentElement){
+    Array.from(body.parentElement.children).forEach(function(sibling){
+      if(sibling===body) return;
+      const sid=sibling.id||'';
+      if(COLLAPSIBLE_SECTION_IDS.indexOf(sid)>-1 || /Wrap$/.test(sid)){
+        sibling.style.display='none';
+        const head=sibling.previousElementSibling;
+        const a=head&&head.querySelector('.secArrow');
+        if(a) a.textContent='▸';
+        if(sid==='visitAnalyticsBody') stopVisitStatsAutoRefresh();
+      }
+    });
+  }
   body.style.display = opening ? 'block' : 'none';
+  const arrow = headerEl && headerEl.querySelector('.secArrow');
   if(arrow) arrow.textContent = opening ? '▾' : '▸';
   if(opening){
     if(id === 'settingsBody') loadSiteSettings();
@@ -735,14 +749,15 @@ function saveOpenSections(){
 function restoreOpenSections(){
   try{
     const saved = JSON.parse(localStorage.getItem('adminOpenSections') || '[]');
-    saved.forEach(id => {
-      const body = document.getElementById(id);
-      if(!body) return;
-      body.style.display = 'block';
-      const header = body.previousElementSibling;
-      const arrow = header ? header.querySelector('.secArrow') : null;
-      if(arrow) arrow.textContent = '▾';
-    });
+    // পুরোনো সংস্করণে একাধিক খোলা সেকশন সেভ থাকলেও সর্বশেষ নির্বাচিতটিই ফিরবে।
+    const id = Array.isArray(saved) && saved.length ? saved[saved.length-1] : '';
+    if(!id) return;
+    const body = document.getElementById(id);
+    if(!body) return;
+    body.style.display = 'block';
+    const header = body.previousElementSibling;
+    const arrow = header ? header.querySelector('.secArrow') : null;
+    if(arrow) arrow.textContent = '▾';
   }catch(err){}
 }
 
@@ -3608,6 +3623,26 @@ if(sessionStorage.getItem('adminPw')){
     const a=head&&head.querySelector('.secArrow'); if(a) a.textContent='▾';
   }
   function scrollToId(id){openSectionById(id);const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
+  function showPostPage(view){
+    var main=document.querySelector('#panel main');
+    if(!main) return;
+    var cards=main.querySelectorAll('[data-post-page]');
+    cards.forEach(function(card){
+      card.classList.toggle('adminPostPageHidden',card.getAttribute('data-post-page')!==view);
+    });
+    var bodyId=view==='new'?'postFormBody':view==='list'?'postsListStandaloneWrap':view==='scheduled'?'scheduledPostsStandaloneWrap':'privatePostsStandaloneWrap';
+    var body=document.getElementById(bodyId);
+    if(body && body.style.display==='none'){
+      var head=body.previousElementSibling;
+      if(head && typeof head.click==='function') head.click();
+      else body.style.display='block';
+    }
+    if(view==='scheduled' && typeof loadScheduledPosts==='function') loadScheduledPosts();
+    var title={new:'নতুন পোস্ট',list:'সব পোস্ট',scheduled:'শিডিউল পোস্ট',private:'আনপাবলিক পোস্ট'}[view]||'পোস্ট';
+    var bar=document.getElementById('postQuickActions');
+    if(bar) bar.querySelectorAll('button').forEach(function(b,i){b.classList.toggle('active',(['new','list','scheduled'][i]===view));});
+    try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){}
+  }
   function ensurePostSections(){
     const formBody=document.getElementById('postFormBody'); if(!formBody||document.getElementById('postsListStandalone')) return;
     const formCard=formBody.parentElement;
@@ -3622,11 +3657,17 @@ if(sessionStorage.getItem('adminPw')){
     if(oldSearchInfo) listBody.appendChild(oldSearchInfo);
     if(oldList){ listBody.appendChild(oldList); }
     formCard.after(postListCard);
+    formCard.setAttribute('data-post-page','new');
+    postListCard.setAttribute('data-post-page','list');
 
     const scheduledCard=makeSection('⏰ Scheduled Posts','scheduledPostsStandalone','<div id="scheduledPostsList">লোড হচ্ছে...</div>',true);
     postListCard.after(scheduledCard);
+    scheduledCard.setAttribute('data-post-page','scheduled');
     const privateCard=makeSection('🔒 আনপাবলিক (শুধু আমি দেখব)','privatePostsStandalone','<div style="font-size:12.5px;color:var(--muted);margin-bottom:8px;">এই পোস্টগুলো সাইটে, সার্চে বা সাইটম্যাপে দেখা যায় না।</div><input type="search" id="privSearchBox" placeholder="🔍 আনপাবলিক পোস্ট খুঁজুন (শিরোনাম বা লেখার অংশ)" autocomplete="off" oninput="__privFilter(this.value)" style="width:100%;padding:10px;border-radius:8px;border:1.5px solid var(--line);font-family:inherit;font-size:14px;margin-bottom:6px;background:var(--card-bg);color:var(--ink);"><div id="privSearchInfo" style="font-size:12.5px;color:var(--muted);margin-bottom:8px;"></div><div id="privatePostsList">লোড হচ্ছে...</div>',true);
     scheduledCard.after(privateCard);
+    privateCard.setAttribute('data-post-page','private');
+    window.__showAdminPostPage=showPostPage;
+    showPostPage('list');
     try{
       if(window.__adminPostsLast && typeof __renderAdminPostsData==='function'){ __renderAdminPostsData(window.__adminPostsLast, document.getElementById('postsList')); }
       else if(typeof loadAdminPosts==='function' && sessionStorage.getItem('adminPw')){ loadAdminPosts(); }
@@ -3641,7 +3682,7 @@ if(sessionStorage.getItem('adminPw')){
     if(toolbar&&!document.getElementById('postQuickActions')){
       const bar=document.createElement('div');bar.id='postQuickActions';bar.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 12px;';
       bar.innerHTML='<button type="button" style="padding:9px;border:1px solid var(--forest);border-radius:8px;background:var(--forest);color:#fff;font-weight:800;">➕ নতুন পোস্ট</button><button type="button" style="padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card-bg);color:var(--ink);font-weight:800;">📝 পোস্টের লিস্ট</button><button type="button" style="padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card-bg);color:var(--ink);font-weight:800;">⏰ Scheduled</button>';
-      const bs=bar.querySelectorAll('button');bs[0].onclick=()=>scrollToId(formCard.id);bs[1].onclick=()=>scrollToId('postsListStandalone');bs[2].onclick=()=>{scrollToId('scheduledPostsStandalone');loadScheduledPosts();};
+      const bs=bar.querySelectorAll('button');bs[0].onclick=()=>showPostPage('new');bs[1].onclick=()=>showPostPage('list');bs[2].onclick=()=>showPostPage('scheduled');
       toolbar.after(bar);
     }
     // Rename current form heading without changing its existing behavior.
@@ -5128,6 +5169,8 @@ function insertPostImage(id){
 })();
 </script>
 <style id="tabsCss">
+.adminPostPageHidden{display:none !important}
+#postQuickActions button.active{background:var(--forest,#1f4d3a)!important;color:#fff!important;border-color:var(--forest,#1f4d3a)!important}
 #adminTabs{position:sticky;top:0;z-index:60;display:flex;gap:6px;overflow-x:auto;padding:8px 2px;margin:0 0 10px;background:var(--bg,#faf6ee);border-bottom:1px solid var(--line,#ddd);-webkit-overflow-scrolling:touch;scrollbar-width:none}
 #adminTabs::-webkit-scrollbar{display:none}
 #adminTabs button{flex:0 0 auto;padding:9px 14px;border:1.5px solid var(--line,#ddd);border-radius:999px;background:var(--card-bg,#fff);color:var(--ink,#222);font:700 13.5px/1 inherit;font-family:inherit;white-space:nowrap;cursor:pointer}
@@ -5233,12 +5276,7 @@ function insertPostImage(id){
     buildHome();
     apply();
   }
-  // অন্য জায়গা থেকে কোনো লুকানো অংশে স্ক্রল করলে আপনা আপনি সেই ট্যাবে চলে যাবে
-  var sv=Element.prototype.scrollIntoView;
-  Element.prototype.scrollIntoView=function(){
-    try{ var a=this; while(a && a!==document.body){ if(a.getAttribute && a.getAttribute('data-tab') && a.classList.contains('tabHide')){ setTab(a.getAttribute('data-tab'),true); break; } a=a.parentElement; } }catch(e){}
-    return sv.apply(this,arguments);
-  };
+  // Native scrollIntoView রাখা হলো; স্ক্রল করার কারণে স্বয়ংক্রিয়ভাবে অন্য ট্যাব বদলাবে না।
   // আবেদন ট্যাবে অপেক্ষমান সংখ্যা দেখান
   function badge(){
     try{
