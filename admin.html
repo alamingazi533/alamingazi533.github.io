@@ -5276,12 +5276,7 @@ function insertPostImage(id){
     buildHome();
     apply();
   }
-  // অন্য জায়গা থেকে কোনো লুকানো অংশে স্ক্রল করলে আপনা আপনি সেই ট্যাবে চলে যাবে
-  var sv=Element.prototype.scrollIntoView;
-  Element.prototype.scrollIntoView=function(){
-    try{ var a=this; while(a && a!==document.body){ if(a.getAttribute && a.getAttribute('data-tab') && a.classList.contains('tabHide')){ setTab(a.getAttribute('data-tab'),true); break; } a=a.parentElement; } }catch(e){}
-    return sv.apply(this,arguments);
-  };
+  // Native scrollIntoView রাখা হলো; স্ক্রল করার কারণে স্বয়ংক্রিয়ভাবে অন্য ট্যাব বদলাবে না।
   // আবেদন ট্যাবে অপেক্ষমান সংখ্যা দেখান
   function badge(){
     try{
