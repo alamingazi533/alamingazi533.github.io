@@ -151,5 +151,7 @@
       b.id='xtGoogleIndexCsv';bt.appendChild(b);
     }
   }
-  setInterval(attach,1500);
+  const observer=new MutationObserver(attach);
+  if(document.documentElement)observer.observe(document.documentElement,{childList:true,subtree:true});
+  attach();
 })();
