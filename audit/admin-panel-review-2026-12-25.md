@@ -2824,7 +2824,7 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - GeoJS location city ও country একত্র করে; region/accuracy/confidence field ব্যবহার হয় না।
 
 
-## Phase 376–400 — Registration, receipt recovery, and admin image editor (25 December 2026)
+## Phase 376–400 — Subscription and public review behavior (25 December 2026)
 
 ### Phase 376 — Source-level checkpoint
 
@@ -2929,9 +2929,9 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 
 ## Batch 251–400 conclusion
 
-- Completed 150 additional source-level audit checkpoints across public blog routing/metadata, reader controls, bookmarks, comments, engagement, analytics, subscription/review flows, registration/CAPTCHA/image handling, receipt recovery, and the admin site-image editor.
+- Completed 150 additional source-level audit checkpoints across public blog routing/metadata, reader controls, bookmarks, comments, engagement, analytics, subscription flows, and public review submission/rendering.
 - These are static source findings and verification checkpoints, not 150 confirmed defects. Several are positive controls or runtime/backend verification boundaries; related themes from earlier phases are cross-referenced rather than presented as new fixes.
-- Priority follow-up candidates: POST instead of query-string email for blog subscription; explicit backend confirmation for no-cors likes/reviews/analytics; stale attribution and client-only limits; signed CAPTCHA enforcement for fallback cases; stricter date/phone/URL/schema validation; and robust timeout/cleanup for receipt and image processing.
-- Runtime checks still required: authenticated admin browser navigation, Apps Script response contracts, actual CAPTCHA enforcement, Drive/GitHub upload behavior, browser storage failure modes, and mobile share/download/install behavior.
+- Priority follow-up candidates: POST instead of query-string email for blog subscription; explicit backend confirmation for no-cors likes/reviews/analytics; stale attribution and client-only limits; stronger CAPTCHA/server enforcement; and consistent request timeout, response validation, and duplicate-submit handling.
+- Runtime checks still required: authenticated admin browser navigation, Apps Script response contracts, actual CAPTCHA enforcement, browser storage failure modes, and mobile share/install behavior.
 - Source reviewed: `main` at `7c13f5c94dec62db376bac8b25181a93707f195c`. Audit report remains on `audit/admin-panel-review-20261225` and outside the live website.
 - No code, workflows, posts, Apps Script, Sheets, applications, customer records, production settings, or live site data were changed. No PR or merge was created.
