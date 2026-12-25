@@ -918,3 +918,27 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Decision
 - Confirmed an accessibility gap in modal keyboard focus management; no code was changed because both modal paths need coordinated keyboard testing (Tab, Shift+Tab, Escape, backdrop close, focus restoration, and screen-reader announcement) before merging.
 - No production content, Apps Script, Sheets, applications, customer data, or other records were changed. No PR or merge was created in this phase.
+
+
+## Phase 30 — Admin option inventory and navigation consistency
+
+### Scope and current source
+- Reviewed current-main `admin.html` at blob `e801069bdcf989283bb9777eb008fd953d995267`.
+- Main branch snapshot remained `7c13f5c94dec62db376bac8b25181a93707f195c` during this phase.
+- Compared the main tab model, home shortcuts, mobile bottom navigation, “More” sheet, and Settings/Ttools hub inventory.
+
+### Existing options confirmed
+- Main sections: Home, Applications, Posts, Customers, Revenue/Reports, Settings.
+- Home shortcuts already cover application review, customer messages, new post, scheduled posts, all posts, reports, and settings/backup.
+- “More” sheet already exposes reports, settings/tools, site image, security, site health, application source, public site link, and theme.
+- Settings hub already groups site content, site health, security, backup, Trash, activity log, daily backup, feature center, and duplicate-image finding.
+- Existing backup documentation correctly warns that Apps Script source files are not included and restore creates new Sheet tabs rather than replacing live data.
+
+### Findings and decision
+- No clearly missing essential admin option was established from this source-only inventory. Adding another top-level option now risks duplicating existing tools and making the panel harder to navigate—the opposite of the requested one-task-at-a-time layout.
+- A static ID scan surfaced `editImgPrev` and `cvX` more than once in source text, but both are generated inside JavaScript template strings with row-specific IDs or mutually exclusive UI branches. This scan alone does not prove duplicate IDs in the rendered DOM; no defect was filed from this result.
+- The admin panel contains several overlapping navigation surfaces (main tabs, home tiles, bottom bar, More sheet, Settings hub). This phase found their intended destinations in source, but did not have an authenticated browser session to verify every click path and back-navigation at runtime. Runtime navigation verification remains open.
+- New admin options will be added only when an audit confirms a real operational gap and the option can be placed under the existing one-page-per-task structure without duplicating a current feature.
+
+### Safety
+- No admin HTML, Apps Script, Google Sheets, site content, user/application/customer records, or settings were changed. No PR or merge was created in this phase.
