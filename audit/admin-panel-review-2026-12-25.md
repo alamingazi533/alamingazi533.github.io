@@ -4314,3 +4314,47 @@ These are 1,000 structured source/asset-review checkpoints, not 1,000 independen
 ### Outcome
 
 No source files, image assets, posts, workflows, Apps Script, Google Sheets, applications, customer records, backups, production settings or live site content were changed. No PR or merge was created. No Pages deployment was triggered. Main was verified at `7c13f5c94dec62db376bac8b25181a93707f195c`; this report update is confined to the separate audit branch.
+
+
+## Batch 6001–7000 — 1,000 admin-panel authentication, cache, data workflow and recovery review checkpoints (25 December 2026)
+
+### Scope and method
+
+This batch adds **1,000 structured source-review checkpoints** across 20 logical admin-panel flows, with 50 review lenses per flow. The source under review was the current admin.html (approximately 636 KB in the fetched main-branch revision). The 20 flows were: login and session verification; logout; password reset; API/fetch transport; authenticated response caching; cache invalidation; section loading/navigation; application list retrieval; application card rendering; application status changes; private notes and messaging; reviews moderation; comments moderation; post creation; post editing and image updates; post deletion and privacy status; Google indexing status; Drive backup creation; backup verification/preview/restore; Trash, activity log and security controls.
+
+Review lenses included authentication state transitions, token placement and transport, retry/timeout boundaries, response parsing/status preservation, browser storage failure behavior, stale-cache exposure, UI state recovery, user-input escaping, URL validation, duplicate action guards, row identifier validation, data mutation confirmation, backup/restore non-destructiveness, status-message synchronization, asynchronous error handling, and operator-facing success wording.
+
+These are 1,000 structured code-review checkpoints, not 1,000 independent runtime tests or confirmed vulnerabilities. No Apps Script endpoint was called and no application, post, review, comment, setting, backup, or customer record was modified.
+
+### Findings and observations
+
+1. **Medium — cache cleanup can stop before clearing sessionStorage if localStorage access throws.** __clearAdminCache() wraps localStorage enumeration/removal and sessionStorage cleanup in one shared try. If accessing localStorage throws (for example, a browser privacy/storage restriction), control jumps to the catch before the admCache: session entries, adminPostsCacheV1, adminSearchQuery and ghFeTok are cleared. Logout separately removes the main token and list cache, but the remaining session cache and GitHub editor token can persist in that tab. Recommendation: isolate localStorage and sessionStorage cleanup in separate try blocks and explicitly clear sensitive session keys regardless of localStorage availability. No browser storage was touched during this review.
+
+2. **Low/medium — the credential-query transport shim replaces every successful JSON response with a synthetic HTTP 200 response.** The global fetch wrapper correctly converts matching admin GET URLs containing password, otp or newPassword into POST bodies, and it does not fall back to the sensitive GET if the POST fails. However, after reading and validating JSON, it constructs a new Response with status 200 and only a Content-Type header, discarding the original HTTP status, status text and response headers. This can hide meaningful upstream HTTP status codes from callers and make future rate-limit or server-error handling less reliable. Recommendation: preserve the original response status and relevant headers when rebuilding the response, while retaining the no-GET-fallback safeguard.
+
+3. **Low/medium — two retry paths stop their abort timer before the response body has finished reading.** In the authenticated cache networkText() helper and the retry-only read path, the 30-second/60-second abort timer is cleared immediately after response headers arrive, before await resp.text(). A stalled or very slow response body can therefore outlive the advertised timeout and hold the admin loading state longer than intended. Recommendation: keep the timer active through body consumption and clear it in a finally block.
+
+4. **Low — failed session verification does not restore the login button's enabled state.** login() disables the login button before requesting a token. If the login endpoint returns a token but the subsequent verifyAndEnter() list check fails or has a network error, those branches show the login screen/error but do not re-enable loginBtn. The operator may need to reload the page before trying again. Recommendation: restore the button state in both verification failure branches, or centralize button recovery after the verification result. No login was attempted.
+
+5. **Informational — the transport wrapper does protect the main credential-bearing GET call sites.** The reviewed wrapper detects matching Apps Script URLs with credential/OTP query parameters and sends the parsed parameters in a POST JSON body. It explicitly avoids a GET fallback after POST failure. This includes the password-reset URL construction and the token-bearing list, edit, status, backup and restore call sites that pass through the wrapped fetch. This source-level confirmation does not prove server-side __get handler authorization or Apps Script deployment settings; those remain outside this repository audit.
+
+6. **Informational — admin content rendering generally applies escaping at the HTML boundary.** Application names, identifiers, dates, phone/email/address/payment fields, notes, comments, review text, post titles and user-supplied links are escaped before being assembled into the reviewed card markup. Applicant links are additionally passed through safeHttpUrl(), which permits HTTP(S), rejects credentials in the URL and excludes whitespace/markup delimiters. This is a static source review, not a browser-based XSS test of every rendering branch.
+
+7. **Informational — backup restore UI uses a selected-backup/selected-sheet preview gate.** Changing either selection clears the preview key and disables the restore button. The restore handler rechecks the selected values, requires the matching preview key and confirmation, and states that the selected sheet is created as a new tab rather than replacing the original. This does not validate Drive backup integrity or the server-side restore implementation.
+
+8. **Informational — post and application write actions have visible guards, but their server-side identity rules remain unverified.** The UI checks required post fields, validates application row indices as safe positive integers, confirms destructive post deletion and Trash restoration, and disables several buttons during active requests. The repository does not include the deployed Apps Script source, so whether the server revalidates stable record IDs, authorization and allowed status transitions cannot be established here.
+
+9. **Informational — Google indexing controls record operator workflow state, not a verified Google indexing result.** The reviewed submitToGoogle() opens Search Console, copies or prompts the post URL, and marks the local state as submitted after the operator action. The code's own prompt still instructs the operator to paste the URL and press Request indexing; therefore this status must not be interpreted as proof that Google accepted the request or indexed the page. The separate indexing-check action is the relevant verification step.
+
+### Safeguards and limitations
+
+- No Apps Script, Google Sheets, GitHub token, browser storage, production endpoint, backup or live user record was accessed or modified.
+- The fetch shim's credential-to-POST conversion was reviewed statically; its Apps Script __get server handler and deployed version were not available in this repository.
+- No live authentication, OTP, TOTP, application status, post edit/delete, backup, restore or Trash operation was executed.
+- Escaping and URL checks were inspected at source level; no adversarial browser payload suite was run.
+- Existing cache/retry behavior remains unchanged. The timeout observations concern response-body consumption after headers, not proof that current API calls are hanging.
+- The indexing UI state is a local workflow marker and is not a Google Search Console API receipt.
+
+### Outcome
+
+No repository source, Apps Script, Google Sheets, posts, applications, customer data, settings, backups, live site content or deployments were changed. No PR or merge was created. No Pages deployment was triggered. Main was verified at 7c13f5c94dec62db376bac8b25181a93707f195c; this report-only batch is confined to the separate audit branch.
