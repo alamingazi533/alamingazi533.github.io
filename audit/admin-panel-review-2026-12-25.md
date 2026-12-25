@@ -6748,3 +6748,148 @@ Focused review of the browser-side push enrollment interface in `index.html`: On
 
 ### Outcome
 Phase 606 contains exactly 100 numbered source-grounded checks focused on the client-side push enrollment UI. Only the separate audit report was updated. Main tree SHA remained `7c13f5c94dec62db376bac8b25181a93707f195c`.
+
+
+## Phase 607: Public application form — field design, client validation, CAPTCHA and submission response flow (100-check focused audit, 26 December 2026)
+
+### Scope and non-duplication boundary
+This phase audits the public application form's visible fields and client-side validation/submission lifecycle in `index.html` and `site-app.js`. Source snapshots: `index.html` blob `92b2af5cadc018ba4c6281d97b854e84bf71c58b`; `site-app.js` blob `73311ae933f303fed83680ffa605f63f58dabff7`. It is distinct from earlier admin-side application management, application-status/receipt privacy, the generic native-submit fallback review (Phase 87), and local draft-storage inventory (Phase 88). Those scopes are excluded: no admin list/filter actions, receipt lookup authorization, browser draft-storage behavior, or no-JavaScript fallback are re-audited. No live Apps Script request or real application was submitted.
+
+### 100 distinct checks
+1. The public application interface is embedded in index.html inside mainFormSection.
+2. The form element has the stable ID regForm.
+3. The form is initially inside a main section hidden with display:none.
+4. The form does not declare a native action attribute.
+5. The form does not declare a native method attribute.
+6. The form contains an off-screen honeypot input with ID hpField.
+7. The honeypot input is named website.
+8. The honeypot input uses autocomplete=off.
+9. The honeypot input is removed from keyboard tab order with tabindex=-1.
+10. The honeypot input is marked aria-hidden=true.
+11. The form includes a close button that calls hideRegForm().
+12. The form contains a draft-restoration notice with ID draftBanner.
+13. The draft notice includes a clear-draft button with ID clearDraftBtn.
+14. The progress indicator is statically hidden.
+15. The progress indicator is also marked aria-hidden=true.
+16. The progress display defines three numbered step dots.
+17. The three step labels are ব্যক্তিগত, ঠিকানা, and আবেদন ফি.
+18. The visible form content is wrapped in a form-step element with ID step1.
+19. The visible form explains that submitting an application has no fee.
+20. The visible form says service charges are discussed according to the issue.
+21. The trust text says guidance is provided while the visitor performs steps on their own phone.
+22. The trust text says passwords and verification codes are not requested.
+23. The trust text says a solution is not guaranteed.
+24. The form says contact will be made through WhatsApp or phone.
+25. The fullName field is a required text input.
+26. The phone field is a required telephone input.
+27. The phone field uses inputmode=tel.
+28. The phone field uses autocomplete=tel.
+29. The phone field references phoneHint with aria-describedby.
+30. The platform field is a required select control.
+31. The platform selector includes Facebook.
+32. The platform selector includes Instagram.
+33. The platform selector includes TikTok.
+34. The platform selector includes YouTube.
+35. The platform selector includes an Other option.
+36. The idLink field is presented as optional.
+37. The comment field is a required textarea.
+38. The comment placeholder gives examples of social-platform problems.
+39. The form explicitly warns users not to enter passwords.
+40. The form explicitly warns users not to enter OTPs or recovery codes.
+41. The form explicitly warns users not to enter identity documents or face media.
+42. The address section is explicitly marked optional.
+43. The country field is a select control.
+44. The division field is a select control initially disabled in the HTML.
+45. The district field is a select control initially disabled in the HTML.
+46. The upazila field is a text input with a datalist.
+47. The areaDetail field is a text input.
+48. The areaDetail field uses autocomplete=street-address.
+49. The legacyFields container is hidden with display:none.
+50. The legacyFields container is marked aria-hidden=true.
+51. The legacyFields container retains an applicantPhoto file input.
+52. The legacyFields container retains a screenshot file input.
+53. The legacyFields container retains retired date-of-birth, gender, email, and payment controls.
+54. The CAPTCHA answer field is required.
+55. The CAPTCHA answer field uses numeric input mode.
+56. The form requires the confirmCheck checkbox.
+57. The submit button has the ID submitBtn.
+58. The submit button is a type=submit control.
+59. The privacy note links to privacy.html.
+60. The form includes a visible WhatsApp contact alternative.
+61. The form has a status output container with ID status.
+62. The form has an application-number display container with ID appIdDisplay.
+63. The application-number value has a separate element with ID appIdDisplayValue.
+64. The form includes an application-copy PDF button with ID downloadBtn.
+65. The form includes a next-steps panel with ID nextSteps.
+66. The next-steps instructions tell the applicant to save the application number.
+67. The next-steps instructions recommend downloading the application copy.
+68. The next-steps instructions tell the applicant how to check application status.
+69. The form contains a status-check field with ID checkId.
+70. The status-check action uses a button with ID checkBtn.
+71. The form includes a details disclosure for recovering a lost application copy.
+72. The recovery disclosure asks for the application number.
+73. The recovery disclosure asks for the phone number used during application.
+74. The recovery disclosure has a dedicated action button with ID rcBtn.
+75. The site-app.js source defines the Apps Script endpoint in SCRIPT_URL.
+76. The form submission handler is attached to regForm and prevents native submission.
+77. The handler silently returns when the honeypot field contains non-whitespace text.
+78. The handler checks confirmCheck before preparing the submission payload.
+79. The handler compares the entered CAPTCHA answer with the current captchaAnswer.
+80. The handler refreshes the CAPTCHA after an incorrect answer.
+81. The handler refuses to submit if SCRIPT_URL still contains the PASTE_YOUR placeholder.
+82. The client creates an APP-prefixed application ID before sending the request.
+83. The generated client application ID uses eight zero-padded digits.
+84. The client attempts crypto.getRandomValues for the application ID.
+85. The application ID generator falls back to the last eight digits of the current timestamp if crypto fails.
+86. The payload trims the fullName value.
+87. The payload trims the phone value.
+88. The payload includes the selected platform.
+89. The payload includes the optional ID/page/channel link.
+90. The payload converts selected country code to the selected option's visible text.
+91. The payload converts selected division value to the selected option's visible text.
+92. The payload converts selected district value to the selected option's visible text.
+93. The payload includes upazila and areaDetail as trimmed strings.
+94. The payload includes the trimmed problem description.
+95. The payload optionally includes a sourcePost value from sessionStorage.
+96. The payload sends paymentMethod as the fixed text ফি নেই.
+97. The payload creates a FREE-prefixed transaction marker from the application ID.
+98. The payload sets senderNumber to an empty string.
+99. The payload includes a client-generated ISO submittedAt timestamp.
+100. The payload includes CAPTCHA operands, signed token, and entered answer.
+
+### Findings and observations
+1. **High — hidden legacy file inputs remain in the live form markup.** Applicant-photo and screenshot controls sit inside a hidden, aria-hidden legacy container, yet the submission handler still reads them and attempts to upload selected files. This leaves an unreachable upload path and unnecessary processing complexity.
+2. **Medium — obsolete multi-step validation code remains beside a one-step form.** The progress UI is hidden and visible controls are consolidated in step1, while JavaScript still defines stepFields/validateStep with retired payment and file requirements. This is a maintenance hazard.
+3. **Medium — submit-button wording is inconsistent.** The HTML initially says “আবেদন জমা দিন”, but the JavaScript restores “রেজিস্ট্রেশন সম্পন্ন করুন” after submission.
+4. **Medium — CAPTCHA has a browser-generated fallback.** If the signed server CAPTCHA request fails, requestServerCaptcha creates a local arithmetic question with an empty token. Backend treatment cannot be established from these public files; confirm missing signed tokens are rejected server-side.
+5. **Medium — ambiguous network outcomes may lead to repeat submissions.** For unreadable/unknown responses, the user is asked to retry even though the message acknowledges the earlier request may have been saved. Add a “check application status first” instruction.
+6. **Low — location selection depends on an external module.** Country/state/city data comes from a versioned jsDelivr ESM package; if it fails, country and dependent selectors remain disabled. Address is optional, so the core form remains usable.
+7. **Low — submission status lacks an explicit live announcement in the reviewed markup.** Status and application-number display elements do not declare an aria-live region.
+8. **Verification limitation — server-side guarantees are not proven.** Client checks and payload fields do not prove Apps Script independently validates required fields, signed CAPTCHA, honeypot, field lengths, application-ID uniqueness, or request limits.
+
+### Positive controls confirmed
+- The form says applying itself is free and service charges are discussed separately.
+- Users are warned not to submit passwords, OTPs, recovery codes, identity documents, face media, or payment details.
+- Name, phone, platform, problem description, CAPTCHA answer, and confirmation checkbox are required; address and profile link are optional.
+- The submit button is disabled during the request and restored in a finally block.
+- Unknown server responses are not falsely reported as successful.
+- A successful response accepts a format-checked server application ID when returned and displays next steps and receipt options.
+- The visible form has no active payment fields; the payload marks the application as fee-free.
+
+### Recommended fix order (not applied)
+1. Remove retired hidden photo/screenshot controls and their unused upload processing after confirming the Apps Script endpoint no longer needs them.
+2. Remove obsolete multi-step/payment validation code so the single-step form has one authoritative validation path.
+3. Use one consistent submit-button label.
+4. Confirm backend rejection of absent/invalid signed CAPTCHA tokens and define intended fallback behavior.
+5. For ambiguous network outcomes, advise checking application status before retrying.
+6. Add accessible live announcements for validation, progress, and application-number results.
+7. Verify server-side validation and duplicate/rate-limit protections against deployed Apps Script source before changing client behavior.
+
+### Limitations and production boundary
+- Static source review only; no form was submitted and no real user data, CAPTCHA, application, or receipt was created.
+- Apps Script server-side behavior, Google Sheets writes, deployed endpoint configuration, and live network responses were not exercised.
+- Earlier Phase 87/88 and receipt-privacy checks are excluded except as the non-duplication boundary.
+- No production HTML/JS, Apps Script, Google Sheets, posts, applications, customer records, settings, or deployments were changed. No merge or deployment was performed.
+
+### Outcome
+Phase 607 records exactly 100 distinct checks focused on the public application form and client submission lifecycle. Only the separate audit report was updated; the main repository tree SHA remained `7c13f5c94dec62db376bac8b25181a93707f195c`.
