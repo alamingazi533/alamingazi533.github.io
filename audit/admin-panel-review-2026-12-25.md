@@ -5376,3 +5376,95 @@ Reviewed the complete “🔒 আবেদনের ছবি গোপন ক�
 
 ### Outcome
 Phase 30 records 50 distinct checks and 15 new findings (1 high, 10 medium, 4 low/low-medium). Highest priority: do not treat a bulk privacy operation as complete until every file's permission result is accounted for; then add a preview, fixed folder IDs, bounded resumable batches, and a truthful completion summary.
+
+
+## Phase 31: Site Settings feature — full admin-to-public configuration audit (25 December 2026)
+
+### Scope: 50 distinct checks
+Reviewed the Site Settings panel in `admin.html`, its public propagation in `site-app.js`, and the matching settings handlers in the saved 21 December V6 Apps Script candidate. Earlier findings about the credential-bearing save request (Phase 220), save-response read-back (Phase 221), WhatsApp normalization/overrides (Phases 97 and 198) are deliberately not repeated. The Apps Script candidate is not confirmed byte-for-byte identical to the currently deployed project.
+
+1. Site Settings panel placement and collapsible-section integration.
+2. Loading trigger when the settings section opens.
+3. Behavior when the section is opened repeatedly.
+4. Settings loader's use of the session-scoped admin password.
+5. Loading message visibility and initial state.
+6. HTTP response status check before JSON parsing on the settings read.
+7. JSON parse failure handling on the settings read.
+8. Backend success-flag handling on the settings read.
+9. Handling of a successful response with a missing `settings` object.
+10. Default empty-string fallback for missing individual values.
+11. Site-title field mapping to `SITE_SITETITLE`.
+12. WhatsApp field mapping to `SITE_WHATSAPP`.
+13. Facebook field mapping to `SITE_FACEBOOK`.
+14. YouTube field mapping to `SITE_YOUTUBE`.
+15. Telegram field mapping to `SITE_TELEGRAM`.
+16. WhatsApp-channel field mapping to `SITE_WACHANNEL`.
+17. Contact-email field mapping to `SITE_CONTACTEMAIL`.
+18. Save payload coverage of all seven supported fields.
+19. Server allowlist of writable setting keys.
+20. Server trimming and 500-character truncation behavior.
+21. Whether truncation is reported back to the administrator.
+22. Per-field validation for social URL schemes and hosts at save time.
+23. Per-field validation for email syntax at save time.
+24. Per-field validation for WhatsApp-channel path at save time.
+25. Whether the email input's browser constraint validation is actually invoked by the click handler.
+26. Whether any of the seven fields has a UI-side maximum length.
+27. Save-button availability while the initial load is pending.
+28. Save-button availability after a load failure.
+29. Dirty-state tracking while the user edits values.
+30. Protection against a late load response overwriting user edits.
+31. Request sequencing when multiple settings loads overlap.
+32. Duplicate-save/in-flight state handling through the button's disabled flag.
+33. Save button restoration after success, backend rejection, and network failure.
+34. Whether a successful save is followed by a fresh settings read.
+35. Whether the public endpoint exposes only the intended public configuration keys.
+36. Public endpoint's lack of an admin-password requirement.
+37. Public settings cache key and 300-second TTL.
+38. Cache invalidation call after a successful settings write.
+39. Behavior if cache invalidation itself fails.
+40. Public settings fetch timing after first paint and idle scheduling.
+41. Public fetch HTTP-status handling.
+42. Public fetch JSON parsing and failure fallback.
+43. Safe URL parser's HTTPS-only requirement.
+44. Safe URL parser's rejection of URL username/password credentials.
+45. Facebook host allowlist and selector targeting.
+46. YouTube and short-link host allowlists and selector targeting.
+47. Telegram host allowlist and selector targeting.
+48. WhatsApp channel host plus `/channel/` path check.
+49. Contact-email format gate before assigning `mailto:` links.
+50. Scope of public updates: document title and selected anchors versus Open Graph, structured data, and other static metadata.
+
+### New findings
+1. **High — Save can overwrite stored configuration with blank defaults before the initial read finishes.** The seven inputs begin empty, the load runs asynchronously when the section opens, and the save button remains enabled during that request. The backend candidate writes every supplied field, including empty strings, to Script Properties. A fast click on “সেটিংস সেভ করুন” can therefore replace existing values with blanks before the initial load populates the fields. Disable save until a successful load, and require an explicit deliberate “clear” action for emptying values.
+2. **Medium — overlapping settings reads have no request sequencing.** Each section open calls `loadSiteSettings()`; there is no in-flight guard, request ID, or abort of an older request. Responses can arrive out of order and the older result can overwrite newer field values.
+3. **Medium — a late settings read can overwrite unsaved edits.** The response handler assigns all seven input values unconditionally. If an administrator starts typing before the read completes, the arriving response replaces those edits without a dirty-state warning.
+4. **Medium — a failed initial read leaves the save action usable with untrusted field state.** The catch path changes only the status message; it does not disable saving or mark the fields as stale/unloaded. This compounds the blank-overwrite risk if the read failed.
+5. **Medium — email input type does not guarantee email validation in this UI flow.** The field is `type=email`, but the save button calls a JavaScript function directly and the controls are not submitted through a form. The browser's normal form constraint-validation step is therefore not invoked. The backend candidate stores the supplied string without email validation; the public consumer later silently ignores values that fail its regex.
+6. **Medium — URL validation is deferred to public rendering instead of being enforced on save.** The backend candidate stores arbitrary strings for Facebook, YouTube, Telegram, and WhatsApp channel fields. The public script rejects unsupported URLs when applying them, but the admin can receive a successful save message for a value that will never become an active public link.
+7. **Medium — 500-character truncation is silent and shared across unlike fields.** The backend candidate truncates every setting to 500 characters without returning normalized values or warning the user. An overlong URL/email/title can be stored in truncated form while the admin UI reports success.
+8. **Medium — settings persistence is a sequence of independent property writes, not an atomic update.** The backend candidate loops through seven `setProperty` calls. If a later property write throws, earlier values may already have changed; the catch boundary and rollback behavior are not part of this handler. A partial update could leave a mixed configuration.
+9. **Medium — public cache invalidation failure is swallowed.** The candidate calls `clearCache(["cache_siteSettings"])`, whose helper catches and ignores cache errors. The save handler can still return success even if the old public settings object remains cached for up to the 300-second TTL.
+10. **Medium — site-name setting updates the browser title only.** The public consumer assigns `document.title`; this path does not update the page's Open Graph title, social-share metadata, or structured-data name. Sharing previews/search metadata can therefore continue showing the static repository values after an administrator changes the site name.
+11. **Low/medium — public configuration retrieval has no local timeout or visible failure status.** The public fetch has a catch that intentionally does nothing. A slow or failed Apps Script request silently leaves static fallback links/title in place, so visitors and the administrator cannot distinguish “no setting configured” from “settings request unavailable.”
+12. **Low — optional social settings have no explicit clear/hide behavior.** The public script changes links only when a value passes validation; it does not remove or hide existing static links when an administrator clears a value. A cleared setting can leave the previous hard-coded destination visible on the page.
+13. **Low — public link replacement is selector-dependent rather than a centralized link registry.** Facebook, YouTube, Telegram, channel, and email each target different attribute selectors or known legacy href patterns. Any new or relocated contact link that omits the matching marker can silently remain on its hard-coded URL.
+14. **Low — public settings fetch parses JSON without checking HTTP status.** Unlike the admin settings loader, the public consumer immediately calls `r.json()`; an HTTP error with a non-JSON body falls into the silent catch and provides no diagnostic distinction.
+15. **Low — public configuration response is cached as one shared object with no version marker.** The client receives no updated-at/version field, so it cannot identify stale configuration or compare the currently applied settings with the latest saved values. This is especially difficult to diagnose when the cache invalidation call fails.
+
+### Controls confirmed
+- Admin reads require the stored admin password in the candidate handler.
+- Backend writes are limited to the seven named setting keys; unknown request keys are not iterated or persisted.
+- Public URL application requires HTTPS and rejects URLs containing embedded username/password credentials.
+- Facebook, YouTube/short-link, Telegram, and WhatsApp-channel hosts are restricted to their expected host families before their public hrefs are assigned.
+- The public contact email is assigned only after a basic email-format regex passes.
+- The public API returns only the seven public-facing settings in the reviewed candidate; it does not return the admin password or other Script Properties.
+- No settings were loaded from or written to the live Apps Script deployment. No public links, site metadata, or user data were changed.
+
+### Safeguards and limitations
+- This was a static source audit. The 21 December V6 Apps Script candidate was not verified against the currently deployed Apps Script project; server-side findings must be rechecked against the live source before any patch is prepared.
+- No live admin login, Script Properties, public Apps Script endpoint, Google Sheets, or production configuration was accessed or changed.
+- No production source, posts, applications, customer records, payments, or user data were changed. No PR, merge, or deployment was created.
+- Production `main` remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`; only the audit report branch is updated.
+
+### Outcome
+Phase 31 records 50 distinct checks and 15 new findings (1 high, 7 medium, 3 low/medium, 4 low). The first fix priority is to block saving until settings have loaded successfully and to prevent a delayed read from overwriting edits. The Apps Script-side partial-write/cache observations remain candidate-source findings until live-source parity is established.
