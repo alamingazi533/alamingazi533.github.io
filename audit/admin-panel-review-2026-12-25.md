@@ -553,3 +553,37 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Scope and safety
 - This review used the saved V6 candidate only. No live Drive backup folders, Google Sheets, records, or Apps Script deployment were changed or restored.
 - PR #220 remains open; at the latest check poll, six of seven checks were successful and Lighthouse was still in progress. No merge/deployment claim is made.
+
+
+
+## Phase 20: subscriber consent, email handling, and admin subscriber operations (25 December 2026)
+
+### Saved Apps Script V6 candidate reviewed
+- Reviewed public subscribe, confirmation link, subscriber count, admin subscriber listing/deletion, confirmation-token construction, and post-notification email delivery.
+- Public subscription validates basic email shape, applies a global hourly limit (30), checks for an existing address, stores new entries as `pending`, and sends a confirmation email when mail quota allows. Post announcements skip entries explicitly marked pending.
+- Confirmation requires a token derived from the normalized email and the current admin password hash helper; a pending row is changed to confirmed after a matching link is opened. The token is deterministic for a given email/admin-password value and has no explicit expiry or per-subscription random nonce.
+- **Consent-state gap:** if the confirmation email cannot be sent (quota or mail error), the pending subscriber row remains. It is not emailed by the post-announcement sender, but the row can remain indefinitely and there is no reviewed expiry/cleanup path.
+- **Confirmation by GET:** opening the confirmation URL directly changes the record to confirmed. Automated email link scanners or preview systems may follow links and unintentionally confirm an address without a deliberate user action.
+- **No public unsubscribe route found in the reviewed source paths.** Admin can delete a subscriber, but an email recipient does not have a self-service unsubscribe link in the announcement email body. This creates a user-control and compliance concern for ongoing email notifications.
+- Admin subscriber listing is password-gated and cached for 30 seconds; it returns email addresses and dates. Deletion is password-gated and row-number based, so a concurrent insert/delete can make a stale row index point at a different subscriber. Cache is cleared after deletion.
+- Subscriber count is public but returns only a count of non-pending entries, not addresses. This is a reasonable minimal public disclosure.
+- Notification sending catches individual email failures and continues to other recipients; however, failures are silently ignored, so the admin cannot easily distinguish delivery failures from success.
+
+### Findings
+1. **High-priority user-control gap:** no self-service unsubscribe mechanism was found; each announcement email should contain a safe unsubscribe option.
+2. **Confirmation-link robustness:** deterministic, non-expiring token and GET-based state change make confirmation susceptible to accidental automated link opening and provide no per-subscription expiry.
+3. **Pending-row hygiene:** failed confirmation-email delivery leaves pending records without an expiry/cleanup policy.
+4. **Admin deletion stale-row risk:** deletion uses a mutable sheet row number rather than a stable subscriber ID/email resolved under lock.
+5. **Operational visibility gap:** individual email-send errors are swallowed without per-recipient status or a retry/report summary.
+
+### Recommended safe correction (not applied)
+- Add a signed, per-subscription random token with an expiry and one-time use; use a confirmation page with an explicit user action rather than changing consent state on GET.
+- Add a signed unsubscribe link to every bulk announcement email; validate it safely, mark the subscriber unsubscribed, and exclude that state from all future sends. Avoid exposing raw email addresses in the URL.
+- Expire or safely clean up old pending records after a defined period, without deleting confirmed subscribers.
+- Give each subscriber an immutable ID and perform deletion/unsubscribe under a script lock after resolving that ID.
+- Record send outcomes in a privacy-conscious way and show aggregate failed/sent counts without exposing addresses in logs.
+- Preserve current password gating and public count-only response.
+
+### Scope and safety
+- Findings apply to the saved V6 candidate only; the live Apps Script deployment was not inspected or modified.
+- No subscriber emails were sent, confirmed, deleted, or changed. No live sheet data was accessed or modified during this static source review.
