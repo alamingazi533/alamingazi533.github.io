@@ -522,3 +522,34 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Release tracking
 - PR #220 remains open; six checks succeeded and Lighthouse remains in progress at the latest check. No merge or deployment was performed.
 - No registration, block-list, Drive media, applicant, customer, or Google Sheet data was created, read from production, or changed during this static source review.
+
+
+
+## Phase 19: backup creation, integrity preview, and restore safety (25 December 2026)
+
+### Saved Apps Script V6 candidate reviewed
+- Reviewed `backupRoot_`, `createSiteBackup_`, daily backup/pruning, backup listing, CSV preview/verification, CSV parsing, and restore-to-new-tab flow.
+- Backup CSV set covers Main, Posts, Reviews, Comments, Subscribers, Visits, AdminActivity, and Trash. Each CSV is generated from displayed sheet values and quoted/escaped before writing. A separate Posts JSON export and GitHub site ZIP are attempted; their failures are swallowed, so the main backup may still be reported as successful without either optional artifact.
+- Backup creation writes into a timestamped folder and updates the fingerprint/last-backup properties only after CSV creation and optional export attempts. A failure during required CSV creation can leave a partial folder, but does not advance the fingerprint; a later run can retry.
+- Daily backup skips creating a new folder when the data fingerprint is unchanged. Visits and AdminActivity are deliberately excluded from the fingerprint; GitHub HEAD is included when available. The daily task then prunes all but the newest four backup folders by name, sending older folders to Drive Trash.
+- Backup listing is password-gated and returns at most 30 folder names. Preview and verification are password-gated. Verification checks the eight expected CSV files, parses them, and checks for a non-empty header; it explicitly is not a cryptographic checksum.
+- Restore is password-gated and restricted to an allowlist of eight sheet names. It creates a new `Restore_<sheet>_<MMdd_HHmm>` tab, writes all values as text in batches of 500 rows, and does not overwrite the live source sheet. This is a strong non-destructive design choice.
+
+### Findings
+1. **Verification is structural, not integrity/authenticity verification.** It proves that expected CSV files exist and are parseable with a header; it does not compare row/column counts to a manifest, validate expected headers/schema, detect content tampering, or verify a cryptographic digest. The UI must not describe this as a full integrity guarantee.
+2. **Optional artifacts can be absent without failing the backup operation.** Posts JSON and GitHub ZIP export exceptions are swallowed. A backup folder can therefore be successful while missing one or both optional artifacts; the returned file list is the only immediate signal.
+3. **Restore tab-name collision within the same minute.** The tab name uses only month/day/hour/minute. Restoring the same sheet twice in one minute can collide with an existing tab and fail. Use a unique suffix or collision-safe name generation.
+4. **CSV parser is permissive about malformed quoting.** It does not reject an unterminated quoted field. A damaged CSV may be interpreted as a single extended field and still pass the basic header/readability checks.
+5. **Backup retention is fixed to four folders in the daily trigger.** Older backups are moved to Drive Trash, not permanently deleted; this is recoverable but means Drive storage/Trash accumulation should be monitored. The pruning helper sorts folder names lexicographically, which works for the current zero-padded timestamp format.
+6. **Duplicate backup-root folder names:** `backupRoot_` uses the first matching Drive folder. If multiple folders share the configured name, the code does not detect or reconcile them; backups/listing/restore may use only one matching root.
+
+### Recommended safe correction (not applied)
+- Add a manifest to every backup containing timestamp, source commit, expected sheet names, row/column counts, headers, and SHA-256 hashes for each CSV; verify hashes and schema before restore.
+- Make optional artifact status explicit (required/optional, success/failure) in the backup result and UI; never imply the GitHub ZIP or Posts JSON exists unless confirmed.
+- Generate collision-safe restore tab names and validate CSV quoting/row shape before creating the tab.
+- Detect duplicate backup-root folders and show a clear warning rather than silently selecting the first.
+- Keep restore as a separate tab; require a clear user action before any future copy-back workflow. Preserve the current live-sheet non-destructive behavior.
+
+### Scope and safety
+- This review used the saved V6 candidate only. No live Drive backup folders, Google Sheets, records, or Apps Script deployment were changed or restored.
+- PR #220 remains open; at the latest check poll, six of seven checks were successful and Lighthouse was still in progress. No merge/deployment claim is made.
