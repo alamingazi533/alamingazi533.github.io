@@ -4914,6 +4914,10 @@ All 415 unique generated post pages in this repository have now been included in
 - Traced the Bulk SEO Draft panel, post-list filtering/pagination, title-editor handoff, CSV export, Search Console CSV file selection, CSV parsing, status classification, report rendering, and download behavior.
 - This is a static source review. The authenticated admin panel, browser clipboard permissions, actual Search Console exports, and live Apps Script backend were not exercised.
 
+### Additional link-integrity findings
+11. **Medium — one quiz recommendation points to a missing generated post.** The recommendation for recovery-contact maintenance links to `p/28e79acb.html`, which is absent from the current production repository tree. Visitors following that recommendation may reach a 404 page.
+12. **Medium — one quiz recommendation points to a missing generated post.** The recommendation for avoiding unknown APKs links to `p/9bf36b7c.html`, which is absent from the current production repository tree. Visitors following that recommendation may reach a 404 page.
+
 ### Positive controls confirmed
 - The SEO tools are explicitly read-only with respect to post data and do not call the Apps Script backend.
 - Post titles, imported URLs, and imported reason strings are rendered using `textContent`; imported CSV values are not inserted as HTML.
