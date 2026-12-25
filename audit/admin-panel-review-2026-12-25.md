@@ -819,3 +819,45 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Scope and safety
 - No page, post, internal link, external link, image, redirect, SEO metadata, Apps Script, Google Sheet, application, customer record, or production data was changed.
 - No PR or merge was created in this phase. Findings are audit/report-only; the only unresolved content decision remains the English landing-page relationship and the two Open Graph description gaps.
+
+
+## Phase 27: frontend security regressions, CI supply-chain policy, and privacy runtime (25 December 2026)
+
+### Evidence and scope
+- Reviewed current-main security-related source files and the completed Site safety checks run `51807222983` (commit `c56992d2fc707a2c74f51f878a1d01e50c6eacd9`; run conclusion: success).
+- Reviewed the separate Workflow security policy run `51809873084` for current main commit `7c13f5c94dec62db376bac8b25181a93707f195c`; the workflow completed successfully.
+- The detailed browser privacy and whole-site security regression artifact is from the #220 PR validation commit, not the later main commit. Current-main workflow policy status is newer; runtime browser evidence remains a snapshot from that PR run.
+
+### Admin and public frontend security regression
+- 37/37 source regression checks passed in the Site safety run.
+- Checks covered POST-only handling for password/new-password/OTP requests, no-store/no-referrer on admin requests, server-issued admin token held in sessionStorage (not localStorage), and logout/session cleanup contracts.
+- Dynamic API text and identifiers are escaped/validated before rendering; URL-bearing fields use HTTP(S)-only checks and reject embedded credentials.
+- Moderation, trash restore/permanent-delete, app actions, and related row IDs are checked as positive safe integers at render/action boundaries.
+- Public Markdown links/images and saved-post URLs are validated; local post navigation uses encoded/sanitized IDs.
+- No eval()/new Function() sink was detected in the reviewed admin/public scripts. Receipt print output is checked for escaping of dynamic fields.
+- These are source-contract regression checks, not a penetration test or verification of the deployed Apps Script backend.
+
+### CI workflow security policy
+- Current-main Workflow security policy run passed.
+- The policy audit enforces explicit read-only GitHub Actions permissions, immutable full-commit SHA action pins, checkout with `persist-credentials: false`, no `pull_request_target`, safe handling of secrets in shell scripts, high-confidence credential-pattern scanning, and weekly GitHub Actions Dependabot coverage.
+- The validation workflow also has read-only repository permissions, checkout credential isolation, and immutable action references.
+- This scan detects selected high-confidence credential formats in tracked text; it cannot prove that no secret exists in every format or external system.
+
+### Third-party script and browser privacy findings
+- Supply-chain inventory in the Site safety run scanned 448 HTML pages and 8 runtime script-loader references; it found 8 unique third-party script URLs.
+- It counted 438 static third-party script references without SRI and 8 runtime loader references without explicit SRI. The 438 figure is a reference count across many generated pages, not 438 distinct vendors or script URLs.
+- Vendor endpoints such as AdSense, Google tag/Analytics, OneSignal, and Tawk are mutable vendor-managed resources. The audit explicitly advises against blindly pinning these with SRI; immutable/version-pinned libraries may be candidates only after verifying exact bytes and CORS behavior.
+- Browser runtime artifact recorded third-party hosts and storage/cookie names/domains only; values were redacted. It observed localStorage keys `fbh_seen_v1` and `theme`, no sessionStorage keys in that test context, and cookie names associated with DoubleClick and OneSignal. This is a test browser snapshot, not a complete inventory of every user's browser.
+- The runtime audit and loading regression confirmed deferred/async loading for Analytics, OneSignal, AdSense, and Tawk; privacy disclosure checks for GeoJS approximate-location processing and checked vendor categories passed.
+- No cookie values, storage values, user identifiers, IP addresses, or account credentials were recorded in the artifact.
+
+### Findings and safe recommendations
+1. **Positive:** 37/37 admin/public frontend security regression checks passed in the audited CI snapshot.
+2. **Positive:** current-main GitHub Actions workflow-security policy passed; CI permissions and action pinning are constrained.
+3. **Review item:** static third-party references have no SRI, but most are mutable vendor scripts for which blind SRI pinning is unsafe. Keep the existing vendor-specific approach; consider SRI only for immutable, version-pinned libraries after byte/CORS verification.
+4. **Privacy:** the runtime snapshot confirms that advertising and push vendors can set cookies and make network requests. Keep privacy disclosures accurate and review vendor dashboard retention/consent settings separately; source code alone cannot verify those account settings.
+5. **Coverage limit:** no authenticated Apps Script execution, Google Sheets inspection, live admin login, external vendor dashboard review, or active penetration test was performed. No claim is made that those backend/vendor controls were tested.
+
+### Changes
+- No code, workflow, script URL, SRI attribute, vendor configuration, privacy notice, Apps Script, Google Sheet, post, application, customer record, or production data was changed.
+- No PR or merge was created in this phase. This phase is audit-only.
