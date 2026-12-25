@@ -5010,3 +5010,93 @@ Reviewed production `admin.html` at `7c13f5c94dec62db376bac8b25181a93707f195c`. 
 
 ### Outcome
 Phase 26 records 50 additional checks and 12 new findings. Prioritize the stale application row-selection risk and moderation/bulk-action feedback before considering any live fix. All proposed fixes require separate regression tests and Apps Script authorization review.
+
+
+## Phase 27: app-link manager, image editor, scheduled publishing, snapshot, timeline, and authoring helpers (25 December 2026)
+
+### Scope: 50 distinct review areas
+Reviewed 50 additional frontend behaviors in `admin.html` at production commit `7c13f5c94dec62db376bac8b25181a93707f195c`, avoiding the Phase 24–26 scopes:
+1. Apps manager section initialization and duplicate-container guard.
+2. App editor field reset behavior.
+3. Existing app lookup by ID during edit.
+4. App title required-field validation.
+5. App URL scheme validation.
+6. Optional version and description handling.
+7. App icon URL sanitization before display.
+8. App click/share counter numeric normalization.
+9. App hide/unhide action result handling.
+10. App deletion confirmation and Trash refresh.
+11. App list session retry loop.
+12. App list response shape and empty state.
+13. App save button busy-state handling.
+14. App save success/error feedback.
+15. Snapshot status token-presence display.
+16. GitHub token save request transport.
+17. GitHub token save input clearing and result message.
+18. Snapshot publish busy-state and progress presentation.
+19. Snapshot publish success/failure response handling.
+20. Manual snapshot post-data response validation.
+21. Optional home-data failure handling during snapshot download.
+22. Snapshot JSON field selection.
+23. Snapshot download object-URL lifecycle.
+24. Monthly summary request lifecycle.
+25. Monthly summary response-shape validation.
+26. Monthly amount/count formatting.
+27. Repeat-applicant phone/name escaping.
+28. Repeat-applicant ID-list rendering.
+29. Trash list response and 100-row display cap.
+30. Trash permanent-delete confirmation sequence.
+31. Trash restore refresh behavior across feature types.
+32. Scheduled-post response and empty state.
+33. Scheduled-post title/category/date escaping.
+34. Scheduled-post row-index handling.
+35. Scheduled-post publish/delete refresh timing.
+36. Scheduled-post edit fallback loading.
+37. Bulk schedule selected-post snapshot.
+38. Bulk schedule daily-count bounds.
+39. Bulk schedule time-string syntax and range validation.
+40. Bulk schedule time-slot count versus daily-count behavior.
+41. Bulk schedule date validity and past-time handling.
+42. Bulk schedule preview ordering.
+43. Bulk schedule sequential request and partial-result count.
+44. Image editor initial image load and modal timing.
+45. Image editor reset/cancel lifecycle.
+46. Image editor canvas resize dimension limits.
+47. Image editor undo-history snapshot size/retention.
+48. Image editor output encoding and save confirmation.
+49. Application timeline request/response ordering.
+50. Revision-history response validation and restore-to-editor behavior.
+
+### New findings
+1. **High — GitHub personal access token is sent in a query string.** The snapshot token-save action calls `apiGet('saveGithubToken',{token:v})`; the shared helper serializes all fields into `SCRIPT_URL + '?' + URLSearchParams(...)`. Therefore the GitHub token is placed in the request URL rather than a POST body. URLs can be retained in browser/network diagnostics and server/proxy request logs. Move this credential operation to a POST body and avoid logging the token; do not reuse or expose any existing token during remediation.
+2. **Medium — bulk schedule accepts invalid clock values.** The time parser checks only the shape `H:MM` / `HH:MM`, not hour 0–23 or minute 0–59. Values such as `27:90` pass the filter and are then used to construct ISO dates, where JavaScript can normalize them into a different day/time. Validate numeric ranges and reject invalid entries.
+3. **Medium — bulk schedule can silently duplicate or ignore time slots.** The planner assigns `times[Math.min(slot, times.length - 1)]`. If the daily post count exceeds the number of supplied times, the last time is reused for multiple posts on the same day; if more times are supplied than the daily count, extra times are ignored. Require an exact slot mapping or clearly explain and preview the reuse/ignored times before confirmation.
+4. **Medium — bulk schedule does not reject a past time on the selected start date.** The date picker permits choosing today and the planner creates timestamps without comparing them with the current Bangladesh time. A past scheduled timestamp may be treated by the backend as immediately due or otherwise behave unexpectedly. Reject past slots and show the first/last planned times before submitting.
+5. **Low/medium — bulk schedule normalizes impossible calendar dates.** The date string is parsed with `new Date(date + 'T00:00:00Z')` without checking that the resulting year/month/day still match the input. An impossible date can normalize to a different calendar date in the preview and schedule. Validate the date components before generating the plan.
+6. **Medium — image editor can be confirmed before the initial image has finished drawing.** `resetCanvas()` loads its data URL asynchronously, while `openEditorWithData()`, `openPostImageEditor()`, and `openEditImageEditor()` reveal the editor immediately. The Done button is available before the image's `onload` draw completes; a quick confirmation can encode an empty/partially initialized canvas. Await image decode/draw and keep Done disabled until ready.
+7. **Low/medium — image-editor undo history has no pixel/memory budget.** It retains up to 15 full PNG data-URL snapshots regardless of canvas dimensions. A large portrait or resized canvas can make each history entry very large, causing substantial memory use or a tab slowdown. Bound history by total pixel/byte budget, not only entry count.
+8. **Low/medium — image editor limits resize width but not total canvas dimensions.** `resizeTo()` caps width at 4,000 pixels but calculates height proportionally without a corresponding height or total-pixel cap. A very tall image can therefore request a canvas far larger than intended and fail or exhaust browser memory. Enforce maximum height and total pixels.
+9. **Low — closing/canceling the image editor only hides the modal.** The close and cancel handlers do not clear the current base data, undo history, or target reference. Repeatedly opening and canceling can retain large image data in memory longer than necessary. Clear transient editor state on cancel/close while preserving any intentionally committed result.
+10. **Low/medium — app URL validation checks only the prefix.** `saveAppManager()` accepts any string matching `^https?://` without parsing it as a URL or verifying a hostname. Malformed values can pass the UI check and fail later on the public page or backend. Parse with `new URL()`, require a non-empty hostname, and retain server-side validation.
+11. **Low/medium — missing revision response is shown as “no revisions”.** The revision loader reads `(d && d.revisions) || []` without checking `d.success`. A server-side error response without a revisions array is displayed as if no earlier versions exist, which can mislead the editor during recovery. Show an explicit error state and validate that revisions is an array.
+12. **Low/medium — broken-link report can silently omit requested URLs.** The link checker appends only entries present in `d.results`, but the summary headline uses the original `urls.length`. If the backend returns a partial result set, missing URLs are neither classified as uncertain nor listed, so the report can appear complete while some links were never checked. Reconcile each response against the requested batch and explicitly mark missing results as unverified.
+13. **Low — timeline responses can arrive out of order.** Opening a second application's timeline before the first request finishes does not invalidate the earlier request. A slower first response can overwrite the modal opened for the second application. Use a request sequence or cancel the prior request and verify the active application before rendering.
+14. **Low — snapshot download object URL is not revoked.** The manual `snapshot.json` download creates an object URL and removes the anchor immediately, but never calls `URL.revokeObjectURL()`. Repeated downloads can retain blob resources for the lifetime of the admin page. Revoke the URL after the download has been initiated.
+
+### Controls confirmed
+- App titles, descriptions, versions, displayed URLs, and icon URLs are escaped/sanitized for their current rendering paths; app counters are normalized to non-negative safe integers.
+- App save has a busy state and reports server errors; app deletion requires confirmation and refreshes Trash on success.
+- Snapshot publishing disables its button while pending and reports server success/failure; the manual snapshot download checks that a successful posts response contains a non-empty posts array.
+- Trash permanent deletion requires two confirmations for the all-items action; single-item permanent deletion and restore also require confirmation.
+- Scheduled-post list titles, category, and image URL are escaped/sanitized before insertion.
+- Image editor exports JPEG at quality 0.9; crop, rotate, flip, filters, text, draw, and undo controls are wired to canvas operations.
+- This review did not invoke the token-save endpoint, publish/download a snapshot, change app links, edit images, schedule posts, restore/delete Trash, or open application timelines/revisions.
+
+### Safeguards and limitations
+- This phase checks 50 additional behaviors in the Apps/Download Links manager, image editor, scheduling, snapshot, timeline, and authoring helpers. It does not repeat the prior SEO CSV importer, application CSV export, moderation, or bulk application-row review.
+- Static source review only. Apps Script server-side validation, GitHub token storage, actual scheduler execution, and browser-specific canvas behavior were not independently tested.
+- No source file, post, application, app link, image, token, or user data was changed. No PR, merge, or deployment was created.
+- Production `main` remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`; only the audit report branch is updated.
+
+### Outcome
+Phase 27 records 50 additional review areas and 14 new findings. The highest-priority issue is the GitHub token being transmitted in a query string; schedule validation and image-editor initialization/memory controls are the next frontend priorities.
