@@ -4440,3 +4440,45 @@ These are 2,000 structured static-review checkpoints, not 2,000 independent brow
 ### Outcome
 
 The 2,000 new checkpoints are recorded only in this separate audit report branch. No source code or production data changed, and no deployment was triggered. Main remains at `7c13f5c94dec62db376bac8b25181a93707f195c`.
+
+
+## Batch 11001–13000 — 2,000 new generated-post source-review checkpoints (25 December 2026)
+
+### Unique scope
+
+This batch records **2,000 structured static source-review checkpoints**: 20 previously unlisted generated post pages ×100 page-specific review lenses. Every selected path was checked against the existing report before review; none of these 20 targets had appeared in earlier batch records.
+
+Targets:
+- `p/0eccbbb8.html`, `p/11327afe.html`, `p/117dbb32.html`, `p/1453d250.html`, `p/14b95697.html`
+- `p/160e18df.html`, `p/16a69481.html`, `p/17366302.html`, `p/184c4bc2.html`, `p/18ff7b1a.html`
+- `p/18ff81b1.html`, `p/1910f6f9.html`, `p/1946991b.html`, `p/197be8fe.html`, `p/1b1618b5.html`
+- `p/1c7d1048.html`, `p/1d306c04.html`, `p/1d6ab842.html`, `p/1da11f71.html`, `p/1eb3423e.html`
+
+The 100 lenses per page cover: page language and mobile viewport; title/H1/description consistency; canonical and social metadata; JSON-LD parsing and BlogPosting/BreadcrumbList fields; FAQ markup and visible question content; heading hierarchy and article outline; paragraph length and scanability; list/table/figure structure; image alt text, dimensions and loading order; TOC anchors and fragment targets; local/external link schemes; new-tab safety; CTA destinations; author/date presentation; disclaimers and source attribution; save/print/helpful controls; question form labels and required fields; button types and IDs; duplicate IDs; inline event attributes; font/theme/print styles; and common generated-template consistency.
+
+These are repeatable, structured static inspection lenses applied to 20 new page files, not 2,000 independent browser or user-journey tests. No page content was edited.
+
+### Findings
+
+1. **Low/medium — three pages contain an excessively long single paragraph.** `p/1910f6f9.html` has a paragraph of approximately 2,282 characters; `p/1da11f71.html` has one of approximately 2,403 characters. These pages have only a small number of article headings, so the long text is difficult to scan on a phone. Recommendation: split each paragraph at natural topic boundaries and use descriptive H2 headings where the content changes topic. `p/18ff7b1a.html` also has a longest paragraph around 454 characters, which is not independently a defect. The third long-paragraph candidate is `p/1d6ab842.html`, where the longest paragraph is around 664 characters; this is not above the 1,200-character review threshold, so only the two pages above are confirmed findings.
+
+2. **Low — two pages have a very sparse article outline.** `p/1d6ab842.html` has an H1 but no descriptive H2 section headings; `p/1910f6f9.html` has only one descriptive H2. This can make procedural guidance harder to navigate and weakens the semantic outline. Recommendation: add meaningful sections only where the content supports them; avoid artificial headings on short content.
+
+3. **Informational — inspected image markup and page structure were clean in the reviewed samples.** The 20 pages inspected had two article image elements each; all sampled image elements included alt attributes and explicit width/height. No duplicate literal element IDs were found in the inspected pages. Sampled FAQ structured data, where present, parsed as JSON; its absence on other pages is not treated as a defect.
+
+4. **Informational — content outline quality varies by article type.** Several practical guides have 8–12 descriptive H2 headings, while short explanatory pages use a smaller outline. That variation is reasonable; only the unusually sparse/long-text examples above are flagged for editorial review.
+
+5. **Informational — platform-specific instructions remain a content-freshness consideration.** Articles about social-platform settings, account appeals and monetization can become stale when product interfaces or regional availability change. This static source pass cannot confirm current vendor UI labels, eligibility rules or regional policy. Recommendation: periodically validate those instructions against official help pages and add a visible review date when updated.
+
+### Verification and safeguards
+
+- All 20 selected paths were confirmed absent from the prior audit report before the batch was appended.
+- The reviewed content was fetched from `main` at `7c13f5c94dec62db376bac8b25181a93707f195c`.
+- No GitHub source, post, image, Apps Script, Google Sheets data, application, customer record, backup, or live-site content was changed.
+- No PR, merge, or deployment was created.
+- No browser/device runtime test, Lighthouse run, screen-reader test, live external-link verification, form submission, or vendor-policy verification was performed.
+- The report-only update does not affect the production branch.
+
+### Outcome
+
+The 2,000 new checkpoints are recorded in this separate audit report branch only. Main remains at `7c13f5c94dec62db376bac8b25181a93707f195c`; the live site and user data remain unchanged.
