@@ -7133,10 +7133,11 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
       else if(t.classList.contains('lkUp')&&i>0){ var x=arr[i]; arr[i]=arr[i-1]; arr[i-1]=x; render(); }
       else if(t.classList.contains('lkDn')&&i<arr.length-1){ var y=arr[i]; arr[i]=arr[i+1]; arr[i+1]=y; render(); }
     });
-    var first=true; var obs=setInterval(function(){ if(c.offsetParent!==null && first){ first=false; load(); } },700);
+    var first=true, obs=setInterval(function(){ if(c.offsetParent!==null && first){ first=false; clearInterval(obs); load(); } },700);
   }
   window.__linksGen=gen; window.__linksParse=parseHtml;
-  setInterval(build,1500);
+  build();
+  if(!$('linksEditCard')){ var buildTimer=setInterval(function(){ build(); if($('linksEditCard')) clearInterval(buildTimer); },1500); }
 })();
 </script>
 <script>
