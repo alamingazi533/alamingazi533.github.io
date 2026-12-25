@@ -4047,3 +4047,83 @@ The 550 are source-review checkpoints grouped as 22 files × 25 review lenses. T
 ### Outcome
 
 No source files, workflows, pages, Apps Script, Google Sheets, applications, customer records, backups, production settings or live site content were changed. No PR or merge was created. The main branch remained at `7c13f5c94dec62db376bac8b25181a93707f195c` during this review.
+
+
+## Batch 1701–3000 — 1,300 workflow, SEO, image, Lighthouse and regression-source checkpoints (25 December 2026)
+
+### Scope and method
+
+This batch adds **1,300 source-review checkpoints**, organized as 26 tracked files × 50 review lenses. The 26 files were reviewed for applicable combinations of trigger coverage, branch/path filters, permissions, action pinning, checkout credentials, runtime/tool versions, environment assumptions, network destinations, redirect handling, secret exposure, input validation, parser behavior, path handling, missing-file behavior, timeout/retry behavior, concurrency, failure propagation, false-pass/false-fail risks, metric provenance, report accuracy, artifact naming/retention, test coverage, fixture quality, production-vs-local scope, privacy boundaries, and maintenance risks.
+
+Files reviewed:
+
+**Workflow definitions (4):**
+- .github/workflows/lighthouse-devtools-lcp.yml
+- .github/workflows/lighthouse-performance.yml
+- .github/workflows/site-validation.yml
+- .github/workflows/workflow-security.yml
+
+**Regression, reporting and audit scripts (22):**
+- scripts/breadcrumb-structured-data-regression.py
+- scripts/compare-category-lighthouse.py
+- scripts/compare-local-lighthouse.py
+- scripts/compare-post-lcp-lighthouse.py
+- scripts/four-slow-post-lcp-regression.py
+- scripts/local-image-format-audit.py
+- scripts/meta-description-quality-audit.py
+- scripts/post-lcp-image-priority-regression.py
+- scripts/post-lcp-preload-regression.py
+- scripts/redirect-audit-regression.py
+- scripts/redirect_audit_utils.py
+- scripts/seo-index-classifier-test.js
+- scripts/summarize-lighthouse.py
+- scripts/category-font-loading-regression.py
+- scripts/post-font-loading-regression.py
+- scripts/security-regression-audit.py
+- scripts/security-supply-chain-audit.py
+- scripts/site-seo-audit.py
+- scripts/seo-regression-audit.py
+- scripts/workflow-security-policy-audit.py
+- scripts/live-link-audit.py
+- scripts/post-image-dimension-audit.py
+
+These are 1,300 structured source-review checkpoints, not 1,300 independent runtime tests or confirmed defects. No production URL was probed and no workflow was dispatched as part of this read-only source review.
+
+### New findings
+
+1. **High — standard Lighthouse PR workflow mixes production results with PR-local comparison.** The workflow has separate local-server comparisons for the PR branch and main, but its later general Lighthouse step always audits hard-coded public GitHub Pages URLs. During a pull request, those URLs still represent the currently deployed site, not the candidate PR tree. The resulting artifact can therefore be mistaken for a PR performance result even though candidate-specific evidence comes only from the separate local comparison steps. Recommendation: label the live-site run as deployed-main/production evidence, or run the general audit against the local PR preview for pull requests.
+
+2. **Medium — DevTools-throttled LCP workflow is not triggered by monitored post changes.** Its push and pull-request path filters watch only .github/workflows/lighthouse-devtools-lcp.yml; changes to the two monitored post HTML files or their image assets do not automatically trigger this workflow. It can still be manually dispatched. Recommendation: include the monitored post files and relevant image assets in the path filters, or explicitly document it as a manually triggered verification workflow.
+
+3. **Medium — responsive preload regression checks do not verify the preload is in the document head.** The post LCP preload scripts parse all link elements in the page and confirm attributes, but do not track whether the matching preload occurs inside head. A preload placed late in the body could satisfy the guard while losing the early-discovery benefit the test is meant to protect. Recommendation: track parser head state and require exactly one matching preload before closing head.
+
+4. **Low/medium — local image inventory can over-count source occurrences.** The image inventory searches each source for the relative path, slash-prefixed path, and dot-slash path independently. A single reference such as src="/assets/photo.jpg" can match more than one needle, inflating source_occurrence_count. The per-source-file reference count is less affected, but the occurrence metric should be treated as approximate. Recommendation: normalize/extract asset references once, then count parsed references rather than substring variants.
+
+5. **Low/medium — local JPEG inventory reads each JPEG fully into memory to inspect dimensions.** The JPEG dimension helper uses read_bytes() and walks the byte stream, without a file-size ceiling. The audit is read-only and only processes repository assets, but a very large or malformed image committed in a PR can increase CI memory use. Recommendation: parse dimensions using bounded streaming reads or enforce a documented maximum asset size before reading.
+
+6. **Low — Lighthouse comparison scripts assume expected report files and command-line arguments.** The category and post comparison scripts directly open fixed sets of JSON report paths and do not provide a preflight inventory or tailored missing-file diagnostic. Workflow set -e will still fail closed, but failures can be less actionable. Recommendation: validate argument count, expected file presence, JSON structure, and metric availability before printing a partial table.
+
+7. **Low — DevTools LCP summary converts missing performance scores to zero.** In the workflow's inline summary, (score or 0) displays a missing score as 0, which can be confused with a genuine zero score. Recommendation: render unavailable scores as n/a.
+
+### Safeguards confirmed
+
+- All four reviewed workflow definitions use read-only repository permissions at workflow scope.
+- The reviewed workflows pin third-party GitHub Actions by full commit SHA and disable checkout credential persistence.
+- Workflow jobs define bounded timeouts; the longest reviewed job is 45 minutes for the Lighthouse performance suite.
+- Lighthouse lab reports are explicitly distinguished from CrUX field data in the summary script.
+- The meta-description quality audit is report-only and has English/Bangla/entity/word-boundary fixtures.
+- Breadcrumb regression verifies one BreadcrumbList, contiguous positions, Home and final post URL, canonical equality, and BlogPosting headline parity on generated post pages.
+- Redirect regression fixtures cover 429 handling, permanent HTTP failures, cross-host redirects, HTTPS downgrade, and loops.
+- The image format inventory is documented as read-only and writes only its CI artifact, not source assets.
+- Existing post LCP guards verify selected images' priority, dimensions, responsive candidates and fallback markup, but are scoped to named pages rather than every generated post.
+
+### Existing issues rechecked, not counted as new findings
+
+- The live-link and post-image URL-fetching scripts still need the public-destination/redirect revalidation hardening recorded in Batch 1151–1700.
+- The security regression script's dynamic-code scan still omits seo-admin-tools.js in the specific eval/new Function guard.
+- Whole-site canonical count/value enforcement remains less strict than the generated-post breadcrumb check.
+- Current-tree secret scanning is not a historical Git-history secret scan.
+
+### Outcome
+
+No workflow or script was edited. No PR was created or merged. No Pages deployment, Apps Script, Google Sheets, backup, application, customer record, or production setting was changed. Main remained at 7c13f5c94dec62db376bac8b25181a93707f195c during this review.
