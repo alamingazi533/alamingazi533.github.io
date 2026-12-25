@@ -892,3 +892,29 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - The scan is not a complete accessibility certification; keyboard/focus/contrast and live assistive-technology checks remain open for a future browser-based phase.
 - Lighthouse failure cause is confirmed and recorded separately as a real CI regression.
 - No production code, generated category page, workflow, Apps Script, Google Sheet, post, application, customer record, or production data was changed. No PR or merge was created in this phase.
+
+
+## Phase 29 — Keyboard focus and modal interaction review
+
+### Scope
+- Reviewed keyboard focus rules in `professional.css`, `index.html`, `404.html`, and `links.html`.
+- Reviewed the public app-details dialog in `site-app.js` and the privacy/disclaimer dialog in `index.html`.
+- Current source snapshot: main branch at `7c13f5c94dec62db376bac8b25181a93707f195c`.
+
+### Positive findings
+- Shared stylesheet defines visible `:focus-visible` outlines for links, buttons, inputs, selects, textareas, and summary elements.
+- Reduced-motion preferences are respected in `professional.css`; homepage chat animation also has a reduced-motion override.
+- Homepage magazine cards and the 404/link pages have explicit keyboard focus styling.
+- The privacy dialog declares `role="dialog"`, `aria-modal="true"`, and `aria-labelledby`; its close control has a Bengali accessible label and Escape closes it.
+
+### Items needing a focused fix and browser verification
+1. **App-details popup (`site-app.js`):** it declares `role="dialog"` and `aria-modal="true"`, but the reviewed open/close path does not move focus into the dialog, trap Tab/Shift+Tab within it, restore focus to the invoking control after close, or connect the dialog to its title with `aria-labelledby`. Escape and backdrop click close it. Keyboard users may therefore continue tabbing through the page behind the modal.
+2. **Privacy/disclaimer dialog (`index.html`):** it has dialog semantics and Escape/backdrop close handling, but the reviewed code does not move focus into the dialog, trap focus, or restore focus to the opener. This should be corrected together with the app popup using a shared, tested modal interaction pattern.
+3. **Blog search and subscription inputs (`index.html`):** local CSS suppresses the native outline on focus. A shared `:focus-visible` rule exists in `professional.css`, and input focus border/shadow styling also exists; the effective cascade and visible contrast still need a real-browser check in both themes. This is a verification item, not a confirmed invisible-focus defect.
+
+### Audit limitation
+- The current static accessibility script reports zero unnamed controls/links in its 448-page CI snapshot, but it does not inspect modal focus management, keyboard traps, focus restoration, or color contrast. Its zero counts must not be read as full WCAG compliance.
+
+### Decision
+- Confirmed an accessibility gap in modal keyboard focus management; no code was changed because both modal paths need coordinated keyboard testing (Tab, Shift+Tab, Escape, backdrop close, focus restoration, and screen-reader announcement) before merging.
+- No production content, Apps Script, Sheets, applications, customer data, or other records were changed. No PR or merge was created in this phase.
