@@ -5892,3 +5892,97 @@ Audited the admin Blocklist panel in production `admin.html` and the correspondi
 
 ### Outcome
 Phase 35 contains 100 distinct blocklist checks and 20 new findings (3 high, 12 medium, 5 low/low-medium). Priority improvements are atomic/serialized CRUD, identifier minimization in activity logs, safe phone normalization policy, bounded/paginated reads, and response validation with in-flight/timeout handling. Report-only audit; production `main` remains unchanged.
+
+
+## Phase 36: Verified revenue dashboard and monthly/repeat-applicant summary — complete 50-check audit (25 December 2026)
+
+### Scope and source basis
+Reviewed the production `admin.html` revenue card, its `getRevenue` request lifecycle, the collapsed monthly summary/repeat-applicant view, and saved V6 candidate Apps Script implementations of `getRevenue` and `getMonthlySummary`. This is a focused audit of revenue calculation and reporting, not a repeat of the earlier payment/refund status workflow (Phase 14) or visit analytics (Phase 21).
+
+**Backend version limitation:** the backend evidence is from saved candidate source in the Library. The deployed Apps Script project has not been verified byte-for-byte against that candidate. No live financial/application data was read.
+
+### 50 distinct checks
+1. Revenue card creation only once.
+2. Revenue card insertion point after the dashboard.
+3. Revenue card visibility under the Reports tab.
+4. Revenue heading and amount placeholder.
+5. Revenue metadata placeholder.
+6. Manual refresh button wiring.
+7. Initial revenue load trigger through persistent-stat refresh.
+8. Existing persistent-stat function preservation.
+9. Delayed revenue refresh scheduling.
+10. Revenue endpoint action name.
+11. Admin password supplied through shared API helper.
+12. Backend password check for `getRevenue`.
+13. Main-sheet workflow-column initializer call.
+14. Main-sheet last-row boundary.
+15. Revenue scan range start row.
+16. Revenue scan column count.
+17. Applicant-name presence condition.
+18. Exact payment status comparison for verified records.
+19. Whitespace trimming on payment status.
+20. Verified count accumulation.
+21. Fee Script Property name.
+22. Default fee behavior when property is absent.
+23. Fee parsing with `parseInt`.
+24. Fee fallback when property is zero or invalid.
+25. Revenue multiplication formula.
+26. Response field names and types.
+27. Client amount formatting through `money()`.
+28. Client verified-count numeric coercion.
+29. Client fee display formatting.
+30. Revenue success-response handling.
+31. Session-expired and locked response handling.
+32. Generic backend failure message.
+33. Network/JSON failure message.
+34. Revenue request timeout/cancellation.
+35. Concurrent refresh request behavior.
+36. Stale response ordering between overlapping refreshes.
+37. Loading state restoration on failed refresh.
+38. Last-updated timestamp visibility.
+39. Monthly card creation only once.
+40. Monthly card placement relative to revenue card.
+41. Collapsed-by-default behavior.
+42. Summary load on expansion.
+43. Monthly-summary admin password check.
+44. Monthly-summary full-sheet read width and row boundary.
+45. Date parsing and invalid-date exclusion.
+46. Month grouping timezone and `yyyy-MM` key.
+47. Monthly total, solved, and verified counters.
+48. Repeat-applicant grouping by last ten phone digits and retained identifying fields.
+49. Twelve-month and fifteen-repeat output limits and sort order.
+50. Monthly/repeat summary rendering, error state, and privacy exposure in the admin UI.
+
+### New findings
+1. **High — repeat-applicant summary returns raw phone numbers, names, and application IDs.** The endpoint returns identifying details for up to 15 repeat applicants and up to five application IDs per person. This is more personal information than is necessary for a high-level repeat count and increases exposure if the response is logged, cached, copied, or viewed on a shared admin device.
+2. **High — revenue is a calculated estimate, not a ledger-backed total.** The endpoint counts rows marked `ভেরিফাইড` and multiplies by one global `FEE_PER_APPLICATION` value. It does not reconcile actual received amounts, refunds, fee changes over time, partial payments, or duplicate/adjusted transactions. The UI label “Verified Payment Revenue” can therefore be mistaken for actual cash received.
+3. **Medium — fee parsing silently falls back to 20 for zero or malformed values.** `parseInt(... ) || 20` treats an intentional zero fee and invalid property values identically, silently reporting a different amount rather than flagging configuration error.
+4. **Medium — monthly summary scans all application rows and reads at least 22 columns.** The endpoint builds month and phone maps over the full sheet for each expansion; there is no date-window query or bounded read, so cost grows with historical data.
+5. **Medium — repeat-applicant grouping uses the last ten digits only.** Different country-code numbers can be merged into one identity bucket, creating false repeat-applicant associations.
+6. **Medium — a repeat-applicant record keeps the first encountered name and phone representation.** Later records with corrected names or differently formatted phone numbers do not update the retained display fields, potentially showing stale identity information.
+7. **Medium — the repeat summary counts every dated row with a name, without excluding archived, cancelled, duplicate, or otherwise invalid records.** This may overstate repeat applicants if historical/administrative rows remain in the main sheet.
+8. **Medium — month totals and revenue use different inclusion rules.** Monthly total counts named rows with valid dates, while verified count additionally requires exact payment status. The UI does not explain the denominator or the distinction between verified payment count and completed applications.
+9. **Medium — monthly revenue assumes the current global fee for all historical months.** If the fee changes, past months are recalculated using the present value, so historical revenue can be restated incorrectly.
+10. **Medium — frontend has no in-flight guard or request sequence control for revenue refresh.** Repeated refreshes can overlap, and a slower older response can overwrite a newer result.
+11. **Medium — the revenue card has no last-successful-update time or stale-data indicator.** A previous amount can remain visible after a later failed request, without showing that it may be outdated.
+12. **Medium — monthly summary rendering has no demonstrated response-schema validation.** The frontend relies on expected `months` and `repeatPhones` shapes; malformed but successful JSON may break rendering or produce misleading output.
+13. **Low/medium — monthly grouping uses the script timezone, while the site and user workflow may expect Bangladesh time.** The endpoint does not explicitly enforce `Asia/Dhaka`; timezone drift can move near-midnight applications into an unexpected month.
+14. **Low/medium — repeat-applicant list returns only the top 15 and has no “more results” or total-match count.** The admin cannot tell how many repeat groups were omitted.
+15. **Low — the summary exposes up to five application IDs but no clear explanation that the list is truncated.** This can be mistaken for a complete application history.
+16. **Low — generic summary failure hides the underlying category of error.** The admin receives only “summary failed”, limiting diagnosis without safe structured error codes.
+
+### Controls confirmed in inspected source
+- `getRevenue` and `getMonthlySummary` both require the admin password in the candidate backend.
+- Revenue counts named rows whose payment status exactly matches `ভেরিফাইড`, then multiplies by the configured global fee (default 20).
+- Monthly summary groups valid-dated named rows by script-timezone month and returns the latest 12 months.
+- Repeat grouping uses the last ten digits of phone numbers, returns only groups with more than one row, sorts by count descending, and returns up to 15 groups.
+- Monthly summary returns up to five application IDs per repeat group.
+- The monthly summary is read-only in the inspected handler; no live rows or settings were changed.
+
+### Limitations and safety boundary
+- Static review only: production frontend plus saved candidate Apps Script code. Exact deployed backend parity remains unverified.
+- No real revenue, fee property, payment record, phone number, name, or application ID was accessed.
+- No production source, Apps Script property, Google Sheet, customer/application data, or payment data was changed. No PR, merge, or deployment was performed.
+
+### Outcome
+Phase 36 contains 50 distinct checks and 16 new findings (2 high, 10 medium, 4 low/low-medium). Priority improvements are privacy-minimized repeat reporting, explicit “estimated revenue” semantics, fee-property validation, historical fee snapshots, timezone consistency, and bounded/validated report requests. Report-only audit; production `main` remains unchanged.
