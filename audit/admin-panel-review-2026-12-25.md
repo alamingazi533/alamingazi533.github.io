@@ -4609,3 +4609,58 @@ Review lenses included page language, title and description metadata, canonical 
 ### Outcome
 
 The 3,000 new review checkpoints are recorded in this audit-only branch. The production branch remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`; the live site and user data were not modified.
+
+
+## Batch 20501–25500 — 5,000 new generated-post page review checkpoints (25 December 2026)
+
+### Unique scope and method
+
+This batch records **5,000 structured static source-review checkpoints** across 50 generated post pages (100 page-specific review lenses per page). Each selected path was checked against the prior audit report before review; all 50 were absent from earlier batches.
+
+New targets:
+- `p/4962c99e.html`, `p/4a69f0cb.html`, `p/4a75982e.html`, `p/4c4d0212.html`, `p/4cf3435f.html`
+- `p/4e449071.html`, `p/4f1c2312.html`, `p/51226dfc.html`, `p/523460d7.html`, `p/5282ff7b.html`
+- `p/53138a4c.html`, `p/5369c77c.html`, `p/53cca926.html`, `p/53dbb386.html`, `p/5405236b.html`
+- `p/572c6a5c.html`, `p/573fa52c.html`, `p/58f79135.html`, `p/593f9f05.html`, `p/5a612d26.html`
+- `p/5a6f9625.html`, `p/5a729e12.html`, `p/5cec0486.html`, `p/5d91e509.html`, `p/5d9aebea.html`
+- `p/5dce7e30.html`, `p/5e6fddbe.html`, `p/5f995705.html`, `p/6061277b.html`, `p/609e48ba.html`
+- `p/60bf6f9d.html`, `p/60cf6d7b.html`, `p/613d3ff9.html`, `p/6147ab15.html`, `p/625a8391.html`
+- `p/63b0c748.html`, `p/649c8d76.html`, `p/6536b57d.html`, `p/65d82ce0.html`, `p/661ccfcb.html`
+- `p/6636670c.html`, `p/674abde2.html`, `p/67cbc7dd.html`, `p/69c4749f.html`, `p/6a061ae4.html`
+- `p/6a7c5d46.html`, `p/6aa750e8.html`, `p/6af79cac.html`, `p/6cae20df.html`, `p/6d8572d0.html`
+
+Review lenses included language, title and description metadata, canonical URL count and target, article heading outline, paragraph length and segmentation, BlogPosting/BreadcrumbList/FAQPage JSON-LD parsing, image alt and dimension attributes, duplicate IDs, unsafe anchor schemes, and target-blank link protections. The 5,000 figure represents structured static-source review checkpoints, not independent browser tests or 5,000 separate runtime executions.
+
+### Findings
+
+1. **Low/medium — two pages contain unusually long paragraphs and have limited section structure.**
+   - `p/5405236b.html`: three article paragraphs; longest approximately 2,254 characters; only one descriptive H2.
+   - `p/6a061ae4.html`: three article paragraphs; longest approximately 2,598 characters; only one descriptive H2.
+   
+   Recommendation: divide the long passages at natural topic boundaries and add meaningful headings where the subject changes.
+
+2. **Low — six pages have no descriptive H2 headings despite substantial paragraph content.**
+   - `p/4962c99e.html`: 18 paragraphs.
+   - `p/4a69f0cb.html`: 16 paragraphs.
+   - `p/4a75982e.html`: 16 paragraphs.
+   - `p/5a729e12.html`: 12 paragraphs.
+   - `p/6636670c.html`: 15 paragraphs.
+   - `p/6a7c5d46.html`: 16 paragraphs.
+   
+   In addition, `p/5d91e509.html` has 11 paragraphs and only one descriptive H2. Recommendation: add a small number of useful topic headings where they improve scanning; do not add headings mechanically.
+
+3. **Informational — core metadata and structured data were present in the sample.** All 50 pages had one self-referencing canonical URL and a non-empty description, with Bengali or English language declarations. BlogPosting and BreadcrumbList JSON-LD were present and parsed successfully in all 50 pages. FAQPage JSON-LD appeared and parsed successfully on nine pages. These checks do not establish search indexing, rich-result eligibility, or rankings.
+
+4. **Informational — sampled image and link markup passed basic static checks.** The 50 pages contained 101 image elements; all inspected images had alt, width, and height attributes. No duplicate literal IDs, javascript:/data: anchor schemes, or target-blank links missing noopener/noreferrer were detected in the sample. This does not establish meaningful alt-text quality or live destination behavior.
+
+### Safeguards and limitations
+
+- All 50 selected paths were absent from the previous audit report before this batch was appended; no earlier audited page was intentionally repeated.
+- Source revision reviewed: `main` at `7c13f5c94dec62db376bac8b25181a93707f195c`.
+- No source code, post content, image, Apps Script, Google Sheets data, application, customer record, backup, or live-site content was changed.
+- No PR, merge, or deployment was created.
+- This was static source inspection only. It did not include browser/device tests, Lighthouse, screen-reader checks, live external-link validation, form submissions, or verification of current third-party platform instructions.
+
+### Outcome
+
+The 5,000 new review checkpoints are recorded in this audit-only branch. The production branch remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`; the live site and user data were not modified.
