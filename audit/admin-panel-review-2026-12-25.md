@@ -3960,3 +3960,45 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - An unrelated open PR #212 was visible during repository inspection; it was not modified or merged.
 - Source reviewed: `main` at `7c13f5c94dec62db376bac8b25181a93707f195c`. The audit report remains on `audit/admin-panel-review-20261225`, outside the live site.
 - No code, workflow, published page, Apps Script, Google Sheets, application, customer record, or production setting was changed. No PR or merge was created.
+
+
+## Batch 651–1150 — 500+ content and reference audits (25 December 2026)
+
+### Scope and count
+
+This batch examined the current checked-in snapshot at `snapshot.json` SHA `1ccf616ab19cd86b4c49bbe3d85d66a62e2dc476` and the current repository tree at main SHA `7c13f5c94dec62db376bac8b25181a93707f195c`. The completed review units are: **414 post-record reviews + 92 same-site reference checks + 33 legacy-date compatibility checks + 2 duplicate-image pair reviews = 541 review units**. The 414 post-record reviews were checked for required identity/title/content, uniqueness, unsafe embedded script/iframe/URL patterns, control/replacement characters, and basic Markdown balance. They are record reviews, not claims of 414 individually broken posts.
+
+### 414 post-record checks
+
+- Snapshot contains 414 posts; all have non-empty ID, title, and content; IDs and titles are unique.
+- No post body contains script or iframe elements, javascript: URLs, or dangerous HTML/SVG data URLs.
+- No post body has replacement characters, disallowed control characters, empty headings, unbalanced fenced code, unbalanced bold markers, or unbalanced inline-code markers in the checks performed.
+- 41 zero-width Unicode characters were found: U+200D=4, U+200B=37. These include Bengali joiners/formatting characters; they are not automatically errors and were not removed.
+- 56 posts have no Markdown heading, 378 have no Markdown image, and 410 have no Markdown hyperlink. These are informational counts, not defects by themselves.
+
+### 92 same-site references checked
+
+- 92 Markdown references to the site's own host were checked against tracked repository paths.
+- 9 references do not resolve to a tracked path: `post-img/fb-how-does-advanced-protection-work.jpg`, `p/228c03a1.html`, `p/5f4d04ef.html`, `p/9bf36b7c.html`, `p/16265e74.html`, `p/d791e0d3.html`, `p/e935f31c.html`, `p/94b3995e.html`, `p/525cfd30.html`.
+- Eight are internal post links from two long-form guide posts; one is an image reference to `post-img/fb-how-does-advanced-protection-work.jpg`, which is absent from the current repository tree. These may be stale links or missing assets; target intent should be confirmed before changing content.
+- The two source posts containing the eight stale post links are `edc07c20-c09e-4b43-9ecb-019400b39f90` (account-security guide) and `b101f341-bd07-4597-b6d3-2e06952c93d3` (monetization guide).
+
+### 33 legacy date compatibility checks
+
+- 33 date values use the non-DD/MM/YYYY representation; the remaining 381 use DD/MM/YYYY. The nonstandard set is a compatibility concern for browser-native date parsing and should be parsed with the site's explicit date parser. This re-confirms the earlier date-parsing finding; it is not counted as a new independent defect.
+
+### Two duplicate-image pair reviews
+
+- `meta-verification-selfie-saved.jpg` is reused by two related but distinct Meta verification posts; normalized content-token Jaccard similarity was approximately 0.61.
+- `fb-audience-explorer.jpg` is reused by two related but distinct Audience Explorer posts; normalized content-token Jaccard similarity was approximately 0.50.
+- These are editorial overlap candidates, not proof of duplicate articles. No content was merged or removed.
+
+### Existing generated-page discrepancy rechecked
+
+- The repository tree contains 415 `p/*.html` files while the snapshot contains 414 posts. The extra `p/706a8c66.html` test page remains present with a self-canonical URL; it is not represented in the snapshot. This repeats the previously recorded orphan/test-page finding, not a newly discovered issue.
+
+### Outcome and safety
+
+- Highest-priority new finding in this batch: 9 broken same-site references (8 post-page links and 1 image asset path) in published post content.
+- No automatic repairs were made because changing links or deleting/merging articles without confirming intended destinations could damage published content.
+- No Apps Script, Google Sheets, applications, customer records, production settings, or live site files were changed. No PR or merge was created.
