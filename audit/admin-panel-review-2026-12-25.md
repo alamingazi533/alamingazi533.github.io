@@ -4186,3 +4186,72 @@ These are 1,000 structured source-review checkpoints, not 1,000 independent brow
 ### Outcome
 
 No source files, posts, workflows, Apps Script, Google Sheets, applications, customer records, backups, production settings or live site content were changed. No PR or merge was created. No Pages deployment was triggered. Main was verified at `7c13f5c94dec62db376bac8b25181a93707f195c` before this report update. The report remains on its separate audit branch.
+
+
+## Batch 4001–5000 — 1,000 PWA, documentation, feed/sitemap, shared-style and generated-post review checkpoints (25 December 2026)
+
+### Scope and method
+
+This batch adds **1,000 structured source-review checkpoints**, organized as 20 tracked files × 50 applicable review lenses. The files reviewed were:
+
+**Project documentation and Apps Script patch references (7):**
+- `docs/FINAL-SITE-HEALTH-AUDIT-2026-12-24.md`
+- `docs/RECEIPT-PRIVACY-REDESIGN-BN.md`
+- `docs/SAFE-SITE-IMPROVEMENT-PLAN-BN.md`
+- `docs/SECURITY-REVIEW-V6-BN.md`
+- `docs/THIRD-PARTY-SRI-INVENTORY-2026-12-25.md`
+- `docs/APPS-SCRIPT-GETRECEIPT-PRIVACY-PATCH.gs.txt`
+- `docs/APPS-SCRIPT-V6-ERROR-HANDLING-PATCH.gs.txt`
+
+**PWA, shared presentation, indexing and feed files (9):**
+- `professional.css`
+- `manifest.json`
+- `admin-manifest.json`
+- `sw.js`
+- `robots.txt`
+- `ads.txt`
+- `feed.xml`
+- `sitemap.xml`
+- `summary.json`
+
+**Generated post-page samples (4):**
+- `p/015e8dc1.html`
+- `p/01fc34a1.html`
+- `p/035f06cf.html`
+- `p/052736c9.html`
+
+Review lenses covered documentation accuracy and scope, stale commit/run references, explicit live-vs-draft claims, patch boundaries and preconditions, privacy allowlists, error disclosure, PWA manifest fields and icon references, service-worker install/activate/fetch/cache behavior, cache growth and offline fallbacks, CSS responsive/focus/reduced-motion behavior, robots and ads declarations, XML/RSS/sitemap consistency, publication freshness, snapshot/image summary consistency, generated-post metadata, canonical and structured data, image alt coverage, external dependencies, and maintainability.
+
+These are 1,000 structured source-review checkpoints, not 1,000 independent runtime tests or confirmed defects. Four generated post pages were sampled; this is not a claim that all 414 sitemap posts received a fresh full-page re-audit in this batch.
+
+### Findings and observations
+
+1. **Medium — service-worker cache has no explicit size or entry bound.** The fetch handler stores successful same-origin GET responses in the current cache, including document URLs and query variants, while the reviewed worker contains no explicit LRU/maximum-entry/age eviction policy for the active cache. Browsers can evict site storage under quota pressure, but the application does not control cache growth. Recommendation: restrict caching to known app-shell/static paths or add a conservative bounded eviction strategy, with admin/API exclusions preserved.
+
+2. **Medium — repository page inventory and sitemap/snapshot post counts still differ by one.** The current main tree contains 415 files under `p/*.html`, while `snapshot.json` and `sitemap.xml` each describe 414 posts. The extra generated page previously identified as `p/706a8c66.html` remains outside the snapshot/sitemap inventory. This is a re-confirmation of the earlier orphan-page finding, not a new independent defect. Do not delete or noindex it automatically; establish whether it is an intentional test page first.
+
+3. **Low/medium — third-party SRI inventory document is tied to an older main commit.** `docs/THIRD-PARTY-SRI-INVENTORY-2026-12-25.md` records audited commit `c7a4f7dd70e63e201a69a235e95e8adef5bbf924`, whereas the reviewed current main baseline is `7c13f5c94dec62db376bac8b25181a93707f195c`. The document itself says the expanded CI scanner output is authoritative, but its commit header can lead readers to treat the inventory as current-main evidence. Recommendation: label it explicitly as a historical baseline or regenerate the inventory against the current main commit.
+
+4. **Low — final site-health report is a dated run record, not a current live guarantee.** `docs/FINAL-SITE-HEALTH-AUDIT-2026-12-24.md` accurately identifies its 24 December run and historical counts. Its 414 generated-page count should not be read as a current repository file count: the current tree has 415 generated HTML files, with one already-known page outside the sitemap/snapshot. Keep the date and run ID visible when citing its results.
+
+5. **Low — RSS feed freshness remains behind the sitemap.** The current feed has 40 items and its newest item is dated 28 November 2026, while the sitemap includes entries dated through 25 December 2026. This repeats the earlier feed-staleness observation; it does not prove a feed-generation failure without checking whether newer posts are intentionally excluded by the feed's 40-item limit or publication rules.
+
+6. **Low — public manifest direction remains `ltr` for a Bengali-first site.** The public manifest declares `lang: bn-BD` but `dir: ltr`. This was previously recorded and is re-confirmed, not counted as a new finding. Verify the intended launch behavior across supported browsers before changing it; the HTML document direction and manifest direction have different scopes.
+
+7. **Low — service-worker offline fallback can display the homepage for an uncached document URL.** When a same-origin document request fails and no exact cached response exists, the worker falls back to cached `./index.html`. This is existing behavior already recorded in the earlier service-worker review. It is a resilience trade-off, not evidence of a production routing defect; a dedicated offline page could communicate the state more clearly.
+
+### Safeguards confirmed
+
+- The service worker bypasses `admin.html`, ignores non-GET requests and cross-origin fetches, and writes only successful same-origin GET responses to its own versioned cache.
+- Activation removes only older cache names beginning with `alamin-ai-`, not unrelated origin caches.
+- The public and admin manifests reference icon files that exist in the repository tree.
+- The shared CSS includes visible keyboard focus styling and a reduced-motion media query; mobile breakpoints reduce visual effects and adjust layout spacing.
+- The four sampled generated post pages each have Bengali document language, a title, description, one self-canonical, BlogPosting and BreadcrumbList structured data, and image alt attributes on the sampled images.
+- The receipt privacy patch is clearly marked as a limited replacement block, not a complete Apps Script project; it retains CAPTCHA/token/rate-limit calls and uses an explicit four-field response allowlist. It was inspected as a patch reference only, not applied or tested against the live Apps Script source.
+- The error-handling patch is explicitly marked as a replacement-wrapper reference and requires checking that the target internal functions exist in the deployed source before use.
+- The health and SRI documents distinguish static/reporting checks from live or external guarantees; their historical run/commit context must remain attached to their claims.
+- The sitemap has 439 unique URLs and 414 post URLs; no duplicate sitemap URL was found in the current source.
+
+### Outcome
+
+No source files, generated pages, posts, workflows, Apps Script, Google Sheets, applications, customer records, backups, production settings or live site content were changed. No PR or merge was created. No Pages deployment was triggered. Main was verified at `7c13f5c94dec62db376bac8b25181a93707f195c`; this report update is confined to the separate audit branch.
