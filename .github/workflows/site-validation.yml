@@ -408,6 +408,12 @@ jobs:
         run: node scripts/mobile-regression.mjs
       - name: Audit all sitemap URLs on mobile reader layouts only
         run: node scripts/reader-experience-audit.mjs
+      - name: Audit post meta-description truncation and metadata parity
+        run: |
+          python scripts/meta-description-quality-audit.py --self-test
+          mkdir -p artifacts
+          python scripts/meta-description-quality-audit.py | tee artifacts/meta-description-quality-audit.txt
+
       - name: Upload SEO and security audit reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
