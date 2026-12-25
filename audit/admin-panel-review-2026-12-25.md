@@ -6893,3 +6893,146 @@ This phase audits the public application form's visible fields and client-side v
 
 ### Outcome
 Phase 607 records exactly 100 distinct checks focused on the public application form and client submission lifecycle. Only the separate audit report was updated; the main repository tree SHA remained `7c13f5c94dec62db376bac8b25181a93707f195c`.
+
+
+## Phase 608: Receipt QR fallback encoder — byte encoding, Reed–Solomon blocks, matrix placement, masking and PDF integration (100-check focused audit, 26 December 2026)
+
+### Scope and non-duplication boundary
+This phase is a source-level review of the local fallback QR encoder in `receipt-qr-fallback.js` and its receipt-PDF call site in `site-app.js`. Source snapshots: `receipt-qr-fallback.js` blob `4b2eaf31226f61848e887beb92d3f911c195adc0`; `site-app.js` blob `73311ae933f303fed83680ffa605f63f58dabff7`. This is not a repeat of Phase 37's public QR-code generator UI, nor the earlier generic receipt QR existence/export checks: this phase isolates the fallback encoder's internal byte stream, Reed–Solomon block construction, QR function patterns, data placement, mask selection, and handoff into receipt export. It does not re-audit receipt lookup authorization, QR generator form inputs, or the CDN library itself.
+
+### 100 distinct checks
+1. The file is an immediately invoked function expression.
+2. The wrapper is invoked with no arguments.
+3. The wrapper runs in the browser global scope.
+4. The encoder is intentionally loaded lazily for receipt export fallback.
+5. The file comment identifies the primary QR implementation as a CDN library.
+6. The public encoder function is named sgQrMatrix.
+7. The matrix function accepts a text payload argument.
+8. The matrix function optionally accepts a forced mask argument.
+9. The input is coerced to a string before UTF-8 encoding.
+10. The input is UTF-8 encoded through encodeURIComponent.
+11. The percent-encoded string is converted to bytes through unescape.
+12. The byte conversion iterates over each encoded character.
+13. The encoder rejects payloads longer than 62 bytes.
+14. The rejection result is null.
+15. The QR matrix side length is 33 modules.
+16. The selected QR version is Version 4.
+17. The selected error correction level is M.
+18. The encoding mode is Byte mode.
+19. The data-codeword capacity constant is 64.
+20. The error-correction codeword count per block is 18.
+21. The encoder creates a bit array before codeword construction.
+22. The put helper writes bits most-significant-bit first.
+23. The mode indicator is written as binary value 4.
+24. The byte count is written using an 8-bit field.
+25. Each payload byte is written using 8 bits.
+26. The terminator loop appends up to four zero bits.
+27. The terminator loop stops when the data capacity boundary is reached.
+28. The data bit stream is zero-padded to a whole byte.
+29. The bit stream is converted into integer data codewords.
+30. The first pad codeword is hexadecimal EC.
+31. The pad sequence alternates between hexadecimal EC and hexadecimal 11.
+32. Padding continues until 64 data codewords exist.
+33. The Reed-Solomon implementation uses GF(256).
+34. The exponent lookup table is allocated before field arithmetic.
+35. The logarithm lookup table is allocated before field arithmetic.
+36. The field primitive polynomial is hexadecimal 11D.
+37. The exponent table initially stores 255 field powers.
+38. The exponent table is extended to 512 entries.
+39. The extended exponent table repeats values from 255 positions earlier.
+40. The multiplication helper returns zero when either factor is zero.
+41. Nonzero multiplication uses the exponent and logarithm tables.
+42. The Reed-Solomon generator polynomial starts with coefficient 1.
+43. The generator polynomial is extended once for each of 18 ECC symbols.
+44. Each generator extension uses the corresponding exponent-table value.
+45. The rs helper creates an 18-element remainder buffer.
+46. The rs helper processes every byte in its supplied block.
+47. The rs helper shifts its remainder by one position per input byte.
+48. The rs helper applies generator coefficients using GF multiplication.
+49. The 64 data codewords are split into a first 32-byte block.
+50. The second data block contains the remaining 32 codewords.
+51. The first block receives its own 18-byte ECC remainder.
+52. The second block receives its own 18-byte ECC remainder.
+53. Data codewords from the two blocks are interleaved by column.
+54. ECC codewords from the two blocks are interleaved by column.
+55. The final interleaved codeword stream is expanded most-significant-bit first.
+56. The matrix array is initialized with 33 rows.
+57. Every matrix row is initialized with 33 zero values.
+58. A parallel function-module array is initialized.
+59. Every function-module row is initialized with 33 false values.
+60. The setf helper writes a module value and marks it as a function module.
+61. The finder helper paints a 7-by-7 finder pattern plus its one-module separator.
+62. The top-left finder pattern is placed at row 0, column 0.
+63. The top-right finder pattern is placed at row 0, column 26.
+64. The bottom-left finder pattern is placed at row 26, column 0.
+65. Finder placement clips coordinates outside the 33-module matrix.
+66. Finder outer borders are dark.
+67. Finder inner 3-by-3 centers are dark.
+68. Finder separators are assigned as light modules.
+69. Timing patterns are written on row 6.
+70. Timing patterns are written on column 6.
+71. Timing pattern modules alternate according to even index.
+72. The alignment pattern is centered at module coordinate 26,26.
+73. The alignment pattern spans five modules in each direction.
+74. The alignment pattern uses a dark outer ring.
+75. The alignment pattern uses a dark center.
+76. The alignment pattern uses a light ring between center and border.
+77. The format-information reservation loop visits the top-left row-8 region.
+78. The format-information reservation loop visits the top-left column-8 region.
+79. The format-information reservation loop avoids overwriting already reserved function modules.
+80. The format-information reservation also marks the top-right row-8 area.
+81. The format-information reservation also marks the bottom-left column-8 area.
+82. The fixed dark module is set at row 25, column 8.
+83. The place helper begins each mask candidate from a copy of the base matrix.
+84. The data placement starts at the rightmost matrix column.
+85. The placement traverses columns in two-column stripes.
+86. The vertical timing column is skipped during data placement.
+87. The vertical traversal direction alternates after each stripe.
+88. Each stripe visits rows in ascending or descending order according to direction.
+89. Each stripe visits its right column before its left column.
+90. Function modules are skipped during data placement.
+91. The codeword bit index advances only for non-function modules.
+92. Missing data bits are treated as zero.
+93. The mask selection uses one of eight mask predicates.
+94. The mask predicate result is XORed with the payload bit.
+95. The format information encodes error-correction level M as binary 00.
+96. The format data combines the selected mask number with the M level bits.
+97. The format BCH remainder uses polynomial hexadecimal 537.
+98. The final format bits are XORed with hexadecimal 5412.
+99. The format bits are written into the top-left vertical format region.
+100. The format bits are written into the top-left horizontal format region.
+
+### Findings and observations
+1. **High — no automated decode/conformance test is present in the reviewed fallback file.** Static inspection confirms a QR-like Version 4-M implementation, but does not prove generated symbols decode correctly across phone cameras and independent QR readers. Add known-vector tests and decode the generated PNG with an independent QR decoder.
+2. **Medium — UTF-8 capacity is byte-based but documented as “62 characters”.** The code correctly checks encoded byte length, not JavaScript character count. Bengali and emoji characters can consume multiple UTF-8 bytes, so the comment can mislead callers about how much text fits.
+3. **Medium — canvas/context and data-URL failures are not handled inside the fallback API.** A missing 2D context, canvas export restriction, or browser limitation can throw; the receipt caller catches the failure and blocks PDF export, but there is no fallback-specific diagnostic or user-facing explanation.
+4. **Medium — forced-mask input is not validated.** The optional forceMask path indexes an eight-entry predicate list directly. It is currently an internal helper and the public API does not expose mask forcing, but invalid internal values could produce an invalid mask result.
+5. **Low — the fixed quiet zone is three modules.** This may be adequate for many scanners but is narrower than the commonly recommended four-module QR quiet zone; verify real-world scanning at the final printed/exported size.
+6. **Low — output pixel sizing is quantized.** Scale is floored and has a minimum of two, so requested dimensions are approximate rather than exact. The receipt caller separately fixes the displayed image dimensions to 168 CSS pixels.
+7. **Verification limitation — actual QR decoding was not run in a browser/device.** This source-only audit cannot certify scan reliability, printed contrast, or PDF rasterization across devices.
+
+### Positive controls confirmed
+- The encoder uses UTF-8 bytes and rejects payloads exceeding its fixed capacity rather than silently truncating them.
+- The code implements two equal data blocks and separate Reed–Solomon ECC remainders before interleaving.
+- Finder, timing, alignment, format, and fixed-dark modules are explicitly reserved before data placement.
+- All eight masks are evaluated by the default path and the lowest calculated penalty is selected.
+- The output uses a white background, dark foreground, and a surrounding quiet zone.
+- The exported public API is frozen and keeps internal encoder helpers private.
+- Receipt export rejects an empty QR result and waits for image decoding before capturing the receipt into PDF.
+
+### Recommended fix order (not applied)
+1. Add known QR test vectors and independently decode output for ASCII, Bengali, punctuation, and multi-byte boundary cases.
+2. Change the source comment from “62 characters” to “62 UTF-8 bytes” and explain the practical payload limit.
+3. Add explicit error handling for missing canvas context and failed PNG data-URL export.
+4. Validate internal forced-mask values if the parameter remains supported.
+5. Test a four-module quiet zone and scan the actual PDF at typical phone-screen and print sizes.
+6. Add a clear, actionable receipt-export error message if the fallback encoder cannot produce a scannable QR image.
+
+### Limitations and production boundary
+- Source-only audit; no live browser, camera, independent QR decoder, or physical print test was run.
+- No application QR was generated from real applicant data and no receipt PDF was exported.
+- The earlier public QR generator and receipt QR presence audits are not repeated.
+- No production JS/HTML, Apps Script, Google Sheets, application/customer data, or deployment was changed. No merge or deployment was performed.
+
+### Outcome
+Phase 608 records exactly 100 distinct source-grounded checks focused on the local receipt QR fallback encoder and its export integration. Only the separate audit report was updated; the main repository tree SHA remained `7c13f5c94dec62db376bac8b25181a93707f195c`.
