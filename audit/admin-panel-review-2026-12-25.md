@@ -4943,3 +4943,32 @@ All 415 unique generated post pages in this repository have now been included in
 
 ### Outcome
 The next unique admin-panel source-review phase is recorded in this audit-only branch. Production `main` remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`; the audit branch is being updated only with this report.
+
+
+## Phase 25: admin application list, filtering, section state, and subscriber export review (25 December 2026)
+
+### Scope: 10 distinct review areas
+Reviewed the production `admin.html` source at `7c13f5c94dec62db376bac8b25181a93707f195c` for: (1) lazy section loading, (2) collapsible-section exclusivity, (3) persisted open-section restoration, (4) date parsing, (5) combined status/date/text filtering, (6) dashboard counter composition, (7) subscriber loading and busy-state handling, (8) subscriber row validation and deletion confirmation, (9) subscriber CSV export, and (10) application CSV export and filtered-row selection.
+
+### Findings
+1. **Medium — application CSV export can export every application when the active filter has zero matches.** `exportCsv()` uses `window.__lastFilteredRows` only when its length is truthy; when a search/filter correctly returns an empty array, it falls back to `allRows`. The button title says it exports the current filter/search, so an operator searching for a nonexistent or very specific record can unexpectedly download the entire application dataset, including phone, email, date of birth, payment transaction fields, private notes, and image/profile links. Use an explicit existence check for the filtered array and show “no matching rows” when it is empty; never silently fall back to all rows.
+2. **Low/medium — malformed application dates can be normalized into different calendar dates.** `parseAdminDate()` splits the expected `dd/MM/yyyy HH:mm` format but does not validate numeric components or calendar ranges before constructing a JavaScript `Date`. JavaScript normalizes out-of-range days/months (for example, an impossible day can roll into the following month), and missing time components default to zero. This can put malformed records into an incorrect date-filter bucket instead of excluding or flagging them.
+3. **Low — subscriber CSV export does not use the same complete CSV escaping helper as the newer SEO importer.** It quotes and doubles quotation marks, but does not neutralize spreadsheet formula prefixes. This is an additional exposure point in a separate export path; spreadsheet applications may interpret subscriber-controlled cell values beginning with formula characters when the file is opened. Apply a shared formula-safe cell encoder before quoting.
+4. **Low — subscriber export creates a temporary object URL but does not attach the anchor to the document.** The browser download is initiated by calling `click()` on a detached anchor, which is inconsistently supported across browser engines. Attach the anchor before clicking, remove it afterwards, and revoke the URL after the download has had time to start.
+
+### Controls confirmed
+- The subscriber delete action checks a positive safe-integer row index, requires an active session, prevents duplicate in-flight deletes per row, and asks for confirmation.
+- Subscriber list values are escaped before being inserted into HTML; email/date values are not interpolated raw.
+- Subscriber data and activity logs are deliberately excluded from the general persistent read-cache loader map.
+- Collapsing the visitor analytics panel stops its periodic refresh timer.
+- The application list's text search and status/date filters are applied in memory; date and status filter preferences are persisted, while the search text is session-scoped.
+- This source review does not establish that the server validates row ownership or authorizes each mutation; the Apps Script source was not part of this repository review.
+
+### Safeguards and limitations
+- Ten distinct frontend areas were reviewed; the findings above are new to this phase and do not repeat the earlier SEO CSV parser review.
+- No application or subscriber data was loaded, exported, deleted, or changed. No live admin login or backend mutation was performed.
+- No source file was changed; this is an audit-report-only update. No PR, merge, or deployment was created.
+- Production `main` remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`.
+
+### Outcome
+This phase adds ten distinct admin workflow checks to the audit report. Any correction to the filtered-export behavior should be separately tested with zero matches, one match, and no active filter before release.
