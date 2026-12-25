@@ -460,3 +460,33 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Release tracking
 - PR #220 remains open and mergeable. Six of seven checks are successful; Lighthouse remains in progress. Do not merge until it completes successfully.
 - No review, comment, subscriber, customer, application, payment, post, Apps Script deployment, or Google Sheet data was changed.
+
+
+
+## Phase 17: public application-status and receipt privacy review (25 December 2026)
+
+### Saved Apps Script V6 candidate reviewed
+- Reviewed the public `status` endpoint, `getReceipt` endpoint, the shared rate-limit helpers, and the admin application-list response.
+- The public `status` endpoint accepts an application ID, applies a project-wide limit of 60 requests per 60-second bucket, and returns only a masked name, submission date, application status, and status message/date. It does not return phone, email, payment details, identity links, or uploaded image URLs.
+- Application IDs are normalized/generated as `APP-########` and checked for uniqueness against existing rows at registration. The generation path uses UUID-derived digits, not a simple sequential counter.
+- The status endpoint's limiter is global for all visitors, not per application ID or client. Its shared `globalRateLimited_` helper uses a cache counter that can race under concurrent requests and deliberately fails open if CacheService throws. This helper is described in source as a general-traffic limiter, not an atomic security boundary.
+- The public `getReceipt` endpoint has stronger safeguards: it validates the ID/phone formats, requires signed CAPTCHA and consumes the CAPTCHA token, then uses a lock-protected hourly limit of five attempts per application and 60 attempts globally. It verifies the submitted phone against the stored phone and returns only receipt fields (ID, date, full name, platform).
+- The admin `list` endpoint checks admin authentication and returns full applicant details, including contact, date of birth, gender, location, payment references, uploaded-image links, and private note. This is appropriate for the admin workflow only; the reviewed public status/receipt endpoints use narrower allowlists.
+
+### Assessment
+1. **Positive privacy control:** public status lookup returns a masked name and a limited set of status fields rather than the applicant's full record.
+2. **Potential enumeration/rate-limit weakness:** status lookup has only a shared global cache counter. It has no per-ID attempt limit or lock-protected counter, and the helper fails open on cache errors. The endpoint exposes limited but personal status information, so this is a hardening opportunity; no live exploit or data disclosure was tested.
+3. **Positive receipt safeguards:** CAPTCHA is signed and single-use; per-ID and global attempt reservations are lock-protected; phone matching is required; receipt response is field-allowlisted.
+4. **Admin data boundary:** the full applicant record is returned only after admin authentication in the reviewed handler. Keep this response out of public endpoints and avoid adding applicant fields to status/receipt responses without a clear need.
+5. These findings apply to the saved V6 candidate only, not a verified live Apps Script deployment.
+
+### Recommended safe correction (not applied)
+- Add a separate per-application status-lookup attempt limit, ideally with a lock-protected reservation like the receipt endpoint, while retaining a sensible global limit.
+- Decide explicitly whether status lookup should also require a lightweight CAPTCHA or a second applicant-specific verification factor; balance privacy with the existing simple status-check flow.
+- Make the status endpoint fail closed if its security limiter cannot operate, or use a robust fallback that does not silently disable throttling.
+- Preserve masked-name output and the minimal public response schema. Keep the full PII response restricted to authenticated admin actions.
+- Test rate-limit behavior with disposable IDs only; do not probe real applicant IDs or change production data.
+
+### Release tracking
+- PR #220 remains open and mergeable. Six checks are successful; Lighthouse is still in progress. It has not been merged or deployed.
+- No applicant, customer, payment, receipt, subscriber, review, comment, Apps Script deployment, or Google Sheet data was accessed or changed.
