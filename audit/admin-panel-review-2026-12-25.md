@@ -769,3 +769,53 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Scope and safety
 - No source code, SEO metadata, hreflang tags, sitemap, post content, Apps Script, Sheets, applications, customers, or production data was changed.
 - No PR or merge was created in this phase: the confirmed hreflang discrepancy needs a content-intent decision, and an automatic production edit could create an incorrect language mapping.
+
+
+## Phase 26: internal links, live URL health, and mobile reader experience (25 December 2026)
+
+### Evidence snapshot
+- Reviewed Site safety checks workflow run `51807222983` (PR validation for #220; completed successfully) and its uploaded audit artifacts.
+- The workflow job completed all steps successfully, including static internal-link audit, live URL audit, desktop regression, mobile regression, and reader-experience audit.
+- The audit snapshot is from the PR validation run at 15:28–15:32 UTC on 25 December. It predates the later main-branch content commits; it is a verified CI snapshot, not a fresh rerun against the latest main commit.
+
+### Static internal-link and asset checks
+- 448 HTML pages audited.
+- 14,237 internal page links checked; 0 potential missing local page targets.
+- 906 local asset references checked; 0 potential missing local assets.
+- 3,429 anchor fragments checked; 0 potential missing anchor targets.
+- These are repository-local source checks; dynamically generated links and runtime-only destinations are outside this static count.
+
+### Live URL and image checks
+- 440 sitemap URLs and 448 HTML source files were included in the live audit.
+- 856 unique internal page URLs checked: 0 broken/unreachable, 0 redirects.
+- 1,534 image URLs checked: 0 broken/unreachable, 0 redirects.
+- 427 unique external-link endpoints checked, representing 1,258 source URL variants: 0 broken/unreachable, 1 rate-limited response (HTTP 429), and 423 redirects. The redirect count is not equivalent to 423 broken links; most are expected provider redirects.
+- Five cross-host redirects were flagged for review. Examples include WhatsApp's short-link host redirecting to its API host and an advertising-preferences endpoint redirecting to Google's destination. No HTTPS downgrade or redirect loop was reported.
+- 418 Facebook share-link variants redirected within Facebook, often to a login/share-channel page; the endpoint returned HTTP 200 after redirect. This confirms endpoint reachability, not that a share action works for every signed-in/out account.
+
+### Reader and mobile experience
+- All 440/440 sitemap URLs loaded in the mobile reader audit.
+- Horizontal overflow: 0; generated posts missing H1: 0; audit failures: 0.
+- 415 generated post pages were recognized as article pages; 341 had a table of contents.
+- 2,965 table-of-contents anchors were checked.
+- All 415 posts had a share bar.
+- 834 images had alt text; 0 were reported without alt text.
+- Mobile regression passed at six viewport widths (320, 360, 375, 390, 412, and 430 px) across homepage, category, post, and search pages.
+
+### Content-quality and SEO cross-check
+- The same CI snapshot reported 415/415 generated posts covered by the sitemap, 0 exact duplicate-content groups, and 0 near-duplicate pairs at 80%+ shingle overlap. These are automated text-similarity signals, not editorial fact-checking.
+- Whole-site metadata scan reported 2 pages missing Open Graph description; the audit is report-only. The artifact did not include page names, so no specific page was changed.
+- The PR validation log reported SEO regression PASS, but a separate inspection of the later current-main snapshot still found that `en.html` has no hreflang tags while `index.html` points to it. Therefore the earlier PR run must not be treated as proof that the later main snapshot has reciprocal hreflang. Re-run the SEO regression on the exact current main commit before any hreflang fix.
+- Third-party share links and redirects should be reviewed by provider behavior, not mechanically removed. No broken internal page, local asset, image, or fragment was found in this CI snapshot.
+
+### Findings and next safe actions
+1. **Internal linking is structurally healthy in the CI snapshot:** no missing local page, asset, or anchor target among the audited source references.
+2. **No orphan generated posts were found:** the SEO structure report counted 415/415 posts with at least one static inbound HTML link.
+3. **Live internal pages and images were healthy in the run:** no unreachable endpoints or redirects in the checked internal/image sets.
+4. **External redirects are common but mostly expected:** preserve Facebook and WhatsApp sharing flows; investigate only redirects that change intended destination or harm user experience.
+5. **Two Open Graph descriptions need identification:** rerun the report on current main with detailed page output and fix only if the affected pages are indexable/shareable.
+6. **The current-main hreflang discrepancy remains open:** use the exact current main source and current-main CI result before editing; do not add misleading reciprocal tags to the English archive.
+
+### Scope and safety
+- No page, post, internal link, external link, image, redirect, SEO metadata, Apps Script, Google Sheet, application, customer record, or production data was changed.
+- No PR or merge was created in this phase. Findings are audit/report-only; the only unresolved content decision remains the English landing-page relationship and the two Open Graph description gaps.
