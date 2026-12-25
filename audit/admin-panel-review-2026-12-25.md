@@ -255,3 +255,33 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Next checks
 - Trace the live/saved Apps Script editPost publishAt handling to determine how past timestamps and repeated timestamps are processed.
 - Continue reviewing destructive and publish actions for stale row references, partial batch outcomes, and button recovery after failures.
+
+## Phase 10: scheduled-post backend contract review (25 December 2026)
+
+### Source and scope
+- Reviewed the saved Library artifact `V6-Full-Updated-Code-SECURITY-ENGLISH-BREADCRUMB.gs.txt` (4,947 lines; saved 24 December 2026).
+- Traced the saved source's post-creation schedule parsing, `editPost` schedule updates, `isPostPublished`, and `publishScheduledPosts`.
+- This is a saved-source review only. The artifact was not proven byte-identical to the currently deployed Apps Script project.
+
+### Confirmed backend behavior in the saved V6 artifact
+1. **Past timestamps are not rejected.** On post creation, a valid past `publishAt` is stored, but `isScheduledForFuture` becomes false. The post is therefore treated as immediately publishable and the create handler sends push/email notifications immediately. The public visibility check also considers a past timestamp published.
+2. **Invalid creation timestamps are silently treated as immediate publication.** If a non-empty `data.publishAt` cannot be parsed, `publishAtValue` remains empty and the handler continues. For a non-draft post, that can result in immediate publication and immediate notifications instead of returning a validation error.
+3. **Edit behavior differs for invalid timestamps.** When `editPost` receives a non-empty invalid `publishAt`, it does not update the stored PublishAt value and does not return a validation error; the handler can still return success. An empty/null value clears PublishAt to publish immediately.
+4. **Editing to a past timestamp can trigger immediate notification.** A valid past date is stored. If the previous row had a Date-valued PublishAt and the post is not a draft and is now considered published, the handler marks it notified and queues push/email notification (unless the caller uses the silent option).
+5. **Repeated timestamps are not deduplicated.** The scheduler scans each post row independently. Every due row whose Notified flag is not already `yes` is marked `yes` and queued. Multiple posts with the same timestamp are therefore each processed; no timestamp-level uniqueness constraint is present.
+6. **Scheduled notification processing is guarded against overlapping trigger runs.** `publishScheduledPosts` uses a script lock, skips drafts and already-notified rows, marks the notification flag before sending, clears relevant caches, and sends notifications after releasing the lock. The saved source creates a 15-minute time-driven trigger only if one does not already exist.
+
+### Impact and recommended safe correction (not applied)
+- The frontend's past-date gap is confirmed by the saved backend contract: past dates effectively mean publish now, not “schedule in the past for later.”
+- More importantly, silently accepting an invalid date can unintentionally publish a post immediately. This is a confirmed validation weakness in the saved V6 source, but its presence in the live deployment remains unverified.
+- Recommended correction for a future, separately reviewed Apps Script update: if `publishAt` is supplied and non-empty, reject it unless parsing succeeds; return a clear validation error for invalid dates; explicitly decide and enforce whether past dates should be rejected or intentionally treated as immediate publication. Preserve empty/null as the documented “publish now” action.
+- Repeated timestamps are not a backend data-integrity defect by themselves: the scheduler handles each post independently. The bulk-scheduler UI should warn or require confirmation when multiple posts receive the same timestamp.
+- Do not change the saved or deployed Apps Script source until the deployed version is compared with this artifact and the user explicitly authorizes the code change.
+
+### Safety boundary
+- No Apps Script project, deployment, Google Sheet, post, application, customer record, or production data was changed.
+- No repository application code was changed and no PR was opened in this phase.
+- Static review only; no live scheduling or notification was triggered.
+
+### Next audit task
+- Continue with destructive and publish actions: verify stale-row protection, delete/restore flows, partial failures, and whether buttons reliably recover after errors.
