@@ -2308,7 +2308,7 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ## Phase 249 — Service-worker app-shell install is all-or-nothing
 
 - The install handler passes the complete APP_SHELL list to `cache.addAll()`.
-- If any listed URL fails to fetch, the install promise rejects and the new worker may not complete installation. The list includes `terms.html`; the current repository tree was not checked for that exact file in this phase.
+- If any listed URL fails to fetch, the install promise rejects and the new worker may not complete installation. The listed `terms.html` file is present in the current repository tree, so this is a general all-or-nothing install dependency rather than a confirmed missing-file defect.
 
 ## Phase 250 — Service-worker cache has no current-version size/entry pruning
 
