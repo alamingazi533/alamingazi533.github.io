@@ -4002,3 +4002,48 @@ This batch examined the current checked-in snapshot at `snapshot.json` SHA `1ccf
 - Highest-priority new finding in this batch: 9 broken same-site references (8 post-page links and 1 image asset path) in published post content.
 - No automatic repairs were made because changing links or deleting/merging articles without confirming intended destinations could damage published content.
 - No Apps Script, Google Sheets, applications, customer records, production settings, or live site files were changed. No PR or merge was created.
+
+
+## Batch 1151–1700 — 550 CI, security, privacy, SEO and regression-source review checkpoints (25 December 2026)
+
+### Scope and method
+
+Reviewed 22 tracked source files with 25 consistent review lenses per file (550 source-review coverage checkpoints). Files included: `scripts/security-regression-audit.py`, `scripts/security-supply-chain-audit.py`, `scripts/seo-regression-audit.py`, `scripts/seo-structure-audit.py`, `scripts/site-seo-audit.py`, `scripts/internal-link-audit.py`, `scripts/live-link-audit.py`, `scripts/backup-recovery-safety-audit.py`, `scripts/workflow-security-policy-audit.py`, `scripts/accessibility-audit.py`, `scripts/privacy-runtime-audit.mjs`, `scripts/reader-experience-audit.mjs`, `scripts/browser-smoke.mjs`, `scripts/mobile-regression.mjs`, `scripts/desktop-regression.mjs`, `scripts/post-responsive-image-audit.py`, `scripts/post-image-dimension-audit.py`, `scripts/performance-layout-regression.py`, `scripts/homepage-performance-regression.py`, `scripts/third-party-loading-regression.py`, `scripts/site-app-lazy-loading-regression.py`, and `scripts/post-font-loading-regression.py`.
+
+The 550 are source-review checkpoints grouped as 22 files × 25 review lenses. They are not 550 runtime tests, 550 confirmed defects, or 550 independent user-facing failures. This was a read-only source review; scripts were not executed against production or real visitor data.
+
+### Confirmed findings and coverage gaps
+
+1. **High priority — CI link checker can make requests to arbitrary external destinations.** `site-validation.yml` runs `scripts/live-link-audit.py` on pull requests. The checker extracts external HTTP(S) links from repository HTML and probes them using `urllib`; it follows redirects and records cross-host changes, but does not reject loopback, private, link-local, reserved, or otherwise non-public IP destinations. A PR-controlled link or redirect could therefore cause a GitHub Actions runner to make an unintended request to a non-public destination. No malicious URL was added and no such request was made during this review.
+
+2. **High priority — image-dimension audit has the same outbound-request boundary gap.** `scripts/post-image-dimension-audit.py` reads image URLs from generated post HTML and fetches HTTP(S) sources during the pull-request validation workflow. It bounds response bytes and timeout, but does not restrict hosts or reject private/reserved IP destinations, including after redirects. This is a CI network-isolation gap, not evidence that current image URLs are malicious.
+
+3. **Medium — dynamic-code regression check omits one loaded admin script.** `scripts/security-regression-audit.py` searches for `eval()` and `new Function()` in `admin.html` and `site-app.js`, but does not include `seo-admin-tools.js` in that particular check. That file is loaded by the admin interface and should be included in the same regression guard. No dynamic-code sink was confirmed in the inspected file from this check.
+
+4. **Medium — whole-site metadata report does not enforce canonical uniqueness or exact canonical match.** `scripts/site-seo-audit.py` records canonical presence as a boolean. It does not flag multiple canonical tags or compare the canonical target to the page URL. The separate SEO regression check is stricter for generated post pages, so this gap mainly affects non-post HTML pages unless another check covers them.
+
+5. **Low/medium — workflow secret scan is current-tree-only.** `scripts/workflow-security-policy-audit.py` scans files returned by `git ls-files` in the checked-out tree and skips files larger than 2 MB. It does not inspect prior Git history for secrets that may have been committed and later removed. Its result should not be interpreted as a historical repository secret scan.
+
+6. **Low — whole-sitemap reader regression is sequential.** `scripts/reader-experience-audit.mjs` visits sitemap paths one at a time and gives each navigation an 18-second timeout. With 439 sitemap entries, a large group of slow or unresponsive local pages could make the job approach the 40-minute workflow timeout. This is a CI duration/resilience concern; no current timeout was measured here.
+
+### Existing safeguards confirmed in source
+
+- Pull-request validation declares repository contents read-only, pins external Actions to full commit SHAs, disables checkout credential persistence, and has a 40-minute job timeout.
+- The browser smoke, mobile, desktop, reader and privacy scripts use a local preview; their source shows explicit blocking or interception of external/backend requests in the relevant tests.
+- The privacy runtime script redacts most query values and blocks Apps Script calls before dispatch; its GeoJS observation is labelled as CI-runner network context, not a real visitor's location.
+- The live link checker treats HTTP 429 as rate limiting rather than a confirmed broken URL and records redirect chains, HTTPS downgrade and cross-host changes.
+- Backup/recovery checks explicitly state that they do not verify Drive contents, Apps Script source backups, scheduled trigger execution or restore correctness.
+- Accessibility audit labels its static results as review candidates, not confirmed WCAG failures.
+- Responsive image, LCP, font, lazy-loading and homepage performance scripts protect selected templates and known pages; they are regression guards, not full-browser performance certification.
+
+### Recommended next fixes (not applied)
+
+- Add a safe public-destination validator to both URL-fetching audits: resolve DNS, reject loopback/private/link-local/reserved/multicast addresses, and revalidate every redirect target before following it. Consider a strict allowlist or network egress restriction in CI.
+- Extend the dynamic-code regression scan to `seo-admin-tools.js`.
+- Make canonical count/value checks consistent across every indexable HTML page.
+- Rename or document the workflow secret scan as current-tree-only, and use a separate trusted history scanner if historical secret exposure needs assessment.
+- Consider bounded concurrency and a shared overall deadline for the sitemap reader test.
+
+### Outcome
+
+No source files, workflows, pages, Apps Script, Google Sheets, applications, customer records, backups, production settings or live site content were changed. No PR or merge was created. The main branch remained at `7c13f5c94dec62db376bac8b25181a93707f195c` during this review.
