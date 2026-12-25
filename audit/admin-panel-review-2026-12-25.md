@@ -6263,7 +6263,7 @@ Reviewed the complete production `scam-check.html` source (blob `d14a58a8ba10a45
 Phase 39 contains exactly 50 distinct scam-checker feature checks. Main was read at `7c13f5c94dec62db376bac8b25181a93707f195c` and was not modified; only the separate audit report is updated.
 
 
-## Phase 40: RSS feed syndication quality and sitemap parity — complete 50-check audit (26 December 2026)
+## Phase 602: RSS feed syndication quality and sitemap parity — complete 50-check audit (26 December 2026)
 
 ### Scope and non-duplication check
 Reviewed the current main-branch `feed.xml` (blob `8806f0a567ba279b5ecf4604ab9a32c7cebea47d`) and compared its post ordering and destinations with `sitemap.xml` (blob `ceb2bb150c94af9c349bf260e1e8612fe55af77c`) and the repository tree at main `7c13f5c94dec62db376bac8b25181a93707f195c`. Phases 99–101 already covered channel-required metadata, the 40-item count/duplicate links, and GUID-permalink equality; this phase does not repeat those as new findings. It focuses on feed-to-sitemap parity, entry-field completeness, excerpt quality, date handling, XML safety, and discoverability.
@@ -6341,7 +6341,7 @@ Reviewed the current main-branch `feed.xml` (blob `8806f0a567ba279b5ecf4604ab9a3
 Phase 40 contains exactly 50 distinct RSS-feed checks. Main was read at `7c13f5c94dec62db376bac8b25181a93707f195c` and was not modified; only this separate audit report is updated.
 
 
-## Phase 41: “সাইটে নতুন কী” — latest/updated post feed feature audit (26 December 2026)
+## Phase 603: “সাইটে নতুন কী” — latest/updated post feed feature audit (26 December 2026)
 
 ### Scope and non-duplication boundary
 Reviewed the complete `whats-new.html` feature source (main blob `292917aaa5b1e7e335350cba30f012888dc43272`) and its data contract against `snapshot.json` (blob `1ccf616ab19cd86b4c49bbe3d85d66a62e2dc476`) and the main repository tree `7c13f5c94dec62db376bac8b25181a93707f195c`.
@@ -6429,3 +6429,89 @@ Earlier review covered this page's generic HTML/metadata/script-safety lenses, a
 
 ### Outcome
 Phase 41 contains exactly 50 distinct feature-specific checks. Main remained at `7c13f5c94dec62db376bac8b25181a93707f195c`; only the separate audit report was updated.
+
+
+## Phase 604: Problem Finder — platform/category decision map and recommendation quality (26 December 2026)
+
+### Scope and non-duplication boundary
+Reviewed the dedicated interactive decision map in `problem-finder.html` (main blob `6fabd46b4304b190aeb142027f9972442d0b6401`) and cross-checked every hard-coded recommendation destination against the main repository tree at `7c13f5c94dec62db376bac8b25181a93707f195c`. The earlier 20-page public HTML batch included this file only in broad page-level checks; this phase is the first feature-specific review of its platform/category matrix, mappings, result states, and recommendation relevance. No generated post content was changed.
+
+### 50 distinct checks
+1. The page has a dedicated Bengali “সমস্যা খুঁজুন” title.
+2. The introduction explains the two-step selection flow.
+3. The platform selector has a dedicated `pf` container.
+4. The problem-category selector has a dedicated `cf` container.
+5. The result panel has a dedicated `out` container.
+6. The result panel starts hidden through the `.res` rule.
+7. The result panel is shown by adding the `show` class after both selections exist.
+8. The result panel remains hidden until both selections are made.
+9. The platform selector is generated from a fixed platform-label object.
+10. Four platforms are defined: Facebook/Meta, Instagram, TikTok, and YouTube.
+11. The category selector is generated from a fixed category-label object.
+12. Six categories are defined: hack/login, restriction, monetization, reach, copyright, and verification.
+13. The source defines 23 explicit platform/category mapping groups.
+14. The full theoretical matrix contains 24 platform/category combinations.
+15. The `youtube|verify` combination has no explicit mapping key.
+16. Missing mapping keys are handled through the same empty-result fallback as empty arrays.
+17. The `tiktok|money` group is explicitly empty.
+18. The `tiktok|copy` group is explicitly empty.
+19. The `tiktok|verify` group is explicitly empty.
+20. The `youtube|restrict` group is explicitly empty.
+21. All 59 hard-coded recommendation IDs are eight-character hexadecimal identifiers.
+22. All 59 recommendation IDs map to existing generated post files in the repository tree.
+23. No recommendation points to a missing generated post page.
+24. Several recommendation IDs are reused across different platform/category groups.
+25. Reuse of a recommendation does not create duplicate DOM IDs because links are generated as ordinary anchors.
+26. The Facebook hack/login group contains six recommendations.
+27. The Instagram hack/login group contains six recommendations.
+28. The Facebook restriction group contains five recommendations.
+29. The Instagram restriction group contains five recommendations.
+30. The TikTok hack/login group contains one recommendation.
+31. The YouTube hack/login group contains one recommendation.
+32. The Facebook verification group includes a “Meta One” follower-growth article, which is not clearly a verification guide.
+33. The Instagram monetization group contains only one article about switching to a Professional account, rather than a clear payout/eligibility troubleshooting guide.
+34. The TikTok reach group includes a login-attempt-limit article, which is not a reach/visibility topic.
+35. The YouTube reach group includes a copyright-claim article, which is not primarily a reach/visibility topic.
+36. The Facebook reach group includes a Meta One follower-growth article whose relevance to troubleshooting reduced reach is weak.
+37. The Facebook restriction group includes an earning-limit article, which overlaps monetization more than account/page restriction.
+38. The result renderer displays a no-match message when a selected combination has no recommendations.
+39. The no-match message links to the general search page.
+40. The no-match message also links to the homepage/contact route.
+41. A secondary note points users to the homepage application form if no solution is found.
+42. The renderer escapes recommendation titles before inserting them into HTML.
+43. The renderer constructs recommendation URLs from fixed IDs and the generated `p/<id>.html` route pattern.
+44. Platform and category labels are escaped before insertion into selector buttons.
+45. Selector options are native `button type="button"` controls.
+46. Click handling is delegated from each selector container to its child buttons.
+47. Selected button styling is updated by clearing the prior sibling class and applying `on` to the chosen option.
+48. Changing either selector re-renders results using the current value of the other selector.
+49. The guidance section explicitly says the tool does not inspect accounts or change platform decisions.
+50. The safety guidance says users do not need to submit passwords, OTPs, recovery codes, or identity-document details to use the finder.
+
+### Findings and observations
+1. **Medium — several recommendation mappings are semantically weak or placed in the wrong category.** Examples include a follower-growth article in Facebook verification, a login-attempt-limit article in TikTok reach, and a copyright-claim article in YouTube reach. These can send users to an article that does not answer the selected problem.
+2. **Medium — three TikTok categories and one YouTube category have no mapped recommendations.** TikTok monetization, copyright, and verification, plus YouTube restrictions, currently fall through to the generic no-match message. This is not a rendering failure, but it leaves four common selection paths without tailored guidance.
+3. **Low — YouTube verification has no explicit mapping key.** It safely reaches the generic fallback, but the matrix is incomplete and the omission is less visible to maintainers than an explicitly empty array.
+4. **Low — some category labels are broader than the mapped article set.** For example, Instagram monetization is represented by a Professional-account setup article rather than a payout/earning resolution guide; users may expect a more direct match.
+
+### Positive controls confirmed
+- All 59 hard-coded recommendation destinations exist in the repository.
+- Platform and category selection is generated from fixed, readable label objects.
+- The result panel stays hidden until both choices are made and is shown after a valid selection.
+- Empty-result combinations receive a fallback message with links to search and the homepage.
+- User-entered text is not requested; fixed recommendation titles are HTML-escaped before insertion.
+- The page explicitly discourages sharing credentials or recovery secrets and clarifies that it is a guide finder, not an account-inspection tool.
+
+### Recommended fix order (not applied)
+1. Reclassify the visibly mismatched entries (especially TikTok reach and YouTube reach) and move follower-growth/monetization items to categories where they genuinely fit.
+2. Add explicit mappings for YouTube verification and review whether the four empty categories need new relevant guides or clearer “not available yet” messaging.
+3. Audit each mapping against the destination post's actual topic, not just its title, before expanding the matrix.
+
+### Limitations and production boundary
+- Static source and repository-tree review only. No interactive browser session, screen-reader session, or user selection telemetry was exercised.
+- Recommendation relevance was assessed from the stored titles and page mapping, not a full fact-check of every destination article's body.
+- The audit did not fetch live URLs or submit personal information.
+- No production HTML, generated post, snapshot, Apps Script, Google Sheets, application/customer data, or settings were changed. No merge or deployment was performed.
+
+### Outcome
+Phase 604 contains exactly 50 distinct feature-specific checks. The two immediately preceding report additions have been assigned unique sequential report IDs Phase 602 and Phase 603 to avoid collisions with older historical phase numbering. Main remained at `7c13f5c94dec62db376bac8b25181a93707f195c`; only the separate audit report was updated.
