@@ -697,3 +697,41 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Scope and safety
 - No source code, cache storage, browser settings, push permission/subscription, OneSignal configuration, Apps Script, Sheets, posts, applications, customers, or production data was changed.
 - No fix was justified for automatic merge in this phase because cache-key policy and offline routing need real-browser tests to avoid breaking query-based routes or push behavior.
+
+
+
+## Phase 24: page inventory, sitemap coverage, and route consistency (25 December 2026)
+
+### Main-branch inventory reviewed
+- Main commit reviewed: `111d2f6089c964a2f310736fbb0a16bc31d95483`.
+- Git tree contains 641 tracked files, including 448 HTML files and 415 generated post pages under `p/`.
+- `sitemap.xml` contains 440 URLs: 415 post URLs plus 25 other URLs. All 440 are unique.
+- Every sitemap URL maps to an existing tracked file; all 415 generated post pages are included. No missing sitemap target, duplicate sitemap URL, or post page omitted from the sitemap was found.
+- The repository's `.github/workflows/site-validation.yml` has a strict sitemap check for duplicates, HTTPS/site-host consistency, clean paths (no query or fragment), and matching local files. It also runs report-only internal-link, post-orphan/structured-data, and live-link/redirect audits. These source-level safeguards were inspected; this phase did not rerun the workflow or claim a live HTTP result.
+- `robots.txt` allows general crawling, disallows `/admin.html`, and declares the sitemap. The admin page also declares `noindex, nofollow`.
+
+### Routes and sitemap exclusions
+- The eight tracked HTML files not in the sitemap are: `404.html`, `admin.html`, `fb-help/index.html`, `google6f1e8c4ea153c3bb.html`, `how-we-work.html`, `links.html`, `qr-code.html`, and `registration-form/index.html`.
+- Four exclusions are clearly expected: the 404 page is noindex; admin is noindex and disallowed in robots.txt; the Google verification file is not a content page; and the two directory index files are redirect/compatibility routes.
+- `fb-help/index.html` redirects to the root page. The 404 handler also catches legacy `/fb-help` paths and preserves query/hash while redirecting to the root.
+- `registration-form/index.html` redirects to `/?form=1`, preserving the form's current query-route design. Neither compatibility route needs a separate sitemap entry.
+- Three other pages are canonical, apparently indexable content/tools but absent from the sitemap: `how-we-work.html`, `qr-code.html`, and `links.html`. This is a potential sitemap discovery/coverage gap, not a broken route. `links.html` is a personal contact/social-links hub and may be intentionally excluded; `how-we-work.html` and `qr-code.html` are stronger candidates for inclusion if they are intended to be search-discoverable.
+- The Bengali homepage advertises `hreflang` alternates for Bengali, English (`en.html`), and x-default. The English archive has a self-canonical but no reciprocal `hreflang` tags. In addition, the English page is an article archive rather than a direct translation of the Bengali homepage. This is a language-alternate mapping inconsistency; adding a reciprocal tag without deciding the intended equivalent-page relationship could reinforce an incorrect mapping.
+
+### Findings
+1. **Sitemap is internally consistent for current entries:** 440 unique URLs, all resolve to tracked files, and all 415 generated posts are covered.
+2. **Potential indexable-page omissions:** `how-we-work.html` and `qr-code.html` are absent from the sitemap despite canonical URLs and no observed noindex directive; `links.html` is also absent but may be intentionally private/low-priority discovery content.
+3. **Hreflang relationship needs a deliberate decision:** the Bengali homepage points to `en.html`, but the English archive does not reciprocate and is not an obvious one-to-one homepage translation.
+4. **Legacy route handling is explicit:** `/fb-help` and the registration-form directory route have compatibility redirects; they are not missing content pages.
+5. **Live link health not established in this phase:** the existing CI includes a live-link audit, but no current live HTTP status summary was retrieved here. Do not describe all internal/external URLs as healthy based solely on source inspection.
+
+### Recommended safe follow-up (not applied)
+- Decide whether `how-we-work.html` and `qr-code.html` should be indexed; if yes, add them to the sitemap through the site's established sitemap-generation workflow and verify deployment.
+- Decide whether `links.html` is meant to be publicly discoverable before including it in the sitemap.
+- Correct the homepage/English-archive hreflang relationship only after defining a genuine equivalent English page; do not add reciprocal tags mechanically.
+- Retrieve the latest CI live-link and internal-link audit artifacts for concrete broken-link, fragment, redirect, and orphan-post counts before making link changes.
+- Preserve the legacy `/fb-help` and `/?form=1` routes unless a tested replacement is in place.
+
+### Scope and safety
+- No pages, sitemap entries, redirects, language tags, Apps Script, Sheets, posts, applications, customers, or production data were changed.
+- No fix was merged in this phase because sitemap inclusion and hreflang intent require a content/discoverability decision; route redirects appear intentional.
