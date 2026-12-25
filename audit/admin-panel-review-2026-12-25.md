@@ -1312,3 +1312,72 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - Confirmed review item: branch protection's required `validate` check is enforced for non-admins, while the configured enforcement level excludes admins. Keep post-merge checks distinct from the required PR gate.
 - The Pages settings API was not readable, so the publishing source remains unverified through this audit path.
 - No code, workflows, repository settings, site content, Apps Script, Google Sheets, applications, customer records, or production settings changed. No PR or merge created.
+
+
+## Phase 69 — Browser smoke-test isolation and coverage
+
+- Reviewed `browser-smoke.mjs`: it serves the repository on localhost, blocks external requests except for a mocked country/location module, and uses mobile and desktop Chromium contexts.
+- It tests homepage theme/language controls, deferred post loading, local review/form validation, search result navigation, and selected generated post pages.
+- Limitations: the location library is mocked; Apps Script writes and live vendor integrations are intentionally not exercised. This is a local smoke test, not a production transaction or authenticated admin test.
+- No production endpoints were contacted by this source review; no code changed.
+
+## Phase 70 — Google indexing-status classifier fixtures
+
+- Reviewed `seo-index-classifier-test.js`: 12 fixtures cover indexed, crawled/discovered but not indexed, 404, redirect, noindex, alternate canonical, pending validation, filename-based fallback, and unknown reason.
+- Limitation: the test extracts the function using a source-text boundary and runs only these 12 hand-authored examples. It does not import real Search Console CSV exports, cover every localized/new Google status, or verify the admin UI rendering.
+- No classifier or Search Console data changed.
+
+## Phase 71 — Whole-site SEO metadata audit semantics
+
+- Reviewed `site-seo-audit.py`: it scans HTML pages and reports title, description, canonical, OG tags, H1, language, viewport, noindex and refresh-redirect handling.
+- Finding: it checks whether at least one canonical exists but does not validate canonical URL syntax/host parity or duplicate canonical tags; it also does not check duplicate title/description/OG tags or Twitter metadata.
+- It is report-only and skips explicitly noindex/redirect/verification pages. Findings are coverage indicators, not proof of search engine indexing.
+- No metadata changed.
+
+## Phase 72 — Meta-description truncation and metadata parity tests
+
+- Reviewed `meta-description-quality-audit.py`: it compares one meta description to the first article paragraph and checks Open Graph, Twitter, and BlogPosting description parity; three fixtures cover English, Bengali HTML entities, and a safe word boundary.
+- Limitation: the audit only detects a literal prefix cut inside a word; it does not judge editorial quality, search snippet rewrites, description length suitability, or all malformed/multiple JSON-LD shapes. Its report-only design avoids changing published text.
+- No descriptions or structured data changed.
+
+## Phase 73 — Post internal discovery and orphan classification
+
+- Reviewed `seo-structure-audit.py`: it checks BreadcrumbList coverage and counts static same-site HTML links to generated post pages; sitemap and JavaScript-generated links are deliberately excluded from inbound-link counts.
+- Limitation: posts reachable only through client-side search/archive/API data may be labelled potential orphans despite being discoverable to visitors. The report explicitly calls these candidates, not confirmed inaccessible pages.
+- The parser resolves post paths under repository root and rejects paths outside it. No internal links changed.
+
+## Phase 74 — Category font-loading regression guard
+
+- Reviewed `category-font-loading-regression.py`: it enforces preload/onload activation and a no-JavaScript fallback for six named category pages, and expects exactly two Google Fonts URL occurrences per page.
+- This explains the earlier Lighthouse workflow failure: the guard is a strict source contract, not a Lighthouse score. It is tied to a fixed six-page list and exact markup strings, so a safe equivalent implementation can still fail until the test is updated alongside the canonical source.
+- The category generator/canonical source remains unconfirmed; no generated pages or test weakened.
+
+## Phase 75 — Post font-loading and hero-image regression scope
+
+- Reviewed `post-font-loading-regression.py`: it protects four selected slow-post font configurations, deferred stylesheet behavior, no-JS fallback, and hero image dimensions/priority.
+- Limitation: four fixed posts do not establish font loading across all generated posts or all device/network conditions. The guard also intentionally keeps page-specific font weights rather than enforcing one global font URL.
+- No fonts, image attributes, or post pages changed.
+
+## Phase 76 — Service-worker cache versioning and offline fallback
+
+- Reviewed current `sw.js`: cache name is versioned as `alamin-ai-v6`; activation removes older caches with the site's prefix; admin.html bypasses caching; GET requests use network-first with cached fallback.
+- Finding: for an uncached HTML route while offline, the worker falls back to cached `index.html`. This can show the homepage instead of a route-specific offline explanation. It is a known usability limitation, not a data-loss issue.
+- Existing external OneSignal worker import remains a separate install dependency previously noted in Phase 32. No cache behavior changed.
+
+## Phase 77 — Public PWA manifest language and direction
+
+- Reviewed `manifest.json`: the public app declares Bengali locale `bn-BD`, root scope/start URL, portrait orientation, standalone display, and 192/512 PNG icons.
+- Finding: the manifest declares `dir: ltr` although the app's primary language is Bengali and its interface is predominantly right-to-left. Manifest direction affects app-level metadata presentation, not the page's HTML text direction. Confirm desired launcher behavior before changing it.
+- No manifest or icon changed.
+
+## Phase 78 — Admin PWA manifest scope and icon reuse
+
+- Reviewed `admin-manifest.json`: start URL is `admin.html`, scope is `./`, display is standalone, and it reuses the site's root 192/512 icons.
+- The manifest scope includes the site's root path rather than a narrower admin-only route. Because the site and admin share the same root deployment, narrowing scope without validating navigation and installed-app behavior could break expected transitions.
+- No admin manifest, login behavior, or authentication changed.
+
+### Batch 69–78 conclusion
+
+- Ten additional audit areas completed: browser smoke isolation, Search Console status classifier, SEO metadata coverage, description parity, internal discovery, category/post font guards, service-worker offline fallback, and public/admin PWA manifests.
+- Review items: canonical URL/duplicate metadata checks could be stronger; offline uncached routes currently fall back to the homepage; the public manifest declares left-to-right direction for a primarily Bengali app. These require careful confirmation against canonical templates and installed-app behavior before any edits.
+- No code, workflows, site content, Apps Script, Google Sheets, applications, customer records, or production settings changed. No PR or merge created.
