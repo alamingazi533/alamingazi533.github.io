@@ -6605,3 +6605,146 @@ Feature-specific review of `guide-download.html`, its direct PDF download link, 
 
 ### Outcome
 Phase 605 contains exactly 50 distinct feature-specific checks. Main remained at `7c13f5c94dec62db376bac8b25181a93707f195c`; only the separate audit report was updated.
+
+
+## Phase 606: Public OneSignal push-notification opt-in/out interface — 100-check focused audit (26 December 2026)
+
+### Scope and non-duplication boundary
+Focused review of the browser-side push enrollment interface in `index.html`: OneSignal v16 page-SDK scheduling, initialization, automatic slidedown prompt, header notification button, subscription-state label, opt-in/opt-out branches, and error handling. Main source blob: `92b2af5cadc018ba4c6281d97b854e84bf71c58b`. The service-worker lifecycle, cache strategy, and PWA manifest were reviewed in earlier phases and are deliberately excluded; this phase does not repeat those audits or claim to verify OneSignal's remote dashboard or vendor-side behavior.
+
+### 100 distinct checks
+1. index.html contains a dedicated OneSignal Web Push integration block.
+2. The integration loads the OneSignal v16 page SDK from the vendor CDN.
+3. The page SDK is scheduled through the shared __scheduleSiteVendor helper.
+4. The SDK script receives the DOM ID site-onesignal-sdk.
+5. The SDK scheduling delay is 8000 milliseconds.
+6. The scheduling call precedes the OneSignalDeferred initialization block.
+7. window.OneSignalDeferred is initialized when absent.
+8. The initialization callback is queued with OneSignalDeferred.push.
+9. The queued initialization callback is asynchronous.
+10. The callback receives the OneSignal SDK object.
+11. A hard-coded OneSignal application ID is supplied.
+12. The application ID is not fetched from a runtime configuration endpoint.
+13. The worker scope is calculated from location.pathname.
+14. The scope calculation takes the pathname prefix through its final slash.
+15. An empty computed scope falls back to /.
+16. The calculated scope is passed as serviceWorkerParam.scope.
+17. The configured worker path is the relative string sw.js.
+18. OneSignal initialization is awaited before the manual toggle is wired.
+19. The init call supplies a promptOptions object.
+20. The prompt configuration uses the slidedown prompt family.
+21. The prompt configuration contains a prompts array.
+22. The prompts array contains one entry.
+23. The prompt entry type is push.
+24. The automatic prompt flag is true.
+25. The prompt action message is Bengali.
+26. The action message describes new-post notifications.
+27. The accept-button label is Bengali.
+28. The cancel-button label is Bengali.
+29. The confirmation message is Bengali.
+30. The prompt has a delay configuration.
+31. The delay requires one page view.
+32. The configured timeDelay is zero.
+33. The prompt block has no separate visible explanation of notification frequency.
+34. The init block does not set a custom notification icon.
+35. The init block does not set a custom notification badge.
+36. The init block does not set a custom notification sound.
+37. The init block does not set a custom notification action URL.
+38. The init block does not set a custom prompt theme.
+39. The init block does not set a custom prompt position.
+40. The init block does not dynamically set prompt language.
+41. The init block does not set an explicit dismissal cooldown.
+42. The init block does not set a maximum prompt-display count.
+43. The manual button is selected by ID notifyToggleBtn.
+44. The button label is selected by ID notifyToggleLabel.
+45. The manual button is optional-checked before being revealed.
+46. Native permission is compared with the literal denied value.
+47. The button is revealed only if permission is not denied and the element exists.
+48. The button's initial inline style is display:none.
+49. The manual control is a native button element.
+50. The manual control has type=button.
+51. The manual control has ID notifyToggleBtn.
+52. The manual control contains a bell glyph.
+53. The manual control contains a child span for its label.
+54. The child span has ID notifyToggleLabel.
+55. The initial label is Bengali text meaning notifications.
+56. The button is located among the header icon controls.
+57. The button appears after the language toggle.
+58. The button appears before the theme toggle.
+59. The static button markup does not mark the control disabled.
+60. The static button markup does not declare aria-label.
+61. The static button markup does not declare aria-pressed.
+62. The label span does not declare aria-live.
+63. The static button markup contains no loading indicator.
+64. A local syncNotifyBtn function is defined.
+65. The sync function reads PushSubscription.optedIn.
+66. The sync function changes the label based on optedIn.
+67. The enabled-state label is Bengali text meaning enabled.
+68. The disabled-state label is Bengali text meaning notifications.
+69. The state labels do not describe the next available action.
+70. The sync function does not set aria-pressed.
+71. The sync function does not update an aria-live region.
+72. The sync function does not update a separate status region.
+73. The sync function is called immediately after definition.
+74. A change event listener is registered on PushSubscription.
+75. The change listener invokes syncNotifyBtn.
+76. The listener is registered after the initial state sync.
+77. The listener is attached after OneSignal initialization resolves.
+78. The integration does not maintain a separate local optedIn state.
+79. The SDK subscription object is the state source.
+80. The button click listener is attached after the button reveal check.
+81. The click listener is asynchronous.
+82. The click handler checks optedIn at click time.
+83. When optedIn is true, the handler calls optOut.
+84. When optedIn is false and permission is truthy, it calls optIn.
+85. When permission is not truthy, the handler calls Slidedown.promptPush.
+86. The forced prompt call passes force:true.
+87. The handler does not request confirmation before opting out.
+88. The handler does not show a pending state during optOut.
+89. The handler does not show a pending state during optIn.
+90. The handler does not disable the button during an SDK request.
+91. The handler does not prevent rapid repeated clicks.
+92. All three subscription paths are inside one try block.
+93. The click handler catches errors from subscription operations.
+94. The catch block suppresses errors without user feedback.
+95. The catch block does not log the error.
+96. The catch block does not display a retry action.
+97. The catch block does not announce the current state after failure.
+98. The label relies on the SDK change event for updates.
+99. The source has no explicit branch for permission state default.
+100. Granted permission is handled through a truthy permission test.
+
+### Findings and observations
+1. **High — subscription failures are silent.** The manual toggle catches SDK errors but suppresses them without a message, retry action, or diagnostic logging.
+2. **Medium — toggle state is not fully accessible.** The button has no `aria-pressed`, and its changing label is not in an `aria-live` region.
+3. **Medium — no pending/duplicate-click protection.** Asynchronous opt-in/opt-out calls do not disable the button or show progress, allowing rapid repeated clicks.
+4. **Medium — denied permission has no recovery guidance.** When native permission is denied, the control remains hidden and the page gives no browser-settings guidance.
+5. **Medium — prompt and toggle copy are Bengali-only.** Their labels are hard-coded and are not connected to the page language switch.
+6. **Low — state wording is ambiguous.** “নোটিফিকেশন” and “চালু আছে” do not clearly communicate the available action in both states.
+7. **Low — SDK initialization has no local failure state.** A load/init failure can leave the button hidden without explanation.
+8. **Verification limitation — vendor-side behavior is unverified.** Static source cannot establish consent recording, cross-device opt-out, actual delivery, or vendor retention settings.
+
+### Positive controls confirmed
+- Push enrollment does not collect passwords, OTPs, recovery codes, identity documents, or email addresses in this handler.
+- The button is hidden initially and revealed only after initialization when native permission is not denied.
+- The label is synchronized from the SDK's current `PushSubscription.optedIn` state and listens for subscription changes.
+- The click handler has separate opt-out, opt-in, and prompt paths.
+- The prompt identifies its purpose as new-post notifications and offers an “এখন না” option.
+- This interface is distinct from the email subscription flow reviewed in Phase 605.
+
+### Recommended fix order (not applied)
+1. Add accessible pressed-state announcements and clear enable/disable action labels.
+2. Add a pending state and prevent duplicate clicks during SDK operations.
+3. Replace the silent catch with concise bilingual error and retry guidance.
+4. Explain denied permission and provide platform-appropriate browser settings guidance.
+5. Connect prompt and toggle labels to the existing language setting.
+6. Verify consent, opt-out, and delivery in OneSignal and supported real browsers before making vendor-side claims.
+
+### Limitations and production boundary
+- Static source review only; no browser permission prompt was opened and no push subscription was created, changed, or removed.
+- No OneSignal dashboard/API access was used; consent records, delivery, retention, and account settings remain unverified.
+- Earlier worker/manifest findings are only the non-duplication boundary; cache and lifecycle checks are not repeated.
+- No production HTML, worker, manifest, OneSignal configuration, Apps Script, Google Sheets, application/customer data, snapshot, or settings were changed. No merge or deployment was performed.
+
+### Outcome
+Phase 606 contains exactly 100 numbered source-grounded checks focused on the client-side push enrollment UI. Only the separate audit report was updated. Main tree SHA remained `7c13f5c94dec62db376bac8b25181a93707f195c`.
