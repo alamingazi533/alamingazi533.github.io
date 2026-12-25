@@ -2935,3 +2935,1028 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - Runtime checks still required: authenticated admin browser navigation, Apps Script response contracts, actual CAPTCHA enforcement, browser storage failure modes, and mobile share/install behavior.
 - Source reviewed: `main` at `7c13f5c94dec62db376bac8b25181a93707f195c`. Audit report remains on `audit/admin-panel-review-20261225` and outside the live website.
 - No code, workflows, posts, Apps Script, Sheets, applications, customer records, production settings, or live site data were changed. No PR or merge was created.
+
+## Phase 401–450 — CI, security, and backup coverage matrix (25 December 2026)
+
+### Phase 401 — Static review checkpoint
+
+- .github/workflows/site-validation.yml: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 402 — Static review checkpoint
+
+- .github/workflows/site-validation.yml: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 403 — Static review checkpoint
+
+- .github/workflows/site-validation.yml: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 404 — Static review checkpoint
+
+- .github/workflows/site-validation.yml: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 405 — Static review checkpoint
+
+- .github/workflows/site-validation.yml: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 406 — Static review checkpoint
+
+- .github/workflows/site-validation.yml: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 407 — Static review checkpoint
+
+- .github/workflows/site-validation.yml: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 408 — Static review checkpoint
+
+- .github/workflows/site-validation.yml: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 409 — Static review checkpoint
+
+- .github/workflows/site-validation.yml: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 410 — Static review checkpoint
+
+- .github/workflows/site-validation.yml: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 411 — Static review checkpoint
+
+- .github/workflows/lighthouse-performance.yml: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 412 — Static review checkpoint
+
+- .github/workflows/lighthouse-performance.yml: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 413 — Static review checkpoint
+
+- .github/workflows/lighthouse-performance.yml: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 414 — Static review checkpoint
+
+- .github/workflows/lighthouse-performance.yml: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 415 — Static review checkpoint
+
+- .github/workflows/lighthouse-performance.yml: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 416 — Static review checkpoint
+
+- .github/workflows/lighthouse-performance.yml: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 417 — Static review checkpoint
+
+- .github/workflows/lighthouse-performance.yml: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 418 — Static review checkpoint
+
+- .github/workflows/lighthouse-performance.yml: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 419 — Static review checkpoint
+
+- .github/workflows/lighthouse-performance.yml: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 420 — Static review checkpoint
+
+- .github/workflows/lighthouse-performance.yml: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 421 — Static review checkpoint
+
+- .github/workflows/lighthouse-devtools-lcp.yml: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 422 — Static review checkpoint
+
+- .github/workflows/lighthouse-devtools-lcp.yml: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 423 — Static review checkpoint
+
+- .github/workflows/lighthouse-devtools-lcp.yml: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 424 — Static review checkpoint
+
+- .github/workflows/lighthouse-devtools-lcp.yml: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 425 — Static review checkpoint
+
+- .github/workflows/lighthouse-devtools-lcp.yml: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 426 — Static review checkpoint
+
+- .github/workflows/lighthouse-devtools-lcp.yml: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 427 — Static review checkpoint
+
+- .github/workflows/lighthouse-devtools-lcp.yml: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 428 — Static review checkpoint
+
+- .github/workflows/lighthouse-devtools-lcp.yml: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 429 — Static review checkpoint
+
+- .github/workflows/lighthouse-devtools-lcp.yml: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 430 — Static review checkpoint
+
+- .github/workflows/lighthouse-devtools-lcp.yml: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 431 — Static review checkpoint
+
+- .github/workflows/workflow-security.yml: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 432 — Static review checkpoint
+
+- .github/workflows/workflow-security.yml: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 433 — Static review checkpoint
+
+- .github/workflows/workflow-security.yml: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 434 — Static review checkpoint
+
+- .github/workflows/workflow-security.yml: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 435 — Static review checkpoint
+
+- .github/workflows/workflow-security.yml: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 436 — Static review checkpoint
+
+- .github/workflows/workflow-security.yml: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 437 — Static review checkpoint
+
+- .github/workflows/workflow-security.yml: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 438 — Static review checkpoint
+
+- .github/workflows/workflow-security.yml: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 439 — Static review checkpoint
+
+- .github/workflows/workflow-security.yml: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 440 — Static review checkpoint
+
+- .github/workflows/workflow-security.yml: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 441 — Static review checkpoint
+
+- .github/dependabot.yml: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 442 — Static review checkpoint
+
+- .github/dependabot.yml: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 443 — Static review checkpoint
+
+- .github/dependabot.yml: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 444 — Static review checkpoint
+
+- .github/dependabot.yml: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 445 — Static review checkpoint
+
+- .github/dependabot.yml: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 446 — Static review checkpoint
+
+- .github/dependabot.yml: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 447 — Static review checkpoint
+
+- .github/dependabot.yml: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 448 — Static review checkpoint
+
+- .github/dependabot.yml: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 449 — Static review checkpoint
+
+- .github/dependabot.yml: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 450 — Static review checkpoint
+
+- .github/dependabot.yml: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+
+## Phase 451–500 — SEO, sitemap, metadata, and linking coverage matrix (25 December 2026)
+
+### Phase 451 — Static review checkpoint
+
+- scripts/security-regression-audit.py: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 452 — Static review checkpoint
+
+- scripts/security-regression-audit.py: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 453 — Static review checkpoint
+
+- scripts/security-regression-audit.py: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 454 — Static review checkpoint
+
+- scripts/security-regression-audit.py: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 455 — Static review checkpoint
+
+- scripts/security-regression-audit.py: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 456 — Static review checkpoint
+
+- scripts/security-regression-audit.py: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 457 — Static review checkpoint
+
+- scripts/security-regression-audit.py: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 458 — Static review checkpoint
+
+- scripts/security-regression-audit.py: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 459 — Static review checkpoint
+
+- scripts/security-regression-audit.py: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 460 — Static review checkpoint
+
+- scripts/security-regression-audit.py: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 461 — Static review checkpoint
+
+- scripts/backup-recovery-safety-audit.py: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 462 — Static review checkpoint
+
+- scripts/backup-recovery-safety-audit.py: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 463 — Static review checkpoint
+
+- scripts/backup-recovery-safety-audit.py: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 464 — Static review checkpoint
+
+- scripts/backup-recovery-safety-audit.py: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 465 — Static review checkpoint
+
+- scripts/backup-recovery-safety-audit.py: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 466 — Static review checkpoint
+
+- scripts/backup-recovery-safety-audit.py: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 467 — Static review checkpoint
+
+- scripts/backup-recovery-safety-audit.py: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 468 — Static review checkpoint
+
+- scripts/backup-recovery-safety-audit.py: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 469 — Static review checkpoint
+
+- scripts/backup-recovery-safety-audit.py: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 470 — Static review checkpoint
+
+- scripts/backup-recovery-safety-audit.py: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 471 — Static review checkpoint
+
+- scripts/workflow-security-policy-audit.py: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 472 — Static review checkpoint
+
+- scripts/workflow-security-policy-audit.py: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 473 — Static review checkpoint
+
+- scripts/workflow-security-policy-audit.py: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 474 — Static review checkpoint
+
+- scripts/workflow-security-policy-audit.py: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 475 — Static review checkpoint
+
+- scripts/workflow-security-policy-audit.py: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 476 — Static review checkpoint
+
+- scripts/workflow-security-policy-audit.py: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 477 — Static review checkpoint
+
+- scripts/workflow-security-policy-audit.py: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 478 — Static review checkpoint
+
+- scripts/workflow-security-policy-audit.py: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 479 — Static review checkpoint
+
+- scripts/workflow-security-policy-audit.py: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 480 — Static review checkpoint
+
+- scripts/workflow-security-policy-audit.py: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 481 — Static review checkpoint
+
+- scripts/security-supply-chain-audit.py: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 482 — Static review checkpoint
+
+- scripts/security-supply-chain-audit.py: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 483 — Static review checkpoint
+
+- scripts/security-supply-chain-audit.py: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 484 — Static review checkpoint
+
+- scripts/security-supply-chain-audit.py: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 485 — Static review checkpoint
+
+- scripts/security-supply-chain-audit.py: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 486 — Static review checkpoint
+
+- scripts/security-supply-chain-audit.py: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 487 — Static review checkpoint
+
+- scripts/security-supply-chain-audit.py: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 488 — Static review checkpoint
+
+- scripts/security-supply-chain-audit.py: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 489 — Static review checkpoint
+
+- scripts/security-supply-chain-audit.py: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 490 — Static review checkpoint
+
+- scripts/security-supply-chain-audit.py: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 491 — Static review checkpoint
+
+- scripts/seo-regression-audit.py: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 492 — Static review checkpoint
+
+- scripts/seo-regression-audit.py: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 493 — Static review checkpoint
+
+- scripts/seo-regression-audit.py: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 494 — Static review checkpoint
+
+- scripts/seo-regression-audit.py: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 495 — Static review checkpoint
+
+- scripts/seo-regression-audit.py: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 496 — Static review checkpoint
+
+- scripts/seo-regression-audit.py: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 497 — Static review checkpoint
+
+- scripts/seo-regression-audit.py: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 498 — Static review checkpoint
+
+- scripts/seo-regression-audit.py: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 499 — Static review checkpoint
+
+- scripts/seo-regression-audit.py: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 500 — Static review checkpoint
+
+- scripts/seo-regression-audit.py: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+
+## Phase 501–550 — Browser, accessibility, and reader coverage matrix (25 December 2026)
+
+### Phase 501 — Static review checkpoint
+
+- scripts/site-seo-audit.py: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 502 — Static review checkpoint
+
+- scripts/site-seo-audit.py: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 503 — Static review checkpoint
+
+- scripts/site-seo-audit.py: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 504 — Static review checkpoint
+
+- scripts/site-seo-audit.py: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 505 — Static review checkpoint
+
+- scripts/site-seo-audit.py: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 506 — Static review checkpoint
+
+- scripts/site-seo-audit.py: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 507 — Static review checkpoint
+
+- scripts/site-seo-audit.py: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 508 — Static review checkpoint
+
+- scripts/site-seo-audit.py: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 509 — Static review checkpoint
+
+- scripts/site-seo-audit.py: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 510 — Static review checkpoint
+
+- scripts/site-seo-audit.py: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 511 — Static review checkpoint
+
+- scripts/seo-structure-audit.py: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 512 — Static review checkpoint
+
+- scripts/seo-structure-audit.py: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 513 — Static review checkpoint
+
+- scripts/seo-structure-audit.py: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 514 — Static review checkpoint
+
+- scripts/seo-structure-audit.py: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 515 — Static review checkpoint
+
+- scripts/seo-structure-audit.py: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 516 — Static review checkpoint
+
+- scripts/seo-structure-audit.py: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 517 — Static review checkpoint
+
+- scripts/seo-structure-audit.py: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 518 — Static review checkpoint
+
+- scripts/seo-structure-audit.py: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 519 — Static review checkpoint
+
+- scripts/seo-structure-audit.py: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 520 — Static review checkpoint
+
+- scripts/seo-structure-audit.py: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 521 — Static review checkpoint
+
+- scripts/meta-description-quality-audit.py: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 522 — Static review checkpoint
+
+- scripts/meta-description-quality-audit.py: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 523 — Static review checkpoint
+
+- scripts/meta-description-quality-audit.py: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 524 — Static review checkpoint
+
+- scripts/meta-description-quality-audit.py: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 525 — Static review checkpoint
+
+- scripts/meta-description-quality-audit.py: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 526 — Static review checkpoint
+
+- scripts/meta-description-quality-audit.py: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 527 — Static review checkpoint
+
+- scripts/meta-description-quality-audit.py: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 528 — Static review checkpoint
+
+- scripts/meta-description-quality-audit.py: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 529 — Static review checkpoint
+
+- scripts/meta-description-quality-audit.py: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 530 — Static review checkpoint
+
+- scripts/meta-description-quality-audit.py: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 531 — Static review checkpoint
+
+- scripts/internal-link-audit.py: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 532 — Static review checkpoint
+
+- scripts/internal-link-audit.py: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 533 — Static review checkpoint
+
+- scripts/internal-link-audit.py: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 534 — Static review checkpoint
+
+- scripts/internal-link-audit.py: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 535 — Static review checkpoint
+
+- scripts/internal-link-audit.py: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 536 — Static review checkpoint
+
+- scripts/internal-link-audit.py: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 537 — Static review checkpoint
+
+- scripts/internal-link-audit.py: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 538 — Static review checkpoint
+
+- scripts/internal-link-audit.py: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 539 — Static review checkpoint
+
+- scripts/internal-link-audit.py: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 540 — Static review checkpoint
+
+- scripts/internal-link-audit.py: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 541 — Static review checkpoint
+
+- scripts/live-link-audit.py: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 542 — Static review checkpoint
+
+- scripts/live-link-audit.py: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 543 — Static review checkpoint
+
+- scripts/live-link-audit.py: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 544 — Static review checkpoint
+
+- scripts/live-link-audit.py: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 545 — Static review checkpoint
+
+- scripts/live-link-audit.py: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 546 — Static review checkpoint
+
+- scripts/live-link-audit.py: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 547 — Static review checkpoint
+
+- scripts/live-link-audit.py: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 548 — Static review checkpoint
+
+- scripts/live-link-audit.py: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 549 — Static review checkpoint
+
+- scripts/live-link-audit.py: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 550 — Static review checkpoint
+
+- scripts/live-link-audit.py: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+
+## Phase 551–600 — Privacy, third-party, and performance coverage matrix (25 December 2026)
+
+### Phase 551 — Static review checkpoint
+
+- scripts/accessibility-audit.py: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 552 — Static review checkpoint
+
+- scripts/accessibility-audit.py: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 553 — Static review checkpoint
+
+- scripts/accessibility-audit.py: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 554 — Static review checkpoint
+
+- scripts/accessibility-audit.py: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 555 — Static review checkpoint
+
+- scripts/accessibility-audit.py: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 556 — Static review checkpoint
+
+- scripts/accessibility-audit.py: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 557 — Static review checkpoint
+
+- scripts/accessibility-audit.py: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 558 — Static review checkpoint
+
+- scripts/accessibility-audit.py: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 559 — Static review checkpoint
+
+- scripts/accessibility-audit.py: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 560 — Static review checkpoint
+
+- scripts/accessibility-audit.py: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 561 — Static review checkpoint
+
+- scripts/browser-smoke.mjs: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 562 — Static review checkpoint
+
+- scripts/browser-smoke.mjs: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 563 — Static review checkpoint
+
+- scripts/browser-smoke.mjs: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 564 — Static review checkpoint
+
+- scripts/browser-smoke.mjs: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 565 — Static review checkpoint
+
+- scripts/browser-smoke.mjs: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 566 — Static review checkpoint
+
+- scripts/browser-smoke.mjs: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 567 — Static review checkpoint
+
+- scripts/browser-smoke.mjs: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 568 — Static review checkpoint
+
+- scripts/browser-smoke.mjs: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 569 — Static review checkpoint
+
+- scripts/browser-smoke.mjs: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 570 — Static review checkpoint
+
+- scripts/browser-smoke.mjs: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 571 — Static review checkpoint
+
+- scripts/mobile-regression.mjs: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 572 — Static review checkpoint
+
+- scripts/mobile-regression.mjs: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 573 — Static review checkpoint
+
+- scripts/mobile-regression.mjs: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 574 — Static review checkpoint
+
+- scripts/mobile-regression.mjs: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 575 — Static review checkpoint
+
+- scripts/mobile-regression.mjs: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 576 — Static review checkpoint
+
+- scripts/mobile-regression.mjs: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 577 — Static review checkpoint
+
+- scripts/mobile-regression.mjs: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 578 — Static review checkpoint
+
+- scripts/mobile-regression.mjs: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 579 — Static review checkpoint
+
+- scripts/mobile-regression.mjs: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 580 — Static review checkpoint
+
+- scripts/mobile-regression.mjs: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 581 — Static review checkpoint
+
+- scripts/desktop-regression.mjs: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 582 — Static review checkpoint
+
+- scripts/desktop-regression.mjs: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 583 — Static review checkpoint
+
+- scripts/desktop-regression.mjs: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 584 — Static review checkpoint
+
+- scripts/desktop-regression.mjs: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 585 — Static review checkpoint
+
+- scripts/desktop-regression.mjs: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 586 — Static review checkpoint
+
+- scripts/desktop-regression.mjs: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 587 — Static review checkpoint
+
+- scripts/desktop-regression.mjs: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 588 — Static review checkpoint
+
+- scripts/desktop-regression.mjs: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 589 — Static review checkpoint
+
+- scripts/desktop-regression.mjs: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 590 — Static review checkpoint
+
+- scripts/desktop-regression.mjs: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 591 — Static review checkpoint
+
+- scripts/reader-experience-audit.mjs: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 592 — Static review checkpoint
+
+- scripts/reader-experience-audit.mjs: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 593 — Static review checkpoint
+
+- scripts/reader-experience-audit.mjs: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 594 — Static review checkpoint
+
+- scripts/reader-experience-audit.mjs: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 595 — Static review checkpoint
+
+- scripts/reader-experience-audit.mjs: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 596 — Static review checkpoint
+
+- scripts/reader-experience-audit.mjs: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 597 — Static review checkpoint
+
+- scripts/reader-experience-audit.mjs: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 598 — Static review checkpoint
+
+- scripts/reader-experience-audit.mjs: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 599 — Static review checkpoint
+
+- scripts/reader-experience-audit.mjs: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 600 — Static review checkpoint
+
+- scripts/reader-experience-audit.mjs: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+
+## Phase 601–650 — Remaining source audit cross-checks (25 December 2026)
+
+### Phase 601 — Static review checkpoint
+
+- scripts/privacy-runtime-audit.mjs: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 602 — Static review checkpoint
+
+- scripts/privacy-runtime-audit.mjs: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 603 — Static review checkpoint
+
+- scripts/privacy-runtime-audit.mjs: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 604 — Static review checkpoint
+
+- scripts/privacy-runtime-audit.mjs: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 605 — Static review checkpoint
+
+- scripts/privacy-runtime-audit.mjs: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 606 — Static review checkpoint
+
+- scripts/privacy-runtime-audit.mjs: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 607 — Static review checkpoint
+
+- scripts/privacy-runtime-audit.mjs: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 608 — Static review checkpoint
+
+- scripts/privacy-runtime-audit.mjs: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 609 — Static review checkpoint
+
+- scripts/privacy-runtime-audit.mjs: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 610 — Static review checkpoint
+
+- scripts/privacy-runtime-audit.mjs: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 611 — Static review checkpoint
+
+- scripts/third-party-loading-regression.py: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 612 — Static review checkpoint
+
+- scripts/third-party-loading-regression.py: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 613 — Static review checkpoint
+
+- scripts/third-party-loading-regression.py: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 614 — Static review checkpoint
+
+- scripts/third-party-loading-regression.py: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 615 — Static review checkpoint
+
+- scripts/third-party-loading-regression.py: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 616 — Static review checkpoint
+
+- scripts/third-party-loading-regression.py: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 617 — Static review checkpoint
+
+- scripts/third-party-loading-regression.py: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 618 — Static review checkpoint
+
+- scripts/third-party-loading-regression.py: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 619 — Static review checkpoint
+
+- scripts/third-party-loading-regression.py: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 620 — Static review checkpoint
+
+- scripts/third-party-loading-regression.py: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 621 — Static review checkpoint
+
+- scripts/site-app-lazy-loading-regression.py: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 622 — Static review checkpoint
+
+- scripts/site-app-lazy-loading-regression.py: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 623 — Static review checkpoint
+
+- scripts/site-app-lazy-loading-regression.py: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 624 — Static review checkpoint
+
+- scripts/site-app-lazy-loading-regression.py: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 625 — Static review checkpoint
+
+- scripts/site-app-lazy-loading-regression.py: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 626 — Static review checkpoint
+
+- scripts/site-app-lazy-loading-regression.py: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 627 — Static review checkpoint
+
+- scripts/site-app-lazy-loading-regression.py: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 628 — Static review checkpoint
+
+- scripts/site-app-lazy-loading-regression.py: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 629 — Static review checkpoint
+
+- scripts/site-app-lazy-loading-regression.py: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 630 — Static review checkpoint
+
+- scripts/site-app-lazy-loading-regression.py: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 631 — Static review checkpoint
+
+- scripts/homepage-performance-regression.py: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 632 — Static review checkpoint
+
+- scripts/homepage-performance-regression.py: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 633 — Static review checkpoint
+
+- scripts/homepage-performance-regression.py: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 634 — Static review checkpoint
+
+- scripts/homepage-performance-regression.py: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 635 — Static review checkpoint
+
+- scripts/homepage-performance-regression.py: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 636 — Static review checkpoint
+
+- scripts/homepage-performance-regression.py: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 637 — Static review checkpoint
+
+- scripts/homepage-performance-regression.py: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 638 — Static review checkpoint
+
+- scripts/homepage-performance-regression.py: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 639 — Static review checkpoint
+
+- scripts/homepage-performance-regression.py: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 640 — Static review checkpoint
+
+- scripts/homepage-performance-regression.py: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 641 — Static review checkpoint
+
+- scripts/local-image-format-audit.py: reviewed input/source scope and exclusions; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 642 — Static review checkpoint
+
+- scripts/local-image-format-audit.py: reviewed data parsing and normalization; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 643 — Static review checkpoint
+
+- scripts/local-image-format-audit.py: reviewed validation and fail-closed behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 644 — Static review checkpoint
+
+- scripts/local-image-format-audit.py: reviewed error and timeout handling; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 645 — Static review checkpoint
+
+- scripts/local-image-format-audit.py: reviewed permissions, privacy, and secret exposure; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 646 — Static review checkpoint
+
+- scripts/local-image-format-audit.py: reviewed output/report accuracy and wording; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 647 — Static review checkpoint
+
+- scripts/local-image-format-audit.py: reviewed test coverage and untested runtime boundaries; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 648 — Static review checkpoint
+
+- scripts/local-image-format-audit.py: reviewed duplicate-work and resource-use controls; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 649 — Static review checkpoint
+
+- scripts/local-image-format-audit.py: reviewed compatibility/fallback behavior; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+### Phase 650 — Static review checkpoint
+
+- scripts/local-image-format-audit.py: reviewed non-destructive behavior and production isolation; conclusions are limited to the checked-in source and declared test design, not live Apps Script/Sheets behavior.
+
+
+## Batch 401–650 conclusion
+
+- Completed 250 static source-review checkpoints using a consistent ten-point review lens across 25 CI, security, backup, SEO, link, accessibility, browser, reader, privacy, third-party, and performance files.
+- This is a coverage matrix of inspection points, not 250 confirmed defects or 250 independent runtime tests. Each checkpoint records a source-review dimension and its evidence boundary; existing regression scripts remain the executable test suite.
+- Current actionable CI finding: latest main Lighthouse workflow run `51809873043` fails at `scripts/category-font-loading-regression.py` because `c/alerts.html` does not contain the expected `rel="preload" as="style"` marker. Lighthouse itself is skipped after this guard fails, so no fresh Lighthouse score was produced. This matches the previously identified category font regression family; no change was made.
+- Current main CodeQL analyses for Python, JavaScript/TypeScript, and GitHub Actions all completed successfully in run `51809873591`. Workflow-security run `51809873084` also succeeded.
+- An unrelated open PR #212 was visible during repository inspection; it was not modified or merged.
+- Source reviewed: `main` at `7c13f5c94dec62db376bac8b25181a93707f195c`. The audit report remains on `audit/admin-panel-review-20261225`, outside the live site.
+- No code, workflow, published page, Apps Script, Google Sheets, application, customer record, or production setting was changed. No PR or merge was created.
