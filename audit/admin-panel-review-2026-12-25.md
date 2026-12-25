@@ -4255,3 +4255,62 @@ These are 1,000 structured source-review checkpoints, not 1,000 independent runt
 ### Outcome
 
 No source files, generated pages, posts, workflows, Apps Script, Google Sheets, applications, customer records, backups, production settings or live site content were changed. No PR or merge was created. No Pages deployment was triggered. Main was verified at `7c13f5c94dec62db376bac8b25181a93707f195c`; this report update is confined to the separate audit branch.
+
+
+## Batch 5001–6000 — 1,000 receipt QR, admin SEO utility and PWA icon asset review checkpoints (25 December 2026)
+
+### Scope and method
+
+This batch adds **1,000 structured source/asset-review checkpoints**, organized as 20 tracked files × 50 applicable review lenses:
+
+**Runtime utility and configuration files (3):**
+- `receipt-qr-fallback.js`
+- `seo-admin-tools.js`
+- `.github/dependabot.yml`
+
+**Image assets (17):**
+- `favicon-16.png`, `favicon-32.png`, `favicon-48.png`, `favicon-180.png`, `favicon-192.png`, `favicon-512.png`
+- `icon-192.png`, `icon-512.png`
+- `icon-blog-192.png`, `icon-blog-512.png`
+- `icon-contact-192.png`, `icon-contact-512.png`
+- `icon-faq-192.png`, `icon-faq-512.png`
+- `icon-form-192.png`, `icon-form-512.png`
+- `icon-post-192.png`
+
+The review lenses covered QR byte encoding/capacity, QR matrix construction and error correction, mask selection/penalty, canvas rendering and fallback error paths, receipt QR payload compatibility, SEO tool public/draft filtering, generated URL consistency, text escaping and DOM insertion, CSV quoting/parsing/export, spreadsheet formula safety, file import bounds, clipboard/download behavior, admin DOM lifecycle, observer cost, pagination/filtering, Search Console status classification, Dependabot update scope, icon format/dimensions/alpha/size, manifest references, favicon role suitability, and asset naming/consistency.
+
+These are 1,000 structured source/asset-review checkpoints, not 1,000 independent browser, QR-reader, or visual-design tests. Binary asset headers were inspected for format, dimensions, alpha flag and byte size; visual appearance and actual device icon rendering were not certified.
+
+### Findings and observations
+
+1. **Low/medium — CSV export does not neutralize spreadsheet formula prefixes.** `seo-admin-tools.js` wraps CSV cells in quotes and doubles embedded quotes, which protects CSV structure but does not prevent spreadsheet applications from evaluating values beginning with `=`, `+`, `-` or `@` as formulas. Post titles or other exported text containing such prefixes could become formula cells when opened in spreadsheet software. Recommendation: neutralize formula-leading values (for example, prefix a single quote after checking leading whitespace/control characters) and add regression fixtures. No CSV was generated from production data.
+
+2. **Low — bulk SEO draft labels can be mistaken for independently stored SEO metadata.** The tool labels the editable field “SEO title draft”, but the “এডিট খুলুন” action copies that value into the existing post title editor. The accompanying notice correctly says there is no separate meta-description save API and no automatic save; nevertheless, the UI should distinguish “post title draft” from a separate SEO title field so an operator does not expect independent search-title storage. The description draft remains CSV-only. No post title was changed.
+
+3. **Low — Search Console CSV import has no explicit file-size or row-count limit.** The selected file is read fully into memory with `FileReader.readAsText`, then parsed into an in-memory row array. This is a local admin-only import and not an arbitrary server upload, but a very large CSV can use substantial browser memory. Recommendation: reject files above a conservative size and optionally cap displayed/parsed rows with a clear message.
+
+4. **Low — admin SEO button attachment observes the entire document subtree.** A `MutationObserver` watches all child-list mutations across the document and calls the small `attach()` routine repeatedly. Existing ID guards prevent duplicate controls, and the callback does not write into the observed subtree unless controls are absent, so this is not an observed mutation loop. A narrower observer or a single explicit initialization hook would reduce unnecessary callbacks on a dynamic admin page.
+
+5. **Low — QR fallback rendering assumes a working 2D canvas context.** `sgQrDataUrl()` calls `getContext('2d')` and then canvas drawing methods without checking for a null context or wrapping `toDataURL()` locally. The caller's receipt-export error path should catch failure, but a direct local guard would produce a more specific fallback error. This is a source-level resilience observation; no real receipt export was triggered.
+
+6. **Informational — QR payload fits the fallback's declared capacity for the current receipt ID format.** The fallback is fixed to QR Version 4, error-correction level M, byte mode, with a 62-byte ceiling. The current receipt URL prefix plus an `APP-########` identifier is below that ceiling. This is a static length/format compatibility check, not a QR scan/decode test; no claim is made that all phone camera apps were tested.
+
+7. **Informational — icon family has consistent target dimensions.** The inspected PNG assets have their declared dimensions: favicon sizes 16, 32, 48, 180, 192 and 512 square; the general PWA icon pair is 192 and 512 square; the inspected category/action icons are 192 and 512 square. PNG signatures and alpha-channel flags match the expected format. The 180×180 touch icon is opaque, and the general PWA icons are opaque; category icons and smaller favicons use transparency. No missing icon reference was found in the two manifests inspected in the preceding batch.
+
+8. **Informational — Dependabot remains narrowly scoped.** The configuration checks GitHub Actions weekly and limits open update PRs to five. No npm/pip package ecosystem is configured here; this is consistent with a repository whose runtime dependencies are predominantly static scripts and pinned workflow actions, but it means future package manifests must be accompanied by an explicit Dependabot ecosystem entry if introduced.
+
+9. **Informational — post URL prefix mapping is collision-free for the current snapshot.** All 414 snapshot post IDs match the expected UUID form, and their first-eight-character normalized keys are unique in the current snapshot. This supports the SEO tool's current first-eight-character URL builder for the current dataset only; it is not a guarantee against future collisions or a substitute for checking generated-page existence when new records are added.
+
+### Safeguards and limitations
+
+- `receipt-qr-fallback.js` is loaded only when the QRCode.js library is unavailable; the existing receipt export path rejects an empty QR result and does not silently create a receipt without its QR.
+- The fallback uses a fixed-size version/error-correction profile; values beyond 62 UTF-8 bytes return no QR data rather than silently truncating.
+- `seo-admin-tools.js` uses text nodes/textContent for imported URL, reason and post-title display; no untrusted CSV field is assigned to `innerHTML` in the reviewed rendering paths.
+- SEO drafting reads the already-loaded admin post list, filters draft/private/unpublished entries, and has no Apps Script write call. The edit action intentionally routes through the existing post editor; no data write was triggered by this audit.
+- The indexing CSV utility labels its output as an exported Search Console report, not a live Google indexing API result.
+- Dependabot's five-PR cap and weekly cadence are explicit.
+- The asset inventory did not inspect visual branding, safe-area padding, maskable-icon composition, actual iOS/Android launcher rendering, or image accessibility in a browser.
+
+### Outcome
+
+No source files, image assets, posts, workflows, Apps Script, Google Sheets, applications, customer records, backups, production settings or live site content were changed. No PR or merge was created. No Pages deployment was triggered. Main was verified at `7c13f5c94dec62db376bac8b25181a93707f195c`; this report update is confined to the separate audit branch.
