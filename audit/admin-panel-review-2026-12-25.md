@@ -1744,3 +1744,164 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - Two small placeholder text files were identified; their purpose is not certain, so they were left untouched. Two 32-character verification-like text artifacts were also left untouched pending confirmation of their purpose.
 - This batch was source-level review; no live Apps Script/Sheets calls, receipt exports, production submissions, or real visitor tracking were executed.
 - Main snapshot reviewed: 7c13f5c94dec62db376bac8b25181a93707f195c. No code, workflows, published posts, Apps Script, Google Sheets, applications, customer records, or production settings changed. No PR or merge created.
+
+
+## Phase 141 — Snapshot generation status and timestamp
+
+- snapshot.json parses as JSON, declares success=true, and records generation time 2026-12-25T15:48:52.438Z.
+- This is the checked-in snapshot timestamp, not proof of the current live site's refresh time or a successful Apps Script sync at the time of this audit.
+
+## Phase 142 — Snapshot post inventory
+
+- snapshot.json contains 414 post records.
+- The count matches the 414 post records reported in the checked snapshot; it is a source inventory, not a live count from Google Sheets.
+
+## Phase 143 — Snapshot post identifier format
+
+- All 414 post IDs are unique and match the standard UUID shape.
+- No duplicate or malformed ID was found in this snapshot.
+
+## Phase 144 — Snapshot title uniqueness
+
+- All 414 post titles are non-empty and unique in the snapshot.
+- This does not rule out semantic duplicates or similar titles; those require editorial review.
+
+## Phase 145 — Snapshot post content completeness
+
+- All 414 records contain a non-empty content field.
+- A populated field does not prove the content is current, accurate, or complete compared with its source record.
+
+## Phase 146 — Snapshot category distribution
+
+- Six category values are present: টিপস (215), রিকভারি (71), মনিটাইজেশন (49), সতর্কতা (43), সাধারণ আপডেট (20), and আয়কর ও টিআইএন (16).
+- The category counts sum to 414; no blank category was found.
+
+## Phase 147 — Snapshot date-format consistency
+
+- All 414 records have a date, but two formats are mixed: 381 use DD/MM/YYYY and 33 use JavaScript-style date strings.
+- All checked values were parseable, but mixed formats can complicate sorting, date display, and future migrations. Normalize only after confirming the Apps Script and existing post templates' date contract.
+
+## Phase 148 — Snapshot updated-field coverage
+
+- The optional updated field is populated on 253 of 414 records; 161 records have no updated value.
+- This is not necessarily an error because older posts may never have been edited. Do not fabricate updated dates for missing values.
+
+## Phase 149 — Snapshot image-field coverage
+
+- 379 of 414 posts have an imageUrl; 35 do not.
+- Missing image URLs are not automatically defects because posts may intentionally be text-only or use another presentation path.
+
+## Phase 150 — Snapshot image URL host and uniqueness
+
+- All 379 populated image URLs are unique and use the lh3.googleusercontent.com host.
+- This indicates externally hosted Google image delivery rather than local repository image paths. Availability and access permissions were not tested by downloading the images.
+
+## Phase 151 — Snapshot video-field coverage
+
+- No record in the current snapshot has a non-empty videoUrl.
+- This describes the snapshot data only; it does not prove that video support is unused elsewhere in the site or Apps Script.
+
+## Phase 152 — Snapshot engagement metric type and bounds
+
+- Every record has likes, views, and commentCount as non-negative safe integers. No negative, fractional, string, or missing metric value was found.
+- The check validates stored data shape, not whether counts match the live backend.
+
+## Phase 153 — Snapshot likes distribution
+
+- 325 of 414 posts have likes=0; the other 89 have a positive value.
+- Zero is a valid metric value. The snapshot alone cannot distinguish genuinely unliked posts from a counter-sync limitation.
+
+## Phase 154 — Snapshot views distribution
+
+- All 414 view counts are non-negative integers; 17 records have views=0 and 397 have a positive value.
+- No correction was made because the live analytics source was not queried.
+
+## Phase 155 — Snapshot comment-count distribution
+
+- All 414 records have commentCount=0.
+- This may mean no comments are represented in the exported snapshot or that the snapshot builder does not populate this field. Compare with the comments data source before treating it as a production defect; no count was changed.
+
+## Phase 156 — Snapshot article content length
+
+- Extracted content lengths range from 2,344 to 8,259 characters, with a median of 2,733 characters.
+- No empty or unusually tiny content record was found in this snapshot. Length alone is not an editorial quality or accuracy assessment.
+
+## Phase 157 — Snapshot-to-static-post page coverage
+
+- Every one of the 414 snapshot post IDs maps to an existing generated p/{first-eight-id-characters}.html page in the repository.
+- No snapshot post was missing its expected static page.
+
+## Phase 158 — Orphan generated post page
+
+- The repository contains one additional generated post page, p/706a8c66.html, which is absent from snapshot.json and sitemap.xml.
+- It has a self-referencing canonical and no noindex directive. Its title is “বাংলা ও ইংরেজি Meta Description পরীক্ষা”, which looks like a test page.
+- Finding: a test-like page is publicly addressable and indexable by page metadata even though it is not in the content snapshot or sitemap. Confirm whether it is intentionally public before adding noindex or removing it; no page was changed.
+
+## Phase 159 — Snapshot payload size
+
+- snapshot.json is approximately 1.40 MB (1,404,454 bytes) in the checked repository version.
+- The search page fetches this full file before it can build its in-memory search index. This may affect slower mobile connections and first-search readiness; no live transfer timing or compression measurement was made.
+
+## Phase 160 — Image optimization summary inventory
+
+- summary.json records 38 WebP asset paths and 36 changed HTML paths. The listed path entries are unique.
+- This file is an optimization summary, not a runtime manifest used by the site. No assets were regenerated.
+
+## Phase 161 — Image optimization summary completeness
+
+- summary.json includes the WebP path list, changed HTML path list, total JPG bytes, total WebP bytes, saved bytes, and percentage saved.
+- It does not include a source commit identifier or generation timestamp, so the report cannot independently prove which exact source revision produced these totals.
+
+## Phase 162 — Image optimization byte savings
+
+- The summary reports 2,941,495 JPG bytes compared with 1,536,742 WebP bytes, a reported saving of 1,404,753 bytes (47.8%).
+- These are the recorded aggregate figures; they were not independently recomputed from downloaded binary assets in this phase.
+
+## Phase 163 — Search index loading strategy
+
+- search.html fetches the complete snapshot.json and builds an in-memory array of all post titles and cleaned content before searching.
+- This avoids a backend request for each query, but couples search readiness to the full snapshot download and JSON parsing. A smaller search-only index could reduce payload, but should be measured before redesign.
+
+## Phase 164 — Multi-word search matching semantics
+
+- The search implementation requires every entered word to occur in either the title or body for multi-word queries.
+- This is an AND-style search. It is consistent with the page's guidance that all terms should appear, but can return no results when users enter synonyms or mixed spellings.
+
+## Phase 165 — Search relevance weighting
+
+- Each title occurrence contributes five points, body occurrences contribute up to ten per word, and a complete multi-word match receives an additional twenty points.
+- This gives titles stronger ranking influence. It is a deterministic heuristic, not a language-aware Bengali search engine or relevance benchmark.
+
+## Phase 166 — Search result display cap
+
+- The search page displays at most 30 results, while the in-memory search can evaluate the full 414-post snapshot.
+- The cap limits page length; there is no pagination or “show more” control in the reviewed result renderer.
+
+## Phase 167 — Search input debounce
+
+- Search execution is delayed by 200 milliseconds after the latest input event, cancelling the previous scheduled run.
+- This reduces repeated work while typing. No performance benchmark was run on lower-end mobile devices.
+
+## Phase 168 — Search query URL restoration and failure fallback
+
+- The search page reads the q query parameter, decodes it, and restores the input before running the search. Malformed encoding is caught without stopping the page.
+- Snapshot fetch/parse failure displays a Bengali error message. A noscript message links to the all-posts page, so users without JavaScript have an alternate route.
+
+## Phase 169 — Standalone QR generator CDN dependency
+
+- qr-code.html loads qrcodejs directly from cdnjs and immediately constructs the QR code. The script tag has no Subresource Integrity attribute, no explicit crossorigin attribute, and no load-error handler or local fallback.
+- If the CDN script is unavailable or blocked, the page's QR generation and related controls may not initialize. This is a standalone page, distinct from the receipt QR fallback audited earlier; no dependency was removed.
+
+## Phase 170 — QR image sharing and error feedback
+
+- The QR share handler uses canvas.toBlob(), Web Share file support when available, and falls back to downloading when file sharing is unsupported.
+- The callback does not check whether toBlob returned a null blob before constructing a File. The catch handler only writes to console, so users may receive no clear on-page explanation if sharing fails.
+- This is a narrow source-level robustness concern; browser-specific share behavior was not exercised and no QR page code was changed.
+
+### Batch 141–170 conclusion
+
+- Thirty additional audit areas completed across the post snapshot, generated post-page inventory, image optimization summary, search behavior, and standalone QR utility.
+- Highest-priority findings: one test-like post page (p/706a8c66.html) is present in the repository but absent from both snapshot.json and sitemap.xml while retaining a self-canonical and no noindex directive; the snapshot uses mixed date formats; all 414 commentCount values are zero and should be compared with the authoritative comments source before assuming the values are accurate.
+- Performance review item: search currently downloads and parses the complete approximately 1.40 MB snapshot before searching. Measure real mobile load behavior before considering a separate compact search index.
+- QR utility review item: its standalone qrcodejs CDN dependency has no local fallback or load-error handling, and its share path does not guard a null Blob.
+- Main snapshot reviewed: 7c13f5c94dec62db376bac8b25181a93707f195c. No code, workflows, post content, Apps Script, Google Sheets, applications, customer records, or production settings changed. No PR or merge created.
