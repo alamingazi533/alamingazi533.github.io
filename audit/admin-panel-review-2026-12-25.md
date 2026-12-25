@@ -139,3 +139,29 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - No production branch changes or deployment were made.
 - No Apps Script, Google Sheets, posts, applications, customer records, or other user data were touched.
 - Runtime verification in the actual admin browser remains required after CI and before merge: save a GitHub file-editor token in the session, use each logout route, and confirm the token is gone after re-login. Do not paste or expose the token during testing.
+
+
+## Phase 5: API-derived HTML rendering review (25 December 2026)
+
+### Reviewed paths
+- Reviewed representative high-impact dynamic HTML sinks for subscribers, reviews, comments, posts, Google indexing status, block-list rows, application-source statistics, and post grouping.
+- Confirmed that subscriber email/date, review/comment names/text/status/date, post title/content/category/date, post image URL, schedule labels, Google post slugs, and application-source title/source are escaped or passed through URL-scheme validation before HTML insertion.
+- Numeric counters and display metrics are normalized to numbers in several high-traffic dashboard and post-list paths.
+- The Google-post grouping labels are fixed source constants, not backend-provided strings.
+
+### Remaining hardening candidates (not yet changed)
+1. Block-list rendering inserts the backend-provided `r.row` directly into a `data-row` HTML attribute. The later click handler forwards that attribute to the backend; unlike the review/comment/subscriber moderation paths, this display path does not first enforce a positive safe integer. Treat this as a validation hardening candidate. Before changing it, confirm the Apps Script response contract and verify that valid sheet row numbers remain accepted.
+2. Application-source statistics render `d.total`, `d.tracked`, and `x.count` directly into HTML. These are expected to be numeric aggregate values, and no exploit was established from this static review. A safe follow-up is to normalize them to finite non-negative integers before rendering, while preserving the existing count display.
+3. The status filter uses the fixed `STATUS_OPTIONS` source list; no backend-controlled value was identified in that rendering path.
+
+### Assessment and limits
+- No confirmed exploitable cross-site scripting issue was established in the reviewed sample paths.
+- Escaping and URL checks were present in the reviewed subscriber, review/comment, post-card, and application-source text paths.
+- This was a static source review, not a live browser or adversarial Sheet-data test. Do not describe these candidates as proven vulnerabilities.
+- No application code was changed in this phase. No production branch, Apps Script, Sheets, posts, applications, customers, or other production data were modified.
+
+### Next checks
+1. Trace the Apps Script contract for block-list row numbers and source-stat aggregate fields before proposing narrow validation changes.
+2. Continue review of the remaining API-fed dynamic HTML sinks and URL-bearing attributes.
+3. Complete live admin navigation checks for the Tools Hub and one-page child panels; static code inspection alone cannot verify the user's actual panel-isolation behavior.
+4. Recheck PR #218 and PR #219 after Lighthouse/validation finish; neither is merged.
