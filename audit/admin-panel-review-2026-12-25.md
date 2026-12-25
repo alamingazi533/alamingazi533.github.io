@@ -404,3 +404,29 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 
 ### Safety boundary
 - No Apps Script project, deployment, Google Sheet, application, payment, refund, customer, or post data was changed.
+
+
+## Phase 15: subscriber deletion and comment moderation (25 December 2026)
+
+### Saved Apps Script V6 candidate reviewed
+- `deleteSubscriber` checks the admin password and validates that the supplied row is at least 2 and not beyond the subscriber sheet's last row, then deletes that row and clears subscriber caches.
+- The subscriber deletion path does not acquire a script lock and does not verify a stable subscriber identity (such as the email shown in the list) immediately before deletion. A stale list row can therefore point at a different subscriber after another row is removed or inserted.
+- `listSubscribers` returns rowIndex and email; deletion accepts only row. This creates a straightforward opportunity to send the expected email together with the row and verify it under a lock.
+- `commentAction` checks the admin password and parses a row number. It does not validate that the row is within the comment sheet's data range, does not constrain status to an allowlist, does not lock the operation, and deletes/updates by row number. An invalid row can cause an exception; a stale valid row can target a different comment; an unexpected status value can be written into the status column.
+- `listComments` returns rowIndex, postId, name, text and status, but the action endpoint accepts only row and status. The displayed postId/comment identity is not checked at mutation time.
+
+### Assessment
+1. **Confirmed saved-candidate stale-row risk:** subscriber deletion and comment moderation/deletion are row-addressed without lock-protected identity checks.
+2. **Confirmed input-validation gap in comment moderation:** no explicit data-row bounds check and no status allowlist for approve/reject/delete actions.
+3. **Operational risk:** these actions do not use the Trash recovery workflow in the reviewed handlers; deletion is direct. The user-facing consequences depend on the deployed code and sheet configuration.
+4. These findings concern the saved V6 source artifact only; the live Apps Script deployment has not been verified as byte-identical.
+
+### Recommended safe correction (not applied)
+- Include expected subscriber email and comment identity fields in mutation requests; under a script lock, re-resolve and verify the target before mutation.
+- Restrict comment actions to the exact supported values (for example approved, rejected/pending, delete), validate the target row against the current sheet, and return clear errors.
+- Consider moving deleted comments/subscribers into a recoverable archive/Trash before permanent deletion, subject to the site's retention and privacy requirements.
+- Preserve password/session checks, cache invalidation, activity logging, and existing frontend response contracts; test both GET-compatible and POST routes before deployment.
+
+### Release tracking
+- PR #220 remains open and mergeable. Six checks are successful; Lighthouse remains in progress. It has not been merged or deployed.
+- No subscriber, comment, customer, application, payment, post, Apps Script deployment, or Google Sheet data was changed.
