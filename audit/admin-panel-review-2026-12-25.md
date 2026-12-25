@@ -5986,3 +5986,101 @@ Reviewed the production `admin.html` revenue card, its `getRevenue` request life
 
 ### Outcome
 Phase 36 contains 50 distinct checks and 16 new findings (2 high, 10 medium, 4 low/low-medium). Priority improvements are privacy-minimized repeat reporting, explicit “estimated revenue” semantics, fee-property validation, historical fee snapshots, timezone consistency, and bounded/validated report requests. Report-only audit; production `main` remains unchanged.
+
+
+## Phase 37: Public QR-code generator page — complete 50-check feature audit (25 December 2026)
+
+### Scope and source basis
+Reviewed the complete production `qr-code.html` source (blob `6cb2fd1a027a56e695b805b2c7ea5cb40c7d8e7e`) as a standalone public feature. This phase audits the QR generator page's own initialization, PNG download, native share, accessibility, responsive layout, metadata, and third-party dependency handling.
+
+**Non-duplication boundary:** earlier audits covered receipt QR fallback and the presence of a QR utility page's SEO metadata/CDN reference. This phase does not repeat receipt generation or general SEO checks; it examines the separate standalone QR generator's full user workflow.
+
+**Method limitation:** source-only review. No browser/device execution, live QR scan, native share sheet, or CDN availability test was performed. Therefore behavior dependent on browser engines or the external library is identified as a verification gap, not a confirmed runtime failure.
+
+### 50 distinct checks
+1. Document language declaration.
+2. Character encoding declaration.
+3. Mobile viewport declaration.
+4. Page title specificity.
+5. Canonical URL presence and self-reference.
+6. Meta description presence and relevance.
+7. Open Graph type declaration.
+8. Open Graph title/description consistency.
+9. Open Graph image and URL declarations.
+10. Twitter card type and metadata consistency.
+11. Brand/profile image source and dimensions.
+12. Profile image alternative text.
+13. Profile image loading priority and decoding hints.
+14. Google Fonts dependency and requested font families.
+15. QR library provider and version pin.
+16. QR library script loading order.
+17. Missing Subresource Integrity metadata on the QR library.
+18. Missing explicit cross-origin mode for the QR library.
+19. Missing QR-library load-error handler.
+20. Missing local/library-independent fallback when the CDN is unavailable.
+21. QR container existence and selector match.
+22. QR constructor initialization timing.
+23. QR constructor guard when the library global is absent.
+24. QR constructor guard when the target element is missing.
+25. Fixed registration destination URL.
+26. Consistency between displayed destination text and encoded destination.
+27. QR output dimensions.
+28. Dark/light QR contrast colors.
+29. Error-correction level selection.
+30. QR container padding, border, and visual separation.
+31. Responsive card width and viewport padding.
+32. Text wrapping for the displayed destination.
+33. Download button type and accessible name.
+34. Download action delay and output-readiness assumption.
+35. Canvas-versus-image output selection.
+36. Missing-output handling in the download action.
+37. PNG data URL generation path.
+38. Download filename and MIME expectations.
+39. Temporary anchor creation and activation.
+40. Temporary anchor DOM attachment/removal behavior.
+41. Native file-share API feature detection.
+42. Native file-share capability check for the generated file.
+43. Canvas-to-Blob callback and null-Blob handling.
+44. File construction and share payload contents.
+45. Share fallback behavior when file sharing is unsupported.
+46. Share cancellation/error handling.
+47. User-visible feedback for download/share failures.
+48. Keyboard focus visibility and reduced-motion considerations.
+49. QR output accessible name/alternative representation for assistive technology.
+50. No user-entered content, personal data, analytics call, or backend request is involved in QR generation.
+
+### New findings
+1. **High — QR generation depends on an unguarded third-party CDN global.** The page calls `new QRCode(...)` immediately, without checking whether the CDN script loaded or whether `QRCode` exists. If the external script is blocked, unavailable, or fails to execute, initialization throws and the QR feature is unavailable. No local fallback or clear error state is present.
+2. **Medium — the QR library script has no Subresource Integrity or explicit cross-origin setting.** The URL is version-pinned, which is better than an unversioned URL, but the browser is not instructed to verify the downloaded bytes against a trusted integrity hash. A mutable CDN artifact or delivery compromise is not detected by this markup.
+3. **Medium — download assumes QR output is ready after a fixed 200 ms delay.** The action does not wait for a verified render-complete signal. Slow devices or delayed library execution may leave both canvas and image selectors empty; the subsequent access to `source.src` can then throw.
+4. **Medium — canvas-to-Blob share path does not validate the returned Blob.** The callback immediately constructs a File. If `toBlob` returns null, file construction or sharing may fail; this case is not handled separately.
+5. **Medium — share failures are only written to the developer console.** The catch block does not tell the visitor whether sharing was cancelled, unsupported, or failed, and does not offer a clear retry/download action for an actual share error.
+6. **Low/medium — QR output has no explicit accessible name or text alternative.** The generated QR region is a plain `div`; the page does not label it as the registration QR code or provide a dedicated accessible description of the encoded destination near the output.
+7. **Low/medium — the “share” fallback silently invokes download.** When native file sharing is unavailable, the Share button calls the download function. The visitor receives a different action without a clear explanation, which can be confusing on devices where a file download is not equivalent to sharing.
+8. **Low — download uses a detached temporary anchor.** The generated anchor is clicked without being attached to the document and is not explicitly removed through a managed lifecycle. This pattern is accepted by some browsers but is less robust across browser implementations and mobile download handling.
+9. **Low — no visible status or error region exists for QR generation.** The page has no live status message for successful initialization, a missing QR, or an unavailable dependency, leaving visitors with an empty output area if setup fails.
+10. **Low — keyboard/focus treatment is not explicitly defined for the action buttons.** The page relies on browser defaults; no authored `:focus-visible` treatment or reduced-motion rule is present in this standalone page. This is a consistency/accessibility improvement, not proof that focus is invisible in every browser.
+
+### Positive controls confirmed
+- The QR payload is a fixed HTTPS registration-form URL; no visitor-entered string is interpolated into the QR library or HTML.
+- The visible destination text matches the hard-coded QR target.
+- QR colors use a dark foreground and white background, and the selected high error-correction level is appropriate for a QR image that may be printed or shared.
+- The card has a bounded maximum width and flexible width, while long destination text is allowed to wrap.
+- The page contains no Apps Script endpoint, admin credential, Sheet access, personal-data collection, or backend mutation in the QR generation path.
+- The image has explicit dimensions, alternative text, high fetch priority, and asynchronous decoding.
+
+### Recommended fix order (not applied)
+1. Add guarded QR-library initialization and a clear on-page failure state; provide a locally hosted or otherwise independent fallback only if its maintenance and integrity can be verified.
+2. Add a verified SRI hash and matching cross-origin setting for the exact pinned library bytes, or self-host a reviewed copy.
+3. Replace the fixed download delay with an explicit output-ready check and validate that a canvas/image exists before using it.
+4. Validate the Blob returned by `toBlob`; distinguish share cancellation from actual failure and offer a visible retry/download path.
+5. Label the QR output for assistive technology, add a concise text alternative, and provide consistent keyboard focus styling.
+
+### Safety and production boundary
+- Reviewed only the public `qr-code.html` source on `main`; no file was edited on `main`.
+- No QR was generated from or scanned against a real application, and no visitor/device information was collected.
+- No Apps Script, Google Sheets, Drive, posts, applications, customers, payment records, or other production data was accessed or changed.
+- No production deployment, PR, or merge was created. This phase is report-only and remains on the separate audit branch.
+
+### Outcome
+Phase 37 contains 50 distinct checks and 10 new findings (1 high, 4 medium, 3 low/medium, 2 low). The main priorities are resilient QR-library loading, safe output readiness checks, robust share/download error handling, and accessible output/status feedback.
