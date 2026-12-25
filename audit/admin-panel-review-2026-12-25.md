@@ -5192,3 +5192,96 @@ Reviewed the File Editor feature in `admin.html` at production commit `7c13f5c94
 
 ### Outcome
 Phase 28 records 50 distinct File Editor checks and 15 findings. Highest priority: direct production-branch writes and insufficient protection for `index.html`. Credential transport is correctly header-based, but token verification, race protection, response validation, and safe historical restore UX need improvement.
+
+
+## Phase 29: Site Image Manager feature — complete image-processing and publishing audit (25 December 2026)
+
+### Scope: 50 distinct checks
+Reviewed the complete “সাইটের ছবি বদলান” feature in `admin.html` at production commit `7c13f5c94dec62db376bac8b25181a93707f195c`. This phase is limited to the five supported site-image assets (logo/share image, profile image, two app icons, and favicon) and their selection, conversion, preview, credential, and GitHub publishing workflow. It does not repeat the File Editor workflow from Phase 28 or the earlier post-image/editor review.
+
+1. site-image feature initializer and duplicate-card guard.
+2. feature card insertion anchor and fallback behavior.
+3. five-file image allowlist completeness.
+4. target filename and label mapping consistency.
+5. file format mapping for JPG and PNG targets.
+6. target-specific maximum output dimension mapping.
+7. square crop mode for application icons.
+8. fit mode aspect-ratio preservation for logo/profile.
+9. target selector default selection.
+10. current-image preview URL construction.
+11. cache-busting query parameter on current preview.
+12. current-image preview load failure feedback.
+13. dimension/format guidance text synchronization.
+14. GitHub token reuse from shared sessionStorage key.
+15. token input password masking.
+16. missing-token prompt visibility.
+17. token save rejects blank input.
+18. token save storage exception handling.
+19. token save clears visible token field.
+20. token save confirmation distinguishes storage from verification.
+21. file-picker accept attribute and actual decoder validation.
+22. original upload file-size limit.
+23. decoded image pixel/dimension limit.
+24. object-URL creation and release on success.
+25. object-URL release on image decode failure.
+26. canvas context availability and exception handling.
+27. canvas output dimensions and maximum-pixel safety.
+28. center-crop source rectangle bounds.
+29. fit resize scale and rounding behavior.
+30. JPG white-background compositing.
+31. PNG transparency preservation.
+32. canvas toBlob null-result handling.
+33. image encoding quality parameter.
+34. processed blob-size limit.
+35. FileReader success/error handling.
+36. base64 data-URL prefix extraction.
+37. preview MIME mapping for JPG and PNG.
+38. preview image and dimension/size metadata consistency.
+39. new image selection clears previous processed state.
+40. concurrent image-processing request race.
+41. target-selector change during image processing.
+42. processing failure disables stale upload action.
+43. upload button initial disabled state.
+44. upload confirmation names exact destination file.
+45. upload in-flight duplicate-click protection.
+46. GitHub Contents API read-before-write flow.
+47. 404/new-file branch versus permission failure behavior.
+48. prior blob SHA included for existing-file update.
+49. PUT body branch and base64 content fields.
+50. upload API response validation and post-save read-back.
+
+### New findings
+1. **High — choosing a new image does not immediately invalidate the previous processed image.** The file-picker handler starts conversion but does not clear `state.b64`, disable the upload button, or hide the previous preview first. If a previous image was already ready, the user can press “সাইটে বসান” while the new file is still processing (or after a new file fails the size check) and unintentionally publish the old image. Clear the old payload/preview and disable upload at the start of every selection.
+2. **High — image-processing requests are not sequenced.** If a user selects image A and then image B before A finishes decoding/converting, A's slower promise can resolve last and overwrite the preview/state for B. Use a monotonically increasing request ID and accept only the latest result.
+3. **High — changing the destination while image conversion is pending can leave a misleading target selection.** The conversion captures the old `cfg`; the selector's change handler clears the current payload, but the pending conversion can later restore the old payload/config while the dropdown displays the new destination. Cancel/invalidate pending conversion on destination change and display the captured target beside the upload action.
+4. **Medium — the upload operation writes directly to production `main`.** The feature hard-codes `BR='main'` and sends a Contents API PUT to that branch. A wrong image or mistaken destination is immediately part of the production repository once Pages deploys. Use an edit branch/PR for production asset changes, or require a stronger preview and rollback checkpoint.
+5. **Medium — no in-flight guard protects image upload from repeated actions.** The button is disabled after the click, but there is no explicit operation lock before confirmation/request dispatch and no request identity. A double tap in the confirmation window can start overlapping requests. Set a synchronous busy flag before opening/awaiting the workflow and clear it only on terminal result.
+6. **Medium — there is no decoded-pixel limit before canvas work.** The 15 MB file-size check limits compressed bytes only. A small compressed image can decode to an extremely large pixel surface, creating memory pressure before the output is scaled to 1200/800/512 pixels. Check natural dimensions and total pixels before drawing.
+7. **Medium — canvas exceptions can leave the processing promise pending and leak the object URL.** The `onload` callback has no encompassing try/catch/finally. A null 2D context, draw/encoding exception, or other synchronous failure can bypass `URL.revokeObjectURL` and leave the promise unresolved. Guard the full callback and always revoke the URL.
+8. **Medium — the success message is not backed by response validation or read-back.** The upload handler treats any resolved PUT JSON response as success and does not verify the returned path/SHA or fetch the file again. Validate the response and optionally read back the new blob before confirming publication.
+9. **Medium — the 404 fallback treats every Not Found as a missing file.** The GET handler assumes HTTP 404 means the target asset does not yet exist and proceeds to create it without a prior SHA. GitHub can also use 404 to conceal inaccessible resources; surface the distinction where possible and do not silently convert an unexpected inaccessible state into a create attempt.
+10. **Low/medium — API JSON parsing is assumed for all responses.** `r.json()` is called without handling empty/non-JSON gateway responses. A proxy/API error page becomes a generic parsing failure rather than a clear service-response error.
+11. **Low/medium — the current-image preview has no explicit error state.** A missing file or failed image request leaves the preview element without a useful explanation, so the user may not know whether the selected target exists or failed to load.
+12. **Low — output quality and image processing limits are not fully explained.** JPEG is encoded at quality 0.86 and PNG is lossless, but the UI does not explain format-specific transparency/quality behavior. The user may expect transparent areas to remain transparent when selecting a JPG target, although they are deliberately composited onto white.
+13. **Low — image upload token storage is shared with File Editor without an explicit scope notice.** The same `ghFeTok` session key is reused, and the prompt says one token works across tools. The image tool therefore inherits the broad repository Contents write capability; UI does not explain least-privilege or token exposure implications.
+14. **Low — file picker state is not reset after processing.** Selecting the same local file again may not fire a new change event in some browsers unless the input value is cleared. Reset the input after capturing the selected File so retries work consistently.
+15. **Low — processed preview does not announce its status accessibly.** The image and status text are updated visually, but the status container has no live-region semantics and preview images use empty alt text without an explicit decorative/label relationship. Add an accessible status announcement and target-specific preview labels.
+
+### Controls confirmed
+- The UI limits destinations to five known root-level assets and uses a fixed output-format/size policy for each.
+- Original file selection is limited to 15 MB; converted output is rejected above 1.5 MB.
+- Square icon targets use a centered square crop; logo/profile targets preserve aspect ratio and cap the longest output edge.
+- JPG output is composited onto white; PNG output is encoded as PNG.
+- The original object URL is revoked on the normal image-load success path and on the image decode error path.
+- The GitHub credential is read from the shared sessionStorage key and sent in the Authorization header; API requests use `cache:'no-store'`.
+- Existing assets are read first and their blob SHA is included in the update; a confirmation names the destination file.
+- No image was uploaded and no live asset or token was changed during this static audit.
+
+### Safeguards and limitations
+- Static frontend source review only. No actual image upload, live GitHub token use, GitHub permission test, Pages cache invalidation test, or mobile memory stress test was performed.
+- Apps Script, Google Sheets, Drive, application uploads, and private user data were not accessed.
+- No production source file, image, post, application, or user data was changed. No PR, merge, or deployment was created.
+- Production `main` remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`; only the audit report branch is updated.
+
+### Outcome
+Phase 29 records 50 distinct Site Image Manager checks and 15 new findings. The most urgent issue is stale-image publication: while a new image is processing or rejected, the previous image payload can remain uploadable. Request-race protection, decoded-pixel limits, canvas cleanup, and production-branch safeguards also need attention.
