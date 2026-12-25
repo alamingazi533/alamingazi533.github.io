@@ -2063,3 +2063,254 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - Highest-priority findings: 243 of 414 dates are invalid under the built-in JavaScript parser; the previous/next post helper consequently skips date sorting for the entire list, and three chronological reversals remain in the source order. The like/comment/question handlers also have paths that can display success without confirmed backend acceptance. Browser storage exceptions can interrupt app initialization, and image compression exceptions can leave a submission pending.
 - These findings need controlled regression tests and, where appropriate, a review of the Apps Script response contract before any code change. No live user action, comment, question, application, image upload, or backend call was performed for this batch.
 - Main snapshot reviewed: 7c13f5c94dec62db376bac8b25181a93707f195c. No code, workflows, post content, Apps Script, Google Sheets, applications, customer records, or production settings changed. No PR or merge created.
+
+
+## Phase 201 — Admin fetch timeout covers response headers, not body reading
+
+- The admin network wrapper starts a 30-second AbortController timer around `origFetch()`, then clears it immediately after the fetch promise resolves and only afterward awaits `resp.text()`.
+- A response whose headers arrive but whose body stalls is therefore no longer covered by that timeout. This is a source-level timeout gap; no stalled response was induced.
+
+## Phase 202 — Admin read retries can take several minutes
+
+- The retry-only action list permits four attempts, each with a 60-second abort timer, plus 2-, 4-, and 6-second waits.
+- A persistently slow request can therefore occupy the UI for roughly four minutes before returning its fallback. The retry budget should be distinguished from the shorter ordinary read-cache path.
+
+## Phase 203 — Admin fetch wrapper normalizes HTTP status
+
+- When a credential-bearing GET is converted to POST, the wrapper reads the body and constructs a new Response with status 200.
+- This discards the original HTTP status and response headers. Callers relying on `response.ok` or the original status cannot distinguish an upstream non-200 response if it contains parseable JSON.
+
+## Phase 204 — Admin JSON validation is syntactic before semantic
+
+- The shared network reader accepts any syntactically valid JSON. Its `isGood()` predicate treats every parsed value other than an explicit `success:false` as good.
+- A JSON array, string, or object missing the expected action-specific fields can enter the cache as a successful response. No malformed backend response was sent during this audit.
+
+## Phase 205 — Admin refresh typing guard omits contenteditable controls
+
+- Background cache revalidation avoids refreshing while the active element is INPUT, TEXTAREA, or SELECT.
+- It does not check `isContentEditable` or contenteditable ancestors. If a future admin editor uses a contenteditable surface, a revalidation-triggered loader could replace content while the user is editing.
+
+## Phase 206 — Admin fetch protection only recognizes string URLs
+
+- The fetch wrapper's admin-API routing checks `typeof input === 'string'`.
+- A Request object targeting the same Apps Script URL bypasses the wrapper's no-store/referrer handling and cache/retry logic. Current reviewed admin calls use string URLs; this is a compatibility gap for future Request-based calls.
+
+## Phase 207 — URL-to-POST conversion collapses repeated query keys
+
+- The credential conversion builds a plain object by assigning each URLSearchParams entry by key.
+- If a future API request repeats a parameter name, only the last value is retained in the POST JSON object. The currently reviewed credential-bearing actions use distinct parameter names.
+
+## Phase 208 — Admin cache has no explicit age limit
+
+- Authenticated read responses are kept in sessionStorage and immediately served on subsequent reads, with background revalidation.
+- No timestamp or maximum age is checked before showing the cached copy. This is a deliberate stale-while-revalidate trade-off, but the UI can briefly show old application/post/review data after a long-lived tab resumes.
+
+## Phase 209 — Background revalidation refreshes only selected loaders
+
+- The cache wrapper maps a fixed set of actions to loader functions for visible refresh.
+- Other cached actions can receive updated sessionStorage data without a corresponding screen refresh in that path. The mapping is explicit and should be kept synchronized when new cached read actions are added.
+
+## Phase 210 — Session issue cleanup has unguarded storage calls
+
+- `__handleAuthIssue()` removes admin session keys directly before its later guarded cache cleanup.
+- If sessionStorage itself throws due to browser storage restrictions, the cleanup routine can stop before hiding the panel and showing the login screen. This browser condition was not tested.
+
+## Phase 211 — Admin auth handling depends on exact error strings
+
+- The cache revalidation path reacts to the literal server error strings `session expired` and `locked`.
+- Different capitalization or a new server-side wording would not trigger the global session cleanup from that branch. The Apps Script error vocabulary was not changed or tested here.
+
+## Phase 212 — Section load state is marked before asynchronous completion
+
+- `loadAdminSection()` marks a section as loaded before calling its loader and resets the flag only if the loader throws synchronously.
+- Most loaders start asynchronous requests, so a later network failure does not automatically clear this flag. Individual panels may provide their own retry control, but the shared section loader does not guarantee a retry.
+
+## Phase 213 — Post visibility actions lack a shared in-flight guard
+
+- `__setPostStatus()` starts the request without disabling the triggering control or recording a row-level busy state.
+- Rapid repeated clicks can issue overlapping visibility updates for the same post. No post was changed during the audit.
+
+## Phase 214 — Draft publishing lacks a duplicate-click guard
+
+- `publishDraftNow()` asks for confirmation and sends the edit request, but does not disable the action or keep a per-row in-flight flag.
+- Repeated confirmation/clicks can send duplicate publish requests before the first response returns.
+
+## Phase 215 — Scheduled-post publish action lacks a duplicate-click guard
+
+- `publishPostNow()` has the same no-busy-state pattern as immediate draft publishing.
+- A slow Apps Script response can leave the action available for another click. No schedule was changed.
+
+## Phase 216 — Post deletion has no row-level in-flight guard
+
+- `deletePost()` confirms and sends the delete request, but does not disable the initiating button or record a pending deletion for that row.
+- Multiple clicks can create overlapping delete calls. The server-side idempotency/row-shift behavior was not verified.
+
+## Phase 217 — Post mutation handlers do not consistently check HTTP status
+
+- Visibility, publish, and delete handlers call `r.json()` directly and then inspect the JSON success flag.
+- Unlike the site-settings loader, these handlers do not first reject a non-OK HTTP response. A non-JSON error becomes a generic catch, while a JSON error body relies entirely on its application-level flag.
+
+## Phase 218 — Mutation success is confirmed by application JSON only
+
+- The post status/publish/delete UI reports success when `data.success` is truthy and otherwise shows a generic error.
+- No returned post ID, row identity, or resulting status is compared with the requested row/action before the UI reloads. This is a response-contract verification gap, not evidence of a failed mutation.
+
+## Phase 219 — Post deletion has an uncertain-outcome retry risk
+
+- If the delete request reaches Apps Script but the response is lost, the UI reports a connection problem and leaves the user able to retry.
+- Whether the backend treats a repeated deletion safely depends on server-side row lookup and idempotency, which are outside this static frontend review.
+
+## Phase 220 — Site-settings save uses a credential-bearing GET-shaped call
+
+- `saveSiteSettings()` constructs query parameters containing the admin password, then calls fetch with the resulting URL.
+- The top-level admin fetch wrapper currently converts credential-bearing GET-shaped calls to POST JSON. This depends on wrapper installation/order and should remain covered by a regression test; no settings were saved.
+
+## Phase 221 — Site-settings response shape is not fully validated
+
+- On a successful save, the UI trusts `d.success` and displays a saved message; it does not compare the returned settings with the submitted values.
+- A backend success response with partial/normalized values would not be surfaced to the user as a difference. No setting was changed.
+
+## Phase 222 — “সব ব্যাকআপ একসাথে নিন” button has a fixed five-second reset
+
+- `backupAll()` calls `backupNow()` and re-enables its own button after five seconds, independently of the actual backup promise.
+- A slow backup can still be running after the outer button becomes available again. The inner backup button has its own promise-based disabled state.
+
+## Phase 223 — Backup reminder is browser-local, not Drive-verified
+
+- The “last backup” reminder reads the `lastDriveBackup` timestamp from localStorage, written after a successful response in that browser.
+- Clearing browser data or using another device can show “no backup record” even when Drive contains backups; conversely, the local timestamp does not independently verify that the Drive files still exist.
+
+## Phase 224 — Backup timeout/error correctly remains an uncertain state
+
+- If the backup request fails at the network layer, the UI explicitly tells the user to verify Drive rather than claiming the backup failed or succeeded.
+- This is a useful safety behavior. The audit did not create a backup or inspect Drive contents.
+
+## Phase 225 — Daily-backup setup confirmation is not followed by a schedule read-back
+
+- The daily-backup button trusts the setup endpoint's `success` field and displays that the trigger is enabled.
+- The frontend does not then query the actual trigger configuration or next-run time. The trigger's real state and quota behavior require Apps Script/Drive verification.
+
+## Phase 226 — Trash list is capped at 50 visible records
+
+- The Trash panel renders only the first 50 returned rows and has no pagination or “load more” control in this renderer.
+- If the backend returns more than 50 items, older entries are not reachable from this panel. No Trash data was changed.
+
+## Phase 227 — Trash restore uses a sheet row index as the action key
+
+- The frontend validates that the returned row index is a positive safe integer and then sends that index to `restoreTrash`.
+- A row index can become stale if the underlying sheet is edited between list and restore. The server must re-resolve/validate the trash record before restoring; that Apps Script behavior was not available in this repository source.
+
+## Phase 228 — Trash restore has a per-row busy guard
+
+- The restore handler records a busy flag by row index and clears it in `finally`, preventing a second simultaneous restore request for that same displayed row.
+- This is a positive control. It does not establish server-side idempotency after a lost response.
+
+## Phase 229 — Activity log is capped at 200 visible records
+
+- The Activity panel slices the returned list to 200 rows and does not expose pagination in the reviewed renderer.
+- Older activity entries may not be accessible through this panel even if the backend returns them.
+
+## Phase 230 — Activity log loading has a global busy flag
+
+- The panel prevents overlapping loads with a shared busy flag and resets it in `finally`.
+- This prevents duplicate concurrent reads but also means a second refresh request while the first is pending is ignored rather than queued.
+
+## Phase 231 — Admin shell polls for navigation elements every 900 ms
+
+- The mobile navigation/profile shell uses a repeating interval to check whether the admin panel is visible and whether its injected elements exist.
+- Once built, the functions mostly return early, but the interval continues for the page lifetime. A MutationObserver or one-time initialization could avoid continuous polling.
+
+## Phase 232 — Feature Center polls for initialization every 1.2 seconds
+
+- The extra-tools module repeatedly checks for the Feature Center and installs its controls when the host appears.
+- This handles late-rendered admin content, but the interval is not cleared after successful installation.
+
+## Phase 233 — Feature Center contains a second recurring installation loop
+
+- The main Feature Center builder is also called from a recurring interval while it waits for the admin layout.
+- The loops are guarded against duplicate DOM insertion, but both remain active after the UI is built.
+
+## Phase 234 — Weekly Search Console log is device-local
+
+- The Feature Center describes its weekly clicks/impressions log as stored only on the current device.
+- It is not a shared report or a Drive backup, so it will not automatically follow the administrator to another browser/device.
+
+## Phase 235 — Local recycle bin is limited to 30 records
+
+- The added local recycle-bin helper stores at most 30 deleted-post snapshots in localStorage.
+- It is a convenience copy, not the authoritative server Trash, and older local entries are discarded when the cap is exceeded.
+
+## Phase 236 — Local recycle bin restore does not remove the saved entry
+
+- After a successful restore, the handler changes the button text and reloads the post list but does not remove that item from the local `delBin` array.
+- The same saved copy can remain available and may be restored again, potentially creating duplicate private posts. No restore was performed.
+
+## Phase 237 — Local recycle bin is not cross-device recovery
+
+- The `delBin` data is stored in localStorage on the current browser only.
+- It is not encrypted or synchronized to Drive; clearing browser storage or changing devices removes access to this convenience copy. The server Trash remains a separate mechanism.
+
+## Phase 238 — Disclaimer repair uses a narrow exact-pattern match
+
+- The batch repair tool selects content ending in one specific legacy disclaimer format using a regular expression.
+- Other visually similar or differently spaced disclaimer variants will not be included. This reduces unintended edits but means the repair list is not a complete semantic inventory.
+
+## Phase 239 — Disclaimer repair has a local backup list
+
+- Before/around the sequential content update, the helper maintains a browser-local `discBackup` list capped at 40 entries.
+- This is a useful short-term rollback aid, but it is not a Drive backup and is limited to the browser where the operation runs.
+
+## Phase 240 — Disclaimer repair is sequential and silent-notification
+
+- The tool processes matching posts one at a time and sends `silent=1` and `nonotify=1` with each edit.
+- This avoids a burst of parallel writes and subscriber notifications, but a long batch depends on keeping the tab open. No content was edited.
+
+## Phase 241 — Post safety wrapper fails open on internal exception
+
+- The policy wrapper catches an exception from its policy callback and sets `go = true`, allowing the wrapped post action to continue.
+- This preserves admin availability but means a policy-check failure does not block a potentially risky publish/delete/private action. The wrapper should be treated as advisory rather than a hard safety boundary.
+
+## Phase 242 — Live SEO score omits one displayed criterion from its numeric score
+
+- The live post checker displays a seventh “কী করবেন/ধাপ” criterion, but its score array contains only six booleans.
+- The steps criterion is therefore shown to the author but does not affect the displayed score. This can make the score look more complete than its actual calculation.
+
+## Phase 243 — Live SEO score uses simple whitespace word counting
+
+- The checker strips selected markup and splits the remaining text on spaces to estimate word count.
+- Bengali word segmentation, punctuation, tables, and other content structures are not handled as a language-aware count. The UI correctly calls this a preliminary editorial score, not a Google ranking score.
+
+## Phase 244 — Live SEO image-alt check is page-level, not per-image
+
+- The checker marks image-alt as satisfied when it finds an image syntax/HTML image with a non-empty alt value.
+- It does not verify that every image in the post has useful alternative text. One correctly labelled image can satisfy the check while another image remains unlabelled.
+
+## Phase 245 — Live SEO internal-link check is limited to literal markup
+
+- The checker searches the post source for literal link markup and confirms that at least one parsed URL points to the site's hostname.
+- Links generated later by scripts or other non-literal formats are not included, and the check does not judge whether the destination is contextually relevant.
+
+## Phase 246 — Live SEO score checks title length as an editorial heuristic
+
+- The tool uses a 30–75 character title range and explicitly labels it an editorial guideline rather than a Google rule.
+- This is a transparent heuristic, not a ranking measurement. It should not be presented as a direct Google compliance score.
+
+## Phase 247 — Search Console CSV classifier is a local export analyzer
+
+- The SEO tool reads a user-selected CSV in the browser, classifies rows, and labels the output as an exported Search Console report rather than a live API result.
+- No Google account connection or live indexing mutation is performed by this tool.
+
+## Phase 248 — Search Console CSV preview is capped while export retains all rows
+
+- The CSV analyzer displays at most 60 URL rows in its panel and clearly notes when additional rows exist.
+- Its analyzed CSV download is built from the complete parsed data array, so the display cap does not truncate the export.
+
+## Phase 249 — Service-worker app-shell install is all-or-nothing
+
+- The install handler passes the complete APP_SHELL list to `cache.addAll()`.
+- If any listed URL fails to fetch, the install promise rejects and the new worker may not complete installation. The list includes `terms.html`; the current repository tree was not checked for that exact file in this phase.
+
+## Phase 250 — Service-worker cache has no current-version size/entry pruning
+
+- Activation deletes older caches with the site's `alamin-ai-` prefix, but it does not prune entries inside the current `alamin-ai-v6` cache.
+- The fetch handler caches same-origin HTML, JavaScript/JSON, and static assets as they are visited. Cache growth over long use was not measured.
