@@ -1011,3 +1011,34 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Decision
 - No workflow change made in this audit. A future improvement could make the summary explicitly state “measurement skipped because preflight failed” and avoid presenting an empty report as an audit result; this is lower priority than fixing the confirmed font-source mismatch.
 - No PR or merge created. No production data or Apps Script changed.
+
+
+## Phase 35 — Dynamic install-manifest route and icon integrity
+
+### Scope
+- Reviewed the public homepage's dynamic manifest script and checked all route-specific icon paths against the current repository tree.
+- Main snapshot: `7c13f5c94dec62db376bac8b25181a93707f195c`; `index.html` blob `92b2af5cadc018ba4c6281d97b854e84bf71c58b`.
+
+### Findings
+1. The script only replaces the manifest for pages with a query string or a meaningful hash. It sets the install shortcut's `start_url` to the current page URL and updates the label for known public routes.
+2. All 14 route-specific icon assets exist: 192px and 512px variants for form, post, blog, services, reviews, contact, and FAQ. No missing route icon was found in the repository tree.
+3. Unknown query strings are also preserved in the generated manifest's `start_url`. The current known routes use ordinary public navigation parameters, but the script does not restrict which query parameters are copied. If sensitive or temporary values are ever placed in the homepage URL, an installed shortcut could retain them. No such secret value was observed in this source review.
+4. The generated manifest uses a Blob URL and has no explicit object-URL revocation. It creates only one manifest URL per page load in the current implementation, so this is a minor lifecycle cleanup opportunity, not a demonstrated leak.
+
+### Decision
+- No code change. Restricting copied parameters could break existing deep links; first define the supported public route parameters and test add-to-home-screen behavior on Android and iOS.
+- No missing icon assets found. No PR or merge created.
+
+## Phase 36 — Category-page generation boundary and repair safety
+
+### Scope
+- Searched the complete current-main repository tree for category-page generation/build sources and reviewed the six checked-in category outputs plus the Lighthouse regression test.
+
+### Findings
+1. The six category HTML pages and the regression script are present in GitHub, but the repository tree contains no identifiable category-page generator/build script or template.
+2. Therefore the exact canonical source that produced the current direct Google Fonts links cannot be established from this repository snapshot. The pages may be maintained/generated outside this repo (for example, through the existing Apps Script/admin workflow), but that ownership is not proven by the available source.
+3. Editing six generated outputs without locating their canonical source risks having a later admin publish overwrite the fix. Editing the regression assertion alone would conceal the mismatch rather than validate the intended non-blocking font behavior.
+
+### Decision
+- The Lighthouse issue is fully diagnosed at the checked-in output/test level, but the safe source-level repair remains blocked pending identification of the actual category generator.
+- No Apps Script, Google Sheets, category content, or production files changed. No PR or merge created.
