@@ -83,3 +83,36 @@ At the time this report was written, PR #218 was open and CI was still running. 
 3. Keep the Tools Hub 700 ms state loop until runtime evidence shows a safe event-driven alternative.
 
 No source code was changed in this phase. No Apps Script, Sheets, posts, applications, customers, or production data were touched.
+
+
+## Phase 3: security, backup boundaries, and credential lifecycle (25 December 2026)
+
+### CI workflow policy review
+- Reviewed all four workflow definitions under `.github/workflows/`.
+- Each workflow declares `contents: read`; checkout uses a pinned full commit SHA and `persist-credentials: false`.
+- The dedicated workflow-security audit checks read-only permissions, immutable action SHAs, checkout credential isolation, secret interpolation, high-confidence committed-secret patterns, and weekly Actions Dependabot coverage.
+- The site-validation workflow invokes source-level admin security regression checks and backup/recovery safety checks.
+- Scope limitation: this source review does not establish the current status of every workflow run or prove the absence of all possible secret formats; runtime checks remain necessary.
+
+### Existing security guardrails confirmed in source
+- Admin API secret-bearing GET-style calls are rewritten to POST; admin fetches apply `no-store` and `no-referrer`.
+- The admin session token is stored in `sessionStorage`, not `localStorage`.
+- The code has escaping and URL-scheme checks for several backend-controlled render paths, validates row IDs for moderation/trash actions, and avoids dynamic code execution via `eval`/`new Function`.
+- Backup UI clearly states that Apps Script source/manifest files are not included and that restore creates new Sheet tabs rather than replacing live data.
+- The backup safety audit explicitly limits its claim to source-level guardrails; it does not verify Drive contents, trigger execution, or restore correctness.
+
+### Confirmed credential-cleanup gap (candidate fix; not changed)
+- The GitHub fine-grained token used by the in-admin file editor is stored in `sessionStorage` under `ghFeTok`.
+- The main `logout()` flow removes `adminPw` and admin data caches, but does not remove `ghFeTok`.
+- The Feature Center logout control also removes only `adminPw` before reload; it does not clear `ghFeTok`.
+- Session expiry paths clear the admin token and admin cache but do not explicitly clear `ghFeTok`.
+- The token is session-scoped and the UI offers a manual clear button, so this is not evidence of public exposure. It is a credential-lifecycle hardening opportunity: clear `ghFeTok` on every logout/session-expiry path and include it in the local-cache clear action. Verify file-editor behavior after re-login before release.
+
+### Next audit tasks
+1. Trace every logout/session-expiry entry point and identify one shared cleanup routine to prevent divergent behavior.
+2. Inspect all dynamic HTML render paths that are not explicitly covered by the current security regression script; prioritize API-derived strings and URLs.
+3. Complete runtime navigation checks for the Tools Hub and each one-page child panel.
+4. Review `#bulkTools` polling installers as a group and design a safe shared observer only after confirming the element lifecycle.
+5. Recheck PR #218 Lighthouse completion; it remains unmerged pending user authorization.
+
+No code was changed in this phase. No Apps Script, Sheets, posts, applications, customers, or production data were touched.
