@@ -5743,3 +5743,152 @@ Audited the dedicated TOTP management panel in production `admin.html` and cross
 
 ### Outcome
 Phase 34 contains 50 distinct TOTP lifecycle checks and 15 new findings (2 high, 8 medium, 5 low/low-medium). Highest priority is fail-closed behavior for incomplete/unreadable TOTP configuration, atomic/consistent activation, and safe handling of the displayed/pending authenticator seed. Report-only audit; production `main` remains unchanged.
+
+
+## Phase 35: Blocklist management and application-submission matching — complete 100-check audit (25 December 2026)
+
+### Scope and source basis
+Audited the admin Blocklist panel in production `admin.html` and the corresponding saved Apps Script candidate implementation: `getBlocklistSheet_()`, `blockNorm_()`, `blockedMatch_()`, and `listBlocked` / `addBlocked` / `removeBlocked` handlers. Coverage includes normalization, matching, admin CRUD, spreadsheet behavior, concurrency, error handling, logging, privacy, usability, and scale. This is a dedicated blocklist feature audit, not a repeat of the earlier Site Health, TOTP, Applicant Image Privacy, Site Settings, or general login reviews.
+
+**Backend version limitation:** the Apps Script observations are based on saved V6 candidate source in the Library; the deployed Apps Script project has not been verified byte-for-byte against this candidate. No live admin session, application submission, spreadsheet, or Apps Script endpoint was used.
+
+### 100 distinct checks
+1. Blocklist card insertion under the admin Settings tab.
+2. Duplicate-card prevention.
+3. Blocklist section lazy visibility.
+4. Input type selector contains only phone, email, and transaction ID.
+5. Value input presence and required-empty check.
+6. Optional note input handling.
+7. Add-button handler wiring.
+8. Add-button disabled/in-flight behavior.
+9. Add-result success message.
+10. Add-result backend error rendering.
+11. Add-result network failure handling.
+12. Input clearing after successful add.
+13. Input retention after rejected add.
+14. List load trigger after successful add.
+15. Initial blocklist load trigger.
+16. List loading placeholder.
+17. Empty-list state.
+18. List rendering for each returned row.
+19. Unknown type label fallback.
+20. Blocked value HTML escaping.
+21. Note HTML escaping.
+22. Timestamp HTML escaping.
+23. Stored leading-apostrophe display cleanup.
+24. Row action data attribute construction.
+25. Remove confirmation prompt.
+26. Remove-button disabled state during request.
+27. Remove success path reload.
+28. Remove failure path button re-enable.
+29. Remove failure alert rendering.
+30. List network failure state.
+31. Admin request password source.
+32. Admin request password URL encoding.
+33. Cache-bypass timestamp.
+34. Fetch cache mode.
+35. HTTP status validation before JSON parsing.
+36. JSON parse failure behavior.
+37. Request timeout/cancellation behavior.
+38. Concurrent list-load ordering.
+39. Concurrent add-request handling.
+40. Concurrent remove-request handling.
+41. Client-side duplicate-submission prevention.
+42. Backend admin-password check on list.
+43. Backend admin-password check on add.
+44. Backend admin-password check on remove.
+45. Blocklist sheet lookup by fixed sheet name.
+46. Sheet creation behavior when missing.
+47. Header creation and column order.
+48. Text number-format setup for stored values.
+49. Read-side sheet-creation side effect.
+50. Empty-sheet boundary handling.
+51. Phone input trimming.
+52. Phone digit-only normalization.
+53. Phone minimum normalized length.
+54. Phone last-ten-digit matching rule.
+55. Phone matching against applicant phone field.
+56. Phone matching against sender-number field.
+57. Phone normalization of stored entries.
+58. International-prefix/country-code collision behavior.
+59. Email input trimming.
+60. Email lowercase normalization.
+61. Email syntax validation pattern.
+62. Email matching against submitted email.
+63. Transaction ID trimming.
+64. Transaction ID uppercase normalization.
+65. Transaction ID internal-whitespace removal.
+66. Transaction ID minimum normalized length.
+67. Transaction ID matching against submitted transaction ID.
+68. Unsupported block-type rejection.
+69. Invalid/empty normalized-value rejection.
+70. Duplicate detection by type and normalized value.
+71. Duplicate detection under concurrent requests.
+72. Note string conversion and 200-character truncation.
+73. Note truncation feedback to the admin.
+74. AddedAt timestamp timezone and format.
+75. Spreadsheet append operation success validation.
+76. Admin activity logging on add.
+77. Full identifier exposure in add activity log.
+78. List ordering newest-first.
+79. Maximum returned rows (300) behavior.
+80. Full-sheet read cost despite 300-row response cap.
+81. Row-number stability between list and remove.
+82. Remove row integer parsing and decimal input behavior.
+83. Remove row lower/upper bounds.
+84. Remove target row identity revalidation.
+85. Delete-row effect on concurrent/stale list actions.
+86. Activity logging before row deletion.
+87. Activity log failure effect on add.
+88. Activity log failure effect on remove.
+89. Full identifier exposure in remove activity log.
+90. Blocklist read access and least-privilege scope.
+91. Blocklist spreadsheet access exception handling.
+92. Matching behavior with an empty blocklist.
+93. Matching behavior with malformed stored rows.
+94. Matching behavior with unknown stored types.
+95. Matching behavior when submitted fields are absent.
+96. Matching behavior when the blocklist sheet is large.
+97. Per-submission full-range scan cost.
+98. Locking/atomicity around add/remove/match operations.
+99. Clear audit trail for who added/removed a block and why.
+100. Mobile, keyboard, accessible labels, and recovery guidance.
+
+### New findings
+1. **High — blocklist add/remove operations are not serialized.** The candidate handlers do not use a script lock around duplicate-check-plus-append or row-delete. Two simultaneous adds of the same normalized identifier can both pass the duplicate scan and append duplicates; concurrent removal/list changes can also invalidate a row index selected by another admin action.
+2. **High — activity logs store the full blocked identifier.** Candidate `block_add` and `block_remove` events include the complete normalized phone/email/transaction value. This unnecessarily duplicates sensitive identifiers into the admin activity log, broadening exposure to anyone with access to that log or its exports.
+3. **High — phone matching uses only the last ten digits without a country/numbering-plan boundary.** Distinct numbers from different country codes can collapse to the same ten-digit suffix and cause a false-positive block; the UI describes the last-ten-digit rule but does not disclose the cross-country collision risk.
+4. **Medium — blocklist list response reads the entire sheet even though it returns at most 300 rows.** `getDataRange().getDisplayValues()` loads every row and cell before the reverse loop caps the response, so a large list increases execution time and memory use.
+5. **Medium — application matching also scans the complete blocklist for every submission.** `blockedMatch_()` reads all rows and performs normalization/comparison on each request; there is no index/cache or size guard, so response time grows linearly with the list.
+6. **Medium — duplicate detection scans the complete sheet and is race-prone.** The handler reads all rows and checks normalized values before appending, without a lock or uniqueness key. Large lists are slower and concurrent requests can bypass the check.
+7. **Medium — remove uses a client-supplied row number as the deletion identity.** The backend checks only that the parsed row is within current sheet bounds; it does not re-check that the row still contains the identifier shown in the admin list. A stale list or another deletion can cause the wrong entry to be removed.
+8. **Medium — the UI has no add in-flight guard.** The add button remains active while the request runs. Repeated taps can create multiple concurrent requests, producing duplicate/race outcomes and confusing messages.
+9. **Medium — the shared request helper parses JSON without checking HTTP status or response schema.** An HTML error response or malformed JSON is reduced to a generic catch state; a parseable but malformed `rows` value may fail later during rendering.
+10. **Medium — no timeout exists for list/add/remove requests.** A stalled request can leave the list or action message in a permanent loading state, and the UI offers no cancellation or bounded retry.
+11. **Medium — the phone normalizer accepts any number with at least eight digits and silently takes the last ten.** It does not validate country prefix, local length, or numbering-plan structure, and values with more than ten significant digits are silently collapsed.
+12. **Medium — email validation is a basic regular expression, not a complete address validator.** It does not normalize internationalized domains or verify actual address usability; a syntactically accepted but unusable value can be stored as a block.
+13. **Medium — transaction normalization removes whitespace but preserves punctuation and other separators.** Equivalent transaction identifiers entered with hyphens or other punctuation may not match, while unrelated values may be treated as distinct.
+14. **Medium — note truncation at 200 characters is silent.** The admin sees the full note before submission but the backend stores only the first 200 characters, with no returned truncation indicator.
+15. **Medium — activity log is written before a remove operation completes.** If the subsequent sheet deletion fails, the log may state that a block was removed even though the row remains.
+16. **Low/medium — list output is capped at 300 without a pagination or total-count indicator.** Older blocked entries are invisible in the panel, and the admin cannot tell whether the list is complete.
+17. **Low/medium — reading the blocklist creates the sheet when it is absent.** A nominal list/status read can mutate the spreadsheet structure by inserting a new sheet and header row; this is an unexpected side effect for a read operation.
+18. **Low — list row rendering assumes `d.rows` is an array.** The client checks `d.success` but does not validate `Array.isArray(d.rows)`; a successful response with a missing/wrong field can throw during rendering.
+19. **Low — removal and add actions have no visible outcome reconciliation.** After a network failure, the operation may have reached the server but the UI only shows a connection error; no follow-up read determines whether the change actually occurred.
+20. **Low — controls rely on placeholders and inline text rather than explicit accessible labels and live status semantics.** Screen-reader users may not reliably identify the value/note fields or receive action progress and completion announcements.
+
+### Controls confirmed in inspected source
+- Only three block types are accepted by the candidate backend: `phone`, `email`, and `txn`.
+- Candidate add/list/remove handlers each compare the supplied admin password with `getAdminPassword()`.
+- Candidate add rejects empty/invalid normalized values and detects an existing same-type normalized value in a sequential scan.
+- Candidate phone matching checks both `data.phone` and `data.senderNumber`; email and transaction matching use `data.email` and `data.txnId`.
+- Candidate list returns newest rows first, with a maximum of 300 response entries.
+- Frontend escapes blocked value, note, timestamp, and unknown type text before HTML insertion.
+- No live blocklist entries, phone numbers, email addresses, transaction IDs, or application submissions were read or changed.
+
+### Limitations and safety boundary
+- This is a static review of production frontend source plus saved Apps Script candidate source. The candidate is not proven identical to the deployed Apps Script project; backend findings must be checked against the exact deployed source before any patch.
+- No live Sheets, Drive, Apps Script, admin session, application form, or customer/payment data was accessed. No live blocklist lookup or test submission was performed.
+- No production source, Google Sheet, application, customer, payment, or user data was changed. No PR, merge, or deployment was performed.
+
+### Outcome
+Phase 35 contains 100 distinct blocklist checks and 20 new findings (3 high, 12 medium, 5 low/low-medium). Priority improvements are atomic/serialized CRUD, identifier minimization in activity logs, safe phone normalization policy, bounded/paginated reads, and response validation with in-flight/timeout handling. Report-only audit; production `main` remains unchanged.
