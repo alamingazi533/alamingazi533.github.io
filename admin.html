@@ -3640,7 +3640,7 @@ if(sessionStorage.getItem('adminPw')){
     if(view==='scheduled' && typeof loadScheduledPosts==='function') loadScheduledPosts();
     var title={new:'নতুন পোস্ট',list:'সব পোস্ট',scheduled:'শিডিউল পোস্ট',private:'আনপাবলিক পোস্ট'}[view]||'পোস্ট';
     var bar=document.getElementById('postQuickActions');
-    if(bar) bar.querySelectorAll('button').forEach(function(b,i){b.classList.toggle('active',(['new','list','scheduled'][i]===view));});
+    if(bar) bar.querySelectorAll('button').forEach(function(b,i){b.classList.toggle('active',(['new','list','scheduled','private'][i]===view));});
     try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){}
   }
   function ensurePostSections(){
@@ -3680,9 +3680,9 @@ if(sessionStorage.getItem('adminPw')){
     // Separate action buttons near the top.
     const toolbar=document.querySelector('#panel main .toolbar');
     if(toolbar&&!document.getElementById('postQuickActions')){
-      const bar=document.createElement('div');bar.id='postQuickActions';bar.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 12px;';
-      bar.innerHTML='<button type="button" style="padding:9px;border:1px solid var(--forest);border-radius:8px;background:var(--forest);color:#fff;font-weight:800;">➕ নতুন পোস্ট</button><button type="button" style="padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card-bg);color:var(--ink);font-weight:800;">📝 পোস্টের লিস্ট</button><button type="button" style="padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card-bg);color:var(--ink);font-weight:800;">⏰ Scheduled</button>';
-      const bs=bar.querySelectorAll('button');bs[0].onclick=()=>showPostPage('new');bs[1].onclick=()=>showPostPage('list');bs[2].onclick=()=>showPostPage('scheduled');
+      const bar=document.createElement('div');bar.id='postQuickActions';bar.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 12px;';
+      bar.innerHTML='<button type="button" style="padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card-bg);color:var(--ink);font-weight:800;">➕ নতুন পোস্ট</button><button type="button" class="active" style="padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card-bg);color:var(--ink);font-weight:800;">📝 পোস্টের লিস্ট</button><button type="button" style="padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card-bg);color:var(--ink);font-weight:800;">⏰ Scheduled</button><button type="button" style="padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card-bg);color:var(--ink);font-weight:800;">🔒 আনপাবলিক</button>';
+      const bs=bar.querySelectorAll('button');bs[0].onclick=()=>showPostPage('new');bs[1].onclick=()=>showPostPage('list');bs[2].onclick=()=>showPostPage('scheduled');bs[3].onclick=()=>showPostPage('private');
       toolbar.after(bar);
     }
     // Rename current form heading without changing its existing behavior.
