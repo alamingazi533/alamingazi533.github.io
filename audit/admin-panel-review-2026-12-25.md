@@ -1077,3 +1077,86 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - No additional confirmed SEO/content regression defect found in these source-level checks.
 - Keep all image optimization report-only until original assets, generated output, and visual quality are compared. Do not bulk convert or replace images based on file size alone.
 - No PR or merge created; no published content, Apps Script, Sheets, or customer/application data changed.
+
+
+## Phase 39 — Image URL extraction and normalization
+
+- Reviewed `post-image-dimension-audit.py` image-source collection for `src`, `data-src`, and `data-drv`, and its unique-URL de-duplication.
+- The audit is report-only and does not rewrite generated posts.
+- It accepts HTTP(S) sources and resolves other sources as local filesystem paths. The local-path containment check resolves symlinks and rejects paths outside the repository root.
+- The URL fetcher still accepts arbitrary remote HTTP(S) hosts; this is part of the Phase 37 CI outbound-request finding.
+- No code or content changed.
+
+## Phase 40 — Remote image fetch size and resource limits
+
+- Reviewed the image-dimension fetcher: 15-second urllib timeout, 12 MiB + 1 byte read cap, and a 12-worker thread pool.
+- The response-size check occurs after `read()` returns. The current implementation therefore attempts to read the entire response before deciding it exceeded 12 MiB; the nominal cap does not strictly cap bytes transferred or memory consumed.
+- At 12 concurrent workers, the audit can hold multiple large response bodies concurrently. The socket timeout is not an overall wall-clock deadline for the whole audit.
+- Finding: resource limiting should be enforced while streaming (stop reading once the cap is crossed), with bounded concurrency and an overall per-URL deadline. This is separate from the SSRF/redirect destination restriction in Phase 37.
+- No code changed.
+
+## Phase 41 — Live-link redirect recording
+
+- Reviewed `live-link-audit.py` and `redirect_audit_utils.py`.
+- Redirects are recorded with source, destination, status, and hop count; the report flags loops, HTTPS-to-HTTP downgrade, and cross-host changes.
+- Python's standard redirect handler follows redirects before the final result is classified. The code records destinations but does not validate each destination before requesting it.
+- Finding: diagnostics are useful for reporting but do not constitute a redirect security boundary. This confirms the Phase 37 remediation requirement to validate every hop before following it.
+- No code changed.
+
+## Phase 42 — Live-link HTTP method and concurrency behavior
+
+- The link auditor first sends HEAD; for 403, 405, or 501 it retries with GET and a Range request for the first 1 KiB.
+- It runs up to 12 concurrent workers and uses an 18-second per-request timeout.
+- The report treats HTTP 429 as rate-limited rather than broken, preserving the distinction between throttling and a missing page.
+- The GET fallback does not explicitly enforce a response-body byte limit. Even though it requests a byte range, servers may ignore Range. This is an additional resource-control gap to address alongside the URL validation finding.
+- No live URLs were requested as part of this source-only phase; no code changed.
+
+## Phase 43 — Redirect regression-test coverage
+
+- Reviewed `redirect-audit-regression.py`: tests cover 429 classification, a recorded multi-hop cross-host chain, HTTPS downgrade detection, and redirect-loop classification.
+- The tests do not exercise redirect destinations that resolve to private/reserved IP addresses, IPv4-mapped IPv6, DNS changes between validation and connection, malformed URL authorities, or a redirect to a blocked destination.
+- Finding: add security-focused tests before declaring the live-link fetcher safe for untrusted pull-request content. Existing tests verify reporting behavior, not SSRF prevention.
+- No code changed.
+
+## Phase 44 — Internal-link path traversal containment
+
+- Reviewed `internal-link-audit.py` local target resolution.
+- It URL-decodes paths, normalizes them, resolves filesystem paths, and verifies the final path remains under the repository root using `Path.relative_to`. Directory routes are mapped to `index.html`.
+- The containment check is applied after path resolution, so ordinary `../` traversal and symlink escapes are rejected rather than read as local site assets.
+- No defect found in the reviewed local-path boundary. The audit remains report-only and skips non-site origins.
+- No code changed.
+
+## Phase 45 — CI event triggers and permission scope
+
+- Reviewed all four current-main workflow definitions and the workflow-policy audit.
+- Site Safety runs on pull requests to main and manual dispatch; Lighthouse runs on main pushes, pull requests, manual dispatch, and a weekly schedule; workflow-security runs on pull requests, main pushes, and manual dispatch; DevTools LCP runs only on manual dispatch and changes to its own workflow file.
+- The workflows declare read-only repository content permissions. The policy audit rejects `pull_request_target`, write permissions, and broad permission maps.
+- Limitation: this source review does not establish the repository's branch-protection/ruleset requirements or whether all checks are required before merge. Those settings were not available from the reviewed workflow files.
+- No workflow settings changed.
+
+## Phase 46 — GitHub Actions pinning and checkout credential isolation
+
+- Reviewed the workflow definitions and `workflow-security-policy-audit.py`.
+- Third-party actions are required by the policy script to use full 40-character commit SHA references. Checkout steps are required to set `persist-credentials: false`.
+- The script also checks run-block secret interpolation and scans tracked text files for selected high-confidence token/key patterns, skipping files over 2 MB and files that cannot be decoded as UTF-8.
+- Limitation: this is a targeted pattern scan, not a full secret-management review or proof that no credential exists in GitHub secrets, external services, binary files, or ignored/untracked workspace content.
+- No code or repository settings changed.
+
+## Phase 47 — SEO regression checks and duplicate-content safeguards
+
+- Reviewed `seo-regression-audit.py` coverage for sitemap/post correspondence, canonical uniqueness, title and description structure, HTML language, BlogPosting JSON-LD, bilingual homepage hreflang, and duplicate/near-duplicate content.
+- Structural errors fail the audit; duplicate-content and editorial suggestions are report-only. The similarity detector uses five-word shingles and SimHash to narrow candidates before checking overlap.
+- The script deliberately does not delete, merge, or rewrite any posts. It is a source-level regression tool, not a human editorial fact-check.
+- No new structural defect confirmed in this code review. No content changed.
+
+## Phase 48 — Backup/recovery audit limits and safeguards
+
+- Reviewed `backup-recovery-safety-audit.py` and its coverage of the admin UI.
+- It checks that the UI explains Apps Script source/manifest exclusion, non-destructive Sheet-tab restore behavior, confirmation and session checks for backup, uncertain network outcomes, local-storage failure handling, duplicate daily-backup prevention, row-ID validation for Trash restore, and review-first Git recovery.
+- The script explicitly states that it does not verify Drive contents, Apps Script source backups, scheduled trigger execution, or restore correctness. Those remain untested operational areas and must not be described as verified by this CI test.
+- No live Drive backup, restore, trigger, Apps Script project, or Sheet was accessed or modified.
+
+### Batch 39–48 conclusion
+- Ten audit areas completed in this batch.
+- Confirmed follow-up security work: enforce remote URL and redirect-hop validation; stream-limit response bodies; add private-address and redirect-to-private regression tests. These address the already recorded Phase 37 CI network-boundary issue.
+- No code, workflow, site content, Apps Script, Google Sheets, applications, customer records, or production settings changed. No PR or merge created.
