@@ -1160,3 +1160,81 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - Ten audit areas completed in this batch.
 - Confirmed follow-up security work: enforce remote URL and redirect-hop validation; stream-limit response bodies; add private-address and redirect-to-private regression tests. These address the already recorded Phase 37 CI network-boundary issue.
 - No code, workflow, site content, Apps Script, Google Sheets, applications, customer records, or production settings changed. No PR or merge created.
+
+
+## Phase 49 — Accessibility scanner coverage and limits
+
+- Reviewed `accessibility-audit.py` parser behavior for hidden elements, button/link names, form labels, associated labels, and `aria-labelledby`.
+- It excludes hidden controls and placeholder-only labels from confirmed failures, reporting placeholder-only fields separately for manual review.
+- Limitation: this is a conservative static HTML parser. It cannot calculate the browser's computed accessible name, resolve dynamic JavaScript-rendered labels, inspect shadow DOM, or validate keyboard/focus/contrast/screen-reader behavior. A non-empty `aria-labelledby` target is only accepted when the parser sees text for that ID; referenced image/embedded content and computed names are not evaluated.
+- The earlier zero-finding result is a static baseline, not WCAG conformance. No code changed.
+
+## Phase 50 — Frontend security regression coverage
+
+- Reviewed all 33 source-level checks in `security-regression-audit.py`.
+- Coverage includes admin POST handling for secrets, no-store/no-referrer, session-only token storage, escaping backend text, numeric normalization, safe row IDs, URL protocol and credential validation, local post-link construction, and no `eval()`/`new Function()` sinks in the reviewed admin/public scripts.
+- Limitation: most assertions search for exact source strings. They can detect removal of expected patterns but do not execute browser behavior, prove all data flows are covered, or validate the Apps Script backend authorization rules. Refactoring equivalent code can also require updating these assertions.
+- This audit does not replace backend authorization, penetration testing, or runtime XSS tests. No code changed.
+
+## Phase 51 — Third-party script inventory classification
+
+- Reviewed `security-supply-chain-audit.py` static HTML and JavaScript literal-loader inventory.
+- It distinguishes mutable vendor-managed scripts (AdSense, Google tag, OneSignal, Tawk) from version-pinned libraries where SRI may be feasible; it also calls out dynamic-import limitations.
+- Limitation: regular-expression scanning does not execute code or resolve computed URLs, vendor-created child scripts, Apps Script-generated HTML, or remote runtime injections. It can therefore undercount the actual browser script graph.
+- The script correctly recommends checking exact bytes and CORS before adding SRI; no blanket integrity hashes or vendor changes were made.
+
+## Phase 52 — Privacy runtime capture and data minimization
+
+- Reviewed `privacy-runtime-audit.mjs` request summaries, storage/cookie capture, notification permission interception, and GeoJS evidence.
+- Request bodies are reduced to key names; selected identifier/token values are redacted; other unapproved query values are omitted. Cookie values are not written to the report; only names and attributes are retained. Notification permission requests are intercepted.
+- Finding: the query-value allowlist includes a `location` key and stores its value (up to 160 characters); the GeoJS summary also retains city/country returned to the CI runner. The report labels GeoJS as runner-only, but location fields should remain coarse or be redacted to reduce accidental retention if future test flows exercise real visitor-like data.
+- No real visitor location or production user data was accessed in this source review. No code changed.
+
+## Phase 53 — Privacy audit isolation from production backend
+
+- The runtime audit serves the repository locally and intercepts Apps Script `/macros/s/` requests before dispatch, recording only a sanitized attempt summary and aborting the request.
+- The report explicitly describes the local Chromium/CI environment and states that vendors see the runner address and localhost origin, not a real visitor's IP or origin.
+- This is a useful write-protection boundary for this particular test. It does not establish that every other browser test or workflow blocks all backend endpoints, nor does it validate consent behavior across real visitor states.
+- No Apps Script endpoint, Google Sheet, admin account, or production record was contacted or modified.
+
+## Phase 54 — Mobile regression scope and interaction checks
+
+- Reviewed `mobile-regression.mjs`: six viewport widths (320, 360, 375, 390, 412, 430 px) across homepage, one category, one post, and search.
+- It checks responsive viewport metadata, document/body overflow, same-origin request failures, local image decoding, JavaScript page errors, search input usability, and homepage theme/language controls. External providers are blocked.
+- Limitation: the test covers four representative routes, not every page; it does not test actual Android/iOS devices, assistive technology, keyboard-only use, network throttling, or external vendor integrations. Its 250 ms post-interaction wait is a lightweight smoke check, not a complete asynchronous stability test.
+- No mobile UI or content changed.
+
+## Phase 55 — Desktop regression and reading controls
+
+- Reviewed the desktop Playwright flow for homepage, category, and one post at 1440 px.
+- It checks page structure, heading/header/footer, overflow, image alt attributes, Bengali font declaration, navigation, theme/language toggles, category-to-post navigation, breadcrumbs, save control, and article reading-size controls.
+- Third-party scripts and non-GET requests are blocked; selected public image/font GETs are allowed. This keeps the run read-only but means third-party-dependent behavior is not fully exercised.
+- Limitation: three pages at one desktop viewport do not establish cross-browser or whole-site behavior; the test is not an authenticated admin-panel test.
+- No code changed.
+
+## Phase 56 — Whole-sitemap reader experience audit
+
+- Reviewed `reader-experience-audit.mjs`: it derives unique paths from the checked-in sitemap and loads each in one mobile Chromium profile (390 × 844).
+- It checks HTTP success, horizontal overflow, post H1/article presence, ToC fragment targets, sharebar presence, and image alt attributes, and writes a JSON artifact.
+- Limitation: it blocks all non-local requests, tests one mobile viewport only, and counts image alt presence rather than judging alt-text quality. The artifact records the audit's local generated-site snapshot, not live user experiences or every interactive reader control.
+- No site files or user content changed.
+
+## Phase 57 — Responsive image and local asset inventory safeguards
+
+- Reviewed `post-responsive-image-audit.py` and `local-image-format-audit.py`.
+- The responsive-image check protects six selected high-impression posts: original hero source, intrinsic dimensions, valid width descriptors, article-column `sizes`, and high fetch priority.
+- The local inventory reports raster formats, file sizes, JPEG dimensions, and literal source-file references; it does not rewrite, delete, or convert assets.
+- Limitations: the responsive test samples six posts, not every post or browser-selected `currentSrc`; the inventory uses literal string matching and can miss generated/computed references or overcount incidental text matches. Large JPEGs are candidates for review only, not automatic conversion.
+- No images or page markup changed.
+
+## Phase 58 — Breadcrumb structured-data regression
+
+- Reviewed `breadcrumb-structured-data-regression.py` across generated post HTML.
+- It parses JSON-LD, requires one BreadcrumbList, checks ordered positions, Home and category entries, final post URL, canonical parity, and final breadcrumb headline against BlogPosting data; English posts have a specific three-level path check.
+- Limitation: it validates repository HTML structure, not Google's Rich Results eligibility, live indexing, actual search appearance, or every possible Schema.org semantic constraint. It assumes generated post URLs follow the repository's `p/<filename>` mapping.
+- No structured data or post content changed.
+
+### Batch 49–58 conclusion
+- Ten further audit areas completed. The strongest follow-ups are to minimize location values in privacy artifacts and keep static checks clearly distinguished from browser/backend/real-device validation.
+- The Phase 37 SSRF issue and Phase 40/42 response-size limits remain unresolved and retain priority before modifying the network audit fetchers.
+- No code, workflows, live site, Apps Script, Google Sheets, posts, applications, customer records, or production settings changed. No PR or merge created.
