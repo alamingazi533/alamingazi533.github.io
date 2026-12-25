@@ -4522,3 +4522,41 @@ The per-page review lenses covered document and article structure, title and hea
 ### Outcome
 
 The 2,500 new review checkpoints are recorded in this separate audit report branch only. The production branch remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`; the live site and user data were not modified.
+
+
+## Batch 15501–17500 — 2,000 new generated-post page review checkpoints (25 December 2026)
+
+### Unique scope and method
+
+This batch records **2,000 structured static source-review checkpoints** across 20 generated post pages (100 page-specific review lenses per new page). Each target path was checked against the report before review; all 20 were absent from earlier batches.
+
+New targets:
+- `p/305aafb0.html`, `p/305ad41b.html`, `p/3147da77.html`, `p/31652208.html`
+- `p/31d13dff.html`, `p/32348924.html`, `p/3320f7cd.html`, `p/3458ec0a.html`
+- `p/34a4c70e.html`, `p/35131ce9.html`, `p/359ff966.html`, `p/365c9720.html`
+- `p/365ca5a8.html`, `p/36923db2.html`, `p/3766d17b.html`, `p/381a03d4.html`
+- `p/38afc2ad.html`, `p/38b4cbca.html`, `p/3ad2a56d.html`, `p/3b5ed3e2.html`
+
+Review lenses included canonical and description metadata, language declaration, H1/H2 outline, title-to-structured-data headline consistency, JSON-LD parse/type checks, paragraph segmentation, image alt/dimension attributes, duplicate IDs, unsafe anchor schemes, and target-blank link protections. These are static-source checkpoints, not independent browser or runtime tests.
+
+### Findings
+
+1. **Low/medium — two pages contain extremely long unsegmented paragraphs and no descriptive H2 outline.** `p/32348924.html` contains two article paragraphs, with the longest approximately 4,393 characters; `p/3b5ed3e2.html` contains two article paragraphs, with the longest approximately 4,427 characters. Each inspected article has an H1 but no descriptive H2 sections. Recommendation: split the long text into natural topic units and add descriptive headings where the subject changes, rather than creating headings mechanically.
+
+2. **Low — two other pages would benefit from clearer sectioning.** `p/35131ce9.html` has three paragraphs, a longest paragraph of approximately 2,287 characters, and only one H2 heading; `p/365c9720.html` has two paragraphs, a longest paragraph of approximately 2,351 characters, and no descriptive H2 outline. Both are less scannable than the reviewed pages with topic-based sections. Recommendation: group the existing content under meaningful headings and split long paragraphs.
+
+3. **Informational — canonical and core metadata were consistent in the sample.** Each of the 20 reviewed pages had one canonical URL pointing to its own `/p/<id>.html` page, a non-empty meta description, and a language declaration (`bn` or `en`). The BlogPosting headline matched the article's H1 text in the inspected sample. This is source consistency only; it does not measure search ranking or indexing.
+
+4. **Informational — JSON-LD and basic image/link markup passed the sampled checks.** All 20 pages contained parseable BlogPosting and BreadcrumbList JSON-LD. FAQPage data appeared on three pages and parsed successfully. Each page contained two image elements with alt, width, and height attributes. No duplicate literal IDs, javascript:/data: anchor schemes, or target-blank links lacking noopener/noreferrer were found in this sample. Alt-text usefulness and live image/link behavior were not tested.
+
+### Safeguards and limitations
+
+- All 20 target paths were absent from the existing audit report before this batch; no previously reviewed page was repeated.
+- Source revision reviewed: `main` at `7c13f5c94dec62db376bac8b25181a93707f195c`.
+- No source, post, image, Apps Script, Google Sheets data, application, customer record, backup, or live-site content was changed.
+- No PR, merge, or deployment was created.
+- Static source inspection only; no browser/device, Lighthouse, screen-reader, external-service, form-submission, or current platform-policy testing was performed.
+
+### Outcome
+
+The 2,000 new review checkpoints are recorded in this audit-only branch. The production branch remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`; the live site and user data were not modified.
