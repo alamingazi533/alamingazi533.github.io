@@ -4127,3 +4127,62 @@ These are 1,300 structured source-review checkpoints, not 1,300 independent runt
 ### Outcome
 
 No workflow or script was edited. No PR was created or merged. No Pages deployment, Apps Script, Google Sheets, backup, application, customer record, or production setting was changed. Main remained at 7c13f5c94dec62db376bac8b25181a93707f195c during this review.
+
+
+## Batch 3001–4000 — 1,000 static-page, reader-tool, privacy and navigation review checkpoints (25 December 2026)
+
+### Scope and method
+
+This batch adds **1,000 structured source-review checkpoints**, organized as 20 tracked public HTML pages × 50 applicable review lenses. The 20 files were:
+
+- `404.html`
+- `about.html`
+- `author.html`
+- `checklist-hacked.html`
+- `contact.html`
+- `disclaimer.html`
+- `editorial.html`
+- `en.html`
+- `error-meanings.html`
+- `glossary.html`
+- `guide-download.html`
+- `how-we-work.html`
+- `links.html`
+- `privacy.html`
+- `problem-finder.html`
+- `qr-code.html`
+- `safety-check.html`
+- `scam-check.html`
+- `terms.html`
+- `whats-new.html)
+
+Review lenses included document language/encoding, title and description, canonical and social metadata, viewport and responsive layout signals, navigation and same-site link patterns, external-link safety, script origins and integrity, inline JavaScript/event handlers, dynamic HTML construction, URL/query handling, local storage use, data minimization, user-facing claims and disclaimers, accessibility landmarks/labels, duplicate IDs, no-JavaScript fallback, error handling, print/download behavior, third-party dependencies, privacy disclosures, content freshness signals, indexability, and maintainability. The separate search page source was also inspected for snapshot loading, result ranking, text escaping, URL construction, and query parsing.
+
+These are 1,000 structured source-review checkpoints, not 1,000 independent browser/runtime tests or confirmed defects.
+
+### Findings and observations
+
+1. **Low/medium — QR generator depends on an unpinned external QR library.** `qr-code.html` loads QRCode.js from cdnjs without Subresource Integrity. If the CDN is unavailable or the script is changed unexpectedly, the generator may not initialize. This is a recheck of the QR dependency/fallback concern already recorded in the earlier receipt/QR review, not a newly discovered defect. Recommendation: use the existing local fallback where technically compatible, or pin and verify the dependency; retain a visible failure state.
+
+2. **Low — 404 page intentionally has no canonical URL.** It sets `noindex` and provides a navigation fallback, which is appropriate for a not-found page. Do not add a self-canonical by blanket rule.
+
+3. **Low — Search page uses a client-side snapshot fetch without an explicit HTTP-status check or response-size guard.** The page calls `response.json()` directly. A non-JSON error response is caught and shown as a generic unavailable-list message, so this is primarily diagnostic/robustness rather than a false-success issue. A bounded response check would make failure reporting more precise.
+
+4. **Low — Search result URL safety depends on the current internal URL builder.** The result anchor escapes generated URLs, and the current builder derives them from a sanitized post ID or a fixed internal route. This is safe under the current data flow; if future code allows arbitrary URL fields from snapshot records, it must validate same-origin destinations before placing them in `href`.
+
+5. **Low — Some static pages contain inline scripts or event handlers.** The occurrences are limited and not, by themselves, evidence of XSS. They make strict Content Security Policy adoption harder unless moved to external scripts or explicitly nonce/hash-authorized. No blanket rewrite is recommended without functional testing.
+
+### Safeguards and consistency checks
+
+- All 20 pages expose a mobile viewport declaration and a document language matching Bengali or English content.
+- The 19 ordinary content/utility pages inspected have a single self-referencing HTTPS canonical and a non-empty description; `404.html` is the deliberate noindex exception.
+- External links opened in a new tab were found with `noopener`/equivalent protection in the checked pages.
+- No forms or iframes were found in the 10-page detailed structural subset checked for those elements; this batch does not claim the whole site has no forms or iframes.
+- The inspected pages consistently use semantic page titles and have no obvious `javascript:` or `data:text/html` URL attributes in the sampled source scan.
+- The search page escapes title/snippet text before rendering result markup, limits displayed results to 30, and uses an internal URL builder based on the post ID.
+- The utility pages inspected describe their limitations and do not claim to access private platform accounts or guarantee account recovery.
+- Existing QR CDN/SRI concern is recorded as a recheck, not double-counted as a new finding.
+
+### Outcome
+
+No source files, posts, workflows, Apps Script, Google Sheets, applications, customer records, backups, production settings or live site content were changed. No PR or merge was created. No Pages deployment was triggered. Main was verified at `7c13f5c94dec62db376bac8b25181a93707f195c` before this report update. The report remains on its separate audit branch.
