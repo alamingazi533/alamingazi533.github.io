@@ -6261,3 +6261,81 @@ Reviewed the complete production `scam-check.html` source (blob `d14a58a8ba10a45
 
 ### Outcome
 Phase 39 contains exactly 50 distinct scam-checker feature checks. Main was read at `7c13f5c94dec62db376bac8b25181a93707f195c` and was not modified; only the separate audit report is updated.
+
+
+## Phase 40: RSS feed syndication quality and sitemap parity — complete 50-check audit (26 December 2026)
+
+### Scope and non-duplication check
+Reviewed the current main-branch `feed.xml` (blob `8806f0a567ba279b5ecf4604ab9a32c7cebea47d`) and compared its post ordering and destinations with `sitemap.xml` (blob `ceb2bb150c94af9c349bf260e1e8612fe55af77c`) and the repository tree at main `7c13f5c94dec62db376bac8b25181a93707f195c`. Phases 99–101 already covered channel-required metadata, the 40-item count/duplicate links, and GUID-permalink equality; this phase does not repeat those as new findings. It focuses on feed-to-sitemap parity, entry-field completeness, excerpt quality, date handling, XML safety, and discoverability.
+
+### 50 distinct checks
+1. XML declaration is present.
+2. XML declaration specifies UTF-8 encoding.
+3. Root element is RSS.
+4. RSS version is explicitly 2.0.
+5. Atom namespace is declared on the root element.
+6. A single channel element contains the feed metadata and entries.
+7. Channel title is non-empty.
+8. Channel title identifies the Bengali public service.
+9. Channel link is an absolute HTTPS URL.
+10. Channel link uses the canonical GitHub Pages host.
+11. Channel description is non-empty.
+12. Channel language is declared as Bengali (`bn`).
+13. Atom self-link is present.
+14. Atom self-link uses the canonical feed URL.
+15. Atom self-link declares `rel="self"`.
+16. Atom self-link declares the RSS media type.
+17. Exactly 40 item elements are present.
+18. Each item contains a non-empty title.
+19. Each item contains a non-empty link.
+20. Each item contains a non-empty GUID.
+21. Each item contains a non-empty publication date.
+22. Each item contains a non-empty description.
+23. Item titles are unique across the feed.
+24. Item links are unique across the feed.
+25. All item links use HTTPS.
+26. All item links use the canonical site hostname.
+27. All item links use the generated-post `/p/<id>.html` route shape.
+28. Every item link maps to an existing post file in the main repository tree.
+29. Every GUID is declared with `isPermaLink="true"`.
+30. Every GUID value equals its corresponding item link.
+31. Every publication date parses as a valid date.
+32. Publication dates use the explicit GMT timezone label.
+33. Item dates are ordered newest to oldest.
+34. Repeated publication-date groups remain contiguous in the feed order.
+35. The first feed item matches the first post URL in the sitemap.
+36. All 40 feed item URLs match the first 40 post URLs in sitemap order.
+37. The sitemap contains 414 generated post URLs, so the feed represents a bounded subset rather than the full post archive.
+38. The feed item subset contains no destination absent from the sitemap's post sequence.
+39. The public homepage source contains a reference to `feed.xml`.
+40. The homepage contains one textual feed reference in the inspected source.
+41. The feed uses XML entity escaping for quotation marks in post text.
+42. No unescaped ampersand was found in the inspected feed source.
+43. No empty item fields were found in the 40-entry inventory.
+44. Description lengths vary between 220 and 270 source characters.
+45. Descriptions are excerpts rather than full post bodies.
+46. The inspected descriptions generally terminate at an arbitrary excerpt boundary rather than a sentence boundary.
+47. Excerpt endings do not consistently include an ellipsis or other indication that text continues.
+48. No CDATA sections are used; content is represented as XML text with entity escaping where needed.
+49. No channel-level `lastBuildDate` is declared; this field is optional in RSS 2.0 and its absence is not treated as a standards failure.
+50. The source snapshot does not establish how frequently the feed is regenerated or how external feed readers cache it.
+
+### Findings and observations
+1. **Low — feed descriptions can end mid-word or mid-sentence without an ellipsis.** The 40 descriptions are short excerpts (220–270 source characters), and sampled endings stop abruptly. A reader may mistake the cut-off text for a complete summary. Prefer truncating at a word/sentence boundary and appending an ellipsis, while retaining valid XML escaping.
+2. **Informational — feed coverage is intentionally bounded to the first 40 sitemap posts.** The 40 RSS destinations exactly match the first 40 post URLs in the 414-post sitemap sequence. This is consistent and avoids an unbounded feed, but it means older posts are not discoverable through this feed alone; no missing or broken destinations were found in the current 40-item window.
+
+### Positive controls confirmed
+- All 40 item links resolve to files present in the main repository tree.
+- Feed order exactly matches the first 40 post URLs in the sitemap.
+- Item titles and links are unique; GUIDs consistently match their permalink destinations.
+- Publication dates are parseable, timezone-explicit, and ordered newest first.
+- The channel declares RSS 2.0, Bengali language, canonical site identity, and an Atom self-link.
+- No unescaped ampersand or empty item field was found in the inspected source.
+
+### Limitations and production boundary
+- Static XML/source inspection only. No third-party feed-reader subscription, remote HTTP response, cache behavior, feed autodiscovery in a live browser, or regeneration workflow was exercised.
+- The sitemap comparison confirms repository ordering and URL parity, not whether every post should be included in the feed under the site's editorial policy.
+- No production source, sitemap, feed, Apps Script, Sheets, posts, applications, customer records, or settings were changed. No merge or deployment was performed.
+
+### Outcome
+Phase 40 contains exactly 50 distinct RSS-feed checks. Main was read at `7c13f5c94dec62db376bac8b25181a93707f195c` and was not modified; only this separate audit report is updated.
