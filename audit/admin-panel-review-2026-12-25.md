@@ -587,3 +587,38 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Scope and safety
 - Findings apply to the saved V6 candidate only; the live Apps Script deployment was not inspected or modified.
 - No subscriber emails were sent, confirmed, deleted, or changed. No live sheet data was accessed or modified during this static source review.
+
+
+## Phase 21: visit tracking, traffic statistics, and analytics privacy (25 December 2026)
+
+### Saved Apps Script V6 candidate reviewed
+- Reviewed the public browser-side visit trigger, trackVisit, trackDuration, trackFormStage, visitor-count fallback, trimming/retention, and password-gated getVisitStats.
+- The browser avoids obvious automated clients (including common crawlers, headless tools, Lighthouse/PageSpeed, and command-line clients) and waits for a user interaction before recording a visit. It uses session storage to limit general visit logging to one per tab session and post-view logging to one per post per session.
+- Visit records contain timestamp, device category, a location field, visit ID, duration, referrer/source category, returning/new marker, and form-stage marker. The reviewed browser request sends device/source/returning fields but does not send a location value; therefore the location breakdown will generally be empty unless another caller supplies it.
+- trackVisit is public and applies a global rate limit of 150 requests per minute. It increments a Script Property counter and appends a Visits row in separate best-effort paths. The script lock's tryLock(3000) result is not checked before incrementing the counter, so concurrent requests can still race even when a lock object exists.
+- The visit counter intentionally takes the larger of (a) trimmed-base plus current sheet rows and (b) the Script Property count. This tolerates missing rows or lost properties, but can conceal disagreement between the two sources and may overstate if the property counter is reset/reseeded inconsistently.
+- When Visits exceeds 20,000 rows, the helper removes roughly half the data rows and adds the removed-row count to VISITOR_TRIMMED_BASE. The helper keeps the current sheet bounded, but detailed analytics are then based only on retained rows; all-time total is separately reconstructed.
+- trackDuration and trackFormStage are public endpoints without their own rate-limit check. They accept an eight-hex-character visit ID; duration is capped at four hours and only the largest duration is retained. Form stage is clamped to 1–3 and only increases. Both search recent rows only, so older/trimmed visit IDs stop updating.
+- getVisitStats is password-gated and cached for 10 seconds. It returns aggregate breakdowns plus up to 20 recent records; no IP address or email/phone is included in this analytics response. The public getStats endpoint exposes only the visitor count alongside other public aggregate counts.
+- The liveNow calculation checks only whether a timestamp is no more than five minutes old; it does not also require the timestamp to be at or before now. Future-dated rows can therefore be counted as currently live. The hourly aggregation similarly lacks a non-negative age check, so future-dated rows can enter the 30-day hourly chart.
+- The client classifies traffic source from document.referrer; browsers that suppress referrers or open direct links are categorized as direct/unknown. The returning-visitor marker relies on local storage and may be unavailable or reset, so it is an estimate rather than a unique-person count.
+
+### Findings
+1. **Counter concurrency:** tryLock() success is ignored before incrementing VISITOR_COUNT; simultaneous public requests may still lose increments. The separate sheet append and property increment can also disagree.
+2. **Unbounded public update endpoints:** trackDuration and trackFormStage have no endpoint-specific rate limit. IDs are short-lived/random-looking and updates are constrained to recent rows, which reduces but does not remove unnecessary public write pressure.
+3. **Future timestamp analytics bug:** liveNow and hourly totals do not reject future timestamps; malformed/future rows can distort dashboard statistics.
+4. **Location reporting mismatch:** the client request inspected does not include location, so a populated location chart is not supported by this request path; avoid implying precise visitor location is collected.
+5. **Analytics semantics:** after row trimming, device/source/daily/hourly/duration/funnel breakdowns represent retained history, while the total counter may represent a larger all-time count. The dashboard should label these scopes clearly.
+6. **Approximate unique/returning counts:** browser storage and referrer signals are client-controlled and can be reset or suppressed; these are estimates, not verified unique visitors or attribution.
+
+### Recommended safe correction (not applied)
+- Check the boolean result of tryLock; use a reliable lock-protected counter update or a single authoritative counting method, and surface counter-source discrepancies for admin review.
+- Apply lightweight rate limits to duration and form-stage writes; validate IDs, stages, and update frequency, while preserving best-effort public-site behavior.
+- Require timestamp age to be within an explicit range (for example, 0–5 minutes for live-now and 0–30 days for hourly) before counting.
+- Label analytics as approximate and distinguish all-time total from retained-period breakdowns. Clarify that location is not collected by the reviewed browser request.
+- Keep analytics aggregate-only, avoid collecting IP or contact details, and define a documented retention policy for the remaining detailed visit rows.
+
+### Scope and safety
+- Findings apply to the saved V6 candidate only; no authenticated live Apps Script source or live Visits sheet was accessed.
+- No visit records, counters, site settings, Apps Script deployment, or production data were changed.
+- PR #220 remains open and mergeable, but its Lighthouse check was still in progress at the latest poll; it must not be merged until all required checks finish successfully.
