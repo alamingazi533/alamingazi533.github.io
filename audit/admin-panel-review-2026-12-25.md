@@ -231,3 +231,27 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - The authenticated admin browser was not available to test whether #bulkTools is removed/recreated during tab switches, post-list reloads, or mobile navigation. That lifecycle determines whether event-driven installation can safely replace the timers.
 - The next audit step is to trace the creation/removal lifecycle of #bulkTools and the exact helpers called by the combined 1.5-second loop, then finish the remaining admin action/loading/error paths.
 - No Apps Script, Google Sheets, posts, applications, customers, or production deployment was touched.
+
+
+## Phase 9: bulk scheduling and category action review (25 December 2026)
+
+### Reviewed behavior
+- Traced the bulk schedule and bulk category handlers, their confirmation prompts, sequential request loops, progress toasts, partial-success counts, selection clearing, and post-list refresh.
+- Confirmed the global request wrapper detects admin requests containing password/newPassword/OTP parameters and converts eligible GET-style calls into POST requests with the parameters in the body. The bulk editPost calls therefore do not send the admin password in the URL when this wrapper is active.
+- Confirmed bulk scheduling and category updates run sequentially, count each success/failure, and refresh the post list after the batch. This avoids firing all selected updates concurrently.
+- Category labels are escaped before insertion into option markup; selected category values are URL-encoded before the request.
+
+### Confirmed scheduling input-validation defects
+1. The time parser checks only the text shape (one or two digits, colon, two digits). It does not enforce hour 00–23 or minute 00–59. Values such as 99:99 pass the regular expression, then create an invalid date and cause toISOString() to throw. This can break the preview update and prevent the schedule action from proceeding cleanly.
+2. The daily post count can exceed the number of supplied time slots. The planner silently reuses the last supplied time for the remaining posts on that day. For example, three posts/day with only two times assigns the second time to both the second and third post, potentially scheduling two posts at the same instant without clearly warning the user.
+3. The selected start date is checked only for non-empty text; the client does not reject a past date. Whether past-dated scheduling is accepted or immediately published depends on the Apps Script backend behavior, which was not verified against the live deployment.
+
+### Assessment and recommended safe fix (not applied)
+- Items 1 and 2 are confirmed frontend validation/UX defects in the bulk scheduler. Before any release, validate numeric hour/minute ranges, validate the date, and either require at least as many distinct time slots as the daily count or explicitly show/confirm repeated slots.
+- For a date in the past, inspect the deployed Apps Script editPost scheduling contract before deciding whether to block it; do not assume backend behavior from the frontend.
+- The category action and request-auth wrapper showed no confirmed defect in the reviewed path.
+- No code was changed and no PR was opened. No Apps Script, Sheets, posts, applications, customers, or production deployment was touched.
+
+### Next checks
+- Trace the live/saved Apps Script editPost publishAt handling to determine how past timestamps and repeated timestamps are processed.
+- Continue reviewing destructive and publish actions for stale row references, partial batch outcomes, and button recovery after failures.
