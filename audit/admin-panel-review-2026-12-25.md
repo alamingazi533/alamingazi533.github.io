@@ -430,3 +430,33 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Release tracking
 - PR #220 remains open and mergeable. Six checks are successful; Lighthouse remains in progress. It has not been merged or deployed.
 - No subscriber, comment, customer, application, payment, post, Apps Script deployment, or Google Sheet data was changed.
+
+
+
+## Phase 16: review moderation and moderation-cache consistency (25 December 2026)
+
+### Saved Apps Script V6 candidate reviewed
+- Reviewed `listReviews` and `reviewAction` around lines 3920–3960, plus the public `getReviews` cache path.
+- `listReviews` returns each review's current sheet `rowIndex`, name, rating, text, and status.
+- `reviewAction` checks the admin password, parses the supplied row, then either deletes that row or writes the supplied status to column 5. It does not explicitly validate that the row is a data row within the current sheet bounds, constrain status to an allowlist, acquire a script lock, or verify a stable review identity before acting.
+- A stale but still-valid row can refer to another review after an earlier row insertion/deletion. An unexpected status value can also be written into the status column. Direct deletion is used rather than a recoverable Trash/archive path.
+- Unlike `reviewAction`, the matching `commentAction` path does not clear `cache_approvedCommentCounts`. That cache is used to display approved comment totals and is stored for 300 seconds. Approving/rejecting/deleting a comment can therefore leave displayed comment counts stale until expiry or another cache clear. The review path correctly clears `cache_getReviews` and `cache_getHomeData` after mutation.
+- The public review list is cached for 120 seconds. The explicit review cache clear after moderation is therefore an important existing safeguard and should be preserved.
+
+### Assessment
+1. **Confirmed saved-candidate stale-row risk:** review moderation/deletion is addressed by mutable row number, without lock-protected identity verification.
+2. **Confirmed validation gap:** no explicit data-row bounds validation and no allowlist for review status/delete operations.
+3. **Recovery gap:** review deletion is direct; the reviewed handler does not move deleted reviews to Trash/archive first.
+4. **Confirmed cache consistency defect in comment moderation:** comment changes do not invalidate the 300-second approved-comment-count cache, while review moderation does invalidate its public review/home caches.
+5. These findings apply to the saved V6 candidate only. They do not establish that the currently deployed Apps Script has identical code.
+
+### Recommended safe correction (not applied)
+- Give each review and comment an immutable ID; send that ID with the action and resolve/verify the record under a script lock immediately before mutation.
+- Validate the row as a data row and restrict status to the exact supported values; reject malformed, out-of-range, or unsupported actions with a clear error.
+- Invalidate `cache_approvedCommentCounts` after every successful comment status change or deletion.
+- Consider recoverable archive/Trash for deleted reviews and comments, preserving privacy and retention rules.
+- Preserve password/session checks and existing public review cache invalidation; test both GET-compatible and POST paths with disposable records before deployment.
+
+### Release tracking
+- PR #220 remains open and mergeable. Six of seven checks are successful; Lighthouse remains in progress. Do not merge until it completes successfully.
+- No review, comment, subscriber, customer, application, payment, post, Apps Script deployment, or Google Sheet data was changed.
