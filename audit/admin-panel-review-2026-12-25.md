@@ -1905,3 +1905,161 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - Performance review item: search currently downloads and parses the complete approximately 1.40 MB snapshot before searching. Measure real mobile load behavior before considering a separate compact search index.
 - QR utility review item: its standalone qrcodejs CDN dependency has no local fallback or load-error handling, and its share path does not guard a null Blob.
 - Main snapshot reviewed: 7c13f5c94dec62db376bac8b25181a93707f195c. No code, workflows, post content, Apps Script, Google Sheets, applications, customer records, or production settings changed. No PR or merge created.
+
+
+## Phase 171 — JavaScript date parsing of snapshot records
+
+- A direct JavaScript Date.parse check of all 414 snapshot dates found 243 values that parse as invalid dates in the runtime used for this audit.
+- This is more specific than the mixed-format inventory in Phase 147: the DD/MM/YYYY strings are not reliably understood by the built-in JavaScript date parser.
+
+## Phase 172 — Ambiguous DD/MM/YYYY interpretation
+
+- Among the 381 DD/MM/YYYY values, 138 have both day and month at or below 12. JavaScript Date.parse accepts these but interprets the slash-separated values using month/day ordering in this runtime.
+- Such values can silently represent a different calendar date instead of failing visibly. No stored dates were rewritten.
+
+## Phase 173 — Previous/next post sorting guard
+
+- blogPostsNewestFirst() sorts only if every post date can be parsed by new Date().
+- Because 243 of 414 snapshot dates are invalid to that parser, the all-records condition fails and the function skips sorting the entire list. Previous/next navigation therefore relies on the incoming array order instead of its intended date sort.
+
+## Phase 174 — Chronology consistency in incoming post order
+
+- After interpreting DD/MM/YYYY explicitly as day/month/year, the snapshot's original order contains three transitions where a later record is newer than the preceding record.
+- Since the previous/next helper skips its sort when any date is invalid, those source-order reversals can create incorrect previous/next chronology at the affected boundaries.
+
+## Phase 175 — Article reading-time estimate
+
+- blogReadMinutes() counts whitespace-separated tokens and divides by 200, with a minimum of one minute.
+- This is a simple estimate for mixed Bengali/English text, not a measured reading-time model; it does not account for language, images, tables, or reader speed. The displayed value should be treated as approximate.
+
+## Phase 176 — Related-post relevance inputs
+
+- Related-post scoring uses title-word overlap and category equality; article body similarity, tags, and user interests are not part of the score.
+- This is a lightweight heuristic. A related item may share a broad category without addressing the same specific question.
+
+## Phase 177 — Related-post category fallback
+
+- Posts without a category are grouped under the fallback category “সাধারণ আপডেট” for related-post scoring.
+- This keeps uncategorized records eligible, but can make unrelated uncategorized posts appear related through the shared fallback category.
+
+## Phase 178 — Related-post tie ordering
+
+- Related-post candidates are sorted by score and then by their original array index.
+- Equal-scoring candidates therefore follow the source list order; the code does not use a date or freshness tie-breaker.
+
+## Phase 179 — Recent-reading history storage
+
+- The reader stores recent post IDs in localStorage under readerRecentPostIds and trims the list to 30 entries.
+- This is browser-local history, not an account-synced reading history. Clearing browser site data removes it.
+
+## Phase 180 — Reader bookmark capacity
+
+- The article reader stores bookmark IDs under readerSavedPostIds and limits the array to 200 IDs.
+- The visible saved-post list renders at most 20 matching records at a time. The remaining IDs are not shown in that article view.
+
+## Phase 181 — Two independent save-for-later systems
+
+- The post share row uses savedPosts (URL/title objects, maximum 50), while the article reader bookmark uses readerSavedPostIds (post IDs, maximum 200).
+- These controls do not share a storage key or synchronize state. A post saved with one control may not appear in the other list; this is a user-experience consistency issue, not data loss in the backend.
+
+## Phase 182 — Reader bookmark stale-ID handling
+
+- The reader builds its visible bookmark list by looking up stored IDs in the currently loaded __allPosts array and filtering out missing posts.
+- Missing IDs are hidden from the rendered list but are not removed from readerSavedPostIds, so the stored count can exceed the number of visible bookmarks.
+
+## Phase 183 — Saved-post list visibility
+
+- The separate savedPosts panel displays only the first six valid saved items and then shows a count of additional saved items.
+- No expand/show-all action is present in this renderer. Users can remove visible entries individually, but the panel does not expose the remainder as a browsable list.
+
+## Phase 184 — Saved-post storage retention
+
+- savedPosts retains up to 50 URL/title objects in localStorage and has no expiry timestamp or automatic age-based cleanup.
+- Entries can remain after a post is unpublished or its URL changes. The renderer filters URLs through blogSafeUrl but does not reconcile the list against the current post inventory.
+
+## Phase 185 — Liked-post ID storage growth
+
+- likedPostIds is read as an array and new IDs are appended, but this array has no size cap or stale-post cleanup in the reviewed code.
+- Growth is tied to the number of posts a browser has liked over time. No immediate quota failure was demonstrated; a bounded, validated list would be safer long-term.
+
+## Phase 186 — Daily view/click deduplication timezone
+
+- The per-post deduplication key uses new Date().toISOString(), so its day boundary is UTC rather than Bangladesh local time.
+- A visitor near local midnight may see a view/click deduplicated according to a different calendar day than the site's local reporting day. This is a reporting-definition issue; the server's aggregation timezone was not checked.
+
+## Phase 187 — Persistent noTrack preference
+
+- Opening the site with the nostat query marker sets localStorage noTrack=1. The flag is then checked on later visits and remains until browser site data is cleared or code explicitly resets it.
+- No visible in-site control to re-enable tracking was found in this source review. This is useful as an opt-out, but the persistence and reset behavior should be explained to site maintainers.
+
+## Phase 188 — Application source-post attribution lifetime
+
+- srcPost is stored in sessionStorage when a visitor arrives from a post or opens a post detail, and subsequent values are only written when the key is empty.
+- No removal of srcPost was found in site-app.js. A later application in the same tab can therefore retain the first post attribution rather than the most recent relevant post. Server-side interpretation was not tested.
+
+## Phase 189 — Reader font-size preference validation
+
+- blogFontIdx is accepted only when it parses to an integer within the six configured font-size positions; otherwise the reader uses its default index.
+- This is a useful bounded preference check. The preference is local to the browser and does not affect the stored article content.
+
+## Phase 190 — localStorage availability during app initialization
+
+- The initial theme setup reads localStorage directly, and applyTheme writes to localStorage without a surrounding try/catch. The language initializer also reads localStorage directly.
+- If browser policy or storage failure causes a SecurityError/QuotaExceededError, the exception can interrupt site-app.js execution before later handlers initialize. Storage-disabled/private-restriction behavior was not browser-tested in this phase.
+
+## Phase 191 — Public post-cache freshness
+
+- loadPosts() reads publicBlogPostsCacheV5 and older cache keys and immediately renders any non-empty cached posts. The stored object includes a time field, but the read path does not validate its age.
+- A fresh Apps Script response replaces the cache when available. If the backend remains unavailable, an arbitrarily old cached list can continue to be shown without a visible age label.
+
+## Phase 192 — Public post-cache fallback order
+
+- On a first visit with no usable local cache, the page tries snapshot.json before waiting for Apps Script. When a local cache exists, it takes precedence for the immediate render and the snapshot fallback is skipped.
+- This is a deliberate speed/offline strategy, but it means an old local cache can temporarily supersede a newer checked-in snapshot until the backend responds.
+
+## Phase 193 — Post-list request timeout behavior
+
+- The post-list request has a 15-second timeout for ordinary homepage loads and 30 seconds for explicit post/archive routes, after which the request is aborted and a ping check is attempted.
+- The timeout is bounded and route-aware. The actual mobile-network latency distribution was not measured in this source audit.
+
+## Phase 194 — Late post response after timeout
+
+- The fetch success path writes a returned post list into localStorage before calling the guarded finish() renderer.
+- If the timeout has already settled the UI, a late successful response may still refresh the cache even though the finish guard prevents a second render. This is not necessarily harmful, but it is an asynchronous state path worth retaining in regression coverage.
+
+## Phase 195 — Like request success confirmation
+
+- likeCurrentPost() sends its request using mode:'no-cors'. A resolved opaque fetch response does not expose the server's HTTP status or JSON result, yet the success handler marks the post liked locally and increments the displayed count.
+- A server-side rejection or application-level failure may therefore be shown as a successful like in the browser. Confirming the backend's accepted result requires a response mode/API contract that exposes success; no backend change was made.
+
+## Phase 196 — Comment request malformed-response handling
+
+- The addComment request converts JSON parse failure to null. The next handler treats only an explicit {success:false} as failure; a null response falls through to clearing the form and displaying “কমেন্ট পাবলিশ হয়েছে”.
+- A non-JSON error response or empty response could therefore produce a false success message. This is a source-level finding; no live comment was submitted.
+
+## Phase 197 — Ask-question request malformed-response handling
+
+- The askQuestion request also converts JSON parse failure to null and treats any response other than explicit success:false as success.
+- A non-JSON or empty response could clear the question field, increment the local daily count, and show a thank-you message without confirmed server acceptance. No question was submitted during the audit.
+
+## Phase 198 — Configured WhatsApp number consistency
+
+- Public site settings can update existing wa.me links from the configured WhatsApp number. After a successful application, personalizeWhatsappButton() rewrites the contact and floating WhatsApp links using a hard-coded number in site-app.js.
+- This can override the administrator-configured WhatsApp destination for the post-submission contact buttons. The actual configured setting was not queried and no number was changed.
+
+## Phase 199 — Image decode fallback MIME consistency
+
+- compressImage() returns the original file data URL if the browser cannot decode the selected image. The submission path then still assigns a .jpg filename and image/jpeg MIME type.
+- If the original file was PNG, WebP, or another image format and decoding failed, the bytes may not match the declared filename/MIME. No file was uploaded during this review.
+
+## Phase 200 — Canvas compression exception handling
+
+- The image onload callback calls canvas.getContext('2d'), drawImage(), and toDataURL() without a local try/catch or explicit rejection path.
+- If canvas creation, context acquisition, or encoding throws inside that event callback, the surrounding compression Promise may remain pending rather than reject, potentially leaving the registration button in its loading/disabled state. This was identified by source inspection only; no failure was induced.
+
+### Batch 171–200 conclusion
+
+- Thirty additional audit areas completed across post-date ordering, reading/navigation helpers, browser-local saved state, tracking preferences, public cache behavior, user interaction request handling, and image upload processing.
+- Highest-priority findings: 243 of 414 dates are invalid under the built-in JavaScript parser; the previous/next post helper consequently skips date sorting for the entire list, and three chronological reversals remain in the source order. The like/comment/question handlers also have paths that can display success without confirmed backend acceptance. Browser storage exceptions can interrupt app initialization, and image compression exceptions can leave a submission pending.
+- These findings need controlled regression tests and, where appropriate, a review of the Apps Script response contract before any code change. No live user action, comment, question, application, image upload, or backend call was performed for this batch.
+- Main snapshot reviewed: 7c13f5c94dec62db376bac8b25181a93707f195c. No code, workflows, post content, Apps Script, Google Sheets, applications, customer records, or production settings changed. No PR or merge created.
