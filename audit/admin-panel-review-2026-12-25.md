@@ -6339,3 +6339,93 @@ Reviewed the current main-branch `feed.xml` (blob `8806f0a567ba279b5ecf4604ab9a3
 
 ### Outcome
 Phase 40 contains exactly 50 distinct RSS-feed checks. Main was read at `7c13f5c94dec62db376bac8b25181a93707f195c` and was not modified; only this separate audit report is updated.
+
+
+## Phase 41: “সাইটে নতুন কী” — latest/updated post feed feature audit (26 December 2026)
+
+### Scope and non-duplication boundary
+Reviewed the complete `whats-new.html` feature source (main blob `292917aaa5b1e7e335350cba30f012888dc43272`) and its data contract against `snapshot.json` (blob `1ccf616ab19cd86b4c49bbe3d85d66a62e2dc476`) and the main repository tree `7c13f5c94dec62db376bac8b25181a93707f195c`.
+
+Earlier review covered this page's generic HTML/metadata/script-safety lenses, and Phase 163–168 covered the separate `search.html` search algorithm and snapshot loading. This phase does not repeat those audits. It focuses on the “recently updated” and “latest published” lists, date normalization, result visibility, route construction, and empty/error states.
+
+### 50 distinct checks
+1. The page has a dedicated “সাইটে নতুন কী” heading.
+2. The introduction distinguishes recently updated posts from newly published posts.
+3. The updated-post list has a dedicated `upd` target element.
+4. The newest-post list has a separate `new` target element.
+5. Both target IDs are unique in the page source.
+6. Both result targets initially contain a loading message.
+7. The result containers use the shared `.res` class.
+8. The local `.res` rule sets the containers to `display:none` by default.
+9. The local `.res.show` rule is the only authored rule that makes those result containers visible.
+10. The rendering code writes `innerHTML` into both targets.
+11. The rendering code never adds the `show` class to either target.
+12. The rendering code never removes or toggles the `show` class.
+13. Consequently, successful result markup remains hidden under the page's own CSS.
+14. The fetch-error message written into the updated-list target is also hidden by the same default rule.
+15. The fallback link written into the newest-list target is likewise hidden.
+16. The feature fetches the root-relative snapshot using the page-relative URL `snapshot.json`.
+17. The response is parsed as JSON.
+18. The code does not check `response.ok` before attempting JSON parsing.
+19. The code does not validate that the parsed value is an object with a posts array.
+20. The code assumes `d.posts` supports array methods.
+21. A missing or malformed posts collection falls into the shared catch path rather than a dedicated empty-data state.
+22. Updated posts are selected only when `updated` is truthy.
+23. Updated posts whose `updated` string exactly equals `date` are excluded.
+24. The equality test is textual, not based on normalized calendar dates.
+25. Updated posts are sorted by the numeric result of `d2n(updated)`.
+26. The updated list is capped at 15 entries.
+27. The newest-post list sorts a shallow copy of the posts array.
+28. The newest-post list sorts by `d2n(date)`.
+29. The newest-post list is capped at 20 entries.
+30. The date parser accepts only day/month/four-digit-year strings.
+31. The date parser returns zero for other date representations.
+32. The current snapshot contains 381 publication dates in day/month/year form.
+33. The current snapshot contains 33 publication dates in JavaScript Date-string form that the page parser does not understand.
+34. All 33 currently unsupported publication dates belong to older September 2026 entries; they sort as zero rather than as real dates.
+35. The current snapshot has 253 entries with a non-empty updated date different from the original date.
+36. The updated dates used by those 253 entries are in the accepted day/month/year format.
+37. The date parser does not validate calendar ranges such as month 13 or day 32.
+38. Equal parsed dates have no explicit secondary sort key.
+39. The page's row renderer uses a separate helper for post destinations.
+40. The destination helper strips non-alphanumeric characters from the post ID and uses at most the first eight characters.
+41. The destination helper uses the generated post route when cleaned content length is at least 300.
+42. All 414 current snapshot posts have cleaned content lengths above that threshold.
+43. All 414 generated route IDs produced by the page correspond to existing `p/<id>.html` files in the repository tree.
+44. The short-content fallback route uses the homepage query parameter `?post=` and URL-encodes the original ID.
+45. Post titles are stripped of tag-shaped substrings before being escaped for HTML insertion.
+46. The row renderer escapes both the title and the date-label text before insertion.
+47. The feature has no dedicated empty-state message when the newest-post array is empty.
+48. The catch handler does not provide a retry control or a separate network-versus-data error explanation.
+49. Neither result target has `aria-live` or status-role semantics for announcing asynchronously inserted results.
+50. A `section` element is placed directly inside a `ul` rather than inside a list item, creating invalid list content structure.
+
+### Findings and observations
+1. **High — both main result lists are permanently hidden by the page's own CSS.** The `.res` class sets `display:none`; the visible state requires `.res.show`. The JavaScript fills `#upd` and `#new` but never adds `show`. This means the recently updated list, latest-post list, and their fallback/error text are not visible even when the fetch succeeds. This is a direct source-level behavior, not a browser-only hypothesis.
+2. **Medium — one section is nested directly inside a list.** The “নতুন পোস্ট ও আপডেট কীভাবে দেখবেন” section is a direct child of the `ul` that contains feature links, rather than a list item or a sibling section. This is invalid list structure and can produce inconsistent accessibility-tree interpretation.
+3. **Low/medium — 33 publication dates use a format the page's sorter cannot parse.** The current `snapshot.json` contains 33 legacy JavaScript Date-string values, while `d2n()` recognizes only `dd/mm/yyyy`. They are treated as zero and sorted after valid dates. These entries are currently older September posts, so the latest 20 list is not presently displaced, but the sorter is not robust to newer entries arriving in the legacy format.
+4. **Low — no explicit empty state exists for the latest-post list.** If the posts array is valid but empty, the updated list gets a message while the newest list is left blank.
+5. **Low — asynchronous list changes are not announced to assistive technology.** Neither result container has live-region/status semantics, so screen-reader users may not be notified when the lists or error message are inserted.
+
+### Positive controls confirmed
+- The current snapshot contains 414 posts with non-empty IDs, titles, and content; post IDs and titles are unique.
+- The generated route calculation used by this page maps all 414 current records to existing generated post files.
+- The current 253 updated entries have date strings accepted by the page's parser.
+- Title and date-label text are escaped before insertion into the result markup.
+- The short-content query-route fallback URL-encodes the original post ID.
+- The page's catch path provides a link to the all-posts page in its generated fallback markup, although that markup is hidden by the visibility defect above.
+
+### Recommended fix order (not applied)
+1. Add the `show` class after each result target is populated, including empty and error states; preferably use an explicit shared render helper so every state becomes visible consistently.
+2. Move the explanatory `section` outside the `ul`, keeping only `li` elements as direct list children.
+3. Normalize both supported date representations to a comparable timestamp and validate invalid calendar dates.
+4. Add an explicit empty state for both lists, a visible retry action for fetch failures, and live-region semantics.
+5. Validate `response.ok` and the shape of `d.posts` before rendering.
+
+### Limitations and production boundary
+- Static source/data review only. No browser interaction, screen-reader session, network throttling, or mobile-device rendering was executed.
+- The date-format counts and route checks describe the checked-in snapshot and repository tree at the recorded main commit, not a future snapshot.
+- No production HTML, snapshot, Apps Script, Google Sheets, posts, applications, customer records, or settings were changed. No PR, merge, or deployment was performed.
+
+### Outcome
+Phase 41 contains exactly 50 distinct feature-specific checks. Main remained at `7c13f5c94dec62db376bac8b25181a93707f195c`; only the separate audit report was updated.
