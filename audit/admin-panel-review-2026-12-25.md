@@ -51,3 +51,35 @@ At the time this report was written, PR #218 was open and CI was still running. 
 - No Apps Script source, Google Sheets, posts, applications, customers, or user data was changed.
 - No production deployment was triggered by this audit branch.
 - All proposed changes must remain separate until reviewed and explicitly approved for merge.
+
+
+## Phase 2: timer and dynamic-panel review (25 December 2026)
+
+### PR #218 validation status
+- PR #218 remains open and unmerged; mergeable is true.
+- Confirmed successful checks: CodeQL, workflow-security, validate, Analyze (actions), Analyze (python), Analyze (javascript-typescript).
+- Lighthouse was still running at the latest check snapshot. Do not treat PR #218 as fully green until Lighthouse completes.
+
+### Additional timer sites reviewed
+| Location | Behavior | Audit conclusion |
+|---|---|---|
+| ~7455 | attach() adds the internal-link assistant button to #bulkTools | Idempotent: exits if the target button exists. Polling every 1.5 s is avoidable; candidate for a shared DOM observer after functional review. |
+| ~7545 | attach() adds the sitewide SEO scorecard button | Same idempotent pattern; candidate for shared observer. |
+| ~7593 | attach() adds the sitemap audit button | Same idempotent pattern; candidate for shared observer. |
+| ~6943 | Tools Hub rebuild/render loop every 700 ms | Not classified as safe to remove. It coordinates tab changes and dynamically created child panels; needs navigation/runtime testing first. |
+| ~5827 | Feature Center build plus tracking/login/failure/backup refresh every 1.5 s | Mixed responsibilities. Do not replace wholesale; separate one-time DOM installation from periodic status refresh only after behavior tracing. |
+| ~4167, ~4325, ~4526, ~4818, ~4912 | Several bulkTools button installers | Idempotent button-presence guards, but each independently polls. Candidate for one shared initialization observer; verify tab re-entry and dynamic replacement before changing. |
+
+### Navigation behavior reviewed (static)
+- Tools Hub creates one tile per tool and routes tile clicks through openTool(...).
+- render() hides the hub while a child tool is active, shows the Back row, and hides other data-tab="set" children.
+- Back button calls closeTool.
+- A 700 ms loop resets active when leaving the settings tab and re-renders visibility. This supports dynamic navigation state; static review alone cannot prove every tool opens as a truly isolated page or that browser/back-button history behaves correctly.
+- Required runtime checks remain: open each tool, verify only its own panel is visible, use its internal close/back control, return to Tools Hub, switch tabs, then return to Settings and confirm no stale panel remains.
+
+### Confirmed improvement candidates (not changed yet)
+1. Replace the three independent late-page attach() polling intervals with a shared observer/initializer, only after testing dynamically recreated #bulkTools.
+2. Review the other idempotent bulkTools installers as a group; avoid a broad timer rewrite.
+3. Keep the Tools Hub 700 ms state loop until runtime evidence shows a safe event-driven alternative.
+
+No source code was changed in this phase. No Apps Script, Sheets, posts, applications, customers, or production data were touched.
