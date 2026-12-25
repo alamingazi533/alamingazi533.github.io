@@ -1381,3 +1381,130 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - Ten additional audit areas completed: browser smoke isolation, Search Console status classifier, SEO metadata coverage, description parity, internal discovery, category/post font guards, service-worker offline fallback, and public/admin PWA manifests.
 - Review items: canonical URL/duplicate metadata checks could be stronger; offline uncached routes currently fall back to the homepage; the public manifest declares left-to-right direction for a primarily Bengali app. These require careful confirmation against canonical templates and installed-app behavior before any edits.
 - No code, workflows, site content, Apps Script, Google Sheets, applications, customer records, or production settings changed. No PR or merge created.
+
+
+## Phase 79 — Sitemap XML document structure
+
+- Reviewed the current `sitemap.xml` source and the CI sitemap validation step.
+- The document uses the standard Sitemap XML namespace and a single `urlset`; the CI workflow parses it as XML and rejects duplicate URL entries.
+- Scope: source/configuration validation only; this does not prove Google has fetched or accepted the sitemap.
+
+## Phase 80 — Sitemap URL-to-file mapping
+
+- The CI check verifies every sitemap URL uses HTTPS and the expected GitHub Pages host, has no query or fragment, and maps to an existing repository file after URL decoding.
+- This is a useful build-time integrity check. It does not independently verify the deployed response status or canonical tag of every non-post page.
+- No sitemap entries or pages changed.
+
+## Phase 81 — Sitemap lastmod coverage and date format
+
+- Current sitemap snapshot contains 439 URL entries; all 439 have a `lastmod` value in valid `YYYY-MM-DD` form.
+- Observed date range: 2026-09-02 through 2026-12-25; no date is later than the audit date.
+- Limitation: valid formatting and non-future dates do not prove that each date reflects the page's actual substantive modification date.
+
+## Phase 82 — Sitemap priority range
+
+- All 439 sitemap entries include `priority`; every value is numeric and within the permitted 0.0–1.0 range.
+- This is a formatting/configuration pass, not a ranking signal guarantee. Search engines may ignore the priority hint.
+- No priority values changed.
+
+## Phase 83 — Sitemap changefreq vocabulary and distribution
+
+- All 439 entries include a valid `changefreq` value: 8 weekly, 2 daily, 426 monthly, and 3 yearly.
+- No unsupported frequency values were found. The distribution is a publisher hint and cannot establish how often the pages are actually updated or crawled.
+- No frequency hints changed.
+
+## Phase 84 — Sitemap freshness interpretation
+
+- The newest sitemap date is 2026-12-25 and the oldest is 2026-09-02; the date range is internally valid for the current audit snapshot.
+- The repository does not provide an authoritative per-page editorial-change ledger for independently comparing every `lastmod` value with a substantive content change.
+- Recommendation: keep future sitemap dates tied to meaningful page updates rather than bulk regeneration timestamps. No dates changed.
+
+## Phase 85 — Registration-form legacy route redirect
+
+- Reviewed `registration-form/index.html`: it redirects to the homepage form route `?form=1` using both a meta refresh and JavaScript `location.replace`, with a visible fallback link.
+- The duplicate redirect mechanisms provide a fallback when JavaScript is unavailable, but the live redirect behavior and browser history were not exercised in this source-only check.
+- No redirect code changed.
+
+## Phase 86 — Registration-form alias canonical target
+
+- The legacy registration route declares the homepage as canonical while redirecting visitors to the homepage's `?form=1` state.
+- This appears intentional because the form is a state of the homepage rather than a separate indexable page. Confirm with Search Console URL inspection before changing it; no canonical change made.
+
+## Phase 87 — Public application form native-submit fallback
+
+- The main application form has no explicit `method` or `action`; JavaScript intercepts submission and sends a JSON POST to Apps Script.
+- Most visible controls have no HTML `name` attributes, so a native no-JavaScript submission would not send the visible form values as a normal named form payload. It may simply reload/fail rather than submit an application.
+- No evidence in this source review that the visible name/phone/comment values would be placed in the URL. A clear no-JavaScript explanation or explicit safe fallback could improve resilience; no form changed.
+
+## Phase 88 — Application draft local-storage data inventory
+
+- Reviewed `site-app.js`: the draft key is `fbFormDraftV1`; it stores name, phone, platform, profile/page link, country, division, district, upazila, area detail, and comment in browser localStorage.
+- The privacy policy's browser-storage section explicitly describes these draft fields and says they remain local until an application is submitted.
+- This is disclosed behavior, not a newly confirmed privacy-policy omission. No browser data was accessed or changed.
+
+## Phase 89 — Application draft retention period
+
+- Draft saving is debounced by 400 ms and uses localStorage, which can persist across browser restarts until removed by the site or the user.
+- No time-to-live or age-based expiration is visible in the reviewed save/restore path. Abandoned drafts may therefore remain on a shared device longer than intended.
+- Recommendation: consider a clearly disclosed expiry or an easy, persistent clear-draft control. No draft data or code changed.
+
+## Phase 90 — Application draft deletion lifecycle
+
+- The source provides a user-confirmed “clear draft” action and clears the draft after a successful application submission.
+- On a failed submission, the draft is retained so the visitor can retry; this avoids losing entered information during a transient failure.
+- The lifecycle is internally consistent with the privacy disclosure. No draft was created, submitted, or deleted during this audit.
+
+## Phase 91 — Retired form fields retained in hidden markup
+
+- The current public form hides a `legacyFields` block containing older photo, screenshot, date-of-birth, gender, email, and payment-related controls. The privacy policy says these are not requested by the current form.
+- The JavaScript still contains references to several of these retired controls, including legacy step-validation and image-processing paths. This increases maintenance complexity and creates a risk that a future UI change accidentally revives obsolete requirements.
+- Do not remove them until all active and recovery paths are mapped against the deployed Apps Script contract. No fields or backend code changed.
+
+## Phase 92 — Server CAPTCHA fallback boundary
+
+- The form first requests a signed CAPTCHA challenge from Apps Script, but the browser code falls back to a locally generated arithmetic question if that request fails or returns an unexpected response.
+- The submission payload includes CAPTCHA-related values; the actual Apps Script source is not in this repository, so server-side rejection of missing/invalid signed tokens cannot be confirmed here.
+- This is a backend verification dependency, not proof of a bypass. Verify the deployed Apps Script implementation before changing the fallback or claiming server-side CAPTCHA enforcement.
+
+## Phase 93 — Form honeypot enforcement boundary
+
+- The public form includes an off-screen honeypot field and the browser submit handler silently stops when it is filled.
+- A client-side check can be bypassed by a direct request; whether the Apps Script endpoint independently rejects the honeypot field must be confirmed from the deployed backend source.
+- No live form submission or backend request was made.
+
+## Phase 94 — Application submit in-flight protection
+
+- The browser disables the submit button and changes its label before processing uploads and sending the POST request; the `finally` path restores the button after success or failure.
+- This protects against ordinary repeated taps during one in-flight browser request. It does not establish backend idempotency for retries after an uncertain network outcome.
+- No request was submitted and no application data changed.
+
+## Phase 95 — Application ID generation collision boundary
+
+- The browser generates an application identifier using a 32-bit cryptographic random value reduced to an eight-digit range, with a timestamp-derived fallback if secure randomness is unavailable.
+- This creates a finite identifier space; uniqueness ultimately depends on server-side duplicate detection or collision handling, which cannot be verified without the deployed Apps Script source.
+- No collision was observed or generated. Treat backend uniqueness enforcement as an item for the separate Apps Script audit.
+
+## Phase 96 — Dynamic public-link URL allowlist
+
+- Reviewed `safeConfiguredUrl()` in `site-app.js`: it requires HTTPS, rejects embedded username/password credentials, and matches approved hostnames or their true subdomains for Facebook, YouTube, Telegram, and WhatsApp channel settings.
+- The hostname suffix check uses a dot boundary, avoiding simple lookalike suffix matches. This is a positive source-level control; it does not validate the remote destination's content or safety.
+- No public site settings were edited.
+
+## Phase 97 — Dynamic WhatsApp number normalization
+
+- Public settings convert the configured WhatsApp value to digits and prepend the Bangladesh country prefix when the value does not already begin with `88`.
+- The reviewed path does not visibly enforce a complete international phone-number length/range before constructing the `wa.me` link. A malformed admin setting could therefore produce a non-working contact link.
+- This is a configuration-validation improvement candidate, not evidence that the current saved number is invalid. No settings changed.
+
+## Phase 98 — External country/location library dependency
+
+- The country/state/city module is imported from jsDelivr at a fixed package version (`@countrystatecity/countries-browser@1.0.4`) and is loaded only when the application form/location data is needed.
+- A failed import resets the in-flight promise and leaves the location selectors disabled with an explanatory message; reopening/retrying the form can attempt loading again.
+- This reduces unnecessary homepage work and avoids an unpinned “latest” dependency. The CDN's availability and package integrity were not independently tested here.
+
+### Batch 79–98 conclusion
+
+- Twenty additional audit areas completed: sitemap metadata quality, legacy form routing, native form fallback, local draft storage/retention, retired form controls, CAPTCHA and honeypot backend boundaries, submit lifecycle, application ID uniqueness dependency, public-link validation, WhatsApp settings validation, and the location-library dependency.
+- Confirmed improvement candidates: abandoned local drafts have no visible expiry; retired form controls remain in the code; the form's no-JavaScript path does not provide a usable submission flow; and configured WhatsApp numbers lack an obvious length check. Backend-dependent CAPTCHA, honeypot, and application-ID guarantees remain unverified until the deployed Apps Script source is audited.
+- Latest main snapshot checks: Pages build/deploy and GitHub's dynamic push analysis completed successfully for commit `7c13f5c94dec62db376bac8b25181a93707f195c`; Python, JavaScript/TypeScript, and Actions analysis jobs passed. The Lighthouse workflow failed before measurement at the known category-font regression guard, so no Lighthouse score is available from that run.
+- No code, workflows, site content, Apps Script, Google Sheets, applications, customer records, or production settings changed. No PR or merge created.
