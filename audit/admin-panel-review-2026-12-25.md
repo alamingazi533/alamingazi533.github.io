@@ -6515,3 +6515,93 @@ Reviewed the dedicated interactive decision map in `problem-finder.html` (main b
 
 ### Outcome
 Phase 604 contains exactly 50 distinct feature-specific checks. The two immediately preceding report additions have been assigned unique sequential report IDs Phase 602 and Phase 603 to avoid collisions with older historical phase numbering. Main remained at `7c13f5c94dec62db376bac8b25181a93707f195c`; only the separate audit report was updated.
+
+
+## Phase 605: PDF emergency guide download and optional email subscription flow (26 December 2026)
+
+### Scope and non-duplication boundary
+Feature-specific review of `guide-download.html`, its direct PDF download link, client-side email validation, Apps Script subscription request, and the linked online checklist. Main source blob: `be38389d68c4abf39a67ab58113d7b4f32c2dc92`. The referenced `hacked-guide.pdf` is present in the main repository tree (blob `18328259f3f9436545922d5cfbe63b2647051c2a`, 114,105 bytes). The report previously included this page only in a broad public-page checklist; this is the first focused review of the download/subscription interaction. No PDF or production source was changed.
+
+### 50 distinct checks
+1. The page title identifies the resource as a PDF guide for the first ten minutes after an account compromise.
+2. The page description promises a free one-page PDF guide.
+3. The canonical URL points to `guide-download.html`.
+4. Open Graph URL matches the canonical page URL.
+5. Open Graph title matches the visible page subject.
+6. Twitter metadata uses a summary card.
+7. The page declares Bengali as its document language.
+8. UTF-8 character encoding is declared.
+9. A mobile viewport is declared.
+10. The page uses the site's existing light/dark theme preference from local storage.
+11. The main content is constrained to a readable 720px maximum width.
+12. The page explains the intended offline use of the PDF.
+13. The introduction claims the PDF contains 12 steps.
+14. The optional email input is explicitly labelled.
+15. The email input uses `type="email"`.
+16. The email field has an associated label through matching `for` and `id`.
+17. The email field uses `autocomplete="email"`.
+18. The email field is not marked required.
+19. The UI explains that the guide can be downloaded without an email address.
+20. A separate direct-download anchor points to `hacked-guide.pdf`.
+21. The direct-download anchor uses the browser's `download` attribute.
+22. The direct-download anchor does not depend on the Apps Script endpoint.
+23. The email-submit control is a native button with `type="button"`.
+24. The submit control has a stable `go` element ID.
+25. The feedback region has a dedicated `m` element ID.
+26. Client-side validation trims leading and trailing whitespace from the entered email.
+27. Client-side validation rejects strings containing whitespace inside the address.
+28. Client-side validation checks for an at-sign and a dot in the domain portion.
+29. Invalid input produces a Bengali error message.
+30. Invalid input does not start a subscription request.
+31. Invalid input leaves the direct-download alternative visible.
+32. The submit button is disabled while the subscription request is pending.
+33. A waiting message is shown while the request is in progress.
+34. The Apps Script endpoint is hard-coded as a Google Apps Script web-app URL.
+35. The request uses the `subscribeToBlog` action.
+36. The email is URL-encoded before being added to the request URL.
+37. The request uses HTTP GET with the email address in the query string.
+38. The response is parsed as JSON.
+39. A successful response with `already` set receives a separate already-subscribed message.
+40. A successful response without `already` receives a thank-you message.
+41. A non-success JSON response still triggers the PDF download.
+42. A network or JSON parsing failure also triggers the PDF download.
+43. The PDF download is initiated through a temporary anchor element.
+44. The temporary anchor is removed from the document after the click.
+45. The submit button is re-enabled after the request chain settles.
+46. The page provides a link to the separate online hacked-account checklist.
+47. The guidance recommends using official apps or websites rather than links in unknown messages.
+48. The guidance warns users not to share passwords, OTPs, recovery codes, or login approvals.
+49. The email copy says weekly new-post updates will be sent and says users may ask to stop them, but provides no immediate unsubscribe link or explicit consent checkbox on this page.
+50. The source does not itself confirm Apps Script-side consent recording, unsubscribe handling, duplicate suppression, rate limiting, or email-data retention; those backend behaviors cannot be verified from this HTML file alone.
+
+### Findings and observations
+1. **High — email address is transmitted in a GET query string.** The subscription request places the entered email in the URL. Query strings can be captured in request logs and intermediary diagnostics. Prefer a POST body with server-side validation and avoid logging the submitted address.
+2. **High — subscription consent is not separately confirmed.** The page says the user will receive weekly updates but has no unchecked consent control or clear affirmative subscription step distinct from the download action. Make the subscription optional and explicit; downloading the PDF should remain independent.
+3. **Medium — unsubscribe instructions are vague.** The page says users can contact the site to stop updates but gives no direct unsubscribe link or clear procedure beside the subscription action. Provide a simple, reliable opt-out path and explain how it works.
+4. **Medium — frontend success wording can overstate the subscription result.** The download proceeds even when the server returns `success:false`; the wording does disclose that subscription failed, but users may still confuse “guide downloaded” with “subscription completed.” Keep the two outcomes visually and semantically separate.
+5. **Low — email validation is intentionally basic.** The regular expression is a quick format check, not proof that an address exists or can receive mail. The server must validate and handle malformed or abusive submissions independently.
+
+### Positive controls confirmed
+- The PDF file exists in the repository and has a non-zero size.
+- The guide remains downloadable without entering an email address.
+- The email field is optional and has a programmatic label.
+- The client validates before sending a subscription request.
+- The PDF download is attempted even if the subscription service is unavailable.
+- The page provides safety guidance and a separate interactive checklist.
+- No password, OTP, recovery code, or identity document is requested by this download flow.
+
+### Recommended fix order (not applied)
+1. Separate “Download PDF” and “Subscribe to weekly updates” into distinct actions; add a clear, unchecked consent control for the latter.
+2. Change the subscription transport to POST and ensure Apps Script does not log or expose raw email addresses unnecessarily.
+3. Add a direct unsubscribe mechanism and document subscription data use/retention in the privacy policy.
+4. Separate download status from subscription status so each outcome is unambiguous.
+5. Review server-side validation, duplicate handling, abuse protection, and consent records in the Apps Script source before claiming those controls are present.
+
+### Limitations and production boundary
+- This was a static HTML and repository-tree audit. The PDF bytes were not rendered or text-extracted in this phase.
+- The Apps Script backend implementation was not available in the reviewed source; server-side subscription, consent, retention, and unsubscribe behavior remain unverified.
+- No live subscription request was sent and no real email address was entered.
+- No production HTML, PDF, Apps Script, Google Sheets, application/customer data, snapshot, or settings were changed. No merge or deployment was performed.
+
+### Outcome
+Phase 605 contains exactly 50 distinct feature-specific checks. Main remained at `7c13f5c94dec62db376bac8b25181a93707f195c`; only the separate audit report was updated.
