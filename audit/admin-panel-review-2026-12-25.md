@@ -1628,3 +1628,119 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - The service worker's external OneSignal import remains an install-time dependency. Do not remove it without validating push notifications and worker lifecycle.
 - Current main snapshot SHA: 7c13f5c94dec62db376bac8b25181a93707f195c. Pages deployment and workflow-security completed successfully; Lighthouse failed at the previously identified font-loading guard before performance measurement. No Lighthouse score is available.
 - No code, workflows, site content, Apps Script, Google Sheets, applications, customer records, or production settings changed. No PR or merge created.
+
+
+## Phase 121 — ads.txt publisher declaration
+
+- ads.txt contains one syntactically shaped Google Authorized Digital Sellers record: google.com, a publisher identifier, DIRECT relationship, and certification authority identifier.
+- This is a source-format check only. It does not verify that the publisher ID belongs to the intended account or that Google has successfully crawled the deployed file.
+
+## Phase 122 — robots.txt crawl scope
+
+- robots.txt allows general crawling, disallows /admin.html, and declares the HTTPS sitemap URL.
+- The rule does not disallow other admin-related paths by pattern. This is not itself an access-control defect: robots.txt is public crawl guidance, not authentication. Confirm the admin panel's actual access controls separately.
+
+## Phase 123 — Public exposure of guides.txt editorial drafts
+
+- The repository root contains guides.txt (23,614 bytes, 289 lines). Its opening text explicitly instructs an administrator to copy three complete guides into the admin panel as new posts.
+- robots.txt allows general crawling and does not disallow this file; it is not in the sitemap, but a predictable public root path can still be opened directly.
+- Finding: unpublished editorial working material and publishing instructions are present in the public site source. Decide whether this file is intentionally public. Do not delete it automatically because it may be an important working copy; if private, move it outside the published root through a reviewed change.
+
+## Phase 124 — Editorial draft file content and internal references
+
+- guides.txt contains three long-form Bengali guide drafts and dozens of links to existing site posts (48 HTTPS URL occurrences and 41 post-path occurrences in the file).
+- This confirms the file is not a harmless empty placeholder. The links were not all individually fetched or editorially validated; no claim is made that every target is current.
+
+## Phase 125 — Empty blog directory placeholder
+
+- blog/readme.txt contains only a line break (1 byte), with no documentation or executable content.
+- It appears to be a directory-preservation placeholder. No functional defect is established; retain or remove only after confirming whether Git folder preservation is still needed.
+
+## Phase 126 — Post image directory placeholder
+
+- post-img/readme.txt contains only the single character a followed by a line break (2 bytes).
+- This is not meaningful user-facing documentation. It appears to be a placeholder file, but the repository's image-generation or folder-preservation workflow was not inferred from this alone. No deletion performed.
+
+## Phase 127 — Google site verification artifact shape
+
+- Two root-level 32-character hexadecimal .txt files were checked. Each contains the same 32-character hexadecimal token as its filename.
+- Their purpose cannot be confirmed from the filename/content alone; do not delete or rename them without checking the relevant Search Console or verification configuration.
+
+## Phase 128 — Receipt QR fallback payload capacity
+
+- receipt-qr-fallback.js implements a fixed Version 4, error-correction M, byte-mode QR encoder and explicitly rejects payloads exceeding 62 UTF-8 bytes.
+- The current receipt payload is a short fixed HTTPS check URL plus the displayed application ID, which is expected to fit this bound for the current short ID format. Future longer URLs or IDs must be checked before changing the format.
+
+## Phase 129 — Receipt QR fallback failure handling
+
+- The receipt export path first attempts the qrcodejs CDN library, then loads the local receipt-qr-fallback.js if the library is unavailable.
+- The fallback returns an empty value for an over-capacity payload; the caller throws a QR-generation error rather than silently exporting a receipt with a false or incomplete QR image.
+- This is a deliberate fail-closed behavior for QR generation. The complete PDF export behavior after this error depends on the surrounding catch handler and was not exercised in a live browser during this source review.
+
+## Phase 130 — Receipt QR fallback lazy-loading boundary
+
+- The local QR fallback is loaded only from the receipt download path after the external QR library is unavailable; it is not required for the initial homepage render.
+- This keeps QR code generation off the initial critical path. No receipt was generated and no application record was accessed.
+
+## Phase 131 — Browser smoke test profile coverage
+
+- browser-smoke.mjs defines one mobile profile (390×844) and one desktop profile (1365×900).
+- It checks homepage theme/language toggles, delayed post loading, search result navigation, and three lexically selected generated post pages.
+- This is a useful smoke sample, not exhaustive coverage of all mobile widths, browsers, routes, or generated posts.
+
+## Phase 132 — Browser smoke test external-service isolation
+
+- The smoke test allows localhost requests and mocks the country/state/city library while aborting other external requests.
+- This protects production Apps Script, analytics, ads, notification, and other third-party services from being contacted by this local test. The mock proves UI behavior against the mock contract, not the live location provider.
+
+## Phase 133 — Mobile regression viewport matrix
+
+- mobile-regression.mjs covers six widths: 320, 360, 375, 390, 412, and 430 pixels.
+- It tests homepage, one category, one generated post, and search, while blocking external requests and reporting local page errors, failed requests, and overflow.
+- Coverage is stronger than a single-device screenshot, but does not represent all device pixel ratios, browser engines, orientation changes, or backend-connected behavior.
+
+## Phase 134 — Desktop regression route and behavior scope
+
+- desktop-regression.mjs checks local homepage, category, post, and search experiences, including selected navigation, typography controls, saved-post state, image/font diagnostics, and horizontal overflow.
+- External scripts and non-GET network calls are restricted by the test route. This validates local UI contracts, not Apps Script transactions, actual third-party integrations, or all desktop browsers.
+
+## Phase 135 — Privacy runtime audit backend isolation
+
+- privacy-runtime-audit.mjs intercepts requests to the Apps Script web-app endpoint and aborts them before dispatch, while recording only sanitized request metadata.
+- Its report explicitly states that Apps Script/Sheets are unchanged and that vendors see the CI runner network address rather than a real visitor IP.
+- This is a valuable privacy-safe test boundary, but it cannot verify backend retention, access permissions, or production visitor behavior.
+
+## Phase 136 — Privacy runtime audit environment limitations
+
+- The runtime audit uses one local Chromium session and one desktop-sized viewport, with a synthetic mouse/scroll interaction and a short observation window.
+- It records browser storage keys, cookie names/domains, notification permission calls, service-worker registrations, and observed third-party hosts; values are redacted.
+- It does not cover multiple consent choices, browser profiles, geographic regions, ad auctions, or a real visitor's network identity.
+
+## Phase 137 — Accessibility audit interpretation limits
+
+- accessibility-audit.py labels itself a conservative static scan and reports candidates for review rather than confirmed WCAG failures.
+- It checks form-field names and nested button/link text, but cannot fully evaluate computed accessible names, keyboard focus order, dynamic dialogs, contrast, screen-reader announcements, or browser accessibility trees.
+- Treat its output as a triage aid, not a WCAG conformance certification.
+
+## Phase 138 — Local image dimension audit network bounds
+
+- post-image-dimension-audit.py uses a 15-second request timeout, reads at most 12 MiB plus one byte per remote image, and uses a 12-worker pool.
+- Oversized remote images are marked unresolved rather than read without a bound. This limits individual response size and concurrency, though it does not establish that all image hosts are trustworthy or reachable.
+
+## Phase 139 — Internal-link audit scope
+
+- internal-link-audit.py checks same-origin local HTML links, referenced local assets, and fragment targets against parsed IDs. It ignores external links and non-HTTP schemes, and reports rather than modifies findings.
+- JavaScript-created destinations and runtime-only content are outside this static audit's scope; the separate live-link audit addresses fetched URLs but also has its own network limitations.
+
+## Phase 140 — Live-link audit HTTP classification
+
+- live-link-audit.py prefers HEAD requests and retries selected unsupported responses (403, 405, 501) using a bounded Range GET. It records redirect hops, cross-host redirects, HTTPS downgrades, and loops.
+- HTTP 429 is classified as rate-limited rather than definitively broken, reducing false positives. External services may still behave differently for browsers, and a rate-limited URL remains unresolved rather than confirmed healthy.
+
+### Batch 121–140 conclusion
+
+- Twenty additional audit areas completed, focusing on ads.txt/robots, public text artifacts, receipt QR fallback, browser-test coverage, privacy-safe test isolation, accessibility scanner limits, image-audit bounds, and local/live link-audit scope.
+- Highest-priority finding: guides.txt is a public-root file containing three complete unpublished guide drafts and explicit admin publishing instructions. It is not in the sitemap, but robots.txt allows general crawling and does not block the file. Review whether it should remain public; no file was moved or deleted.
+- Two small placeholder text files were identified; their purpose is not certain, so they were left untouched. Two 32-character verification-like text artifacts were also left untouched pending confirmation of their purpose.
+- This batch was source-level review; no live Apps Script/Sheets calls, receipt exports, production submissions, or real visitor tracking were executed.
+- Main snapshot reviewed: 7c13f5c94dec62db376bac8b25181a93707f195c. No code, workflows, published posts, Apps Script, Google Sheets, applications, customer records, or production settings changed. No PR or merge created.
