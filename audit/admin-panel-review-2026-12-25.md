@@ -6084,3 +6084,89 @@ Reviewed the complete production `qr-code.html` source (blob `6cb2fd1a027a56e695
 
 ### Outcome
 Phase 37 contains 50 distinct checks and 10 new findings (1 high, 4 medium, 3 low/medium, 2 low). The main priorities are resilient QR-library loading, safe output readiness checks, robust share/download error handling, and accessible output/status feedback.
+
+
+## Phase 38: Standalone account-safety quiz — complete 50-check feature audit (26 December 2026)
+
+### Scope and non-duplication check
+Reviewed the complete production `safety-check.html` source (blob `f161e3ed2ccc12f9265d0a098fe77bd55eab39a7`) as a standalone public quiz feature. This file was not included in the prior 20-page public-page batch (3001–4000), and no earlier phase was dedicated to its ten-question scoring, recommendation, reset, or share workflow. Related pages such as the hacked-account checklist and scam checker were not re-audited here. Earlier general SEO, metadata, third-party script, accessibility, and public-page checks are not counted again; only quiz-specific implementation and direct page dependencies are in scope.
+
+### 50 distinct checks
+1. Document language and Bengali content declaration.
+2. UTF-8 character encoding declaration.
+3. Mobile viewport configuration.
+4. Page title uniqueness and relevance.
+5. Meta-description presence and stated quiz purpose.
+6. Canonical URL self-reference.
+7. Open Graph type and URL consistency.
+8. Open Graph title and description alignment.
+9. Open Graph image URL presence.
+10. Twitter card type and title/description alignment.
+11. Twitter image alternative text.
+12. WebPage JSON-LD syntax and declared language.
+13. JSON-LD canonical URL and visible page identity consistency.
+14. Ads script origin and async loading behavior.
+15. Ads script has crossorigin setting and no SRI.
+16. Google Fonts preconnect declarations.
+17. Google Fonts stylesheet family and weight request.
+18. Theme initialization guards localStorage access.
+19. Theme initialization respects stored dark/light value and system preference.
+20. CSS variable definitions for light and dark themes.
+21. Dark-theme contrast of header and primary action.
+22. Main content width and mobile padding constraints.
+23. Question count matches the advertised ten-question promise.
+24. Radio group names are unique per question.
+25. Each question offers yes/no/unknown choices.
+26. Answer values are binary and only affirmative answers score.
+27. Question wording combines Facebook and Instagram 2FA in one response.
+28. Password uniqueness and length guidance wording.
+29. Recovery contact ownership and freshness question.
+30. Unknown-link and threat-message question wording.
+31. OTP/password disclosure question wording.
+32. Public Wi-Fi recommendation wording and overgeneralization risk.
+33. APK source recommendation wording and scope.
+34. Question labels wrap their corresponding radio inputs.
+35. Selected option visual state is updated on change.
+36. Selected state is conveyed only through visual styling.
+37. Calculate action uses a button with explicit type.
+38. Reset action uses a button with explicit type.
+39. Unanswered-question count is detected before scoring.
+40. Unanswered response uses a blocking alert rather than inline field guidance.
+41. Score calculation weights each question equally at ten points.
+42. Score thresholds map to three result categories.
+43. Result heading is populated with textContent.
+44. Result meter width and color are updated from score.
+45. Result description is inserted from fixed internal strings.
+46. Recommendations are built from fixed internal question metadata.
+47. Result region has no explicit aria-live announcement.
+48. Result is scrolled into view with smooth behavior and no reduced-motion check.
+49. Reset clears radio selections and visual selected classes.
+50. Reset hides the prior result without resetting all result child values.
+
+### Findings and observations
+1. **Medium — the result panel is not announced as a live update.** The result becomes visible and its text changes after calculation, but the container has no `role="status"`/`aria-live` semantics. Screen-reader users may not be told that a score has appeared.
+2. **Medium — share failures and clipboard failures are silent.** The native-share rejection is swallowed, and the clipboard path has no rejection handler. If sharing is cancelled, blocked, or unsupported, the visitor receives no explanation or alternative.
+3. **Low/medium — unanswered questions are reported only through a generic alert.** The code counts missing answers but does not focus or identify the unanswered question, so the visitor must search the page manually.
+4. **Low/medium — the public-Wi-Fi question treats avoidance as the only safe answer.** Risk depends on the network and connection protections. The result may score a user down despite safe use of trusted HTTPS services and appropriate precautions.
+5. **Low — the APK question frames Play Store as the only acceptable source.** The safer principle is to install only from trusted, verified sources; some legitimate vendors distribute apps outside Play. The current wording is more restrictive than necessary.
+6. **Low — one 2FA question combines Facebook and Instagram into a single answer.** A visitor may have 2FA enabled on one service but not the other, yet the quiz cannot represent the difference.
+7. **Low — score thresholds and equal ten-point weighting are not explained.** A 90/100 result can sound like a measured security rating, but this is a self-reported checklist without verification of account settings or threat exposure.
+8. **Low — result scrolling and meter animation do not honor reduced-motion preference.** The page uses smooth scrolling and a width transition without a `prefers-reduced-motion` override.
+9. **Low — focus treatment is left to browser defaults.** The page does not define a consistent `:focus-visible` indicator for quiz controls and action buttons.
+10. **Informational — no backend transmission of answers was found.** The quiz computes the score in the browser and does not submit answers or the resulting score to an Apps Script endpoint.
+
+### Positive controls confirmed
+- The quiz uses ten named radio groups and requires all ten answers before showing a score.
+- It calculates locally in the browser; the reviewed script contains no Apps Script/API request and does not persist answers or scores.
+- Question and recommendation text is authored as fixed source data; the result heading uses `textContent`, while recommendation markup is assembled from fixed internal question data.
+- Reset clears selected answers and selected-state classes.
+- The page includes a plain-language disclaimer that the quiz is a general awareness check, not a guarantee of account security.
+
+### Limitations and production boundary
+- Static source review only. No real accounts, credentials, OTPs, personal answers, browser storage, device settings, ad account, or third-party account data were accessed.
+- No browser/device, screen-reader, share-sheet, clipboard-permission, print, or reduced-motion runtime test was performed.
+- This audit does not verify whether any visitor's account is secure; the quiz is self-reported and cannot inspect account configuration.
+- No source code, Apps Script, Sheets, posts, applications, customer data, or production settings were changed. No merge, PR, or deployment was performed.
+
+### Outcome
+Phase 38 contains exactly 50 distinct quiz-feature checks and 10 observations/findings (including one informational positive-control note). Main remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`; only the separate audit report is updated.
