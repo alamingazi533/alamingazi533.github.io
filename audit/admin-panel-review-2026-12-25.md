@@ -116,3 +116,26 @@ No source code was changed in this phase. No Apps Script, Sheets, posts, applica
 5. Recheck PR #218 Lighthouse completion; it remains unmerged pending user authorization.
 
 No code was changed in this phase. No Apps Script, Sheets, posts, applications, customers, or production data were touched.
+
+
+## Phase 4: credential cleanup fix prepared (25 December 2026)
+
+### Finding addressed in a separate PR
+- Confirmed that `ghFeTok` (the session-scoped GitHub fine-grained token for the in-admin file editor) was not cleared by every admin-session termination path.
+- Updated the shared `__clearAdminCache()` routine to remove `ghFeTok` as well as admin caches.
+- Updated Feature Center logout and successful 2FA enable/disable logout paths to call the shared cleanup routine.
+- Updated invalid legacy admin-token cleanup to remove `ghFeTok` too.
+- Verified each intended source change in the PR branch by fetching the committed file and checking the exact cleanup paths.
+
+### Pull request
+- PR #219: https://github.com/alamingazi533/alamingazi533.github.io/pull/219
+- Branch: `fix/admin-clear-github-token-on-logout-20261225`
+- Commit: `c106f8d561dd3631bf8e863ad55a5a3eb6137d46`
+- Only `admin.html` changed (5 additions, 4 deletions).
+- PR opened and remains unmerged. At the latest check snapshot, its Actions analysis jobs were queued; wait for all required checks before considering merge.
+- PR #218 remains open and unmerged; its Lighthouse check is still in progress at the latest snapshot.
+
+### Safety boundary
+- No production branch changes or deployment were made.
+- No Apps Script, Google Sheets, posts, applications, customer records, or other user data were touched.
+- Runtime verification in the actual admin browser remains required after CI and before merge: save a GitHub file-editor token in the session, use each logout route, and confirm the token is gone after re-login. Do not paste or expose the token during testing.
