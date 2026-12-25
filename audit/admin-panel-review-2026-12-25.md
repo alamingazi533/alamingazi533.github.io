@@ -206,3 +206,28 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - The block-list and app-source backend cross-check relied on a saved V6 Library artifact, not a live Apps Script deployment read.
 - PR #218 checks are now all successful (including Lighthouse), but it remains open and unmerged.
 - PR #219 has CodeQL, workflow-security, validate, and all language analyses successful; Lighthouse remains in progress. It remains open and unmerged.
+
+
+## Phase 8: bulk-tools initializer and polling review (25 December 2026)
+
+### Reviewed source areas
+- Rechecked the #bulkTools-dependent installers in the main admin script sections around lines 4167, 4325, 4526, 4818, and 4912.
+- Also rechecked the Tools Hub controller around line 6943 to distinguish its navigation-state loop from simple button installers.
+
+### Findings
+- Five separate feature groups use independent 1.5-second polling loops to install or maintain buttons/controls around #bulkTools.
+- The installers generally use element-presence guards such as #xtDup, #xtImg, #xtSr, #xtQn, #xtCal, and #xtIdea. This prevents duplicate button creation during ordinary operation.
+- The combined loop around line 4526 also calls ensureBar(), qrEnsure(), and a conditional todayRender(). It is not merely a button installer, so replacing it with a generic observer without tracing each helper could change behavior.
+- The template/cover/question loop around line 4818 installs controls in more than one location (newPostContent, newPostImage, and #bulkTools), so it should not be blindly merged into a #bulkTools-only observer.
+- The Tools Hub loop around line 6943 has separate responsibilities: it builds the hub when possible, detects tab changes, resets the active child when leaving Settings, and re-renders panel visibility. It remains intentionally excluded from timer cleanup until runtime navigation behavior is verified.
+
+### Assessment
+- No duplicate-button defect was confirmed in these reviewed installers; their guards make normal repeated polling idempotent.
+- The five 1.5-second loops create avoidable repeated DOM queries and work while the admin page remains open. This is a performance/maintainability improvement opportunity, not a confirmed functional or security vulnerability.
+- A safe future refactor should separate (a) one-time element insertion, (b) controls that may be recreated after tab/content refresh, and (c) genuine periodic status refreshes. A single broad observer could otherwise cause repeated callbacks or miss elements created outside its observed subtree.
+- No code changes were made. No PR was opened for this phase.
+
+### Runtime limitation and next checks
+- The authenticated admin browser was not available to test whether #bulkTools is removed/recreated during tab switches, post-list reloads, or mobile navigation. That lifecycle determines whether event-driven installation can safely replace the timers.
+- The next audit step is to trace the creation/removal lifecycle of #bulkTools and the exact helpers called by the combined 1.5-second loop, then finish the remaining admin action/loading/error paths.
+- No Apps Script, Google Sheets, posts, applications, customers, or production deployment was touched.
