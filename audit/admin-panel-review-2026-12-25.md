@@ -1508,3 +1508,123 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - Confirmed improvement candidates: abandoned local drafts have no visible expiry; retired form controls remain in the code; the form's no-JavaScript path does not provide a usable submission flow; and configured WhatsApp numbers lack an obvious length check. Backend-dependent CAPTCHA, honeypot, and application-ID guarantees remain unverified until the deployed Apps Script source is audited.
 - Latest main snapshot checks: Pages build/deploy and GitHub's dynamic push analysis completed successfully for commit `7c13f5c94dec62db376bac8b25181a93707f195c`; Python, JavaScript/TypeScript, and Actions analysis jobs passed. The Lighthouse workflow failed before measurement at the known category-font regression guard, so no Lighthouse score is available from that run.
 - No code, workflows, site content, Apps Script, Google Sheets, applications, customer records, or production settings changed. No PR or merge created.
+
+
+## Phase 99 — RSS channel required metadata
+
+- Reviewed feed.xml: RSS 2.0 channel includes a title, site link, description, language (bn), and Atom self-link identifying the feed URL.
+- The channel identity is consistent with the Bengali public site. This source check does not replace validation by independent feed readers.
+
+## Phase 100 — RSS item inventory and duplicate links
+
+- The feed contains 40 item entries. All item links are unique; no duplicate item titles were found.
+- This is a fixed-feed snapshot and does not establish whether all recent posts are included.
+
+## Phase 101 — RSS GUID and permalink consistency
+
+- All 40 items have a GUID, each GUID equals its item link, and the GUIDs are unique.
+- The GUIDs use permalink-style URLs, which is consistent with the feed's static post URLs. No item identifiers changed.
+
+## Phase 102 — RSS-to-sitemap URL coverage
+
+- All 40 RSS item links are present in the current sitemap URL set; no feed item points to a URL absent from the sitemap snapshot.
+- This verifies repository-level URL-set consistency, not that Google or feed readers have fetched the latest deployment.
+
+## Phase 103 — RSS description completeness and size
+
+- All 40 feed items have a description, and none exceeds 500 characters in the extracted source.
+- Descriptions are present and bounded, but this check does not judge editorial usefulness, truncation quality, or whether every snippet matches the latest article body.
+
+## Phase 104 — RSS publication-date ordering
+
+- All 40 item publication dates parse as valid RFC-style dates and are ordered newest to oldest in the feed.
+- No malformed or out-of-order date was found in the checked snapshot.
+
+## Phase 105 — RSS publication-date freshness
+
+- The 40 items use only four publication-date values, ranging from 19–28 November 2026; the newest feed item is 28 November while the sitemap snapshot includes pages dated through 25 December 2026.
+- This suggests the feed may not include newer posts or may not refresh its item dates. Compare with the content publishing workflow before treating this as a defect; no feed entries changed.
+
+## Phase 106 — RSS channel last-build timestamp
+
+- The reviewed channel does not declare a lastBuildDate element.
+- RSS 2.0 permits this field to be optional, so its absence is not a format failure. Adding it could help readers understand feed freshness if the publishing process can generate it reliably.
+
+## Phase 107 — Public information-page canonical uniqueness
+
+- Sampled contact, privacy, terms, disclaimer, editorial, about, author, links, and how-we-work pages. Each sampled indexable page has exactly one canonical link.
+- The sample does not prove canonical uniqueness across every generated page; the existing whole-site SEO audit only checks for at least one canonical.
+
+## Phase 108 — Public canonical URL path parity
+
+- Sampled public information pages use self-referencing canonical URLs on the HTTPS GitHub Pages host, with their expected .html paths.
+- The legacy registration route is intentionally different and was already reviewed in Phase 86. This is a sample, not a full canonical-host/path audit.
+
+## Phase 109 — Public page language and viewport declarations
+
+- Sampled contact, privacy, terms, about, author, links, checklist, glossary, and how-we-work pages declare Bengali HTML language and a viewport meta tag.
+- This confirms basic document metadata in the sample only; it does not evaluate browser text direction, zoom, or visual reflow.
+
+## Phase 110 — Open Graph metadata on public information pages
+
+- Sampled contact, privacy, author, links, and a generated post. Each has one description, one Open Graph title, and one Open Graph description.
+- The generated post also has a Twitter card declaration. This sample does not establish metadata parity on all pages or social-platform preview rendering.
+
+## Phase 111 — Twitter card metadata sample
+
+- The sampled author, links, contact, privacy, and post pages declare Twitter card types; the post uses summary_large_image, while the information pages use summary.
+- This is structurally present in the sample. Image availability, platform cache behavior, and actual card rendering were not tested.
+
+## Phase 112 — New-tab link opener protection sample
+
+- Checked target=_blank anchors in contact, privacy, terms, about, author, how-we-work, and representative post pages. Every matched anchor in this sample also has a rel attribute; no missing-rel case was detected.
+- The scan does not establish that every rel value contains both noopener and noreferrer; values should be checked individually before making a site-wide security claim.
+
+## Phase 113 — Public information-page form destinations
+
+- The sampled public information pages contain no HTML forms, so they do not introduce additional form submission destinations in this sample.
+- This does not cover the main application form or dynamically injected forms, which were reviewed separately in earlier phases.
+
+## Phase 114 — Privacy policy disclosure of browser draft storage
+
+- The privacy policy explicitly mentions browser-local storage and the incomplete application draft information; this aligns with the fbFormDraftV1 behavior reviewed in Phase 88.
+- This is a disclosure consistency check, not a legal compliance opinion or an audit of actual browser storage contents.
+
+## Phase 115 — Generated post JSON-LD parse validity
+
+- Parsed the two JSON-LD script blocks in a representative generated post. Both are valid JSON and declare BlogPosting and BreadcrumbList.
+- This verifies syntax and expected types for one post only; it does not prove Google's rich-result eligibility or semantic completeness across all posts.
+
+## Phase 116 — Author and links page Person schema
+
+- The author page and the public links page each contain one JSON-LD block that parses successfully and declares Person.
+- No malformed JSON was found in these two samples. Their entity identity relationship and profile-field consistency were not independently validated.
+
+## Phase 117 — Contact and privacy page structured-data scope
+
+- The sampled contact and privacy pages do not contain JSON-LD blocks, while the author/links pages and post sample do.
+- Absence of JSON-LD is not automatically an error for these informational pages; do not add schema solely to increase a count without a clear matching entity type.
+
+## Phase 118 — 404 indexing directive and canonical behavior
+
+- The custom 404 page declares noindex and does not declare a canonical URL. This avoids assigning the same canonical destination to arbitrary missing paths.
+- The source-level behavior is sensible; live hosting behavior for every nonexistent route remains outside this check.
+
+## Phase 119 — Service-worker app-shell file existence
+
+- The service-worker app shell references the root page, index, manifest, 404, about, privacy, and terms pages. Each referenced path exists in the current repository tree.
+- This avoids an obvious install-time cache.addAll() failure caused by a missing local app-shell file. It does not guarantee successful installation when external worker dependencies fail.
+
+## Phase 120 — Service-worker external worker dependency
+
+- sw.js imports the OneSignal v16 service worker from an external CDN before registering the site's own install/fetch handlers.
+- If that remote import fails, the browser may fail to evaluate the worker script and the site's own offline worker may not install. This dependency was already noted in Phase 32; this phase confirms its current position in the worker startup path, not a new independent defect.
+- No push subscription or live service-worker update was triggered.
+
+### Batch 99–120 conclusion
+
+- Twenty-two additional audit areas completed: RSS channel and item integrity, publication-date freshness, public-page canonical and metadata samples, new-tab link protection, privacy disclosure consistency, JSON-LD samples, 404 indexing behavior, and service-worker app-shell dependencies.
+- Main review item: the RSS feed's newest item date is 28 November 2026 despite sitemap pages dated through 25 December. The feed has no lastBuildDate, though that field is optional. Confirm whether newer posts are expected in the RSS feed before changing it.
+- The service worker's external OneSignal import remains an install-time dependency. Do not remove it without validating push notifications and worker lifecycle.
+- Current main snapshot SHA: 7c13f5c94dec62db376bac8b25181a93707f195c. Pages deployment and workflow-security completed successfully; Lighthouse failed at the previously identified font-loading guard before performance measurement. No Lighthouse score is available.
+- No code, workflows, site content, Apps Script, Google Sheets, applications, customer records, or production settings changed. No PR or merge created.
