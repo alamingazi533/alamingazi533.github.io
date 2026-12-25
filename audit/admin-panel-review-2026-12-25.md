@@ -735,3 +735,37 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Scope and safety
 - No pages, sitemap entries, redirects, language tags, Apps Script, Sheets, posts, applications, customers, or production data were changed.
 - No fix was merged in this phase because sitemap inclusion and hreflang intent require a content/discoverability decision; route redirects appear intentional.
+
+
+## Phase 25: SEO metadata, language alternates, and structured-data regression review (25 December 2026)
+
+### Main-branch snapshot
+- Current main commit reviewed: `7c13f5c94dec62db376bac8b25181a93707f195c`.
+- Reviewed the Bengali homepage, English archive, About page, How We Work page, QR tool page, post archive, representative generated post pages, the three SEO audit scripts, and the Site safety checks workflow.
+- The repository contains dedicated whole-site checks: `scripts/site-seo-audit.py`, `scripts/seo-regression-audit.py`, `scripts/seo-structure-audit.py`, plus `scripts/breadcrumb-structured-data-regression.py` in CI.
+- The workflow runs whole-site metadata coverage, post canonical/meta/schema regression, sitemap and hreflang regression, BreadcrumbList coverage, and report-only duplicate-content/orphan checks. For generated posts, the inline strict gate checks every post but fails only when a changed post page has an issue; the separate whole-site regression script is intended to catch broader structural problems.
+
+### Confirmed source observations
+- Sampled generated post pages use Bengali `html lang`, a post-specific title and description, self-referencing canonical URL, Open Graph article metadata, Twitter large-image metadata, and BlogPosting JSON-LD. One representative post also includes an image preload with responsive image candidates and explicit image dimensions.
+- The About and How We Work pages have page-specific titles, descriptions, canonical URLs, Open Graph fields, and Twitter metadata.
+- The QR tool page has a canonical URL, description, Open Graph fields, and Twitter metadata. It is not in the sitemap, consistent with the Phase 24 discovery gap; its intended search visibility remains a content decision.
+- The Bengali homepage declares `hreflang=bn`, `hreflang=en`, and `x-default`. The current `en.html` source has a self-canonical and English language declaration, but no reciprocal hreflang links.
+- The whole-site SEO regression script explicitly requires both `index.html` and `en.html` to declare the same bn/en/x-default pair. This conflicts with the observed page purpose: `en.html` is an English article archive, not an obvious one-to-one English translation of the Bengali homepage. Consequently, the current source is likely to fail that specific whole-site hreflang check when the full site-validation workflow runs. This is a test/SEO intent mismatch, not evidence that the page content is missing.
+- The SEO regression script checks post title, language, description count and length, canonical uniqueness/match, BlogPosting JSON-LD validity, sitemap coverage, duplicate canonicals, and editorial duplicate-content candidates. The structure script separately checks BreadcrumbList coverage and static inbound links.
+
+### Findings
+1. **Hreflang check and page intent are inconsistent:** the homepage points to `en.html`, while the English archive does not reciprocate; the automated regression script requires reciprocal tags on both. Do not add reciprocal tags blindly until a true English homepage equivalent is identified.
+2. **Sitemap discovery gap remains:** `how-we-work.html` and `qr-code.html` are canonical, indexable-looking pages but absent from sitemap. Whether to include them depends on desired public/search discovery; no automatic change made.
+3. **Post SEO safeguards are present:** generated post metadata and BlogPosting checks are built into CI; BreadcrumbList coverage and orphan candidates are also audited separately.
+4. **Duplicate-content output is editorial review only:** the regression script reports exact/near-duplicate article candidates without deleting or merging any posts.
+5. **Live rich-result eligibility is not established by source inspection:** JSON-LD syntax/type checks do not replace Google's Rich Results Test or Search Console enhancement reports. No live rich-result validation was performed in this phase.
+
+### Recommended safe follow-up (not applied)
+- Decide whether to create a genuine English landing page equivalent to the Bengali homepage. If yes, map hreflang reciprocally to that page; otherwise change the regression expectation to reflect the actual page relationship rather than forcing a misleading alternate.
+- Decide whether How We Work and QR tool pages should be search-discoverable, then update the sitemap only through the existing generation workflow and verify deployment.
+- Review duplicate-content candidates editorially; do not auto-delete or combine posts.
+- Use Google Search Console enhancement reports and Google's Rich Results Test for live structured-data validation when available.
+
+### Scope and safety
+- No source code, SEO metadata, hreflang tags, sitemap, post content, Apps Script, Sheets, applications, customers, or production data was changed.
+- No PR or merge was created in this phase: the confirmed hreflang discrepancy needs a content-intent decision, and an automatic production edit could create an incorrect language mapping.
