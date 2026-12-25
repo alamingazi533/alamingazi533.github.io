@@ -285,3 +285,34 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 
 ### Next audit task
 - Continue with destructive and publish actions: verify stale-row protection, delete/restore flows, partial failures, and whether buttons reliably recover after errors.
+
+## Phase 11: post deletion, Trash restore, and permanent-delete review (25 December 2026)
+
+### Reviewed handlers in the saved V6 Apps Script artifact
+- `deletePost` checks the admin password, parses the supplied row, checks that it is within the current Posts sheet bounds, writes the full row payload to Trash, then deletes the Posts row under a script lock.
+- `moveToTrash_` appends the payload to Trash before the original row is deleted. If writing to Trash throws, the original delete does not proceed. This is a useful recoverability guard.
+- `restoreTrash` checks password and row bounds, parses/revives the stored payload, appends it to the appropriate sheet, refreshes post caches/snapshot where applicable, logs the restore, and removes the Trash row only after the append path succeeds.
+- Corrupt payloads and unsupported Trash item types return errors without deleting the Trash entry.
+- Permanent single-item Trash deletion and Empty Trash both require the admin password and use the script lock. Empty Trash deletes all rows below the header and logs the number removed.
+
+### Confirmed stale-row risk
+- The destructive handlers identify records by mutable sheet row number, not by a stable post/Trash item identifier.
+- Bounds checks prevent out-of-range access, but do not prove that the row still contains the record the user originally selected.
+- If the list was loaded and another operation deletes/restores an earlier row before the user's request is processed, the same row number can now refer to a different record. A stale request can therefore act on the wrong post or Trash item while still passing the bounds check.
+- This is a confirmed design weakness in the saved V6 handler contract. Whether the current admin UI refreshes quickly enough to reduce ordinary exposure does not remove the backend stale-row possibility.
+
+### Recommended correction (not applied)
+1. Use immutable record identity for destructive operations: post ID for Posts; a unique Trash item ID for Trash. Resolve the current row server-side while holding the lock, then act only if the identifier matches.
+2. For Trash, add a stable item ID rather than relying on the current row position. Do not use OriginalRow as a unique key because it can be reused.
+3. Keep the existing password check, lock, Trash-before-delete order, and restore-before-Trash-removal order.
+4. Add explicit confirmation text naming the selected post/item and refresh the list after each successful mutation. Treat client-side row numbers as display metadata only.
+5. Test two-tab/stale-list cases and partial failures before release. Do not attempt destructive live tests against real user data.
+
+### Assessment and safety boundary
+- The Trash-before-delete and restore-before-remove sequencing are positive safeguards in the saved source.
+- No live data was touched; no Apps Script deployment, Sheet, post, application, customer record, or production site code was changed.
+- This remains a saved V6 artifact review, not proof that the deployed Apps Script has the same implementation.
+- No PR was opened in this phase.
+
+### Next audit task
+- Trace the corresponding admin UI delete/restore/permanent-delete handlers and their list-refresh/loading/error behavior, then compare the frontend request payloads with these backend row-based contracts.
