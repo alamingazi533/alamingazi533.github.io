@@ -183,3 +183,26 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Updated assessment
 - No confirmed exploitable XSS issue was established in the reviewed HTML sinks or the matching saved V6 backend handlers.
 - The next high-value review is to continue through the remaining URL-bearing render paths and complete actual admin navigation/runtime checks. Static inspection cannot prove that every Tools Hub child page is isolated in the live browser.
+
+
+## Phase 7: URL-bearing dynamic render paths (25 December 2026)
+
+### Reviewed paths
+- Reviewed generated links-page HTML, link editor fields, scheduled-post cards, app-manager cards, post previews, applicant profile links, SEO/sitemap links, image previews, and browser-open actions.
+- Link-page editor validates each destination against an explicit `https://`, `http://`, or `mailto:` scheme before save; generated href attributes are HTML-escaped. Link labels, visible values, page title, author, and descriptions are escaped before HTML insertion.
+- Post and scheduled-post image destinations pass through `safeHttpUrl`; scheduled-post titles/categories are escaped. Applicant profile links use `safeHttpUrl` and escape the resulting href.
+- App-manager icon URLs pass through `safeHttpUrl`, which rejects quotes, whitespace, angle brackets, backticks, non-http(s) schemes, and embedded credentials. App title, URL, version, IDs, and button attributes are escaped.
+- Post preview slugs are derived from an alphanumeric-only slug helper, not directly interpolated raw backend text.
+- CSV downloads use Blob/object URLs and revoke them after download; those are locally generated URLs, not backend-provided navigation targets.
+
+### Assessment
+- No confirmed unsafe-scheme injection or unescaped backend-controlled URL attribute was established in these reviewed paths.
+- The link editor intentionally permits external HTTP(S) and mailto destinations. This is expected functionality, not an open redirect finding.
+- Static source review cannot validate remote URL ownership, destination reputation, or live runtime behavior; the admin should only save links it intends to publish.
+- No code changes were made in this phase.
+
+### Remaining work and limitations
+- Runtime navigation isolation and Back behavior still require an authenticated browser session; they cannot be conclusively tested from repository source alone.
+- The block-list and app-source backend cross-check relied on a saved V6 Library artifact, not a live Apps Script deployment read.
+- PR #218 checks are now all successful (including Lighthouse), but it remains open and unmerged.
+- PR #219 has CodeQL, workflow-security, validate, and all language analyses successful; Lighthouse remains in progress. It remains open and unmerged.
