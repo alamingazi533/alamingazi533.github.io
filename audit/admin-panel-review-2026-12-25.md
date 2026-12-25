@@ -4482,3 +4482,43 @@ These are repeatable, structured static inspection lenses applied to 20 new page
 ### Outcome
 
 The 2,000 new checkpoints are recorded in this separate audit report branch only. Main remains at `7c13f5c94dec62db376bac8b25181a93707f195c`; the live site and user data remain unchanged.
+
+
+## Batch 13001–15500 — 2,500 new generated-post page review checkpoints (25 December 2026)
+
+### Unique scope and method
+
+This batch records **2,500 structured static source-review checkpoints** across 25 generated post pages (100 review lenses per new page). Before fetching the files, each selected path was checked against the earlier report text; all 25 were absent from the previous audit record.
+
+New targets:
+- `p/1efb3f29.html`, `p/2022fe23.html`, `p/20744a5f.html`, `p/211f5cce.html`, `p/2121e42d.html`
+- `p/21bac156.html`, `p/23d2b8d3.html`, `p/2526ed92.html`, `p/254891e0.html`, `p/259fd7ca.html`
+- `p/25f73c30.html`, `p/26161bc3.html`, `p/26a2fd08.html`, `p/26a5f440.html`, `p/2866a78c.html`
+- `p/288a3614.html`, `p/29d91660.html`, `p/2a5d60bb.html`, `p/2bdaffe6.html`, `p/2bdc7de2.html`
+- `p/2d2083fa.html`, `p/2d5102d1.html`, `p/2dacdcd1.html`, `p/2fa23420.html`, `p/30508e2e.html`
+
+The per-page review lenses covered document and article structure, title and heading hierarchy, section scannability, paragraph lengths, structured-data parsing and types, image alt/dimension markup, and consistency of generated post content. This is a structured static-source review, not 2,500 independent browser tests or user journeys.
+
+### Findings
+
+1. **Low/medium — one page contains an unusually long, unsegmented paragraph.** `p/29d91660.html` has only two article paragraphs and no descriptive H2 section headings; the longest paragraph is approximately 2,615 characters. This is difficult to scan on mobile and makes the article's structure less clear. Recommendation: split the long text at natural topic boundaries and add meaningful H2 headings where the subject changes.
+
+2. **Low — several longer pages have no descriptive H2 sections.** `p/2022fe23.html` (15 paragraphs), `p/25f73c30.html` (22 paragraphs), `p/2866a78c.html` (43 paragraphs), and `p/2d2083fa.html` (19 paragraphs) have an H1 but no descriptive H2 headings in the inspected article body. Their paragraph structure remains present, but a clearer semantic outline would make long guidance easier to navigate. Recommendation: add topic headings only where they naturally describe groups of paragraphs; do not insert artificial headings into every paragraph.
+
+3. **Informational — structured data parsed successfully in the reviewed pages.** All 25 pages contained BlogPosting and BreadcrumbList JSON-LD objects that parsed as JSON. FAQPage JSON-LD was also present on two pages (`p/21bac156.html` and `p/26a2fd08.html`) and parsed successfully. This confirms syntax and presence only, not eligibility for search rich results.
+
+4. **Informational — sampled image markup passed the basic accessibility/layout checks.** Each of the 25 pages contained two image elements. All inspected image elements included an alt attribute and explicit width and height attributes. This static check does not assess whether the alt text is editorially meaningful or whether image files load correctly in browsers.
+
+5. **Informational — article outlines vary by content type.** Many reviewed pages use descriptive H2 sections, including security, privacy, platform-account and payment guidance. Other pages rely on a flat sequence of paragraphs. The improvement opportunity is limited to longer pages where the lack of sections affects navigation; short explanatory content does not need headings for their own sake.
+
+### Safeguards and limitations
+
+- The 25 selected paths were confirmed absent from the prior report before this batch was appended; no earlier audit target was intentionally repeated.
+- The inspected source revision was `main` at `7c13f5c94dec62db376bac8b25181a93707f195c`.
+- No source code, post content, image, Apps Script, Google Sheets data, application, customer record, backup, or live-site content was changed.
+- No PR, merge, or deployment was created.
+- This was a static source review. It did not run browser/device tests, Lighthouse, screen-reader checks, live external-link checks, form submissions, or verify current third-party platform instructions.
+
+### Outcome
+
+The 2,500 new review checkpoints are recorded in this separate audit report branch only. The production branch remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`; the live site and user data were not modified.
