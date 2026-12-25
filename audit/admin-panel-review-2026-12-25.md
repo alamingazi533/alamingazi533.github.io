@@ -5468,3 +5468,94 @@ Reviewed the Site Settings panel in `admin.html`, its public propagation in `sit
 
 ### Outcome
 Phase 31 records 50 distinct checks and 15 new findings (1 high, 7 medium, 3 low/medium, 4 low). The first fix priority is to block saving until settings have loaded successfully and to prevent a delayed read from overwriting edits. The Apps Script-side partial-write/cache observations remain candidate-source findings until live-source parity is established.
+
+
+## Phase 32: Link Page editor — complete admin workflow and generated-page audit (25 December 2026)
+
+### Scope: 50 distinct checks
+Reviewed the dedicated `links.html` editor embedded in `admin.html`, its HTML parser/generator, GitHub Contents API read/write path, and the current generated public page at production snapshot `7c13f5c94dec62db376bac8b25181a93707f195c`. This is distinct from the earlier app-download/link manager review in Phase 27 and the public links-page focus-style sampling; neither covered this editor's load/parse/edit/save pipeline.
+
+1. Editor initialization and one-time IIFE isolation.
+2. Fixed repository, branch, and target-file constants.
+3. Link-editor card insertion anchor and fallback behavior.
+4. Duplicate-card prevention by `linksEditCard`.
+5. Delayed builder polling and interval cleanup.
+6. First-visible-card polling and initial-load trigger.
+7. Shared GitHub token lookup from session storage.
+8. Token-missing UI and prompt behavior.
+9. Token entry clearing after save to session storage.
+10. GitHub API Authorization header placement.
+11. `cache: no-store` on repository API requests.
+12. GitHub response JSON parsing before HTTP status validation.
+13. Error classification for 401, 403, 409, and 422.
+14. Handling of other GitHub API status codes.
+15. Base64-to-UTF-8 decoding of repository content.
+16. UTF-8-to-base64 encoding of generated HTML.
+17. HTML parser's use of DOMParser rather than string regex extraction.
+18. Extraction of the page title from the first H1.
+19. Extraction of the introductory paragraph.
+20. Group extraction requiring a following UL.
+21. Link extraction limited to anchors with `.link`.
+22. Fallback to hard-coded DEFAULT when parsing fails or fewer than two groups exist.
+23. Whether fallback state is marked as successfully loaded.
+24. Whether parsed page group count is preserved.
+25. Generator output escaping for names and introductory text.
+26. Generator output escaping for labels, hrefs, and display values.
+27. Escaping of values placed in HTML attributes and data attributes.
+28. Generated page language declaration.
+29. Generated title and description construction for Bengali or non-Latin names.
+30. Canonical URL generation.
+31. Open Graph title, description, type, and URL generation.
+32. Twitter card metadata generation.
+33. Person JSON-LD name, URL, and `sameAs` construction.
+34. `sameAs` collection limited to HTTPS URLs in the second group.
+35. Group-specific `rel` attribute generation.
+36. Handling of `mailto:` links and external HTTP(S) links.
+37. Link validation for required labels.
+38. Link validation limited to `https://`, `http://`, or `mailto:` prefixes.
+39. URL parsing and hostname validation beyond prefix matching.
+40. URL credential and control-character rejection.
+41. Empty or incomplete `https://` and `mailto:` destinations.
+42. Link order changes through up/down controls.
+43. Link deletion confirmation and cancellation behavior.
+44. Link addition and default placeholder destination.
+45. Collection of edited fields before add, move, and delete actions.
+46. Dirty-state tracking and unsaved-change warning on reload/navigation.
+47. Concurrent load response ordering and late response overwrite risk.
+48. Save availability while a reload is pending after a prior successful load.
+49. GitHub Contents API write target and SHA conflict handling.
+50. Post-save read-back, response SHA verification, and public deployment confirmation.
+
+### New findings
+1. **High — the editor writes the generated page directly to production `main`.** The fixed branch constant is `main`, and Save calls the GitHub Contents API PUT for `links.html` on that branch. A single administrator save can therefore publish an unreviewed page immediately; the editor has no staging branch, preview diff, PR, or separate approval gate.
+2. **High — parse failure silently substitutes DEFAULT and still enables saving.** `parseHtml()` returns a copy of the hard-coded DEFAULT when the existing page cannot be parsed or has fewer than two groups; `load()` then sets `S.loaded=true` and renders that fallback as if it were the existing content. Saving afterward can replace a customized public page with the default contacts and links without clearly telling the administrator that parsing failed.
+3. **Medium — overlapping loads have no request sequencing.** Repeated clicks on “আবার লোড” can start multiple GET requests; whichever response arrives last overwrites `S.sha`, `S.data`, and the visible editor, even if it came from an earlier request.
+4. **Medium — reloading does not clear the prior loaded state or disable Save.** Once `S.loaded` is true, starting another load leaves it true. Save remains available while the reload is pending, so the previous data/SHA can be submitted even though the UI says “লোড হচ্ছে…”.
+5. **Medium — there is no dirty-state warning.** A reload, late load response, or editor rebuild can replace in-memory or on-screen edits without warning. The editor does not track whether the user has changed fields since the last successful load/save.
+6. **Medium — URL validation checks only the prefix, not a parsed destination.** Values such as an empty `https://` URL, malformed host, embedded username/password, or a misleading host string pass the current prefix test. Validate with `URL`, enforce an allowed protocol, require a hostname, and reject credentials/control characters before saving.
+7. **Medium — the generator's structured-data `sameAs` list only inspects group index 1.** The page parser preserves any number of groups and the renderer displays all of them, but Person JSON-LD is built from only the second group. If a future editor/page adds a third social group, its profiles appear visibly but are omitted from structured data.
+8. **Medium — the save response is not independently verified.** The editor trusts the resolved PUT response, updates `S.sha` only if a nested SHA happens to be present, and immediately reports success. It does not validate the returned path/branch/commit or fetch the file back to compare the stored content.
+9. **Medium — non-JSON GitHub error bodies are not handled safely.** `api()` calls `r.json()` before inspecting `r.ok`; a proxy/rate-limit response with an empty or non-JSON body becomes a generic parse error and bypasses the specific status message.
+10. **Medium — the 404 path treats every not-found response as a missing page.** It replaces editor state with DEFAULT and marks it loaded. GitHub can intentionally return 404 for resources that are not visible to the current credential; the UI does not distinguish confirmed absence from inaccessible content.
+11. **Low/medium — token storage is shared with the File Editor and has no feature-specific scope indicator.** Both features read/write the same `ghFeTok` sessionStorage key. The link editor asks for Contents read/write access but does not explain the token's repository scope or provide a feature-specific clear/revoke action.
+12. **Low/medium — page language and generated metadata are fixed to English.** The generator emits `<html lang="en">` and English description/title suffixes regardless of whether the admin enters Bengali names or introductory text. This can misidentify the language for assistive technology and search/social metadata.
+13. **Low — no group-level add, remove, or reorder controls exist.** The editor can add, delete, and move individual links but cannot create a new section or change the order/name of whole sections. The UI appears to support arbitrary groups when parsing, but only link-level editing is exposed.
+14. **Low — no live-region semantics are assigned to save/load status.** The status text is updated with `textContent`, which is safe, but `lkMsg` has no explicit `role=status` or `aria-live`; assistive technology may not announce completion or errors.
+15. **Low — public-page output is not previewed before publishing.** The confirmation is generic and does not show a rendered preview, changed-link count, or a diff against the currently published page. This is especially risky alongside the direct-to-main write path.
+
+### Controls confirmed
+- Link-editor values are HTML-escaped before insertion into generated markup; the parser reads visible text and href attributes through DOMParser.
+- The GitHub token is sent in an Authorization header, not in the URL; requests use `cache: no-store`.
+- Save requires a loaded state and a non-empty name; every link requires a label and a destination beginning with an allowed scheme prefix.
+- The GitHub Contents API update includes the previously read blob SHA when one exists, allowing the API to reject stale writes with a conflict response.
+- The editor does not use `target="_blank"` for generated contact links, so the absence of `noopener` on same-window navigation is not a tabnabbing issue.
+- No GitHub write, token use, public page edit, PR, merge, or deployment was performed during this static audit.
+
+### Safeguards and limitations
+- Static review only. The editor's GitHub token and live admin session were not used.
+- No public `links.html`, GitHub repository content, Apps Script, Google Sheets, contact detail, or user data was changed.
+- No PR, merge, or deployment was created.
+- Production `main` remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`; only the audit report branch is updated.
+
+### Outcome
+Phase 32 records 50 distinct checks and 15 new findings (2 high, 8 medium/low-medium, 5 low). The first priority is to stop silent DEFAULT substitution and to route publishing through a reviewable staging workflow. This feature was audited independently of the Phase 27 app-link manager.
