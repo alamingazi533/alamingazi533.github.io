@@ -622,3 +622,37 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 - Findings apply to the saved V6 candidate only; no authenticated live Apps Script source or live Visits sheet was accessed.
 - No visit records, counters, site settings, Apps Script deployment, or production data were changed.
 - PR #220 remains open and mergeable, but its Lighthouse check was still in progress at the latest poll; it must not be merged until all required checks finish successfully.
+
+
+## Phase 22: third-party scripts, service-worker dependency, and external connections (25 December 2026)
+
+### Main public page, admin page, and service worker reviewed
+- Reviewed the current main-branch index.html, admin.html, and sw.js. This is a static source review; no browser instrumentation, live visitor data, or vendor dashboard access was performed.
+- The public home page schedules Google Analytics (gtag.js) after page load and an additional 6-second delay/idle callback. The measurement ID is configured in the inline queue before the external library loads.
+- The public home page also schedules the OneSignal Web SDK after page load and an 8-second delay, then queues initialization with an app ID and a manual push subscribe/unsubscribe control.
+- The service worker imports OneSignal's hosted worker script at top level using importScripts. The worker's install event precaches the app shell and only then calls skipWaiting. If app-shell precache or the external imported worker fails, installation can fail; this is an availability dependency, not evidence of compromise.
+- The service worker's fetch handler ignores cross-origin requests, so Google Analytics, OneSignal, Google Fonts, and Apps Script responses are not placed in this site's Cache Storage by this handler. Same-origin admin.html is explicitly excluded from caching. Same-origin HTML, JS/JSON, and static assets use network-first with cache fallback.
+- The admin page references Google Fonts and loads seo-admin-tools.js as a same-origin deferred script. Its Apps Script endpoint is configured in a constant and used for admin operations; the source review did not expose the endpoint's server-side implementation in this phase.
+- The public page uses Google Fonts, Google Analytics, and OneSignal. No Tawk script loader or Facebook SDK loader was identified in the reviewed snippets; text mentions or referrer labels are not proof of an SDK integration.
+- External vendor scripts are dynamically injected without Subresource Integrity. For cross-origin dynamic scripts where the vendor publishes versioned content, pinning or integrity may be considered, but OneSignal's SDK is vendor-managed and must not be pinned blindly without confirming supported update/version policy.
+- Google Fonts are loaded using a stylesheet link deferred through media=print/onload, with a noscript fallback. This avoids blocking the initial render but still creates an external font dependency and a possible font swap.
+- The admin page has no external script src tag in the reviewed header; its primary external stylesheet dependency is Google Fonts. It preconnects to script.google.com because admin API calls use Apps Script.
+
+### Findings
+1. **External service-worker install dependency:** OneSignal's hosted worker is imported before the worker's own install handler runs. A vendor outage or script-fetch failure can prevent the site's service worker from installing/updating, potentially affecting offline cache behavior.
+2. **External vendor governance:** Google Analytics and OneSignal execute third-party code in the page context. Their privacy, availability, and change-management implications should be documented; source review alone cannot verify current vendor-side behavior or data retention.
+3. **No SRI on dynamically injected SDKs:** Dynamic Google tag and OneSignal SDK scripts are not protected by an integrity attribute in this implementation. Do not add a fixed hash without a vendor-supported immutable asset/version.
+4. **Push prompt and consent experience:** OneSignal is initialized for the public site and configures an automatic slidedown prompt as well as a manual control. Review the actual user-facing consent timing and privacy disclosure; source review cannot confirm browser permission state or vendor dashboard settings.
+5. **Font fallback:** The deferred Google Fonts stylesheet has a noscript fallback but no explicit local-font fallback verification in this pass. Confirm the CSS font-family stack includes suitable system fallbacks and that content remains readable when Google Fonts is unavailable.
+6. **Cache boundary appears deliberate:** Cross-origin fetches are not cached; admin.html bypasses the service-worker cache; static same-origin content is network-first. No cache-poisoning or private cross-origin caching behavior was identified in the reviewed handler.
+
+### Recommended safe follow-up (not applied)
+- Consider making the site's own cache worker resilient to OneSignal import failure only if a fallback worker can preserve required push behavior and be tested on real browsers; otherwise document the dependency and monitor it.
+- Document each third-party provider, purpose, data categories, consent behavior, and privacy-policy disclosures. Confirm vendor dashboard settings separately.
+- Keep vendor SDK loading deferred; avoid adding more third-party tags to the critical rendering path.
+- Verify local/system font fallback and offline behavior using browser tests with Google Fonts blocked.
+- Do not change OneSignal app ID, worker path/scope, or subscription prompt without checking the live provider configuration and existing subscriber behavior.
+
+### Scope and safety
+- Reviewed current main-branch static source only. No external vendor account, subscriber list, browser storage, push permission, Apps Script deployment, or production data was changed.
+- No code fix was applied in this phase; the OneSignal service-worker dependency needs real-browser fallback testing before a safe change can be proposed.
