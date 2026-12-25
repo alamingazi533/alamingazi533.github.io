@@ -861,3 +861,34 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Changes
 - No code, workflow, script URL, SRI attribute, vendor configuration, privacy notice, Apps Script, Google Sheet, post, application, customer record, or production data was changed.
 - No PR or merge was created in this phase. This phase is audit-only.
+
+
+## Phase 28 — Accessibility baseline and Lighthouse gate diagnosis
+
+### Scope and evidence
+- Reviewed the current-main accessibility audit script `scripts/accessibility-audit.py` (blob `8d948cd34e8b994d9da1a58d7b634a151e8cfcd9`).
+- Reviewed Site safety CI run `51807222983` on commit `c56992d2fc707a2c74f51f878a1d01e50c6eacd9`; its validation job completed successfully.
+- Reviewed the latest main commit at this audit snapshot: `7c13f5c94dec62db376bac8b25181a93707f195c`.
+- Also diagnosed Lighthouse run `51809873043` on that main commit.
+
+### Accessibility scan result (CI snapshot)
+- 448 HTML pages scanned.
+- Buttons without a detectable accessible name: 0.
+- Form fields without a detectable label/ARIA name: 0.
+- Placeholder-only fields: 0.
+- Links without a detectable accessible name: 0.
+- These are conservative static HTML checks. They do not prove WCAG conformance and do not test actual screen-reader output, keyboard-only interaction, focus order, contrast ratios, zoom/reflow, dynamic dialogs, or authenticated admin workflows.
+
+### Lighthouse failure — confirmed cause
+- Run `51809873043` failed before Lighthouse was installed or any performance measurement ran.
+- The failing step was `Check non-blocking category font loading`.
+- The regression script requires every one of six category pages to contain a stylesheet preload, an onload activation handler, and a no-JavaScript fallback.
+- Current-main category pages `c/alerts.html`, `c/monetization.html`, `c/recovery.html`, `c/tax.html`, `c/tips.html`, and `c/updates.html` currently use a direct Google Fonts stylesheet link instead; they do not contain the preload/onload pattern.
+- Therefore this is not a transient runner failure: the CI assertion and the checked-in category-page markup are inconsistent. The skipped Lighthouse steps mean this run provides no new performance score.
+- No category markup or CI assertion was changed in this audit; a correction should be made as one coordinated change and verified against actual font rendering and the existing site generator/update path, rather than weakening the test blindly.
+
+### Decision
+- No accessibility defect was confirmed by the static scan.
+- The scan is not a complete accessibility certification; keyboard/focus/contrast and live assistive-technology checks remain open for a future browser-based phase.
+- Lighthouse failure cause is confirmed and recorded separately as a real CI regression.
+- No production code, generated category page, workflow, Apps Script, Google Sheet, post, application, customer record, or production data was changed. No PR or merge was created in this phase.
