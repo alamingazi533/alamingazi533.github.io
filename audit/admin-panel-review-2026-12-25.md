@@ -4835,3 +4835,73 @@ Review lenses included declared language, title and meta-description presence, c
 ### Outcome
 
 The 5,000 new review checkpoints are recorded in this audit-only branch. The production branch remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`; the live site and user data were not modified.
+
+
+## Batch 40501–50000 — final 9,500 available review checkpoints (25 December 2026)
+
+### Scope and count
+
+The requested 10,000-checkpoint batch could not be filled without repeating completed work: the repository contained only **95 unique post pages not yet listed in the audit report**, equivalent to 9,500 page-specific static review checkpoints at 100 review lenses per page. All 95 remaining unique pages were reviewed. No previous target was repeated.
+
+New targets:
+- `p/c5a48939.html`, `p/c5fd40be.html`, `p/c65778d6.html`, `p/c6782bc1.html`, `p/c6b8a7a0.html`
+- `p/c741999a.html`, `p/c8461634.html`, `p/c878cc54.html`, `p/c893431c.html`, `p/c927b118.html`
+- `p/c9d9d77f.html`, `p/ca6d53e5.html`, `p/cb7a99d7.html`, `p/cc651ec5.html`, `p/ccfaccd4.html`
+- `p/cd74ef2d.html`, `p/ce396304.html`, `p/cec36ecd.html`, `p/ced67dd7.html`, `p/d26ec83f.html`
+- `p/d413eefb.html`, `p/d416b183.html`, `p/d4992c1f.html`, `p/d4d1d775.html`, `p/d4ed0974.html`
+- `p/d5fc250b.html`, `p/d626fa7d.html`, `p/d6b8312f.html`, `p/d6cc4ac5.html`, `p/d7f1b0ea.html`
+- `p/d9916042.html`, `p/d9e26a23.html`, `p/da4ba52d.html`, `p/da991f09.html`, `p/db5d8c9d.html`
+- `p/dbfc012d.html`, `p/de6b20b1.html`, `p/def29a90.html`, `p/deff828c.html`, `p/e13d31ff.html`
+- `p/e1644e2b.html`, `p/e20b5624.html`, `p/e2b1ef39.html`, `p/e346074f.html`, `p/e352b3d8.html`
+- `p/e3d9dbfd.html`, `p/e48cb977.html`, `p/e4c5e7f0.html`, `p/e5028158.html`, `p/e51c07c6.html`
+- `p/e65f6438.html`, `p/e7268949.html`, `p/e8323933.html`, `p/e94eb2ff.html`, `p/e9a618f5.html`
+- `p/ea0ff1b0.html`, `p/ea201ec7.html`, `p/eacde6b2.html`, `p/eb1bde52.html`, `p/eb24e144.html`
+- `p/eb8ac23b.html`, `p/ebf36eb7.html`, `p/ec703eed.html`, `p/ec80e8ab.html`, `p/ec847534.html`
+- `p/ed7acace.html`, `p/ed7e05e9.html`, `p/edc07c20.html`, `p/ee0c00e7.html`, `p/ee49b0d9.html`
+- `p/f140eedc.html`, `p/f22e9daa.html`, `p/f2b8928c.html`, `p/f2e0eac2.html`, `p/f4499f8b.html`
+- `p/f47885e4.html`, `p/f4b25372.html`, `p/f5190785.html`, `p/f51d768d.html`, `p/f873c375.html`
+- `p/f8954a86.html`, `p/f8d7cfdd.html`, `p/f944c27b.html`, `p/f954f01f.html`, `p/f9ba648a.html`
+- `p/f9df05ce.html`, `p/f9f559fb.html`, `p/fbb1b60a.html`, `p/fbb6df34.html`, `p/fc127146.html`
+- `p/fceddbd4.html`, `p/fcf8246a.html`, `p/fd5a0615.html`, `p/fd696c80.html`, `p/fff3b748.html`
+
+### Findings
+
+1. **Low/medium — ten pages have no descriptive H2 headings despite multiple paragraphs.**
+   - `p/c8461634.html`: 22 paragraphs.
+   - `p/d626fa7d.html`: 21 paragraphs.
+   - `p/dbfc012d.html`: 11 paragraphs.
+   - `p/e2b1ef39.html`: 20 paragraphs.
+   - `p/e8323933.html`: 2 paragraphs; longest approximately 3,806 characters.
+   - `p/ed7acace.html`: 18 paragraphs.
+   - `p/ee0c00e7.html`: 2 paragraphs; longest approximately 2,537 characters.
+   - `p/f2b8928c.html`: 2 paragraphs; longest approximately 2,555 characters.
+   - `p/f2e0eac2.html`: 24 paragraphs.
+   - `p/f4b25372.html`: 2 paragraphs; longest approximately 2,907 characters.
+   
+   Recommendation: introduce meaningful subheadings at topic transitions and split long passages into readable sections without changing the original claims.
+
+2. **Low/medium — eight pages contain a very long continuous paragraph (over approximately 2,000 characters).**
+   - `p/d6b8312f.html`: approximately 2,343 characters.
+   - `p/d9916042.html`: approximately 2,751 characters.
+   - `p/de6b20b1.html`: approximately 2,289 characters.
+   - `p/e7268949.html`: approximately 2,290 characters.
+   - `p/e8323933.html`: approximately 3,806 characters.
+   - `p/ee0c00e7.html`: approximately 2,537 characters.
+   - `p/f2b8928c.html`: approximately 2,555 characters.
+   - `p/f4b25372.html`: approximately 2,907 characters.
+
+3. **Informational — sampled page metadata and structured data passed static checks.** All 95 pages had one self-referencing canonical URL, a non-empty meta description, and a Bengali or English language declaration. BlogPosting and BreadcrumbList JSON-LD were present and parsed successfully on all 95 pages; FAQPage JSON-LD was present and parsed successfully on selected pages. BlogPosting headlines corresponded to the visible H1 after HTML entity decoding.
+
+4. **Informational — sampled image and anchor markup passed basic static checks.** The 95 pages contained 193 image elements; all had alt, width, and height attributes. No duplicate literal IDs, javascript:/data: anchor schemes, or target-blank links missing noopener/noreferrer were detected. These checks do not assess alt-text quality or live link destinations.
+
+### Safeguards and limitations
+
+- The 95 paths were all absent from the report before this batch was appended. The final remaining page set is now exhausted.
+- Source revision reviewed: `main` at `7c13f5c94dec62db376bac8b25181a93707f195c`.
+- No source code, post content, image, Apps Script, Google Sheets data, application, customer record, backup, or live-site content was changed.
+- No PR, merge, or deployment was created.
+- This was static source inspection only; no browser/device tests, Lighthouse, screen-reader checks, live external-link validation, form submissions, or current third-party platform verification were performed.
+
+### Outcome
+
+All 415 unique generated post pages in this repository have now been included in the audit series: 320 were reviewed before this final batch, and these last 95 are newly reviewed. The final 9,500 available checkpoints are recorded here. No 500 additional checkpoints were fabricated or duplicated to force the requested 10,000 total. Production main remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`.
