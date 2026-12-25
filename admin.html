@@ -5515,59 +5515,7 @@ function insertPostImage(id){
       if(!t.trim()) return say('ফাইল ফাঁকা, সংরক্ষণ করা হয়নি।',1);
       if(t===st.orig) return say('কোনো বদল নেই।',1);
       if(/\.html$/.test(f)&&(!/<html[\s>]/i.test(t)||!/<\/html>/i.test(t)||!/<\/body>/i.test(t))) return say('HTML ফাইলে <html>, \\n
-<script id="admin-unified-panel-behavior-v1">
-(function(){
-  'use strict';
-  if(window.__adminUnifiedPanelInstalled) return;
-  var original=window.toggleSection;
-  if(typeof original!=='function') return;
-  window.__adminUnifiedPanelInstalled=true;
-  var known=['visitAnalyticsBody','reviewsBody','commentsBody','postFormBody','subscribersBody','settingsBody'];
-  function closeOtherPanels(targetId){
-    var target=document.getElementById(targetId);
-    if(!target) return;
-    var nodes=[];
-    known.forEach(function(id){ var el=document.getElementById(id); if(el) nodes.push(el); });
-    Array.prototype.forEach.call(document.querySelectorAll('[id$="Wrap"]'),function(el){
-      var head=el.previousElementSibling;
-      if(head && head.classList && head.classList.contains('collapseHead') && nodes.indexOf(el)<0) nodes.push(el);
-    });
-    nodes.forEach(function(el){
-      if(el===target || el.contains(target)) return;
-      if(el.style.display!=='none'){
-        el.style.display='none';
-        var head=el.previousElementSibling;
-        var arrow=head&&head.querySelector('.secArrow');
-        if(arrow) arrow.textContent='▸';
-        if(el.id==='visitAnalyticsBody' && typeof window.stopVisitStatsAutoRefresh==='function'){
-          window.stopVisitStatsAutoRefresh();
-        }
-      }
-    });
-  }
-  window.toggleSection=function(id,headerEl){
-    var body=document.getElementById(id);
-    if(body && body.style.display==='none') closeOtherPanels(id);
-    return original.apply(this,arguments);
-  };
-  // Top tabs, bottom app bar, home tiles and tool shortcuts all use the same tab router.
-  function syncNavigation(){
-    if(typeof window.__adminSetTab!=='function') return;
-    var tabs=document.querySelectorAll('#adminTabs button[data-t],#appBar button[data-t]');
-    Array.prototype.forEach.call(tabs,function(button){
-      if(button.__adminUnifiedBound) return;
-      button.__adminUnifiedBound=true;
-      button.addEventListener('click',function(){
-        var tab=button.getAttribute('data-t');
-        if(tab && tab!=='more') window.__adminSetTab(tab,true);
-      },true);
-    });
-  }
-  syncNavigation();
-  var observer=new MutationObserver(syncNavigation);
-  observer.observe(document.documentElement,{childList:true,subtree:true});
-})();
-</script>
+
 
 </body> বা </html> নেই, তাই সংরক্ষণ বন্ধ করা হলো। কোথাও কিছু মুছে গেছে কিনা দেখুন।',1);
       if(f==='ads.txt'&&t.indexOf('pub-')<0) return say('ads.txt-এ pub-... লাইন নেই, সংরক্ষণ বন্ধ।',1);
@@ -7831,5 +7779,59 @@ button.admin-action-loading:focus-visible{outline:2px solid var(--gold,#B8863B);
 </script>
 
 <script src="seo-admin-tools.js" defer></script>
+
+<script id="admin-unified-panel-behavior-v1">
+(function(){
+  'use strict';
+  if(window.__adminUnifiedPanelInstalled) return;
+  var original=window.toggleSection;
+  if(typeof original!=='function') return;
+  window.__adminUnifiedPanelInstalled=true;
+  var known=['visitAnalyticsBody','reviewsBody','commentsBody','postFormBody','subscribersBody','settingsBody'];
+  function closeOtherPanels(targetId){
+    var target=document.getElementById(targetId);
+    if(!target) return;
+    var nodes=[];
+    known.forEach(function(id){ var el=document.getElementById(id); if(el) nodes.push(el); });
+    Array.prototype.forEach.call(document.querySelectorAll('[id$="Wrap"]'),function(el){
+      var head=el.previousElementSibling;
+      if(head && head.classList && head.classList.contains('collapseHead') && nodes.indexOf(el)<0) nodes.push(el);
+    });
+    nodes.forEach(function(el){
+      if(el===target || el.contains(target)) return;
+      if(el.style.display!=='none'){
+        el.style.display='none';
+        var head=el.previousElementSibling;
+        var arrow=head&&head.querySelector('.secArrow');
+        if(arrow) arrow.textContent='▸';
+        if(el.id==='visitAnalyticsBody' && typeof window.stopVisitStatsAutoRefresh==='function'){
+          window.stopVisitStatsAutoRefresh();
+        }
+      }
+    });
+  }
+  window.toggleSection=function(id,headerEl){
+    var body=document.getElementById(id);
+    if(body && body.style.display==='none') closeOtherPanels(id);
+    return original.apply(this,arguments);
+  };
+  function syncNavigation(){
+    if(typeof window.__adminSetTab!=='function') return;
+    var tabs=document.querySelectorAll('#adminTabs button[data-t],#appBar button[data-t]');
+    Array.prototype.forEach.call(tabs,function(button){
+      if(button.__adminUnifiedBound) return;
+      button.__adminUnifiedBound=true;
+      button.addEventListener('click',function(){
+        var tab=button.getAttribute('data-t');
+        if(tab && tab!=='more') window.__adminSetTab(tab,true);
+      },true);
+    });
+  }
+  syncNavigation();
+  var observer=new MutationObserver(syncNavigation);
+  observer.observe(document.documentElement,{childList:true,subtree:true});
+})();
+</script>
+
 </body>
 </html>
