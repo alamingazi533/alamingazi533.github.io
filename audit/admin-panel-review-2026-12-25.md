@@ -6174,3 +6174,90 @@ Reviewed the complete production `safety-check.html` source (blob `f161e3ed2ccc1
 
 ### Outcome
 Phase 38 contains exactly 50 distinct quiz-feature checks and 10 observations/findings (including one informational positive-control note). Main remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`; only the separate audit report is updated.
+
+
+## Phase 39: Standalone scam-risk checker — complete 50-check feature audit (26 December 2026)
+
+### Scope and non-duplication check
+Reviewed the complete production `scam-check.html` source (blob `d14a58a8ba10a45395957a5cfebd9e7e00d0f3e2`). The prior 20-page static-page batch mentioned this page only as part of a filename inventory; its checklist weights, scoring thresholds, result logic, reset behavior, and user advice were not individually reviewed. Phase 38 covered the separate `safety-check.html` quiz and is not repeated here.
+
+### 50 distinct checks
+1. Standalone feature is distinct from the previously audited account-safety quiz.
+2. Document language is declared as Bengali.
+3. UTF-8 character encoding is declared.
+4. Responsive viewport is configured.
+5. Page title describes the scam-checking purpose.
+6. Meta description describes the message/call/offer risk-check purpose.
+7. Canonical URL points to the standalone checker page.
+8. Open Graph type and URL are present and consistent.
+9. Open Graph title and description reflect the checker.
+10. Open Graph image is specified.
+11. Twitter card type is declared.
+12. Twitter title and description are present.
+13. Twitter image and image alternative text are present.
+14. Ads script is loaded asynchronously from Google's ad domain.
+15. Ads script uses crossorigin but has no Subresource Integrity hash.
+16. Google Fonts preconnect is configured.
+17. Requested font families and weights are declared.
+18. Theme initialization is guarded against localStorage errors.
+19. Theme initialization respects saved theme and system preference.
+20. Light and dark CSS variable sets are declared.
+21. Page body and main content use a bounded responsive width.
+22. Checkbox rows are individually labelled through wrapping label elements.
+23. All twelve risk indicators are represented as independent checkboxes.
+24. Risk weights are supplied as numeric data attributes.
+25. Weight values are within the intended 1-to-3 range.
+26. High-risk indicators are counted separately from total risk weight.
+27. Selected checkbox count is calculated independently of total weight.
+28. Zero-selection case has a separate neutral result.
+29. High-risk result condition uses high-risk count and total score.
+30. Medium-risk result condition uses an aggregate score threshold.
+31. Low-risk result is used for remaining non-zero selections.
+32. Risk classification precedence is determined by JavaScript operator precedence.
+33. Score meter width is calculated using a fixed denominator of fourteen.
+34. Sum of all available checkbox weights is greater than the meter denominator.
+35. Meter width is capped at one hundred percent.
+36. Meter color reflects the selected risk category.
+37. Result heading is assigned using textContent.
+38. Result description is inserted using innerHTML from fixed source strings.
+39. Result panel is revealed by adding the show class.
+40. Result panel is scrolled into view with smooth behavior.
+41. Result panel has no explicit aria-live or status role.
+42. Clear action unchecks every checkbox.
+43. Clear action hides the result panel.
+44. Clear action does not explicitly reset the meter width, color, or prior result text.
+45. Checkbox change listener toggles done class to false regardless of checkbox state.
+46. CSS defines a done state that the current event handler never activates.
+47. Result computation does not send checkbox data to a backend.
+48. Page does not persist selected risk indicators or results in localStorage.
+49. Advice for users who have already been scammed is present as a static checklist.
+50. Emergency contact instruction references Bangladesh national emergency service 999.
+
+### Findings and observations
+1. **Medium — risk meter denominator does not match the available score.** The twelve weights total 28, but the meter divides the selected score by 14. The bar can reach 100% when only half of the total weighted indicators are selected, so it does not represent the full checklist score.
+2. **Medium — the checker can understate risk for some combinations.** The high-risk category requires either at least two high-weight indicators or one high-weight indicator plus a total score of at least five. A single serious request for an OTP/password is shown as lower risk, even though the page's own advice says never to share those codes.
+3. **Low — checkbox change handler never activates the defined completed state.** It always toggles `.done` to false, while the stylesheet contains a `.chk.done` presentation. This is dead/inconsistent state logic.
+4. **Low — results are not announced to assistive technology.** The result panel appears dynamically but has no `aria-live` or status role.
+5. **Low — clear action hides the result but leaves old result text and meter styling in the DOM.** It is not visible while hidden, but a later code change or assistive-technology inspection could encounter stale state; reset all result fields for deterministic behavior.
+6. **Low — score display counts selected indicators but does not explain the risk-weight calculation.** Visitors see a count and a category, not how the underlying weights and thresholds affect the result.
+7. **Informational — the tool does not submit or persist the selected indicators.** The reviewed script calculates entirely in the browser and does not transmit the checklist selections to Apps Script or another endpoint.
+
+
+### Recommendation-link integrity
+- All three linked recommendation posts exist in the current production repository tree.
+
+### Positive controls confirmed
+- Twelve separate risk indicators are provided, with weights from 1 to 3.
+- The checker gives a distinct result when no indicators are selected.
+- It includes practical advice not to send money, OTPs, passwords, or click suspicious links.
+- It provides a static response checklist for people who have already encountered a suspected scam.
+- No backend submission or browser persistence of selected indicators was found in the inspected script.
+
+### Limitations and production boundary
+- Static source review only; no real scam message, phone number, payment account, user data, or external service was contacted.
+- No browser, assistive-technology, mobile, or screen-reader runtime testing was performed.
+- The checker is a general warning aid, not a definitive fraud determination or replacement for official verification.
+- No production source, Apps Script, Sheets, posts, applications, customer records, or settings were changed. No merge or deployment was performed.
+
+### Outcome
+Phase 39 contains exactly 50 distinct scam-checker feature checks. Main was read at `7c13f5c94dec62db376bac8b25181a93707f195c` and was not modified; only the separate audit report is updated.
