@@ -8,12 +8,13 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit, urldefrag
-from urllib.request import Request, urlopen
+from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
 import json
 import re
 import time
 import xml.etree.ElementTree as ET
+from redirect_audit_utils import redirect_diagnostics, is_broken
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = "https://alamingazi533.github.io"
@@ -43,36 +44,52 @@ class PageRefs(HTMLParser):
 def normalize(url):
     return urldefrag(url.strip())[0]
 
+class RecordingRedirectHandler(HTTPRedirectHandler):
+    def __init__(self):
+        super().__init__()
+        self.hops = []
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        self.hops.append({"status": code, "from": req.full_url, "to": newurl})
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
 def fetch(url):
     headers = {"User-Agent": UA, "Accept": "*/*"}
     method_used = "HEAD"
+    handler = RecordingRedirectHandler()
     started = time.monotonic()
     try:
         req = Request(url, headers=headers, method="HEAD")
         try:
-            response = urlopen(req, timeout=TIMEOUT)
+            response = build_opener(handler).open(req, timeout=TIMEOUT)
         except HTTPError as exc:
             if exc.code not in {403, 405, 501}:
                 raise
             method_used = "GET"
+            handler = RecordingRedirectHandler()
             req = Request(url, headers={**headers, "Range": "bytes=0-1023"}, method="GET")
-            response = urlopen(req, timeout=TIMEOUT)
+            response = build_opener(handler).open(req, timeout=TIMEOUT)
         with response:
             status = response.status
             final_url = response.geturl()
+            diagnostics = redirect_diagnostics(url, final_url, handler.hops)
             return {"url": url, "status": status, "final_url": final_url,
                     "redirected": normalize(final_url) != normalize(url),
-                    "method": method_used, "seconds": round(time.monotonic()-started, 2)}
+                    "method": method_used, "seconds": round(time.monotonic()-started, 2),
+                    **diagnostics}
     except HTTPError as exc:
         final_url = exc.geturl()
+        diagnostics = redirect_diagnostics(url, final_url, handler.hops)
         return {"url": url, "status": exc.code, "final_url": final_url,
                 "redirected": normalize(final_url) != normalize(url),
                 "method": method_used, "error": str(exc.reason),
-                "seconds": round(time.monotonic()-started, 2)}
+                "seconds": round(time.monotonic()-started, 2), **diagnostics}
     except Exception as exc:
+        diagnostics = redirect_diagnostics(url, "", handler.hops)
         return {"url": url, "status": 0, "final_url": "",
-                "redirected": False, "method": method_used,
-                "error": str(exc)[:240], "seconds": round(time.monotonic()-started, 2)}
+                "redirected": bool(handler.hops), "method": method_used,
+                "error": str(exc)[:240], "seconds": round(time.monotonic()-started, 2),
+                **diagnostics}
 
 def is_local(url):
     p = urlsplit(url)
@@ -137,8 +154,8 @@ with ThreadPoolExecutor(max_workers=WORKERS) as pool:
 results.sort(key=lambda x: (x["kind"], x["url"]))
 
 def bad(x):
-    # 429 is a rate-limit response, not proof that the target is dead.
-    return x["status"] == 0 or (x["status"] >= 400 and x["status"] != 429)
+    # A 429 is a temporary rate limit, not proof that the target is dead.
+    return is_broken(x["status"], x.get("redirect_loop", False))
 
 summary = {}
 for kind in ("internal_page", "external_link", "image"):
@@ -150,6 +167,9 @@ for kind in ("internal_page", "external_link", "image"):
         "rate_limited": sum(x["status"] == 429 for x in group),
         "redirected": sum(x["redirected"] for x in group),
         "redirect_chains": sum(x["redirected"] and x["status"] < 400 for x in group),
+        "redirect_loops": sum(x.get("redirect_loop", False) for x in group),
+        "https_downgrades": sum(x.get("https_downgrade", False) for x in group),
+        "cross_host_redirects": sum(x.get("cross_host_redirect", False) for x in group),
     }
 
 report = {
@@ -159,7 +179,8 @@ report = {
     "html_files_scanned": len(html_files),
     "summary": summary,
     "redirect_groups": {},
-    "issues": [x for x in results if bad(x) or x["status"] == 429 or x["redirected"]],
+    "issues": [x for x in results if bad(x) or x["status"] == 429 or x["redirected"]
+               or x.get("https_downgrade") or x.get("redirect_loop") or x.get("cross_host_redirect")],
 }
 from collections import Counter
 redirect_counts = Counter(
@@ -181,6 +202,8 @@ for item in report["issues"][:160]:
     status = "RATE_LIMITED 429" if item["status"] == 429 else (item["status"] or "NETWORK_ERROR")
     print(f"{item['kind'].upper()} {status} {item['url']}" +
           (f" -> {item['final_url']}" if item["redirected"] else "") +
+          (f" | chain={item.get('redirect_chain', [])}" if item.get("redirect_chain") else "") +
+          (f" | flags=loop:{item.get('redirect_loop')},https_downgrade:{item.get('https_downgrade')},cross_host:{item.get('cross_host_redirect')}" if item.get("redirected") or item.get("redirect_loop") else "") +
           (f" [{item.get('error')}]" if item.get("error") else ""))
 print(f"Full machine-readable report: {out.relative_to(ROOT)}")
 print("Report-only: no published pages, links, images, redirects or user data were modified.")
