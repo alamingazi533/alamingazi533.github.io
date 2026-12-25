@@ -5285,3 +5285,94 @@ Reviewed the complete “সাইটের ছবি বদলান” feature
 
 ### Outcome
 Phase 29 records 50 distinct Site Image Manager checks and 15 new findings. The most urgent issue is stale-image publication: while a new image is processing or rejected, the previous image payload can remain uploadable. Request-race protection, decoded-pixel limits, canvas cleanup, and production-branch safeguards also need attention.
+
+
+## Phase 30: Applicant Image Privacy feature — complete visibility, retrieval, and bulk-lock audit (25 December 2026)
+
+### Scope: 50 distinct checks
+Reviewed the complete “🔒 আবেদনের ছবি গোপন করুন” feature and its connected applicant-image display path in `admin.html` at production commit `7c13f5c94dec62db376bac8b25181a93707f195c`. The related saved V6 Apps Script candidate was used only to understand the expected `adminImage` and `lockOldUploads` action contracts; that file is not proof of the currently deployed Apps Script source. This phase does not repeat the Site Image Manager (Phase 29), File Editor (Phase 28), or earlier application-list rendering review.
+
+1. Privacy card insertion anchor order (`linksEditCard` then `siteImgCard`).
+2. Card insertion fallback when the links editor is absent.
+3. Duplicate-card guard using `lockImgCard`.
+4. Settings-tab visibility marker on the generated card.
+5. One-time builder polling interval and termination condition.
+6. Builder behavior when the anchor is not yet available.
+7. User-facing distinction between new uploads and older uploads.
+8. Confirmation text describing the bulk privacy change.
+9. Confirmation cancellation path.
+10. Button disable timing after confirmation.
+11. Synchronous duplicate-click/in-flight protection.
+12. Button restoration after a resolved backend response.
+13. Button restoration after a rejected fetch/JSON promise.
+14. Handling of non-success backend payloads.
+15. Validation of the returned `changed` count.
+16. Success wording versus the actual scope of the backend operation.
+17. HTTP status handling before JSON parsing.
+18. Empty/non-JSON response handling.
+19. Error message specificity for password, quota, and permission failures.
+20. Request method and content type for the bulk action.
+21. Admin password source and session-storage dependency.
+22. Backend password check in the saved V6 contract.
+23. Exact folder-name allowlist used by the bulk operation.
+24. Behavior when multiple folders share an allowed name.
+25. Whether folder traversal includes direct files only or descendants.
+26. Enumeration of every direct file in each matching folder.
+27. Whether the operation has a bounded batch/page size.
+28. Apps Script execution-time/quota behavior for large folders.
+29. Per-file exception handling inside the bulk loop.
+30. Whether failed file updates are counted and returned.
+31. Existing-sharing-state check before changing permissions.
+32. Exact sharing access set to PRIVATE.
+33. Exact permission set to NONE.
+34. Idempotence when the action is run again.
+35. Availability of dry-run/preview before changing sharing.
+36. Availability of rollback or a record of previous sharing states.
+37. Auditability of which files were changed or skipped.
+38. `adminImage` file-ID normalization and length cap.
+39. Requested image-width parsing and 80–1000 clamp.
+40. Parent-folder name check before image retrieval.
+41. Duplicate-name folder ambiguity in the image-read authorization check.
+42. Thumbnail request authentication and HTTP-success handling.
+43. Fallback to Drive blob when thumbnail retrieval fails.
+44. Fallback blob-size limit and missing size limit on the thumbnail branch.
+45. Content-type handling when constructing the returned data URL.
+46. Frontend image data validation for inline card images versus popup images.
+47. Request cache key, promise reuse, and failed-request eviction.
+48. Queue concurrency, queue growth, and interaction with native lazy loading.
+49. MutationObserver scope, full-document rescans, and failed-image retry behavior.
+50. Popup creation timing, blocked-popup behavior, and error-state presentation.
+
+### New findings
+1. **High — bulk privacy operation can report success while individual file changes fail.** In the saved V6 candidate, each `setSharing(PRIVATE, NONE)` is wrapped in an empty catch, while the handler always returns `success:true` after the loops. A Drive permission/ownership error is therefore silently skipped and the UI can show “হয়েছে” even though some files remain shared. Return separate scanned/changed/skipped/failed counts and make any failed item produce a partial/failure status. This is a source-level finding against the saved candidate; deployed-source parity is unverified.
+2. **Medium — the bulk operation has no preview or precise file manifest.** One confirmation launches a sweep of every direct file in every folder returned by the two folder names. The user cannot inspect which files will be affected before access is changed. Add a dry-run summary with folder/file counts and an explicit confirmation of the exact scope.
+3. **Medium — matching by folder name can include unrelated duplicate-name folders.** `getFoldersByName` iterates every folder with either allowed name, not a configured folder ID. A second folder with the same name elsewhere in Drive can be included. Prefer fixed, verified folder IDs and confirm their parent/ownership.
+4. **Medium — nested subfolder contents are not covered.** The saved V6 loop calls `getFiles()` directly on each matching folder and does not recurse into child folders. If older uploads are nested, the UI's “আগের সব ছবি” wording overstates coverage. Either recurse safely or explicitly report that only direct files are handled.
+5. **Medium — bulk work is unbounded and has no resumable batches.** Every direct file is processed in one Apps Script request. A large folder can exceed execution-time or service quotas; there is no cursor, checkpoint, or resume token to finish the remaining files reliably.
+6. **Medium — the result exposes only a changed count, not coverage.** The response has no total-scanned, already-private, failed, or remaining counts. “0 files changed” can mean all files were already private, but it can also conceal skipped failures under the current catch behavior.
+7. **Medium — the UI treats any parsed JSON as a final response without checking HTTP status or response shape.** It parses `r.json()` directly and tests only `d.success`; it does not validate `changed` as a finite non-negative integer or distinguish a gateway error response from an Apps Script result.
+8. **Medium — no operation timeout or resumable client state exists.** If the request stalls, the button remains disabled until the promise settles. Reloading loses the visible operation state, and the user has no operation ID or status check to learn whether a long-running bulk change completed.
+9. **Medium — native lazy loading is bypassed for applicant images.** The scan immediately queues every `img[data-drv]` in the document, including elements marked `loading="lazy"`. The browser's viewport-based lazy-loading benefit is therefore lost; opening a large application list can trigger retrieval of images that are not yet visible.
+10. **Medium — thumbnail responses are not size-capped on the preferred path.** The saved V6 candidate limits the fallback Drive blob to under 1.5 MB, but accepts any HTTP 200 thumbnail blob without applying the same byte cap. Large thumbnail responses can increase execution memory and base64 payload size.
+11. **Medium — the in-memory image cache has no size or lifecycle bound.** Resolved base64 data URLs remain in the closure cache for the page lifetime, with a separate entry per ID/width. Large applicant lists and multiple widths can retain substantial private image data in memory; clear entries on logout/panel teardown and cap the cache.
+12. **Low/medium — a failed queued image is marked as already queued and is not automatically retried.** The scanner sets `data-q=1` before the request; after a failure, another document scan will not enqueue that element again. The popup click path can retry separately, but the inline image has no clear retry control.
+13. **Low — the MutationObserver watches the entire document subtree and rescans the whole document.** Any added node can trigger a full query of all applicant images. This is broader than necessary and may cause repeated work as cards, loading indicators, and other admin UI elements are inserted.
+14. **Low — image-read errors are collapsed into a generic “not found” backend result.** The saved V6 handler catches all Drive exceptions and returns the same error for missing files, wrong-folder checks, and other Drive failures. This makes permission and service errors difficult to diagnose without exposing sensitive details.
+15. **Low — popup failure and blocked-popup cases are not clearly separated.** If `window.open` returns null, the code still fetches the image and then exits without a user-visible explanation. The user may see no result even though the data request was made.
+
+### Controls confirmed
+- The admin card is inserted once, under the links editor when available or the site-image card otherwise.
+- The bulk action requires a confirmation and sends a POST request; the password is read from the session-scoped `adminPw` value rather than placed in the URL.
+- The saved V6 candidate checks the admin password, limits image lookup to parent folders with the two expected names, clamps requested image width, and sets sharing to PRIVATE with Permission.NONE when a file is not already private.
+- The image queue limits concurrent retrieval to three requests.
+- The popup path checks that returned content is a PNG/JPEG/WebP/GIF base64 data URL before assigning it to the popup image element.
+- No Drive file was opened, shared, unshared, or modified during this static audit. No live admin session or credential was used.
+
+### Safeguards and limitations
+- Static review only. The related V6 Apps Script source is a saved candidate artifact and was not proven byte-for-byte identical to the deployed Apps Script project.
+- No Drive folders, applicant images, permissions, Apps Script deployment, Google Sheets, or private application records were accessed or changed.
+- No production source file, post, application, customer record, or other production data was changed. No PR, merge, or deployment was created.
+- Production `main` remains unchanged at `7c13f5c94dec62db376bac8b25181a93707f195c`; only the audit report branch is updated.
+
+### Outcome
+Phase 30 records 50 distinct checks and 15 new findings (1 high, 10 medium, 4 low/low-medium). Highest priority: do not treat a bulk privacy operation as complete until every file's permission result is accounted for; then add a preview, fixed folder IDs, bounded resumable batches, and a truthful completion summary.
