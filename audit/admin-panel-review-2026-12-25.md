@@ -316,3 +316,35 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 
 ### Next audit task
 - Trace the corresponding admin UI delete/restore/permanent-delete handlers and their list-refresh/loading/error behavior, then compare the frontend request payloads with these backend row-based contracts.
+
+## Phase 12: admin UI delete/restore controls and request lifecycle (25 December 2026)
+
+### Frontend paths reviewed
+- Reviewed the main post-card `deletePost(rowIndex)` handler, the scheduled-post delete button, duplicate-post cleanup controls, Trash list loader, Restore action, permanent-delete action, and Empty Trash action.
+- The active Trash panel implementation is installed later by the Applications/Trash feature initializer and assigns `window.loadTrash`, `window.restoreTrash`, `window.deleteTrashForever`, and `window.emptyTrashAll`. Earlier global Trash helper definitions are superseded for the corresponding window handlers.
+- The active Trash panel uses `apiGet`; the global admin request wrapper converts eligible password-bearing GET-style requests to POST, so the password is not left in the URL when that wrapper is active.
+- The global button-loading guard disables the clicked button while its associated fetch is pending and restores it after the request settles. The standard post delete handler reloads the post list on success and displays an alert on failure. Trash restore/permanent-delete/empty actions reload the Trash list after success and display an error on failure.
+- Restore refreshes related lists based on item type (posts, applications, apps, and revenue) in the active feature initializer. The backend script lock serializes destructive Trash mutations.
+
+### Confirmed frontend/backend interaction observations
+1. **Row-number coupling is present throughout.** The post-card delete buttons and Trash actions submit sheet row numbers, matching the saved V6 backend's row-based mutation contract. The frontend validates that a row is a positive safe integer, but this does not protect against a valid yet stale row number.
+2. **Trash restore/permanent-delete buttons do not carry a stable Trash item identifier.** Their action payload is only the displayed `rowIndex`; a prior restore/delete/empty operation can shift later rows before another stale click/request is processed.
+3. **The main post delete confirmation does not identify the selected post by title.** It asks only whether to delete “this post”; other duplicate-cleanup surfaces show the title in their confirmation. This is a clarity improvement, not a separate backend vulnerability.
+4. **The active Trash list shows at most 100 entries**, while the Empty Trash action intentionally removes all Trash rows after two confirmations. The UI does not imply that Empty Trash is limited to the visible 100 entries; its wording says all items.
+5. **Button recovery is generally present through the global guard.** It tracks the click-associated request and restores disabled state after fetch success/failure. Some feature-specific handlers also implement their own busy flags. The static review cannot establish every unusual delayed/multi-request flow in a live browser.
+
+### Assessment and next safe fix
+- The most important issue remains the stale-row design identified in Phase 11; client-side button disabling and reloads reduce ordinary accidental repeats but cannot make a stale row reference safe.
+- The safe backend fix remains stable IDs resolved under the script lock, preserving the existing Trash-before-delete and restore-before-remove safeguards.
+- A small frontend improvement is to include the selected post title in the main delete confirmation, but it should be bundled with a stable-ID change rather than treated as a complete fix.
+- No production code or user data was changed in this phase. No PR was opened.
+
+### Release tracking update
+- Following the user's instruction to release audited work one item at a time, PR #218 was merged after all 7 PR checks completed successfully.
+- Merge commit: `0c79641b4af0c5f4f4b55ba551c67f24dc554ca4`.
+- At the latest check, the main-branch deployment, push validation, and Lighthouse runs were still in progress. Do not report the change as fully deployed until those runs complete successfully.
+- PR #219 remains open and unmerged. Its Lighthouse check was still in progress, and the PR reported `mergeable: false` after the main branch advanced with PR #218. Recheck/update the branch and rerun required checks before considering release.
+
+### Safety boundary
+- No live Trash items, posts, applications, customer records, or other data were deleted/restored for testing.
+- No Apps Script project, deployment, or Google Sheet was changed.
