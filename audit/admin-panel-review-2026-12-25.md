@@ -5559,3 +5559,93 @@ Reviewed the dedicated `links.html` editor embedded in `admin.html`, its HTML pa
 
 ### Outcome
 Phase 32 records 50 distinct checks and 15 new findings (2 high, 8 medium/low-medium, 5 low). The first priority is to stop silent DEFAULT substitution and to route publishing through a reviewable staging workflow. This feature was audited independently of the Phase 27 app-link manager.
+
+
+## Phase 33: Site Health and static-page synchronization dashboard — complete 50-check audit (25 December 2026)
+
+### Scope and boundary
+Audited the dedicated admin-only “সাইট-স্বাস্থ্য ও কার্যকারিতা” card in `admin.html`: lazy panel creation, health-status retrieval/rendering, manual refresh, static-page synchronization trigger and result messaging, plus the adjacent post-performance summary panel. This is a focused audit of the Site Health dashboard, not a repeat of the earlier backup/restore, snapshot publisher, indexing, or general post-list reviews. Source: production `admin.html` blob `e801069bdcf989283bb9777eb008fd953d995267`; no live admin session or Apps Script endpoint was called.
+
+### 50 distinct checks
+1. Dashboard IIFE isolation and local helper scope.
+2. Duplicate card prevention through `siteOpsCard`.
+3. Admin main-panel and tab-anchor prerequisites.
+4. Admin-only `data-tab="set"` placement.
+5. Card insertion fallback when preferred anchors are absent.
+6. Lazy build polling interval and repeated DOM lookup cost.
+7. Collapsible health-section initial state.
+8. First-open-only initial health load flag.
+9. Manual refresh button wiring.
+10. Health status endpoint action name.
+11. Session password retrieval from `sessionStorage`.
+12. Password encoding in request query parameters.
+13. Cache-bypass timestamp and `cache: no-store` request option.
+14. HTTP response status validation before JSON parsing.
+15. JSON parsing and malformed-response handling.
+16. Request timeout and cancellation behavior.
+17. Concurrent health-request sequencing.
+18. Health request loading-state presentation.
+19. Health request failure message rendering.
+20. Health response `success` gate.
+21. GitHub-token presence display.
+22. Static-page total rendering and numeric normalization.
+23. Pending-page count rendering and negative/non-numeric handling.
+24. Running/queued/idle state precedence.
+25. Snapshot timestamp formatting and invalid-date fallback.
+26. Email quota threshold and unknown-value handling.
+27. Backup timestamp/name formatting.
+28. Daily-backup boolean rendering.
+29. Health row label/value escaping consistency.
+30. Status freshness indication and last-checked timestamp.
+31. Sync confirmation wording and user cancellation.
+32. Sync button duplicate-click protection.
+33. Sync request action and parameter construction.
+34. Sync success response validation.
+35. Partial-sync pending count and continuation message.
+36. Full-sync completion message.
+37. Sync failure response and server error display.
+38. Network failure handling when server work may continue.
+39. Sync button restoration on all promise outcomes.
+40. Health refresh after sync completion/failure.
+41. Background continuation visibility and polling strategy.
+42. Synchronization progress and resumability indicators.
+43. Post-performance loader response validation.
+44. Public-post filtering for private/draft/future-scheduled states.
+45. Numeric normalization of views, clicks, likes and comment counts.
+46. Aggregate arithmetic overflow/negative-value handling.
+47. Sorting and zero-view list boundaries.
+48. Performance panel HTML escaping for title/category fields.
+49. Accessibility semantics for status updates and collapsible sections.
+50. Mobile layout, keyboard operation, and reduced-motion behavior.
+
+### New findings
+1. **High — the health panel trusts parsed JSON without checking HTTP status or response shape.** `get()` immediately calls `r.json()`; an HTML error page, authentication redirect, or malformed payload becomes a generic rejected promise, and a structurally wrong but parseable object may be rendered as status data.
+2. **High — the dashboard can present stale health information as current.** It does not show the time of the last successful check, and overlapping `loadHealth()` calls have no request ID/abort guard. An older response that arrives later can overwrite a newer result.
+3. **Medium — a failed refresh is not distinguished from an unknown server state.** The UI displays a generic “তথ্য আনা যায়নি” message, but does not retain/show the last known good snapshot or identify whether authentication, rate limit, server, or network failure occurred.
+4. **Medium — the sync button is not protected against all duplicate invocations.** The handler disables the button only after confirmation and does not check for an existing in-flight operation before opening another confirmation; keyboard/programmatic re-entry can still issue overlapping requests.
+5. **Medium — sync request has no client-side timeout.** The promise can remain pending indefinitely, leaving the button disabled and the progress message stuck if the network never settles.
+6. **Medium — sync completion is inferred from the immediate response rather than independently read back.** A success response and `pending===0` are shown as “সব পেজ হালনাগাদ হয়েছে” without a follow-up health read proving the pending count reached zero.
+7. **Medium — a failed refresh after sync can hide the true final state.** The catch message correctly warns that server-side work may continue, but the panel offers no automatic bounded status polling or scheduled retry to reconcile that uncertain state.
+8. **Medium — health values are rendered with inconsistent normalization.** `total`, `pending`, and `mailQuota` are inserted as received; non-numeric, negative, fractional, or unexpectedly large values can produce misleading status labels.
+9. **Medium — sync pending count is compared directly without numeric validation.** A string, null, negative, or malformed `pending` can take the wrong partial/full-completion branch or display an invalid count.
+10. **Medium — there is no explicit in-progress indicator for health refresh.** The box text changes to “লোড হচ্ছে…”, but the refresh button remains enabled, allowing rapid overlapping reads and confusing response ordering.
+11. **Low/medium — the dashboard's 1.5-second builder poll is permanent.** Once `siteOpsCard` exists, every subsequent interval still wakes and checks the DOM; it is not cleared after successful insertion and can remain active for the full admin-session lifetime.
+12. **Low/medium — the performance panel's empty-state message can be misleading.** It says no public posts were found for both a genuinely empty public collection and any response where `posts` is missing/empty after the caller's broad success check; schema validation is absent.
+13. **Low — status rows lack explicit semantic grouping/description.** The generated rows use generic div/span/b elements rather than a definition list or table with programmatic label/value relationships.
+14. **Low — expandable section headers are clickable divs, not keyboard-operable controls.** They have no button role, tabindex, or `aria-expanded` state; keyboard and assistive-technology users may not be able to open the health/performance panels reliably.
+15. **Low — performance summary truncates the top and zero-view lists without a visible “show more” path.** Only 15 highest-view and 25 zero-view entries are rendered, so the admin cannot inspect the remaining posts from this panel.
+
+### Controls confirmed
+- The card is created only inside the admin page and placed under the Settings tab.
+- Health reads use the session-scoped admin password and request `cache: no-store`; the password is URL-encoded.
+- Health values that are displayed as timestamps and selected labels are escaped; performance post titles and categories are escaped before HTML insertion.
+- Private and draft posts are excluded from the performance summary; scheduled posts that are not yet published are also excluded.
+- No sync request, health endpoint, GitHub token, Apps Script, or live configuration was used during this audit.
+
+### Limitations
+- This is a static frontend audit. The Apps Script implementations of `adminHealth` and `adminSyncAll` were not verified against the deployed project, and the saved V6 candidate was not used to assert backend behavior.
+- The panel's displayed counts, snapshot time, email quota, backup state, token presence, and actual page synchronization are therefore not independently confirmed against live services.
+- No production source, GitHub token, Apps Script, Google Sheets, posts, applications, customers, backup files, or other production data was changed. No PR, merge, or deployment was performed.
+
+### Outcome
+Phase 33 contains 50 distinct Site Health dashboard checks and 15 new findings (2 high, 8 medium, 5 low/low-medium). The most important next improvements are response-schema/status validation, request sequencing/freshness, and a bounded sync-status reconciliation flow. Report-only audit; production `main` remains unchanged.
