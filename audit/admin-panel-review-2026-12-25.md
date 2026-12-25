@@ -1042,3 +1042,38 @@ No code was changed in this phase. No Apps Script, Sheets, posts, applications, 
 ### Decision
 - The Lighthouse issue is fully diagnosed at the checked-in output/test level, but the safe source-level repair remains blocked pending identification of the actual category generator.
 - No Apps Script, Google Sheets, category content, or production files changed. No PR or merge created.
+
+
+## Phase 37 — Pull-request CI outbound URL / SSRF boundary
+
+### Scope
+- Reviewed the pull-request-triggered Site Safety workflow and the live-link and image-dimension audit scripts.
+- Main snapshot: `7c13f5c94dec62db376bac8b25181a93707f195c`; workflow blob `a261047544a8c6c9382b0f9f68078f1710954f40`; image audit blob `6251bc2905dc0e85290384314169c7728429feb2`; live-link audit blob `d71559c6426e42bc309e2fb10c92b5774665ee26`.
+
+### Findings
+1. The Site Safety workflow runs on `pull_request` and has repository contents permission set to read-only. This limits GitHub write exposure, but does not prevent outbound network requests from the hosted runner.
+2. `scripts/post-image-dimension-audit.py` reads image URLs from generated post HTML and passes any HTTP/HTTPS URL directly to `urllib.request.urlopen`. It does not validate the hostname or reject loopback, private, link-local, or other reserved IP ranges. Redirect destinations are also not restricted.
+3. `scripts/live-link-audit.py` discovers external URLs from HTML and probes them using `urllib`; its `is_local` helper classifies the site's own host, but the fetch function does not enforce a public-address allowlist or block private/reserved destinations. Standard redirect handling can follow a destination outside the original host.
+4. Because these scripts run in a pull-request workflow, a proposed HTML change could cause the runner to request arbitrary HTTP(S) destinations, including private/reserved address targets or redirect chains. No repository write token is intentionally passed to these scripts, and no successful access to internal services was demonstrated; this is a CI network-boundary risk, not proof of credential exposure.
+
+### Decision
+- **Security finding requiring remediation before treating these outbound audits as safe for untrusted PR content.**
+- Recommended repair: validate every URL and every redirect hop; resolve DNS and reject loopback/private/link-local/multicast/reserved IPs (including IPv4-mapped IPv6); cap redirects and response sizes; keep a narrow explicit allowlist for site-owned image hosts where feasible. Add regression tests for private IP literals, DNS resolving to private IPs, IPv6 local ranges, and redirects to blocked destinations.
+- No code changed, no PR opened, and no site or user data modified during this audit.
+
+## Phase 38 — SEO and image regression test design review
+
+### Scope
+- Reviewed the report-only SEO metadata/description audits, structured-data/orphan-page scan, responsive-image guards, image inventory, and Lighthouse comparison/summarizer scripts.
+
+### Findings
+1. The meta-description quality audit compares decoded description text with the first article paragraph and checks Open Graph, Twitter, and BlogPosting description parity. It is explicitly report-only and includes English, Bengali-entity, and safe-word-boundary self-tests.
+2. The SEO structure audit deliberately distinguishes static inbound links from sitemap discovery and JavaScript-generated links. This avoids falsely declaring every sitemap-listed but dynamically linked post to be internally linked.
+3. Responsive-image regression checks protect the original hero image URL, intrinsic dimensions, `srcset` descriptors, `sizes`, and fetch priority on selected high-impression pages. Separate checks protect WebP preloads and JPEG fallbacks on two monitored slow posts.
+4. The image inventory is report-only and does not convert or delete assets. The image-dimension audit is the exception: it performs outbound HTTP fetches, covered by the Phase 37 security finding.
+5. Lighthouse comparison scripts label the data as lab measurements and the summary script explicitly distinguishes Lighthouse from CrUX field data. However, comparison scripts assume their input files exist and do not independently verify matching requested/final URLs before comparing; workflow orchestration currently supplies the expected files.
+
+### Decision
+- No additional confirmed SEO/content regression defect found in these source-level checks.
+- Keep all image optimization report-only until original assets, generated output, and visual quality are compared. Do not bulk convert or replace images based on file size alone.
+- No PR or merge created; no published content, Apps Script, Sheets, or customer/application data changed.
