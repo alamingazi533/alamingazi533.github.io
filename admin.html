@@ -5529,7 +5529,8 @@ function insertPostImage(id){
     var nodes=[];
     known.forEach(function(id){ var el=document.getElementById(id); if(el) nodes.push(el); });
     Array.prototype.forEach.call(document.querySelectorAll('[id$="Wrap"]'),function(el){
-      if(nodes.indexOf(el)<0) nodes.push(el);
+      var head=el.previousElementSibling;
+      if(head && head.classList && head.classList.contains('collapseHead') && nodes.indexOf(el)<0) nodes.push(el);
     });
     nodes.forEach(function(el){
       if(el===target || el.contains(target)) return;
