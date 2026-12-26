@@ -8037,7 +8037,7 @@ Reviewed the six current `main` branch category pages: `c/alerts.html`, `c/monet
 Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. Only this report on `audit/admin-panel-review-20261225` is updated.
 
 
-## Phase 617: all-posts archive — category discovery, static list scale, metadata and accessibility (60-check focused audit, 26 December 2026)
+## Phase 617: all-posts archive — category discovery, static list scale, metadata and accessibility (61-check focused audit, 26 December 2026)
 
 ### Source scope
 - Reviewed `posts.html` from `main` (source blob `504e2570835b3e84ae09ca7fe1633a457de49cb8`).
