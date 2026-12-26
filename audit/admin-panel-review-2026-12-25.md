@@ -7939,3 +7939,99 @@ Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. Thi
 
 ### Main-branch integrity
 Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. Only this report on `audit/admin-panel-review-20261225` is updated.
+
+
+## Phase 616: six Bengali category archives — navigation, collection data, post cards, dates and reader experience (60-check focused audit, 26 December 2026)
+
+### Source scope
+Reviewed the six current `main` branch category pages: `c/alerts.html`, `c/monetization.html`, `c/recovery.html`, `c/tax.html`, `c/tips.html`, and `c/updates.html`. This phase evaluates their shared archive template and category-specific metadata/content lists. Generated individual post bodies remain covered by the earlier large post batches.
+
+### 60 distinct checks
+1. All six documents declare Bengali as the document language.
+2. All six declare UTF-8 encoding.
+3. All six declare a responsive viewport.
+4. All six set a category-specific page title.
+5. All six provide a category-specific meta description.
+6. All six declare a self-referencing canonical URL.
+7. All six declare Open Graph type as website.
+8. All six provide an Open Graph title.
+9. All six provide an Open Graph description.
+10. All six provide an Open Graph URL matching their canonical route.
+11. All six declare the Bengali Open Graph locale.
+12. All six include CollectionPage JSON-LD.
+13. CollectionPage names correspond to the category.
+14. CollectionPage descriptions are populated.
+15. CollectionPage URLs point to their category routes.
+16. CollectionPage declares Bengali as inLanguage.
+17. Each CollectionPage includes an ItemList mainEntity.
+18. ItemList entries use ListItem objects.
+19. ItemList entries carry explicit positions.
+20. ItemList entries carry post URLs.
+21. ItemList entries carry post names.
+22. Visible archive entries use absolute HTTPS post URLs.
+23. Visible archive entries use generated post routes under `/p/`.
+24. Post cards pair a linked image and text summary.
+25. Post-card images have non-empty alt text in the inspected examples.
+26. Post-card images use lazy loading.
+27. Post-card images request asynchronous decoding.
+28. Post-card images use a consistent fixed CSS display size.
+29. Post-card images use object-fit contain.
+30. Post-card titles are visually distinguished with a bold element.
+31. Post-card excerpts are present in the inspected list entries.
+32. Post-card dates are rendered separately from excerpts.
+33. The shared category navigation is a flex container that can wrap.
+34. Category navigation links use a pill-like visual treatment.
+35. The active category receives a distinct `.on` class.
+36. The active category is not explicitly marked with `aria-current` in the inspected shared markup.
+37. The active theme is read from localStorage before the main content is painted.
+38. The initial theme script respects the saved dark theme.
+39. The initial theme script respects the system dark preference when no saved theme exists.
+40. The initial theme script restores a bounded saved font-scale value.
+41. The theme toggle has a Bengali accessible label.
+42. The theme toggle updates its visible sun/moon symbol after activation.
+43. The theme toggle persists the chosen theme in localStorage.
+44. The theme toggle does not expose its pressed state through `aria-pressed`.
+45. The shared archive card layout is responsive through flexible wrapping at the navigation level.
+46. The category lists are embedded directly in the HTML rather than fetched from a runtime API.
+47. The category page source contains the complete rendered card list, increasing HTML transfer size as the archive grows.
+48. The largest inspected category document, `c/tips.html`, is substantially larger than the smaller category pages.
+49. The category archive template has no visible page-number/pagination control in the inspected markup.
+50. The category archive template has no local search/filter control in the inspected markup.
+51. The archive does not show a visible post-count summary near the heading in the inspected markup.
+52. The visible list order is encoded directly in source order.
+53. The category archive card images are hosted on Googleusercontent URLs in the inspected examples.
+54. The image markup examples do not declare intrinsic width/height attributes even though CSS fixes their display dimensions.
+55. The shared footer links to the all-posts archive.
+56. The shared footer links to About, Author, Editorial Policy, Disclaimer and Contact.
+57. The shared footer links to the safety quiz, scam checker and Problem Finder.
+58. The shared footer links to glossary, search and What's New.
+59. The shared footer links to Privacy Policy and Terms/Refund Policy.
+60. Each category page implements its own compact theme-toggle script rather than importing one shared archive controller.
+
+### Findings
+1. **High — category archives mix date formats.** The inspected cards include numeric day/month/year values alongside JavaScript-style date strings such as weekday, month, timezone and GMT offset. This makes the archive visually inconsistent and can confuse date interpretation. Normalize all displayed dates to one Bengali locale format at generation time; do not parse ambiguous strings in the browser without a defined source format.
+2. **High — archive HTML grows with the entire embedded category list.** The category pages ship every listed card and corresponding structured-data entry in one document. As categories grow, mobile users pay the download and parse cost before reaching older entries. Introduce static pagination or a deliberately bounded archive with crawlable next-page links while preserving direct post URLs and sitemap coverage.
+3. **Medium — active category state is visual only.** The selected `.on` link is not explicitly exposed as the current page to assistive technology. Add `aria-current="page"` to exactly the active category link.
+4. **Medium — theme toggle does not expose its current state.** The icon and theme change, but the control has no `aria-pressed` state. Update it alongside the theme so keyboard and screen-reader users can identify the current setting.
+5. **Medium — archive card images lack intrinsic dimensions in the inspected markup.** CSS fixes their rendered dimensions, but width/height attributes would reserve layout space earlier and improve layout stability where CSS arrives late.
+6. **Medium — no category-level search or filter is available.** Users must scan the full list or use the separate site search. A category-scoped filter would help large categories, provided it remains usable without JavaScript or has a clear fallback.
+7. **Low — archive pages duplicate the theme-toggle controller.** A shared small script would reduce drift between six copies, but any refactor should preserve the standalone static-page behavior.
+8. **Low — the category archive has no visible post count or update date.** A concise count and last-updated label would help readers understand the size and freshness of the collection.
+9. **Informational — the CollectionPage ItemList and visible HTML list are duplicated content.** They should be generated from the same source of truth and checked for identical order, names and URLs to prevent structured-data drift.
+10. **Informational — image delivery depends on Googleusercontent URLs.** Static source cannot prove that every image is publicly accessible, stable or optimized for the visitor's region; link/image runtime checks are required.
+
+### Positive controls
+- All six pages have category-specific titles, descriptions, canonical URLs and Open Graph URLs.
+- All six expose CollectionPage structured data with ItemList entries and Bengali language metadata.
+- Card images in the inspected examples include descriptive alt text and lazy/async loading.
+- Theme preference is restored early and persists after a user changes it.
+- Category navigation wraps instead of requiring a single unbroken horizontal row.
+- Footer navigation consistently exposes key site, help, safety and policy destinations.
+
+### Verification limits and safety boundary
+- This was a static source audit, not a live six-page browser, screen-reader, keyboard, mobile network, image-availability or structured-data validator run.
+- No generated post content, category page, production source, Apps Script, Google Sheets, application/customer record or deployment was changed.
+- No category pages were modified. All findings are recorded as audit recommendations.
+
+### Main-branch integrity
+Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. Only this report on `audit/admin-panel-review-20261225` is updated.
