@@ -144,7 +144,17 @@ def main():
         u for u in sitemap_urls
         if re.search(r"/p/[^/]+\.html(?:[?#].*)?$", u, re.I)
     }
-    expected_post_urls = {page_url(p) for p in post_files}
+    # A generated post explicitly marked noindex is intentionally excluded from
+    # sitemap coverage; it remains available by direct URL but is not an SEO landing page.
+    indexable_post_files = [
+        path for path in post_files
+        if not re.search(
+            r'<meta\s+name=["\']robots["\']\s+content=["\'][^"\']*\bnoindex\b',
+            path.read_text(encoding="utf-8"),
+            flags=re.I,
+        )
+    ]
+    expected_post_urls = {page_url(p) for p in indexable_post_files}
     missing_from_sitemap = sorted(expected_post_urls - sitemap_post_urls)
     stale_in_sitemap = sorted(sitemap_post_urls - expected_post_urls)
     if missing_from_sitemap:
