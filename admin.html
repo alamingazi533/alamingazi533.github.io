@@ -3609,17 +3609,28 @@ if(sessionStorage.getItem('adminPw')){
       else alert(d.error||'Restore করা যায়নি।');
     }).catch(()=>alert('সংযোগে সমস্যা হয়েছে।'));
   };
-  window.deleteEntry=function(rowIndex,fullName,cardEl){
-    if(!confirm(fullName+' এর আবেদনটি Trash-এ পাঠাতে চান? পরে Trash থেকে Restore করা যাবে।')) return;
-    apiGet('deleteRow',{id:String(rowIndex||'')}).then(d=>{
+  window.__applicationDeleteBusy = window.__applicationDeleteBusy || {};
+  window.deleteEntry=function(applicationId,fullName,cardEl){
+    const id=String(applicationId||'').trim();
+    if(!id||id==='N/A'||!/^[A-Za-z0-9_-]{1,100}$/.test(id)){
+      alert('এই আবেদনের স্থায়ী Application ID নেই। তালিকাটি রিফ্রেশ করুন।');
+      return;
+    }
+    const pw=sessionStorage.getItem('adminPw')||'';
+    if(!pw){alert('লগইন সেশন শেষ হয়েছে। আবার লগইন করুন।');return;}
+    if(window.__applicationDeleteBusy[id])return;
+    if(!confirm(fullName+' এর আবেদনটি Trash-এ পাঠাতে চান? পরে Trash থেকে Restore করা যাবে।'))return;
+    window.__applicationDeleteBusy[id]=true;
+    apiGet('deleteRow',{id:id}).then(d=>{
       if(d.success){
-        if(cardEl) cardEl.remove();
-        allRows=(allRows||[]).filter(r=>String(r.appId||'')!==String(rowIndex||''));
-        if(typeof applyCurrentFilter==='function') applyCurrentFilter();
-        if(typeof loadTrash==='function') loadTrash();
-        loadRevenue();
+        if(cardEl&&cardEl.isConnected)cardEl.remove();
+        allRows=(allRows||[]).filter(r=>String(r.appId||'')!==id);
+        if(typeof applyCurrentFilter==='function')applyCurrentFilter();
+        if(typeof loadTrash==='function')loadTrash();
+        if(typeof loadRevenue==='function')loadRevenue();
       }else alert(d.error||'Trash-এ পাঠানো যায়নি।');
-    }).catch(()=>alert('সংযোগে সমস্যা হয়েছে।'));
+    }).catch(()=>alert('সংযোগে সমস্যা হয়েছে।'))
+      .finally(()=>{delete window.__applicationDeleteBusy[id];});
   };
 
   // ---------------- Separate Posts / New Post / Scheduled sections ----------------
