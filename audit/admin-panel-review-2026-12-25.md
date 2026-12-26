@@ -8035,3 +8035,99 @@ Reviewed the six current `main` branch category pages: `c/alerts.html`, `c/monet
 
 ### Main-branch integrity
 Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. Only this report on `audit/admin-panel-review-20261225` is updated.
+
+
+## Phase 617: all-posts archive — category discovery, static list scale, metadata and accessibility (60-check focused audit, 26 December 2026)
+
+### Source scope
+- Reviewed `posts.html` from `main` (source blob `504e2570835b3e84ae09ca7fe1633a457de49cb8`).
+- This is a distinct archive-page review. Individual generated post pages and the six category archive pages are not re-audited here.
+
+### 60 distinct checks
+1. Document declares Bengali language and UTF-8 encoding.
+2. Responsive viewport metadata is present.
+3. Title identifies the all-posts archive.
+4. Meta description describes the archive's main topics.
+5. Canonical URL points to posts.html.
+6. RSS alternate link is present.
+7. Theme restoration runs before the main content.
+8. Saved dark theme is restored.
+9. System dark preference is respected when no preference is saved.
+10. Saved font scale is range-checked before applying.
+11. Header brand link returns to the homepage.
+12. Top navigation links Home, All Posts, About and Contact.
+13. Theme toggle has a Bengali accessible label.
+14. Archive heading is a single visible h1.
+15. Category introduction links to Recovery.
+16. Category introduction links to Monetization.
+17. Category introduction links to Tips.
+18. Category introduction links to Alerts.
+19. Category introduction links to Tax.
+20. Category introduction links to Updates.
+21. English archive link is provided.
+22. Post groups use category headings.
+23. Category headings link to their corresponding category archives.
+24. Post cards are represented as list items.
+25. Post cards link directly to generated post pages.
+26. Post titles are visible as link text.
+27. Post excerpts are visible beneath titles.
+28. Post dates are rendered as separate metadata.
+29. Post thumbnails use alt text in inspected entries.
+30. Post thumbnails use lazy loading in inspected entries.
+31. Post thumbnails request asynchronous decoding in inspected entries.
+32. Thumbnail dimensions are constrained by CSS.
+33. Post card links use HTTPS absolute URLs.
+34. Archive includes a visible breadcrumb back to Home.
+35. Archive has a shared footer.
+36. Footer links to author and editorial policy.
+37. Footer links to privacy and terms/refund policy.
+38. Footer links to safety tools and search.
+39. Theme toggle changes its visible icon after activation.
+40. Theme toggle persists the chosen theme.
+41. Theme toggle catches localStorage failures.
+42. Dark theme overrides the main page palette.
+43. Dark theme styles cards and navigation.
+44. Print stylesheet hides navigation and nonessential actions.
+45. Print stylesheet restores a white background and black text.
+46. Article text sizing uses the saved font-scale custom property.
+47. Archive uses semantic nav for top navigation.
+48. Archive content uses a named wrap container rather than a main landmark in the inspected structure.
+49. Archive has no visible pagination control in the inspected markup.
+50. Archive has no category-scoped or full-archive search control in the inspected markup.
+51. Archive has no visible post-count summary near the h1.
+52. Archive cards are embedded directly in the static HTML.
+53. Archive source is over 100 KB before compression.
+54. Archive embeds all category lists in one document.
+55. Older date values include JavaScript-style date strings in inspected category lists.
+56. Some date strings include explicit timezone text while newer entries use numeric dates.
+57. Category card excerpts are truncated in the source rather than expanded on demand.
+58. External thumbnail hosting depends on Googleusercontent.
+59. Archive navigation does not provide a skip-to-content link in the inspected markup.
+60. Theme toggle does not expose its current state using aria-pressed.
+61. Archive has no explicit last-updated timestamp in the visible heading area.
+
+### Findings
+1. **High — the all-posts archive is a large single static document.** The source is over 100 KB before compression and embeds the category lists directly. As the site grows, mobile download, HTML parsing and initial DOM size will increase. Add crawlable static pagination or a compact first-page listing with category links and stable next/previous archive routes.
+2. **High — archive dates are inconsistent.** The inspected archive includes numeric dates and long JavaScript-style date strings with weekday/time/timezone details. Normalize the generated date values to one explicit Bengali display format.
+3. **Medium — the archive has no visible search/filter or pagination.** Readers must scroll through the complete collection or leave for the separate search page. Add an archive-level discovery path that remains indexable and keyboard-accessible.
+4. **Medium — the archive content container lacks a main landmark and skip link in the inspected structure.** Add a single `main` landmark and a skip-to-content link for keyboard and assistive-technology navigation.
+5. **Medium — theme toggle state is not exposed programmatically.** Add and maintain `aria-pressed` or an equivalent state announcement while retaining the current icon behavior.
+6. **Medium — thumbnails rely on CSS dimensions without intrinsic width/height in inspected markup.** Add intrinsic dimensions to reserve layout space and reduce layout shift.
+7. **Low — no visible total-post count or archive freshness date is shown.** A count and last-updated date would help readers understand collection scale and currency.
+8. **Informational — static source truncates excerpts before display.** Verify that the excerpt-generation process preserves word boundaries and does not create misleading partial sentences; do not confuse this with the separate What's New list truncation finding.
+9. **Informational — image URLs are hosted on Googleusercontent.** Runtime availability, caching and responsive image delivery were not tested.
+
+### Positive controls
+- Bengali language, UTF-8, responsive viewport, canonical URL and RSS discovery are present.
+- The archive links to all six category pages and to the English archive.
+- Top navigation and footer expose key site, author, editorial, safety and policy destinations.
+- Theme preference is restored early and persisted on toggle.
+- Print CSS removes navigation, share/CTA elements and other nonessential UI.
+- Card images in inspected entries use alt text, lazy loading and asynchronous decoding.
+
+### Verification limits and safety boundary
+- Static source review only; no mobile browser, keyboard, screen-reader, compression, image-load, print-dialog or search-index test was run.
+- No archive, generated post, production source, Apps Script, Google Sheets, applications, customers or deployment was changed.
+
+### Main-branch integrity
+Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. Only this audit report on `audit/admin-panel-review-20261225` is updated.
