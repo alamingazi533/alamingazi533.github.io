@@ -7850,3 +7850,92 @@ Static source review only. No live browser session, assistive-technology tree, m
 
 ### Main-branch integrity
 Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. This phase changes only the audit report on `audit/admin-panel-review-20261225`.
+
+
+## Phase 615: service-worker lifecycle, offline cache and installable-app manifest (50-check focused audit, 26 December 2026)
+
+### Source scope and method
+- Reviewed `sw.js` (source blob `c4a4ab971bf8a849ff0b8f58ced5a43004e31145`) and `manifest.json` (source blob `c330baa42c0c965435e64f1e6ac394fa927e8c51`) from the unchanged `main` branch.
+- This is a static source audit. It does not claim that installation, offline navigation, cache eviction, push delivery or browser lifecycle was exercised on a device.
+
+### 50 distinct checks
+1. Service worker imports the OneSignal v16 service-worker SDK.
+2. The cache name is versioned.
+3. The cache name uses a site-specific prefix.
+4. The app-shell list is explicitly declared.
+5. The app shell includes the root route.
+6. The app shell includes the homepage document.
+7. The app shell includes the web manifest.
+8. The app shell includes the custom 404 document.
+9. The app shell includes the About page.
+10. The app shell includes the Privacy Policy.
+11. The app shell includes Terms.
+12. The static extension allowlist includes CSS.
+13. The static extension allowlist includes JavaScript.
+14. The static extension allowlist includes common raster images.
+15. The static extension allowlist includes SVG and icon files.
+16. The static extension allowlist includes common font formats.
+17. Install opens the named cache.
+18. Install pre-caches the full app shell through addAll.
+19. Install waits for the cache operation.
+20. Install calls skipWaiting only after successful precache.
+21. A failed app-shell addAll can reject installation rather than silently claim success.
+22. Activate enumerates existing cache names.
+23. Activate deletes only older cache names with the site's prefix.
+24. Activate preserves the currently named cache.
+25. Activate leaves unrelated-origin cache names untouched.
+26. Activate waits for cache cleanup.
+27. Activate claims existing clients after cleanup.
+28. Fetch handler ignores non-GET requests.
+29. Fetch handler ignores cross-origin requests.
+30. Admin HTML is explicitly excluded from cache handling.
+31. JavaScript and JSON use network-first behavior.
+32. The service-worker script itself is excluded from the JavaScript/JSON cache branch.
+33. Successful JS/JSON responses are cloned before cache storage.
+34. Non-success JS/JSON responses are returned without replacing the cached copy.
+35. JS/JSON network failures fall back to a matching cache entry.
+36. CSS, images and fonts use a separate network-first branch.
+37. Successful static responses are cloned before cache storage.
+38. Static cache-write failures are swallowed without blocking the network response.
+39. Static network failures fall back to a matching cache entry.
+40. Remaining same-origin GET requests use the document network-first branch.
+41. Successful document responses are cloned before cache storage.
+42. Failed document requests fall back to a matching cached request.
+43. Missing document cache entries fall back to the cached homepage.
+44. Manifest declares a stable root app ID.
+45. Manifest declares Bengali name and short name.
+46. Manifest declares root start_url and root scope.
+47. Manifest requests standalone display and portrait-primary orientation.
+48. Manifest declares matching theme/background colors and Bengali locale.
+49. Manifest provides 192px and 512px PNG icons with explicit sizes and MIME types.
+50. Manifest disables preferred related-application handoff and declares app categories.
+
+### Findings and risk assessment
+1. **High — cache fallback can serve stale HTML or assets indefinitely while offline.** Network-first behavior is useful for fresh deployments, but the worker has no cache-age, version-freshness or stale-content warning policy. A visitor can continue using an old cached page without knowing that a newer version exists. Consider a lightweight update notice/version check rather than silently presenting old content as current.
+2. **High — a network HTTP error is not treated as an offline failure.** The branches return a non-OK network response directly; they only use cache when fetch rejects. If the server returns a transient 5xx/404 while an older cached copy exists, the visitor does not receive that fallback. Decide explicitly whether selected transient statuses should use cached content, while never masking meaningful 404 responses.
+3. **Medium — app-shell installation is all-or-nothing.** A single unavailable URL or failed response in `cache.addAll(APP_SHELL)` can reject the install and prevent this worker version from activating. Confirm every listed route remains deployable and consider reporting install failure for diagnosis.
+4. **Medium — broad document fallback can return the homepage for unrelated missing routes.** This may make a missing page look like a successful homepage response when offline. A dedicated offline page or explicit offline response would communicate the state more accurately.
+5. **Medium — cache matching does not state an explicit query-string policy.** Default Cache API matching distinguishes request URLs including query strings; dynamic URLs can therefore create separate cache entries and may preserve query-bearing URLs in cache keys. Review whether any request parameters can contain private search/application data before caching HTML.
+6. **Medium — cache storage is unbounded within the current cache.** Old entries in the active cache are not pruned by count, age or route allowlist. Repeated query variants and changing asset URLs may grow storage until browser eviction.
+7. **Medium — no explicit navigation preload or cache quota/eviction diagnostics exist.** This is an optimization/observability opportunity, not a functional defect by itself.
+8. **Low — cache writes are asynchronous and intentionally non-blocking.** The fetch response can finish before cache.put completes; this is acceptable for availability but means a just-loaded page may not yet be available offline if the browser closes immediately.
+9. **Low — the manifest sets `dir: ltr` while its primary language is Bengali.** Bengali content is normally read left-to-right, so this is not inherently wrong; confirm the intended direction rather than assuming RTL from the language.
+10. **Low — manifest icon declarations use relative paths.** They resolve within the declared root scope today; verify this remains true if the manifest is ever moved.
+11. **Informational — OneSignal SDK is imported at service-worker top level.** Push lifecycle and vendor-side behavior are controlled partly by that external SDK and cannot be validated from this local worker source alone.
+12. **Informational — the worker has no explicit message channel for skip-waiting/update prompts.** Current install calls skipWaiting automatically, so a separate user-confirmed update prompt is not implemented here.
+
+### Positive controls
+- Non-GET and cross-origin requests are not intercepted.
+- Admin HTML is intentionally network-only.
+- Cache cleanup is limited to the site's own named cache family.
+- Successful responses are cloned before cache writes, preserving the response returned to the page.
+- Cache-write errors do not discard a successful network response.
+- The current manifest has a root scope/start URL, standalone display, declared icon dimensions and matching theme colors.
+
+### Verification limits and safety boundary
+- No service-worker registration/unregistration, browser storage inspection, offline toggle, forced update, cache-quota simulation, push permission prompt, notification delivery or OneSignal account operation was performed in this phase.
+- No worker, manifest, production source, Apps Script, Google Sheets, posts, applications, customer records or deployment was changed.
+- Findings are recommendations from source inspection, not proof of a live incident.
+
+### Main-branch integrity
+Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. Only this report on `audit/admin-panel-review-20261225` is updated.
