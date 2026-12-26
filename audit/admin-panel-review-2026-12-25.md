@@ -7937,3 +7937,45 @@ The six post IDs in the responsive-image script were cross-checked against the c
 
 ### Main-branch integrity
 Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. Only this report on `audit/admin-panel-review-20261225` is updated.
+
+
+## Phase 616: reconciliation of three parallel audit handoff reports — evidence quality and remaining verification (26 December 2026)
+
+### Scope and provenance
+This phase reconciles three audit summaries supplied in the conversation:
+1. Admin/application/Sheets preliminary review.
+2. Apps Script security, backup/restore and PWA review.
+3. Responsive, accessibility, performance and external-services review.
+
+These summaries are treated as reviewer-submitted claims, not as independently reproduced test evidence. This phase does not convert their PASS/PARTIAL labels into verified results. No live account, browser automation, Apps Script deployment, Google Sheet, Drive backup or production data was accessed or changed during this reconciliation.
+
+### Reconciled conclusions
+- The three reports agree that the audit is incomplete and that live backend, data-persistence, restore, device/accessibility, performance and push-delivery checks remain unverified.
+- The reports consistently state that no production code, deployment or real application/customer data was changed.
+- The first report says the Apps Script server source was not available in the GitHub repository. Therefore its frontend observations cannot prove server-side authorization, row-level access control, Sheets writes, or restore correctness.
+- The second report describes prior configuration values (anonymous web-app access, execute-as deploying user, and 2FA disabled) but explicitly says they were not rechecked against the current live deployment. Treat these as historical risk indicators, not a current configuration finding.
+- The third report describes a homepage visit, but gives no reproducible browser version, viewport dimensions, test steps, network log, Lighthouse JSON, accessibility tree, or push-delivery receipt. Its visible-content observations are useful reconnaissance only; they do not establish responsive, accessibility, performance or OneSignal PASS status.
+
+### Evidence and consistency issues to resolve
+1. **High — Apps Script authorization remains unverified.** Frontend login/token code and POST transport do not prove that every server-side admin action validates the token and enforces authorization. Obtain the complete current .gs source and inspect every privileged action before assigning a security PASS.
+2. **High — current 2FA and deployment access settings are not confirmed.** The second report relies on earlier configuration context and itself labels the live state unverified. Re-read the current deployment and manifest/settings before recording a current FAIL or PASS.
+3. **High — backup/restore claims lack a safe end-to-end test artifact.** No test-copy backup, file manifest, checksum, restore preview, destination-sheet comparison, or post-restore record-count evidence was supplied. Do not call restore verified.
+4. **Medium — the second report's summary counts do not reconcile transparently with its tables.** It states 13 PASS, 1 FAIL and 10 incomplete, while the visible tables list more individual checks and do not map each row to a numbered evidence item. Recount and provide one unique test ID per row before using aggregate totals.
+5. **Medium — the first report's test matrix contains blank result cells.** Its prose describes some code as present, but the table does not mark individual PASS/FAIL outcomes or cite line-level evidence. Do not count the blank rows as completed tests.
+6. **Medium — the third report's summary (2 PASS, 2 PARTIAL) is not traceable to a complete test inventory.** Many rows are NOT VERIFIED; no actual Lighthouse report or assistive-technology/device evidence is attached. Keep these as unverified.
+7. **Medium — public page content observed does not prove backend availability.** A rendered form, notification control or loading indicator does not prove successful form submission, Sheets persistence, push subscription or delivery.
+8. **Low — line references in the first report need commit-specific verification.** Line numbers can shift; record the exact source commit and recheck line anchors before creating remediation tickets.
+
+### Safe next evidence required
+- Current Apps Script source export (.gs plus manifest) with secrets, tokens, IDs and personal data redacted; do not share credentials.
+- A separate disposable test spreadsheet and test deployment or a controlled test mode that cannot write to production.
+- A backup test set with a manifest and checksums, followed by restore into a new test tab only.
+- Browser test evidence: browser/version, viewport, steps, screenshots or trace, console/network output with sensitive values redacted.
+- Lighthouse JSON/HTML output and keyboard/screen-reader test notes.
+- OneSignal test subscription/delivery evidence using a test device/account, with no real visitor targeting.
+
+### Status after reconciliation
+No new functional test is marked PASS by this phase. The three handoff reports provide useful scope and preliminary observations, but the following remain unverified: current server-side authorization; current deployment/2FA settings; real application create/edit/status persistence; Sheets read/write; backup integrity and restore; physical viewport/keyboard/screen-reader behavior; Lighthouse metrics; offline/service-worker update behavior; and OneSignal delivery.
+
+### Safety and branch integrity
+No production source, Apps Script, Google Sheet, Drive backup, application/customer record or deployment was changed. This reconciliation is recorded only on `audit/admin-panel-review-20261225`; the `main` branch remains untouched.
