@@ -1072,7 +1072,11 @@ function loadResetCaptcha(){
   if(question) question.textContent = 'প্রশ্ন লোড হচ্ছে...';
   if(token) token.value = '';
   if(answer) answer.value = '';
-  fetch(SCRIPT_URL + '?action=getCaptcha')
+  fetch(SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({ __get: true, params: { action: 'getCaptcha' } })
+  })
     .then(r => r.json())
     .then(data => {
       if(!data || !data.success || !data.token) throw new Error('captcha unavailable');
@@ -1106,8 +1110,11 @@ function sendResetCode(){
   }
   btn.disabled = true;
   btn.textContent = 'পাঠানো হচ্ছে...';
-  const query = '?action=sendResetCode&captchaToken=' + encodeURIComponent(token) + '&captchaAns=' + encodeURIComponent(answer);
-  fetch(SCRIPT_URL + query)
+  fetch(SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({ __get: true, params: { action: 'sendResetCode', captchaToken: token, captchaAns: answer } })
+  })
     .then(r => r.json())
     .then(data => {
       btn.disabled = false;
