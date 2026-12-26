@@ -2615,7 +2615,7 @@ function loadTrash(){
   fetch(SCRIPT_URL+'?action=listTrash&password='+encodeURIComponent(pw),{cache:'no-store'}).then(r=>r.json()).then(d=>{
     if(!d.success){box.innerHTML='✕ '+(d.error==='network'?'সার্ভার ধীর আছে।':esc(d.error||'লোড করা যায়নি।'))+' <button type="button" onclick="loadTrash()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';return;}
     if(!Array.isArray(d.rows)||!d.rows.length){box.innerHTML='<div style="font-size:12.5px;color:var(--muted);">Trash খালি।</div>';return;}
-    box.innerHTML=d.rows.slice(0,50).map(x=>{const row=Number(x&&x.rowIndex);const validRow=Number.isSafeInteger(row)&&row>0;return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0;font-size:12.5px;"><span>🗑️ '+esc(x&&x.type)+' · '+esc(x&&x.date)+'</span>'+(validRow?'<button type="button" onclick="restoreTrash('+row+')" style="padding:5px 9px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);">Restore</button>':'<span style="color:var(--muted);font-size:11px;">Restore unavailable</span>')+'</div>';}).join('');
+    box.innerHTML=d.rows.slice(0,50).map(x=>{const row=Number(x&&x.rowIndex);const validRow=Number.isSafeInteger(row)&&row>0;const appId=String(x&&x.appId||'');const validAppId=x&&x.type==='application'&&/^[A-Za-z0-9_-]{1,100}$/.test(appId)&&appId!=='N/A';const restoreButton=validAppId?'<button type="button" onclick="restoreTrashById(\''+appId+'\')" style="padding:5px 9px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);">Restore</button>':(validRow?'<button type="button" onclick="restoreTrash('+row+')" style="padding:5px 9px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);">Restore</button>':'<span style="color:var(--muted);font-size:11px;">Restore unavailable</span>');return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0;font-size:12.5px;"><span>🗑️ '+esc(x&&x.type)+' · '+esc(x&&x.date)+(validAppId?' · '+esc(appId):'')+'</span>'+restoreButton+'</div>';}).join('');
   }).catch(()=>{box.innerHTML='✕ সংযোগে সমস্যা হয়েছে। <button type="button" onclick="loadTrash()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';})
   .finally(()=>{window.__trashLoadBusy=false;});
 }
@@ -2632,6 +2632,19 @@ function restoreTrash(row){
     if(d.success){loadTrash(); if(typeof loadAdminPosts==='function') loadAdminPosts();} else alert(d.error||'Restore করা যায়নি।');
   }).catch(()=>alert('সংযোগে সমস্যা হয়েছে।'))
   .finally(()=>{delete window.__trashRestoreBusy[row];});
+}
+function restoreTrashById(applicationId){
+  const id=String(applicationId||'').trim();
+  if(!id||id==='N/A'||!/^[A-Za-z0-9_-]{1,100}$/.test(id)){alert('আবেদনের Application ID সঠিক নয়।');return;}
+  const pw=sessionStorage.getItem('adminPw')||'';
+  if(!pw){alert('লগইন সেশন শেষ হয়েছে। আবার লগইন করুন।');return;}
+  if(window.__trashRestoreBusy[id])return;
+  if(!confirm('এই আবেদনটি Trash থেকে Restore করতে চান?'))return;
+  window.__trashRestoreBusy[id]=true;
+  fetch(SCRIPT_URL+'?action=restoreTrash&password='+encodeURIComponent(pw)+'&type=application&appId='+encodeURIComponent(id)).then(r=>r.json()).then(d=>{
+    if(d.success){loadTrash();if(typeof loadEntries==='function')loadEntries();if(typeof loadRevenue==='function')loadRevenue();}
+    else alert(d.error||'Restore করা যায়নি।');
+  }).catch(()=>alert('সংযোগে সমস্যা হয়েছে।')).finally(()=>{delete window.__trashRestoreBusy[id];});
 }
 function loadAdminActivity(){
   const box=document.getElementById('activityPanel');
