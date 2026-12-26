@@ -7512,41 +7512,41 @@ This phase performs a focused policy-content and disclosure audit of `disclaimer
 63. Header brand text identifies the service.
 64. Header brand removes text decoration.
 65. Header brand uses bold font weight.
-66. Header brand font size is 17px.
-67. Main content wrapper is capped at 720px.
-68. Main content wrapper is horizontally centered.
-69. Main content wrapper has 28px top padding.
-70. Main content wrapper has 18px horizontal padding.
-71. Main content wrapper has 60px bottom padding.
-72. Primary page heading identifies the disclaimer.
-73. Primary heading uses Noto Serif Bengali.
-74. Primary heading uses the forest accent.
-75. Primary heading font size is 26px.
-76. Primary heading has a bottom margin.
-77. Disclaimer content is grouped in a card.
-78. Card uses the card background variable.
-79. Card uses the line variable for its border.
-80. Card has a 14px corner radius.
-81. Card has 22px vertical internal padding.
-82. Card has 20px horizontal internal padding.
-83. Card has a top margin.
-84. Second-level headings use 18px text.
-85. Second-level headings use the secondary forest color.
-86. Paragraphs use 15px text.
-87. Paragraphs have a 14px bottom margin.
-88. Unordered lists have left indentation.
-89. List items use 15px text.
-90. List items have bottom spacing.
-91. Section 1 explicitly says the service is not an official representative.
-92. Section 1 names Meta as a platform family.
-93. Section 1 names Facebook, Instagram and WhatsApp.
-94. Section 1 names Google as a platform family.
-95. Section 1 names YouTube and Gmail.
-96. Section 1 names TikTok.
-97. Section 1 disclaims official relationship, partnership and authorization.
-98. Section 1 says platform names and logos belong to their respective owners.
-99. Section 1 explains platform names are mentioned to identify issues.
-100. Section 2 says account recovery is not guaranteed.
+66. Section 1 states that platform names and logos remain the property of their respective owners.
+67. Section 1 explains that platform names are mentioned only to identify the subject of a problem.
+68. Section 2 explicitly excludes guaranteed account recovery.
+69. Section 2 explicitly excludes guaranteed monetization approval.
+70. Section 2 explicitly excludes guaranteed restriction removal and disablement reversal.
+71. Section 2 assigns the final decision to the relevant platform.
+72. Section 2 limits the service role to explaining steps and helping with correct applications.
+73. Section 2 warns readers about anyone promising 100-percent account recovery.
+74. Section 3 warns that platform menus, labels and rules change over time.
+75. Section 3 warns that instructions may differ by phone or app version.
+76. Section 3 directs uncertain readers to the platform's own Help Center.
+77. Section 4 says the site's content is not legal advice.
+78. Section 4 says the site's content is not financial advice.
+79. Section 4 says the site's content is not tax advice.
+80. Section 4 recommends a qualified specialist before legal, financial or tax decisions.
+81. Section 5 warns users not to disclose passwords to strangers.
+82. Section 5 separately warns against sharing OTPs and login codes.
+83. Section 5 identifies guaranteed account-recovery offers as scam signals.
+84. Section 5 identifies lottery-win messages as scam signals.
+85. Section 5 identifies work-from-home income messages as scam signals.
+86. Section 5 advises careful verification before sending money.
+87. Section 6 acknowledges that posts may link to external websites.
+88. Section 6 disclaims responsibility for external-site content and policies.
+89. Section 7 discloses that Google-powered advertisements may appear.
+90. Section 7 states that advertisements do not influence the site's recommendations.
+91. Section 8 directs disclaimer questions to the Contact page.
+92. Section 8 links to the Terms and Refund Policy page.
+93. The lower policy navigation links to the Privacy Policy.
+94. The lower policy navigation links to the Editorial Policy.
+95. The lower policy navigation links to About and Author Profile pages.
+96. The back-to-home anchor returns visitors to index.html.
+97. The page contains no password, OTP or payment submission field.
+98. The page contains no account-recovery upload or credential-collection form.
+99. The page has no visible effective date or last-reviewed date.
+100. The page has no named policy owner or approval record.
 
 ### Findings and observations
 1. **High — no explicit effective date or review date is published.** The disclaimer discusses frequently changing platform menus, rules and service outcomes, but visitors cannot tell when the statements were last checked. Add a maintained review date and an owner/workflow for keeping the policy current.
