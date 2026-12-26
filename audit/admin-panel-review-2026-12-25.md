@@ -7852,7 +7852,7 @@ Static source review only. No live browser session, assistive-technology tree, m
 Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. This phase changes only the audit report on `audit/admin-panel-review-20261225`.
 
 
-## Phase 615: remaining image/performance regression scripts — assertion quality, sample coverage and drift (50-check focused audit, 26 December 2026)
+## Phase 615: remaining image/performance regression scripts — assertion quality, sample coverage and drift (49-check focused audit, 26 December 2026)
 
 ### Source scope
 Reviewed four previously unreviewed regression scripts on `main`:
