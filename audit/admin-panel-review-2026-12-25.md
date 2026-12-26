@@ -7850,3 +7850,90 @@ Static source review only. No live browser session, assistive-technology tree, m
 
 ### Main-branch integrity
 Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. This phase changes only the audit report on `audit/admin-panel-review-20261225`.
+
+
+## Phase 615: remaining image/performance regression scripts — assertion quality, sample coverage and drift (50-check focused audit, 26 December 2026)
+
+### Source scope
+Reviewed four previously unreviewed regression scripts on `main`:
+- `scripts/performance-layout-regression.py` — blob `807d2229456b60c0c06e658b39b38090bcba26e4`
+- `scripts/post-lcp-image-priority-regression.py` — blob `e0d1e9852a77597acbc0221bddc375dd566a5f00`
+- `scripts/post-lcp-preload-regression.py` — blob `7d7d8944d669537ebda9c7cc4f075e9aa8753c53`
+- `scripts/post-responsive-image-audit.py` — blob `a80f05258ef79549989f78bd3c7090d79d78c07d`
+
+The six post IDs in the responsive-image script were cross-checked against the current repository tree; all six corresponding HTML files exist. This phase does not repeat the broader post-page content audits.
+
+### 50 distinct checks
+1. Layout regression script discovers category HTML files through a directory glob.
+2. It fails closed when no category pages are present.
+3. It requires the literal Google Fonts parameter display=optional on every category page.
+4. It parses image elements using Python's HTMLParser rather than a single broad image regex.
+5. It selects category thumbnails by the exact 112×74 intrinsic-attribute pair.
+6. It rejects category thumbnails that still request a 1200px source.
+7. It requires category thumbnails to remain lazy-loaded.
+8. It requires the sizes attribute to match the 112px rendered slot.
+9. It requires 112w, 224w and 448w responsive candidate descriptors.
+10. It requires at least 300 matching category thumbnails.
+11. It checks font-loading policy on four named post pages.
+12. The layout script prints a concise pass summary only after all assertions succeed.
+13. Post LCP priority regression has an explicit two-page allowlist.
+14. Each allowlisted page is paired with its expected hero asset filename.
+15. The priority script selects the first image tag in the document.
+16. It checks the expected image asset is present in that first image tag.
+17. It requires loading=eager for the selected image.
+18. It requires fetchpriority=high for the selected image.
+19. It requires decoding=async for the selected image.
+20. It requires explicit width and height attributes.
+21. It rejects loading=lazy on the selected image.
+22. The priority script reports success only after both pages pass.
+23. Post LCP preload regression has a separate two-page allowlist.
+24. It parses link and image elements with HTMLParser.
+25. It filters preload links by rel=preload and as=image.
+26. It matches the expected image identifier in the preload href.
+27. It requires exactly one matching preload per page.
+28. It requires imagesrcset and imagesizes on the preload.
+29. It requires high preload fetch priority.
+30. It separately requires high fetch priority on the matching rendered image.
+31. It does not compare preload imagesrcset against the rendered image srcset.
+32. It does not compare preload imagesizes against the rendered image sizes.
+33. Responsive image audit has a six-page hardcoded post-ID list.
+34. It builds each expected post path from the ID and p/ directory.
+35. It parses all image tags with HTMLParser.
+36. It selects a Googleusercontent image whose source ends in =w1200.
+37. It requires the original main image URL to remain present.
+38. It requires intrinsic width and height of at least 320 pixels.
+39. It extracts srcset width candidates using a regular expression.
+40. It requires at least two responsive candidates.
+41. It requires each candidate's URL width to equal its width descriptor.
+42. It requires the final candidate width to equal the intrinsic image width.
+43. It requires the article-column sizes expression to match exactly.
+44. It requires high fetch priority on the selected main image.
+45. It requires non-empty intrinsic width and height attributes.
+46. The responsive image audit does not independently prove the selected image is the first visible/LCP image.
+47. The responsive image audit does not validate candidate ordering or duplicate widths.
+48. The responsive image audit does not fetch image URLs or confirm image responses.
+49. The four scripts use hardcoded page lists/thresholds that need maintenance when the monitored sample changes.
+
+### Findings
+1. **High — the layout regression script currently fails its own font assertion against all six live category source files.** It requires `display=optional`, while each current category page uses `display=swap`. The failure is reproducible from the checked-in source without running a browser. This is a test/source expectation mismatch, not proof of a visible layout defect. Align the intended font policy and test together; do not simply weaken the assertion.
+2. **Medium — the post-priority test relies on the first literal `<img ` occurrence.** If a harmless decorative or non-content image is inserted earlier, the test can fail even when the actual LCP hero is correctly prioritized; conversely, it does not identify the browser's real LCP element. Parse the intended article hero using a stable semantic selector or image identity.
+3. **Medium — the preload test checks presence but not equivalence.** It verifies that `imagesrcset` and `imagesizes` exist, but does not assert that their values match the rendered hero's `srcset` and `sizes`. A mismatched preload can waste bandwidth or fetch a second image candidate without failing this guard.
+4. **Medium — responsive-image regression uses a fixed six-post sample.** The script does not derive its sample from current sitemap/analytics data, so newly important posts can regress without being covered. Keep a documented sample owner and refresh the IDs as content priorities change.
+5. **Low — responsive-image audit does not check candidate ordering or duplicate widths.** Equal URL/descriptor widths and a correct final width are useful, but duplicate or descending candidates can still pass.
+6. **Low — image tests validate markup, not actual image delivery.** None of these four scripts confirms that the remote Googleusercontent variants return valid images, have the intended dimensions, or remain reachable.
+7. **Low — the layout regression script's font check is a broad substring assertion.** It does not parse the stylesheet URL or ensure that `display=optional` belongs to the Google Fonts request rather than unrelated text.
+8. **Informational — hardcoded samples are intentional regression sentinels, not full-site coverage.** They should be described as representative samples, not as proof that every generated post image is correct.
+
+### Positive controls
+- The scripts use explicit expected-page lists rather than silently accepting an empty sample.
+- HTMLParser is used for image/link extraction in three scripts, reducing dependence on attribute ordering.
+- The post LCP priority test checks eager loading, high fetch priority, async decoding and intrinsic dimensions together.
+- The responsive image audit checks the original image URL, intrinsic aspect ratio, srcset width descriptors, article-column sizes and high fetch priority.
+- All six monitored responsive-image post files exist in the current main tree.
+
+### Verification limits and safety boundary
+- Static source comparison only. The Python scripts were not executed against a cloned working tree in this phase; no Lighthouse run, image network request, browser LCP measurement or CI workflow dispatch was performed.
+- No production source, post, image, Apps Script, Google Sheet, application/customer data or deployment was changed.
+
+### Main-branch integrity
+Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. Only this report on `audit/admin-panel-review-20261225` is updated.
