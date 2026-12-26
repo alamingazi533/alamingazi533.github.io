@@ -7309,3 +7309,133 @@ This is a static source audit only. No live missing URL, browser/device test or 
 
 ### Main-branch integrity
 Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. This phase changes only the audit report on `audit/admin-panel-review-20261225`.
+
+
+## Phase 611: Author profile page — identity presentation, Person structured data, contact routes, editorial trust and theme behavior (100-check focused audit, 26 December 2026)
+
+### Scope and non-duplication boundary
+This phase audits the author profile feature in `author.html`: page identity and metadata, Person JSON-LD, author/profile presentation, topic navigation, editorial trust statements, contact-link behavior, and theme styling. Source snapshot: `author.html` blob `f8196cd4bae89749548a32bfb808bc9ec9bca0da`. Earlier cross-page reviews only included this page in a generic page inventory and a JSON-LD parse/type check; this phase does not repeat that narrow validation as its sole scope. No live identity, contact endpoint, ad account, or external social-profile verification is claimed.
+
+### 100 distinct checks
+1. HTML5 doctype is present.
+2. Root document language is declared as Bengali.
+3. Character encoding is explicitly UTF-8.
+4. Responsive viewport metadata is present.
+5. An asynchronous Google AdSense loader is included.
+6. The AdSense loader uses the site's publisher client identifier.
+7. The AdSense script declares crossorigin anonymous.
+8. The page title identifies an author profile.
+9. The page title names the site author.
+10. A non-empty meta description is present.
+11. The description explains the page's author/about purpose.
+12. A canonical URL points to the author page.
+13. Open Graph type is declared as website.
+14. Open Graph URL matches the canonical page URL.
+15. Open Graph title matches the page's author identity.
+16. Open Graph description is present.
+17. Twitter description metadata is present.
+18. Twitter image metadata points to the profile image.
+19. Twitter image alt text is present.
+20. Open Graph image metadata points to the profile image.
+21. Twitter card type is declared as summary.
+22. A favicon link is present.
+23. Google Fonts preconnect is declared.
+24. Google Fonts static host preconnect uses crossorigin.
+25. The stylesheet requests Hind Siliguri font weights 400 through 700.
+26. The stylesheet requests Noto Serif Bengali weights 600 and 700.
+27. A JSON-LD script block is present.
+28. JSON-LD declares schema.org as its context.
+29. JSON-LD entity type is Person.
+30. JSON-LD person name matches the visible author name.
+31. JSON-LD URL points to author.html.
+32. JSON-LD image points to the profile image.
+33. JSON-LD includes a PostalAddress object.
+34. JSON-LD address locality is populated.
+35. JSON-LD address region is populated.
+36. JSON-LD address country uses the Bangladesh country code.
+37. JSON-LD sameAs contains a Facebook profile URL.
+38. The theme bootstrap is inline in the document head.
+39. Theme bootstrap is wrapped in try/catch.
+40. Theme bootstrap reads the `theme` localStorage key.
+41. Saved dark theme is applied to the document root.
+42. System dark preference is considered when no saved theme exists.
+43. Theme bootstrap does not overwrite a saved light theme.
+44. CSS defines a paper background variable.
+45. CSS defines a card background variable.
+46. CSS defines an ink text variable.
+47. CSS defines a forest accent variable.
+48. CSS defines a secondary forest variable.
+49. CSS defines a gold accent variable.
+50. CSS defines a border/line variable.
+51. CSS defines a muted text variable.
+52. Dark theme overrides the core paper, card and ink variables.
+53. Dark theme overrides the muted text variable.
+54. Dark theme provides a distinct header background.
+55. Universal CSS applies border-box sizing.
+56. Body margin is reset to zero.
+57. Body background uses the paper variable.
+58. Body text uses the ink variable.
+59. Body uses Hind Siliguri as its primary font.
+60. Body line-height is 1.75.
+61. Header uses the forest background variable.
+62. Header text is centered.
+63. Header brand link points to index.html.
+64. Header brand link has visible white text.
+65. Main content wrapper is capped at 720px.
+66. Main wrapper is horizontally centered.
+67. Main wrapper has responsive horizontal padding.
+68. Main wrapper has bottom padding for page content.
+69. One h1 identifies the author profile.
+70. The h1 uses the Bengali serif display font.
+71. The h1 uses the forest text color.
+72. The profile content is grouped inside a card.
+73. The card uses the card background variable.
+74. The card uses a border variable.
+75. The card uses a 14px corner radius.
+76. The card has internal padding.
+77. The author identity row uses a flex layout.
+78. The identity row aligns its items vertically.
+79. The identity row has a 14px gap.
+80. The profile image source is the local profile.jpg asset.
+81. The profile image has meaningful Bengali alt text.
+82. The profile image has explicit width and height attributes.
+83. The profile image uses high fetch priority.
+84. The profile image uses asynchronous decoding.
+85. The profile image is cropped with object-fit cover.
+86. The profile image is displayed as a circle.
+87. The visible author name is presented in strong emphasis.
+88. The visible identity line states an author/director role.
+89. The identity line includes a location descriptor.
+90. The introductory paragraph identifies the social platforms covered.
+91. The introductory paragraph describes account-help topics.
+92. The page has a section explaining what the author writes.
+93. The writing section links to the all-posts archive.
+94. The page has a separate section listing writing topics.
+95. The topic list is a semantic unordered list.
+96. The topic list links to the recovery category.
+97. The topic list links to the monetization category.
+98. The topic list links to the tips category.
+99. The topic list links to the alerts category.
+100. The topic list links to the updates category.
+
+### Findings and observations
+1. **Medium — biography and Person structured data contain claims that require ongoing accuracy review.** The page publishes an author identity, location, service role and social-profile association. Keep the visible biography and JSON-LD aligned, current and verifiable; remove or qualify details that cannot be substantiated.
+2. **Medium — contact channels are displayed directly on a public author page.** Public contact routes can attract spam and impersonation attempts. Confirm that each destination is intentionally public, monitored, and protected against misuse; do not expose private contact channels accidentally.
+3. **Low — no visible theme switch is provided on this page.** Theme is restored from saved/system preference, but visitors cannot change it from the author page itself. Consider a consistent sitewide theme control if the surrounding pages provide one.
+4. **Low — the page lacks an explicit `main` landmark and breadcrumb structure.** The content wrapper is a generic div. Semantic landmarks and a breadcrumb can improve navigation for assistive technology and orientation, provided they match the site's shared layout conventions.
+5. **Low — the author profile image is loaded with high priority despite being below the header.** Confirm that this is beneficial on mobile and does not compete with more important above-the-fold resources; image priority should follow measured LCP behavior.
+6. **Informational — the page loads an advertising script but contains no page-level consent or ad-state explanation.** This source review cannot establish the site's legal consent requirements or actual ad behavior. Review the shared site policy and live ad configuration separately.
+
+### Positive controls confirmed
+- The page has a self-canonical URL, descriptive title/description and Open Graph/Twitter preview metadata.
+- Person JSON-LD includes a name, URL, image, postal-address object and sameAs profile link.
+- The author page links to relevant categories, all posts, editorial policy, About, Contact, Privacy and Terms.
+- The text explicitly rejects unauthorized access, fake engagement advice, guaranteed recovery claims and requests for passwords/one-time codes.
+- External WhatsApp and Facebook links use `rel="noopener"` when opening a new browsing context.
+- Theme initialization catches storage errors and supports a saved dark theme or system dark preference.
+
+### Verification limits and safety boundary
+This is a static source audit only. No identity documents, external profile, email inbox, messaging endpoint, ad account, browser rendering, accessibility tree, or live network request was inspected. No source code, Apps Script, Google Sheets, posts, applications, customer records, or production deployment was changed. Only this report is appended to the separate audit branch.
+
+### Main-branch integrity
+Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. This phase changes only the audit report on `audit/admin-panel-review-20261225`.
