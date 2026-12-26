@@ -695,7 +695,7 @@ let allRows = [];
 let autoRefreshTimer = null;
 let activeStatusFilter = 'সব';
 let activeDateFilterDays = 0;
-let selectedRowIndexes = new Set();
+let selectedApplicationIds = new Set();
 
 const COLLAPSIBLE_SECTION_IDS = ['visitAnalyticsBody', 'reviewsBody', 'commentsBody', 'postFormBody', 'subscribersBody', 'settingsBody'];
 
@@ -1003,18 +1003,18 @@ function exportCsv(){
   return true;
 }
 
-function deleteEntry(rowIndex, fullName, cardEl){
-  const row = Number(rowIndex);
-  if(!Number.isSafeInteger(row) || row < 1){ alert('আবেদন নম্বরটি সঠিক নয়। তালিকাটি রিফ্রেশ করুন।'); return; }
+function deleteEntry(applicationId, fullName, cardEl){
+  const id = String(applicationId || '').trim();
+  if(!id || id === 'N/A' || !/^[A-Za-z0-9_-]{1,100}$/.test(id)){ alert('এই আবেদনের স্থায়ী Application ID নেই।'); return; }
   const pw = sessionStorage.getItem('adminPw');
   if(!pw){ alert('লগইন সেশন শেষ হয়েছে। আবার লগইন করুন।'); return; }
   if(!confirm(fullName + ' এর আবেদনটি সম্পূর্ণ মুছে ফেলতে চান? এটা আর ফেরত পাওয়া যাবে না।')) return;
-  fetch(SCRIPT_URL + '?action=deleteRow&password=' + encodeURIComponent(pw) + '&row=' + encodeURIComponent(row))
+  fetch(SCRIPT_URL + '?action=deleteRow&password=' + encodeURIComponent(pw) + '&id=' + encodeURIComponent(id))
     .then(r => r.json())
     .then(data => {
       if(data.success){
         if(cardEl && cardEl.isConnected) cardEl.remove();
-        allRows = allRows.filter(r => Number(r.rowIndex) !== row);
+        allRows = allRows.filter(r => String(r.appId || '') !== id);
         renderDashboard(getDateFilteredRows());
         document.getElementById('summary').textContent = 'মোট ' + document.querySelectorAll('.card').length + 'টি আবেদন দেখানো হচ্ছে';
       } else {
@@ -2657,7 +2657,7 @@ function loadTrash(){
   fetch(SCRIPT_URL+'?action=listTrash&password='+encodeURIComponent(pw),{cache:'no-store'}).then(r=>r.json()).then(d=>{
     if(!d.success){box.innerHTML='✕ '+(d.error==='network'?'সার্ভার ধীর আছে।':esc(d.error||'লোড করা যায়নি।'))+' <button type="button" onclick="loadTrash()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';return;}
     if(!Array.isArray(d.rows)||!d.rows.length){box.innerHTML='<div style="font-size:12.5px;color:var(--muted);">Trash খালি।</div>';return;}
-    box.innerHTML=d.rows.slice(0,50).map(x=>{const row=Number(x&&x.rowIndex);const validRow=Number.isSafeInteger(row)&&row>0;return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0;font-size:12.5px;"><span>🗑️ '+esc(x&&x.type)+' · '+esc(x&&x.date)+'</span>'+(validRow?'<button type="button" onclick="restoreTrash('+row+')" style="padding:5px 9px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);">Restore</button>':'<span style="color:var(--muted);font-size:11px;">Restore unavailable</span>')+'</div>';}).join('');
+    box.innerHTML=d.rows.slice(0,50).map(x=>{const row=Number(x&&x.rowIndex);const validRow=Number.isSafeInteger(row)&&row>0;const appId=String(x&&x.appId||'');const validAppId=x&&x.type==='application'&&/^[A-Za-z0-9_-]{1,100}$/.test(appId)&&appId!=='N/A';const restoreButton=validAppId?'<button type="button" onclick="restoreTrashById(\''+appId+'\')" style="padding:5px 9px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);">Restore</button>':(validRow?'<button type="button" onclick="restoreTrash('+row+')" style="padding:5px 9px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);">Restore</button>':'<span style="color:var(--muted);font-size:11px;">Restore unavailable</span>');return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0;font-size:12.5px;"><span>🗑️ '+esc(x&&x.type)+' · '+esc(x&&x.date)+(validAppId?' · '+esc(appId):'')+'</span>'+restoreButton+'</div>';}).join('');
   }).catch(()=>{box.innerHTML='✕ সংযোগে সমস্যা হয়েছে। <button type="button" onclick="loadTrash()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';})
   .finally(()=>{window.__trashLoadBusy=false;});
 }
@@ -2674,6 +2674,19 @@ function restoreTrash(row){
     if(d.success){loadTrash(); if(typeof loadAdminPosts==='function') loadAdminPosts();} else alert(d.error||'Restore করা যায়নি।');
   }).catch(()=>alert('সংযোগে সমস্যা হয়েছে।'))
   .finally(()=>{delete window.__trashRestoreBusy[row];});
+}
+function restoreTrashById(applicationId){
+  const id=String(applicationId||'').trim();
+  if(!id||id==='N/A'||!/^[A-Za-z0-9_-]{1,100}$/.test(id)){alert('আবেদনের Application ID সঠিক নয়।');return;}
+  const pw=sessionStorage.getItem('adminPw')||'';
+  if(!pw){alert('লগইন সেশন শেষ হয়েছে। আবার লগইন করুন।');return;}
+  if(window.__trashRestoreBusy[id])return;
+  if(!confirm('এই আবেদনটি Trash থেকে Restore করতে চান?'))return;
+  window.__trashRestoreBusy[id]=true;
+  fetch(SCRIPT_URL+'?action=restoreTrash&password='+encodeURIComponent(pw)+'&type=application&appId='+encodeURIComponent(id)).then(r=>r.json()).then(d=>{
+    if(d.success){loadTrash();if(typeof loadEntries==='function')loadEntries();if(typeof loadRevenue==='function')loadRevenue();}
+    else alert(d.error||'Restore করা যায়নি।');
+  }).catch(()=>alert('সংযোগে সমস্যা হয়েছে।')).finally(()=>{delete window.__trashRestoreBusy[id];});
 }
 function loadAdminActivity(){
   const box=document.getElementById('activityPanel');
@@ -2915,13 +2928,15 @@ function renderList(rows){
   rows.forEach(row => {
     const safeRowIndex = Number(row && row.rowIndex);
     if(!Number.isSafeInteger(safeRowIndex) || safeRowIndex < 1) return;
+    const safeAppId = String(row && row.appId || '').trim();
+    const hasStableAppId = !!safeAppId && safeAppId !== 'N/A' && /^[A-Za-z0-9_-]{1,100}$/.test(safeAppId);
     const card = document.createElement('div');
     card.className = 'card';
 
     card.innerHTML =
       '<div class="card-top">' +
         '<div style="display:flex; align-items:center; gap:8px;">' +
-          '<input type="checkbox" class="bulkCheck" data-row="' + safeRowIndex + '" style="width:18px; height:18px; flex-shrink:0;">' +
+          '<input type="checkbox" class="bulkCheck" data-app-id="' + (hasStableAppId ? esc(safeAppId) : '') + '" ' + (hasStableAppId ? '' : 'disabled title="এই আবেদনে স্থায়ী Application ID নেই" ') + 'style="width:18px; height:18px; flex-shrink:0;">' +
           (row.photoUrl ? '<img class="applicant-photo" loading="lazy" decoding="async" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-drv="' + esc(drvId(row.photoUrl)) + '" data-w="160" alt="ছবি" onclick="window.__drvOpen(this)">' : '') +
           '<div><div class="card-name">' + esc(row.fullName) + '</div><div class="card-id">' + (row.appId === 'N/A' ? 'সারি #' + safeRowIndex : esc(row.appId)) + (/^\d{2}\/\d{2}\/\d{4}/.test(String(row.date || '')) ? ' • ' + esc(row.date) : '') + '</div></div>' +
         '</div>' +
@@ -2954,15 +2969,15 @@ function renderList(rows){
         '<hr class="card-divider">' +
         '<div class="card-actions">' +
           buildStatusSelectHtml(row.status, row.appId) +
-          '<button class="saveBtn">আপডেট</button>' +
-          '<button class="deleteBtn">🗑️</button>' +
+          '<button class="saveBtn" ' + (hasStableAppId ? '' : 'disabled title="Application ID নেই"') + '>আপডেট</button>' +
+          '<button class="deleteBtn" ' + (hasStableAppId ? '' : 'disabled title="Application ID নেই"') + '>🗑️</button>' +
         '</div>' +
         '<div class="card-actions" style="margin-top:8px;">' +
           '<button class="waBtn">📱 WhatsApp পাঠান</button>' +
         '</div>' +
         '<div style="margin-top:10px;">' +
           '<textarea class="noteInput" placeholder="প্রাইভেট নোট (শুধু আপনি দেখবেন)..." style="width:100%; min-height:44px; padding:8px; border-radius:6px; border:1px solid var(--line); font-family:inherit; font-size:13px; resize:vertical;">' + esc(row.note || '') + '</textarea>' +
-          '<button class="noteSaveBtn" style="margin-top:6px; padding:6px 12px; font-size:12px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest);">নোট সেভ করুন</button>' +
+          '<button class="noteSaveBtn" ' + (hasStableAppId ? '' : 'disabled title="Application ID নেই"') + ' style="margin-top:6px; padding:6px 12px; font-size:12px; border:1px solid var(--forest); border-radius:6px; background:var(--card-bg); color:var(--forest);">নোট সেভ করুন</button>' +
         '</div>' +
       '</div>';
 
@@ -2973,19 +2988,20 @@ function renderList(rows){
     const bulkCheck = card.querySelector('.bulkCheck');
     const noteInput = card.querySelector('.noteInput');
     const noteSaveBtn = card.querySelector('.noteSaveBtn');
-    saveBtn.addEventListener('click', () => updateStatus(safeRowIndex, select.value, saveBtn, card, row.appId));
+    saveBtn.addEventListener('click', () => updateStatus(safeAppId, select.value, saveBtn, card, safeAppId));
     // ট্যাপ করলে ঘর খালি হয়ে ৪টি সাজেশন দেখায়; কিছু না লিখে বের হলে আগের লেখা ফিরে আসে
     select.addEventListener('focus', () => { select.dataset.old = select.value; select.value = ''; });
     select.addEventListener('blur', () => { if(!select.value.trim()) select.value = select.dataset.old || ''; });
-    deleteBtn.addEventListener('click', () => deleteEntry(safeRowIndex, row.fullName, card));
+    deleteBtn.addEventListener('click', () => deleteEntry(safeAppId, row.fullName, card));
     waBtn.addEventListener('click', () => { sendWhatsApp(row.phone, row.fullName, row.appId, (STATUS_OPTIONS.includes(select.value.trim()) ? select.value.trim() : (select.dataset.status || row.status)), (STATUS_OPTIONS.includes(select.value.trim()) ? '' : select.value.trim())); });
-    bulkCheck.checked = selectedRowIndexes.has(safeRowIndex);
+    bulkCheck.checked = hasStableAppId && selectedApplicationIds.has(safeAppId);
     bulkCheck.addEventListener('change', () => {
-      if(bulkCheck.checked) selectedRowIndexes.add(safeRowIndex);
-      else selectedRowIndexes.delete(safeRowIndex);
+      if(!hasStableAppId) return;
+      if(bulkCheck.checked) selectedApplicationIds.add(safeAppId);
+      else selectedApplicationIds.delete(safeAppId);
       updateBulkBar();
     });
-    noteSaveBtn.addEventListener('click', () => saveNote(safeRowIndex, noteInput.value, noteSaveBtn));
+    noteSaveBtn.addEventListener('click', () => saveNote(safeAppId, noteInput.value, noteSaveBtn));
 
     // ============ কার্ড ট্যাপ করলে বিস্তারিত খোলা/বন্ধ হয় (পেজ ছোট রাখতে ডিফল্টে বন্ধ থাকে) ============
     const topEl = card.querySelector('.card-top');
@@ -3013,16 +3029,16 @@ function renderList(rows){
 function updateBulkBar(){
   const bar = document.getElementById('bulkActionBar');
   const countEl = document.getElementById('bulkSelectedCount');
-  if(selectedRowIndexes.size > 0){
+  if(selectedApplicationIds.size > 0){
     bar.style.display = 'flex';
-    countEl.textContent = selectedRowIndexes.size + 'টি নির্বাচিত';
+    countEl.textContent = selectedApplicationIds.size + 'টি নির্বাচিত';
   } else {
     bar.style.display = 'none';
   }
 }
 
 function clearBulkSelection(){
-  selectedRowIndexes.clear();
+  selectedApplicationIds.clear();
   document.querySelectorAll('.bulkCheck').forEach(c => c.checked = false);
   updateBulkBar();
 }
@@ -3037,17 +3053,17 @@ function applyBulkStatus(){
     alert('সঠিক স্ট্যাটাস বাছাই করুন।');
     return;
   }
-  const validRows = Array.from(selectedRowIndexes).map(Number);
-  if(!validRows.length) return;
-  if(validRows.some(n => !Number.isSafeInteger(n) || n < 1)){
-    alert('নির্বাচিত আবেদনের তালিকায় সমস্যা আছে। তালিকাটি রিফ্রেশ করে আবার চেষ্টা করুন।');
+  const validIds = Array.from(selectedApplicationIds);
+  if(!validIds.length) return;
+  if(validIds.some(id => typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(id) || id === 'N/A')){
+    alert('নির্বাচিত আবেদনের Application ID সঠিক নয়। তালিকাটি রিফ্রেশ করে আবার চেষ্টা করুন।');
     return;
   }
-  const rowsCsv = validRows.join(',');
+  const appIdsJson = JSON.stringify(validIds);
   window.__bulkStatusBusy = true;
   const bulkBtn = document.querySelector('#bulkActionBar button[onclick="applyBulkStatus()"]');
   if(bulkBtn){ bulkBtn.disabled = true; bulkBtn.textContent = 'আপডেট হচ্ছে…'; }
-  fetch(SCRIPT_URL + '?action=bulkUpdateStatus&password=' + encodeURIComponent(pw) + '&rows=' + encodeURIComponent(rowsCsv) + '&status=' + encodeURIComponent(status))
+  fetch(SCRIPT_URL + '?action=bulkUpdateStatus&password=' + encodeURIComponent(pw) + '&appIds=' + encodeURIComponent(appIdsJson) + '&status=' + encodeURIComponent(status))
     .then(r => r.json())
     .then(data => {
       if(data.success){
@@ -3064,15 +3080,15 @@ function applyBulkStatus(){
     });
 }
 
-function saveNote(rowIndex, note, btn){
-  const row = Number(rowIndex);
-  if(!Number.isSafeInteger(row) || row < 1){ alert('আবেদন নম্বরটি সঠিক নয়। তালিকাটি রিফ্রেশ করুন।'); return; }
+function saveNote(applicationId, note, btn){
+  const id = String(applicationId || '').trim();
+  if(!id || id === 'N/A' || !/^[A-Za-z0-9_-]{1,100}$/.test(id)){ alert('এই আবেদনের স্থায়ী Application ID নেই।'); return; }
   if(!btn || btn.disabled) return;
   const pw = sessionStorage.getItem('adminPw');
   if(!pw){ alert('লগইন সেশন শেষ হয়েছে। আবার লগইন করুন।'); return; }
   btn.disabled = true;
   btn.textContent = 'সেভ হচ্ছে...';
-  fetch(SCRIPT_URL + '?action=updateNote&password=' + encodeURIComponent(pw) + '&row=' + encodeURIComponent(row) + '&note=' + encodeURIComponent(note))
+  fetch(SCRIPT_URL + '?action=updateNote&password=' + encodeURIComponent(pw) + '&id=' + encodeURIComponent(id) + '&note=' + encodeURIComponent(note))
     .then(r => r.json())
     .then(data => {
       btn.textContent = data.success ? '✓ সেভ হয়েছে' : 'ব্যর্থ হয়েছে';
@@ -3084,9 +3100,9 @@ function saveNote(rowIndex, note, btn){
     });
 }
 
-function updateStatus(rowIndex, typed, btn, card, appId){
-  const row = Number(rowIndex);
-  if(!Number.isSafeInteger(row) || row < 1){ alert('আবেদন নম্বরটি সঠিক নয়। তালিকাটি রিফ্রেশ করুন।'); return; }
+function updateStatus(applicationId, typed, btn, card, appId){
+  const id = String(applicationId || '').trim();
+  if(!id || id === 'N/A' || !/^[A-Za-z0-9_-]{1,100}$/.test(id)){ alert('এই আবেদনের স্থায়ী Application ID নেই।'); return; }
   const pw = sessionStorage.getItem('adminPw');
   if(!pw){ alert('লগইন সেশন শেষ হয়েছে। আবার লগইন করুন।'); return; }
   if(!btn || btn.disabled || !card || !card.isConnected){ return; }
@@ -3103,7 +3119,7 @@ function updateStatus(rowIndex, typed, btn, card, appId){
   btn.disabled = true;
   btn.textContent = 'সেভ হচ্ছে...';
   const done = () => { btn.disabled = false; btn.textContent = 'আপডেট'; };
-  fetch(SCRIPT_URL + '?action=updateStatus&password=' + encodeURIComponent(pw) + '&row=' + encodeURIComponent(row) + '&status=' + encodeURIComponent(statusToSave))
+  fetch(SCRIPT_URL + '?action=updateStatus&password=' + encodeURIComponent(pw) + '&id=' + encodeURIComponent(id) + '&status=' + encodeURIComponent(statusToSave))
     .then(r => r.json())
     .then(data => {
       if(!data.success){ done(); alert('আপডেট করতে সমস্যা হয়েছে।'); return; }
@@ -3302,8 +3318,8 @@ if(sessionStorage.getItem('adminPw')){
       box.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div><label style="display:block;font-size:11.5px;color:var(--muted);margin-bottom:4px;">💳 Payment Verification</label><select class="wpPayment" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);font-family:inherit;">'+PAYMENTS.slice(1).map(x=>'<option value="'+esc(x)+'"'+(x===String(row.paymentStatus||'অযাচাইকৃত')?' selected':'')+'>'+x+'</option>').join('')+'</select><button class="wpPaySave" style="margin-top:5px;width:100%;padding:7px;border:1px solid var(--forest);border-radius:7px;background:var(--card-bg);color:var(--forest);font-weight:700;">পেমেন্ট সেভ</button></div><div><label style="display:block;font-size:11.5px;color:var(--muted);margin-bottom:4px;">⏰ Follow-up / Reminder</label><input class="wpFollow" type="datetime-local" value="'+esc(fmtInput(row.followupDate))+'" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);font-family:inherit;"><button class="wpFollowSave" style="margin-top:5px;width:100%;padding:7px;border:1px solid var(--forest);border-radius:7px;background:var(--card-bg);color:var(--forest);font-weight:700;">রিমাইন্ডার সেভ</button></div></div>'+(followupDue(row)?'<div style="margin-top:7px;color:var(--maroon);font-size:12px;font-weight:700;">🔔 Follow-up এখন বাকি</div>':'')+(overdue(row)?'<div style="margin-top:7px;color:var(--maroon);font-size:12px;font-weight:700;">🔴 ২৪ ঘণ্টার বেশি সময় ধরে সমাধান হয়নি</div>':'');
       if(divider) body.insertBefore(box,divider); else body.appendChild(box);
       const ps=box.querySelector('.wpPayment'), pb=box.querySelector('.wpPaySave'), fi=box.querySelector('.wpFollow'), fb=box.querySelector('.wpFollowSave');
-      pb.onclick=()=>{pb.disabled=true;pb.textContent='সেভ হচ্ছে...';api('updatePaymentStatus',{row:rowIndex,paymentStatus:ps.value}).then(d=>{pb.disabled=false;if(d.success){const wasV=row.paymentStatus==='ভেরিফাইড';row.paymentStatus=ps.value;pb.textContent='✓ সেভ হয়েছে';if(ps.value==='ভেরিফাইড'&&!wasV&&!box.querySelector('.wpVerWa')){const wb=document.createElement('button');wb.type='button';wb.className='wpVerWa';wb.style.cssText='margin-top:8px;width:100%;padding:10px;border:0;border-radius:8px;background:#25D366;color:#073b1a;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer;';wb.textContent='💬 WhatsApp-এ ভেরিফাই হওয়ার মেসেজ পাঠান'+(d.emailed?' (ইমেইলে গেছে ✓)':'');wb.onclick=()=>{if(!row.phone){alert('ফোন নম্বর নেই।');return;}window.open('https://wa.me/'+normalizePhone(row.phone)+'?text='+encodeURIComponent('প্রিয় '+(row.fullName||'')+',\nআবেদন নম্বর: '+(row.appId||'')+'\nআপনার আবেদনের পেমেন্ট যাচাই করা হয়েছে এবং আপনার আবেদনটি ভেরিফাই হয়েছে। আমরা কাজ শুরু করছি। ধন্যবাদ।\n— মোঃ আলামিন ইসলাম'),'_blank');};box.appendChild(wb);}setTimeout(()=>pb.textContent='পেমেন্ট সেভ',1000);refreshFiltersOnly();}else{pb.textContent='পেমেন্ট সেভ';alert(d.error||'সেভ হয়নি');}}).catch(()=>{pb.disabled=false;pb.textContent='পেমেন্ট সেভ';alert('সংযোগে সমস্যা হয়েছে।');});};
-      fb.onclick=()=>{fb.disabled=true;fb.textContent='সেভ হচ্ছে...';let v='';if(fi.value){const d=new Date(fi.value);if(isNaN(d.getTime())){fb.disabled=false;fb.textContent='রিমাইন্ডার সেভ';alert('তারিখ সঠিক নয়।');return;}v=d.toISOString();}api('updateFollowup',{row:rowIndex,followupDate:v}).then(d=>{fb.disabled=false;if(d.success){row.followupDate=v;fb.textContent='✓ সেভ হয়েছে';setTimeout(()=>fb.textContent='রিমাইন্ডার সেভ',1000);refreshFiltersOnly();}else{fb.textContent='রিমাইন্ডার সেভ';alert(d.error||'সেভ হয়নি');}}).catch(()=>{fb.disabled=false;fb.textContent='রিমাইন্ডার সেভ';alert('সংযোগে সমস্যা হয়েছে।');});};
+      pb.onclick=()=>{pb.disabled=true;pb.textContent='সেভ হচ্ছে...';api('updatePaymentStatus',{id:String(row.appId||''),paymentStatus:ps.value}).then(d=>{pb.disabled=false;if(d.success){const wasV=row.paymentStatus==='ভেরিফাইড';row.paymentStatus=ps.value;pb.textContent='✓ সেভ হয়েছে';if(ps.value==='ভেরিফাইড'&&!wasV&&!box.querySelector('.wpVerWa')){const wb=document.createElement('button');wb.type='button';wb.className='wpVerWa';wb.style.cssText='margin-top:8px;width:100%;padding:10px;border:0;border-radius:8px;background:#25D366;color:#073b1a;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer;';wb.textContent='💬 WhatsApp-এ ভেরিফাই হওয়ার মেসেজ পাঠান'+(d.emailed?' (ইমেইলে গেছে ✓)':'');wb.onclick=()=>{if(!row.phone){alert('ফোন নম্বর নেই।');return;}window.open('https://wa.me/'+normalizePhone(row.phone)+'?text='+encodeURIComponent('প্রিয় '+(row.fullName||'')+',\nআবেদন নম্বর: '+(row.appId||'')+'\nআপনার আবেদনের পেমেন্ট যাচাই করা হয়েছে এবং আপনার আবেদনটি ভেরিফাই হয়েছে। আমরা কাজ শুরু করছি। ধন্যবাদ।\n— মোঃ আলামিন ইসলাম'),'_blank');};box.appendChild(wb);}setTimeout(()=>pb.textContent='পেমেন্ট সেভ',1000);refreshFiltersOnly();}else{pb.textContent='পেমেন্ট সেভ';alert(d.error||'সেভ হয়নি');}}).catch(()=>{pb.disabled=false;pb.textContent='পেমেন্ট সেভ';alert('সংযোগে সমস্যা হয়েছে।');});};
+      fb.onclick=()=>{fb.disabled=true;fb.textContent='সেভ হচ্ছে...';let v='';if(fi.value){const d=new Date(fi.value);if(isNaN(d.getTime())){fb.disabled=false;fb.textContent='রিমাইন্ডার সেভ';alert('তারিখ সঠিক নয়।');return;}v=d.toISOString();}api('updateFollowup',{id:String(row.appId||''),followupDate:v}).then(d=>{fb.disabled=false;if(d.success){row.followupDate=v;fb.textContent='✓ সেভ হয়েছে';setTimeout(()=>fb.textContent='রিমাইন্ডার সেভ',1000);refreshFiltersOnly();}else{fb.textContent='রিমাইন্ডার সেভ';alert(d.error||'সেভ হয়নি');}}).catch(()=>{fb.disabled=false;fb.textContent='রিমাইন্ডার সেভ';alert('সংযোগে সমস্যা হয়েছে।');});};
     });
   };
   function refreshFiltersOnly(){ if(typeof window.applyCurrentFilter==='function') window.applyCurrentFilter(); }
@@ -3635,17 +3651,28 @@ if(sessionStorage.getItem('adminPw')){
       else alert(d.error||'Restore করা যায়নি।');
     }).catch(()=>alert('সংযোগে সমস্যা হয়েছে।'));
   };
-  window.deleteEntry=function(rowIndex,fullName,cardEl){
-    if(!confirm(fullName+' এর আবেদনটি Trash-এ পাঠাতে চান? পরে Trash থেকে Restore করা যাবে।')) return;
-    apiGet('deleteRow',{row:rowIndex}).then(d=>{
+  window.__applicationDeleteBusy = window.__applicationDeleteBusy || {};
+  window.deleteEntry=function(applicationId,fullName,cardEl){
+    const id=String(applicationId||'').trim();
+    if(!id||id==='N/A'||!/^[A-Za-z0-9_-]{1,100}$/.test(id)){
+      alert('এই আবেদনের স্থায়ী Application ID নেই। তালিকাটি রিফ্রেশ করুন।');
+      return;
+    }
+    const pw=sessionStorage.getItem('adminPw')||'';
+    if(!pw){alert('লগইন সেশন শেষ হয়েছে। আবার লগইন করুন।');return;}
+    if(window.__applicationDeleteBusy[id])return;
+    if(!confirm(fullName+' এর আবেদনটি Trash-এ পাঠাতে চান? পরে Trash থেকে Restore করা যাবে।'))return;
+    window.__applicationDeleteBusy[id]=true;
+    apiGet('deleteRow',{id:id}).then(d=>{
       if(d.success){
-        if(cardEl) cardEl.remove();
-        allRows=(allRows||[]).filter(r=>Number(r.rowIndex)!==Number(rowIndex));
-        if(typeof applyCurrentFilter==='function') applyCurrentFilter();
-        if(typeof loadTrash==='function') loadTrash();
-        loadRevenue();
+        if(cardEl&&cardEl.isConnected)cardEl.remove();
+        allRows=(allRows||[]).filter(r=>String(r.appId||'')!==id);
+        if(typeof applyCurrentFilter==='function')applyCurrentFilter();
+        if(typeof loadTrash==='function')loadTrash();
+        if(typeof loadRevenue==='function')loadRevenue();
       }else alert(d.error||'Trash-এ পাঠানো যায়নি।');
-    }).catch(()=>alert('সংযোগে সমস্যা হয়েছে।'));
+    }).catch(()=>alert('সংযোগে সমস্যা হয়েছে।'))
+      .finally(()=>{delete window.__applicationDeleteBusy[id];});
   };
 
   // ---------------- Separate Posts / New Post / Scheduled sections ----------------
