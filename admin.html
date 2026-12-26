@@ -254,6 +254,12 @@
 
   <div id="forgotStep1">
     <p style="font-size:13.5px; color:var(--muted); margin:0 0 14px;">আপনার রেজিস্টার্ড ইমেইলে একটি ৬-সংখ্যার কোড পাঠানো হবে।</p>
+    <div style="margin:0 0 12px;text-align:left;">
+      <label for="resetCaptchaAnswer" style="display:block;font-size:13px;color:var(--muted);margin-bottom:5px;">নিরাপত্তা যাচাই: <strong id="resetCaptchaQuestion">প্রশ্ন লোড হচ্ছে...</strong></label>
+      <input type="number" id="resetCaptchaAnswer" inputmode="numeric" autocomplete="off" placeholder="উত্তর লিখুন" aria-label="নিরাপত্তা যাচাইয়ের উত্তর" style="width:100%;padding:11px;border-radius:8px;border:1.5px solid var(--line);font-size:16px;font-family:inherit;">
+      <input type="hidden" id="resetCaptchaToken">
+      <button type="button" onclick="loadResetCaptcha()" style="margin-top:6px;background:transparent;border:0;color:var(--forest);font-family:inherit;font-size:12px;cursor:pointer;">নতুন প্রশ্ন নিন</button>
+    </div>
     <button onclick="sendResetCode()" id="sendCodeBtn" style="width:100%; padding:12px; border:none; border-radius:9px; background:var(--forest); color:var(--paper); font-family:inherit; font-size:15px; font-weight:700; cursor:pointer;">কোড পাঠান</button>
   </div>
 
@@ -1056,6 +1062,26 @@ function showForgotBox(){
   document.getElementById('forgotStep1').style.display = 'block';
   document.getElementById('forgotStep2').style.display = 'none';
   document.getElementById('forgotMsg').style.display = 'none';
+  loadResetCaptcha();
+}
+
+function loadResetCaptcha(){
+  const question = document.getElementById('resetCaptchaQuestion');
+  const token = document.getElementById('resetCaptchaToken');
+  const answer = document.getElementById('resetCaptchaAnswer');
+  if(question) question.textContent = 'প্রশ্ন লোড হচ্ছে...';
+  if(token) token.value = '';
+  if(answer) answer.value = '';
+  fetch(SCRIPT_URL + '?action=getCaptcha')
+    .then(r => r.json())
+    .then(data => {
+      if(!data || !data.success || !data.token) throw new Error('captcha unavailable');
+      question.textContent = String(data.a) + ' + ' + String(data.b) + ' = ?';
+      token.value = data.token;
+    })
+    .catch(() => {
+      question.textContent = 'প্রশ্ন লোড হয়নি — নতুন প্রশ্ন নিন';
+    });
 }
 
 function hideForgotBox(){
@@ -1072,9 +1098,16 @@ function showForgotMsg(text, isError){
 
 function sendResetCode(){
   const btn = document.getElementById('sendCodeBtn');
+  const token = document.getElementById('resetCaptchaToken').value;
+  const answer = document.getElementById('resetCaptchaAnswer').value.trim();
+  if(!token || !answer){
+    showForgotMsg('আগে নিরাপত্তা যাচাইয়ের উত্তর দিন।', true);
+    return;
+  }
   btn.disabled = true;
   btn.textContent = 'পাঠানো হচ্ছে...';
-  fetch(SCRIPT_URL + '?action=sendResetCode')
+  const query = '?action=sendResetCode&captchaToken=' + encodeURIComponent(token) + '&captchaAns=' + encodeURIComponent(answer);
+  fetch(SCRIPT_URL + query)
     .then(r => r.json())
     .then(data => {
       btn.disabled = false;
@@ -1084,13 +1117,15 @@ function sendResetCode(){
         document.getElementById('forgotStep2').style.display = 'block';
         showForgotMsg('কোড পাঠানো হয়েছে, ইমেইল চেক করুন (স্প্যাম ফোল্ডারও দেখুন)।', false);
       } else {
-        showForgotMsg('কোড পাঠাতে সমস্যা হয়েছে' + (data.error ? ' — ' + data.error : '') + '।', true);
+        showForgotMsg(data.error === 'captcha' ? 'নিরাপত্তা যাচাই মেলেনি। নতুন প্রশ্ন নিয়ে আবার চেষ্টা করুন।' : 'কোড পাঠাতে সমস্যা হয়েছে' + (data.error ? ' — ' + data.error : '') + '।', true);
+        loadResetCaptcha();
       }
     })
-    .catch((err) => {
+    .catch(() => {
       btn.disabled = false;
       btn.textContent = 'কোড পাঠান';
       showForgotMsg('সংযোগে সমস্যা হয়েছে।', true);
+      loadResetCaptcha();
     });
 }
 
