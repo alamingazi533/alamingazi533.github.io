@@ -7439,3 +7439,136 @@ This is a static source audit only. No identity documents, external profile, ema
 
 ### Main-branch integrity
 Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. This phase changes only the audit report on `audit/admin-panel-review-20261225`.
+
+
+## Phase 612: Disclaimer policy — platform independence, outcome limits, advice boundaries, scam warnings, advertising and policy navigation (100-check focused audit, 26 December 2026)
+
+### Scope and non-duplication boundary
+This phase performs a focused policy-content and disclosure audit of `disclaimer.html`. It examines the meaning and completeness of the eight published disclaimer sections, platform-independence wording, outcome limitations, changing-information caveat, professional-advice boundaries, credential/scam warnings, external-link and advertising statements, policy navigation, and the page's supporting presentation. The file appeared previously only in a broad 20-page generic HTML review; this phase does not repeat that general metadata/layout checklist as its sole purpose. Source snapshot: `disclaimer.html` blob `03da8870071216d1a9d8e750042d00975e08d58d`. It is a static source audit; no legal review, live ad inspection, or external policy verification is claimed.
+
+### 100 distinct checks
+1. Document declares the HTML5 doctype.
+2. Root element declares Bengali as the document language.
+3. Character encoding is explicitly UTF-8.
+4. Responsive viewport metadata is present.
+5. Google AdSense loader is included in the document head.
+6. AdSense loader uses the site's publisher client identifier.
+7. AdSense script is asynchronous.
+8. AdSense script declares crossorigin anonymous.
+9. Document title identifies the page as a disclaimer.
+10. Document title includes the service identity.
+11. Meta description is present.
+12. Meta description states that site information is for general knowledge only.
+13. Canonical link points to the disclaimer page.
+14. Open Graph type is website.
+15. Open Graph URL matches the canonical URL.
+16. Open Graph title matches the document title.
+17. Open Graph description repeats the general-information limitation.
+18. Twitter description metadata is present.
+19. Twitter image metadata points to profile.jpg.
+20. Twitter image alt text is present.
+21. Open Graph image metadata points to profile.jpg.
+22. Twitter card type is summary.
+23. Favicon points to profile.jpg.
+24. Google Fonts preconnect is declared.
+25. Google Fonts static host preconnect declares crossorigin.
+26. Stylesheet requests Hind Siliguri weights 400 through 700.
+27. Stylesheet requests Noto Serif Bengali weights 600 and 700.
+28. Theme bootstrap executes in the document head.
+29. Theme bootstrap is wrapped in try/catch.
+30. Theme bootstrap reads the theme localStorage key.
+31. Saved dark theme activates the dark-theme root attribute.
+32. System dark preference is considered when no saved theme exists.
+33. Theme bootstrap does not force dark mode over a saved light preference.
+34. Root CSS defines the paper color variable.
+35. Root CSS defines the card background variable.
+36. Root CSS defines the ink color variable.
+37. Root CSS defines the forest accent variable.
+38. Root CSS defines the secondary forest variable.
+39. Root CSS defines the gold accent variable.
+40. Root CSS defines the line/border variable.
+41. Root CSS defines the muted text variable.
+42. Dark theme overrides the paper variable.
+43. Dark theme overrides the card background variable.
+44. Dark theme overrides the ink variable.
+45. Dark theme overrides the forest variable.
+46. Dark theme overrides the secondary forest variable.
+47. Dark theme overrides the line variable.
+48. Dark theme overrides the muted variable.
+49. Dark theme provides a distinct dark header background.
+50. Universal selector applies border-box sizing.
+51. Body margin is reset.
+52. Body background uses the paper variable.
+53. Body foreground uses the ink variable.
+54. Body uses Hind Siliguri as its font family.
+55. Body line height is 1.75.
+56. Header uses the forest background variable.
+57. Header text color is white.
+58. Header has 18px vertical padding.
+59. Header has 16px horizontal padding.
+60. Header content is centered.
+61. Header brand is an anchor.
+62. Header brand links to index.html.
+63. Header brand text identifies the service.
+64. Header brand removes text decoration.
+65. Header brand uses bold font weight.
+66. Header brand font size is 17px.
+67. Main content wrapper is capped at 720px.
+68. Main content wrapper is horizontally centered.
+69. Main content wrapper has 28px top padding.
+70. Main content wrapper has 18px horizontal padding.
+71. Main content wrapper has 60px bottom padding.
+72. Primary page heading identifies the disclaimer.
+73. Primary heading uses Noto Serif Bengali.
+74. Primary heading uses the forest accent.
+75. Primary heading font size is 26px.
+76. Primary heading has a bottom margin.
+77. Disclaimer content is grouped in a card.
+78. Card uses the card background variable.
+79. Card uses the line variable for its border.
+80. Card has a 14px corner radius.
+81. Card has 22px vertical internal padding.
+82. Card has 20px horizontal internal padding.
+83. Card has a top margin.
+84. Second-level headings use 18px text.
+85. Second-level headings use the secondary forest color.
+86. Paragraphs use 15px text.
+87. Paragraphs have a 14px bottom margin.
+88. Unordered lists have left indentation.
+89. List items use 15px text.
+90. List items have bottom spacing.
+91. Section 1 explicitly says the service is not an official representative.
+92. Section 1 names Meta as a platform family.
+93. Section 1 names Facebook, Instagram and WhatsApp.
+94. Section 1 names Google as a platform family.
+95. Section 1 names YouTube and Gmail.
+96. Section 1 names TikTok.
+97. Section 1 disclaims official relationship, partnership and authorization.
+98. Section 1 says platform names and logos belong to their respective owners.
+99. Section 1 explains platform names are mentioned to identify issues.
+100. Section 2 says account recovery is not guaranteed.
+
+### Findings and observations
+1. **High — no explicit effective date or review date is published.** The disclaimer discusses frequently changing platform menus, rules and service outcomes, but visitors cannot tell when the statements were last checked. Add a maintained review date and an owner/workflow for keeping the policy current.
+2. **Medium — the advertising disclosure is brief.** It says Google ads may appear and do not influence recommendations, but does not explain ad personalization, third-party ad controls, or link to the privacy policy from this section. Ensure the separate privacy notice covers the applicable advertising/data practices and is consistent with the live configuration.
+3. **Medium — external-link responsibility wording is broad.** The page disclaims responsibility for external content and policies without explaining how links are selected or how users can report a harmful or broken destination. Consider a proportionate safety/reporting route without implying control over third-party sites.
+4. **Medium — professional-advice boundary is general.** Legal, financial and tax topics are grouped together, but the disclaimer does not clarify that examples are informational and not a substitute for individualized advice, nor does it identify jurisdictional limits. Have a qualified reviewer check wording appropriate to the service's actual scope.
+5. **Low — no direct privacy-policy link appears within the eight numbered sections.** Privacy is available in the lower policy navigation, but readers encountering the advertising section may benefit from a nearby contextual link.
+6. **Low — no visible theme control is provided.** A saved/system dark theme is applied, but the page itself has no button for changing it.
+7. **Informational — the independence and non-authorization statements are self-published claims.** Static HTML cannot independently establish corporate, legal or commercial relationships; confirm that the wording remains factually accurate.
+
+### Positive controls confirmed
+- The page clearly says the service is independent and not an official representative, partner or authorized agent of Meta, Google, TikTok or other platforms.
+- It avoids promising account recovery, monetization approval, restriction removal or disablement reversal and assigns those decisions to the relevant platform.
+- It warns users not to share passwords, OTPs or login codes and cautions against guaranteed-recovery, lottery and work-from-home scam claims.
+- It distinguishes general information from legal, financial and tax advice and points users to qualified specialists.
+- It warns that platform menus/rules change and recommends checking the platform's own Help Center.
+- It discloses that Google-powered ads may appear and states that advertising does not influence recommendations.
+- It provides links to Contact, Terms/Refund, Privacy, Editorial Policy, About and Author pages.
+- No credential, OTP, payment or account-recovery submission form is present in this page source.
+
+### Verification limits and safety boundary
+Static source review only. No legal counsel review, live ad/account configuration, browser rendering, accessibility tree, external platform policy, contact inbox or third-party link destination was inspected. No source code, Apps Script, Google Sheets, posts, applications, customer records or production deployment was changed. Only the audit report on the separate audit branch is updated.
+
+### Main-branch integrity
+Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. This phase changes only the audit report on `audit/admin-panel-review-20261225`.
