@@ -7705,3 +7705,148 @@ Static source review only. No WhatsApp, Telegram, email, Facebook, application e
 
 ### Main-branch integrity
 Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. This phase changes only the audit report on `audit/admin-panel-review-20261225`.
+
+
+## Phase 614: Homepage entry experience — metadata, route-aware app manifest, navigation, trust claims, contact/chat prompts and policy modal (100-check focused audit, 26 December 2026)
+
+### Scope and source
+- File: `index.html` on `main`
+- Source blob SHA: `92b2af5cadc018ba4c6281d97b854e84bf71c58b`
+- Source length: 155,011 characters; 3,535 lines.
+- Focus: homepage shell and entry experience. Application form, receipt, push-notification opt-in internals, generated posts and admin features were excluded because they have separate focused audits.
+
+### 100 distinct checks
+1. Document language is Bengali (bn).
+2. UTF-8 character encoding is declared.
+3. Responsive viewport metadata is present.
+4. The title identifies the social-media help service.
+5. Canonical URL points to the homepage root.
+6. Bengali hreflang points to the homepage root.
+7. English hreflang points to en.html.
+8. x-default hreflang points to the Bengali homepage.
+9. RSS alternate link points to feed.xml.
+10. Robots metadata permits indexing and following.
+11. Maximum image preview is set to large.
+12. Google Fonts host is preconnected.
+13. Google Fonts static host is preconnected.
+14. Apps Script host is preconnected with crossorigin.
+15. Apps Script host has a dns-prefetch hint.
+16. Favicon ICO is declared.
+17. 16-pixel PNG favicon is declared.
+18. 32-pixel PNG favicon is declared.
+19. Manifest link has a stable element ID.
+20. Apple touch icon is declared.
+21. Theme color is set to brand green.
+22. Apple standalone web-app capability is enabled.
+23. Apple status-bar style is declared.
+24. Apple home-screen title is declared.
+25. Meta description describes platforms and help guides.
+26. Open Graph type is website.
+27. Open Graph title is present.
+28. Open Graph description is present.
+29. Open Graph image uses the full logo URL.
+30. Open Graph URL matches canonical URL.
+31. Open Graph site name is supplied.
+32. Twitter card is summary_large_image.
+33. Twitter title is present.
+34. Twitter description is present.
+35. Twitter image matches Open Graph logo.
+36. WebSite JSON-LD declares homepage URL.
+37. LocalBusiness JSON-LD is present.
+38. LocalBusiness JSON-LD includes telephone.
+39. LocalBusiness JSON-LD includes PostalAddress.
+40. PostalAddress declares BD as country.
+41. LocalBusiness declares BD as service area.
+42. LocalBusiness JSON-LD includes priceRange.
+43. LocalBusiness JSON-LD lists Offer/Service entries.
+44. LocalBusiness JSON-LD includes knowsAbout.
+45. Person JSON-LD separately describes author.
+46. Person sameAs includes Facebook.
+47. Person sameAs includes WhatsApp Channel.
+48. Person sameAs includes Telegram.
+49. FAQPage JSON-LD contains Question/acceptedAnswer pairs.
+50. FAQ includes a recovery-likelihood statement.
+51. Disclaimer elsewhere says outcomes are not guaranteed.
+52. FAQ includes a refund promise.
+53. Refund answer does not directly link detailed refund terms.
+54. Resolution estimate distinguishes simple and complex cases.
+55. FAQ says multiple assets require separate forms.
+56. FAQ says international applications are accepted.
+57. A delayed Google Analytics loader is defined.
+58. Analytics events are queued through dataLayer and gtag.
+59. Google Analytics vendor loading is delayed after page load.
+60. Dynamic manifest exits on plain root URL without query/hash.
+61. Dynamic manifest recognizes the form query route.
+62. Dynamic manifest recognizes post query routes.
+63. Dynamic manifest recognizes a 22-character post-like hash.
+64. Dynamic manifest recognizes blog archive query routes.
+65. Dynamic manifest recognizes services/reviews/contact hashes.
+66. Dynamic manifest recognizes FAQ hash.
+67. Dynamic manifest changes Apple home-screen title for routes.
+68. Dynamic manifest changes Apple touch icon for route types.
+69. Dynamic manifest fetches base manifest before mutation.
+70. Dynamic manifest replaces start_url with current full URL.
+71. Dynamic manifest changes name and short_name for routes.
+72. Dynamic manifest creates a Blob URL.
+73. Dynamic manifest silently catches fetch/parse errors.
+74. Dynamic manifest does not revoke its Blob URL.
+75. Dynamic manifest can preserve arbitrary query text in start_url.
+76. Homepage preloads site-app.js at low priority.
+77. Homepage loads professional.css.
+78. Primary navigation uses a nav landmark.
+79. Primary navigation links home, blog, services, reviews and contact.
+80. Primary nav has no explicit aria-label.
+81. Brand link points to top anchor.
+82. Landing wrapper uses role=main.
+83. Hero section contains the primary h1.
+84. Hero profile image has alt text and intrinsic dimensions.
+85. Hero profile image uses eager loading and high fetch priority.
+86. Hero profile image offers WebP with JPEG fallback.
+87. Hero includes tagline and service description.
+88. Hero includes author/location byline.
+89. Hero trust badge makes safety and response claims.
+90. Hero online indicator is static markup, not live status.
+91. Hero visitor counter has a dedicated placeholder.
+92. Sidebar provides direct WhatsApp contact.
+93. Sidebar WhatsApp link uses target=_blank and rel=noopener.
+94. Sidebar provides an application action.
+95. Recent-post sidebar card starts hidden and has a list target.
+96. Sidebar quick links point to services, process, reviews and FAQ.
+97. Quick-help section has a label and stable ID.
+98. Homepage search uses a GET form with role=search.
+99. Search input has an accessible label.
+100. Search input has a 120-character maximum.
+
+### Findings and observations
+1. **High — the mobile action bar's Blog link targets `#blogView`, but that element is initially hidden on the ordinary homepage.** Tapping Blog from the home route may not take a visitor to visible posts. Point it to a visible archive route/section or reveal the target before scrolling.
+2. **High — the chat prompt can imply an unread message before one is confirmed.** The initial bubble shows a numeric “1” and periodically shakes the chat button before a real unread count arrives. This can mislead visitors and create unnecessary urgency; use a neutral chat prompt until the provider confirms unread activity.
+3. **Medium — “এখন অনলাইন আছি” is static homepage markup.** It can remain visible when nobody is available. Use verified availability or neutral contact wording.
+4. **Medium — the policy modal has incomplete keyboard-dialog behavior.** It declares dialog semantics and supports Escape/backdrop close, but does not explicitly move focus into the dialog, trap focus, or restore focus to the opener.
+5. **Medium — the policy modal's privacy summary has no direct link to the full Privacy Policy.** Add a clear route to the detailed policy from the modal itself.
+6. **Medium — FAQ structured data and visible FAQ wording make outcome/refund claims that need precise alignment with actual service terms.** Recovery likelihood and refund eligibility should match the detailed Terms/Refund Policy and actual operating process.
+7. **Medium — the 4.8-star rating is hardcoded in initial markup.** Confirm that it is based on a current, auditable review set and is not shown as an aggregate when underlying data is unavailable.
+8. **Medium — dynamic manifest copies the complete current URL into the home-screen app's start_url.** Query strings can contain user-entered search text; avoid persisting sensitive query content in installed shortcut URLs.
+9. **Low — dynamic-manifest code creates a Blob URL but does not revoke it.** Impact is likely limited to the page lifetime, but cleanup should be considered.
+10. **Low — manifest fetch/parse errors are silently swallowed and the parsed object is not validated before mutation.** Add safe fallback validation/diagnostics if this behavior is retained.
+11. **Low — injected new-message shake animation lacks the reduced-motion override present in the separate chat-button shake CSS.** Apply reduced-motion handling consistently to all injected motion effects.
+12. **Low — the primary navigation landmark has no explicit accessible name.** Add a concise label for consistent landmark navigation.
+13. **Informational — homepage source includes Analytics, advertising, push-notification and live-chat integrations.** Static HTML cannot establish actual requests, consent, cookies, retention or vendor-side processing; these require browser/network privacy testing.
+14. **Informational — public business identity, telephone, location, service offers and social profiles appear in structured data.** Confirm these details are intended for public indexing and remain synchronized with visible contact and policy pages.
+
+### Positive controls confirmed
+- Bengali primary language, responsive viewport, canonical URL, Bengali/English hreflang, RSS alternate and index/follow directives are present.
+- Open Graph and Twitter preview metadata use the site title, description and full logo URL.
+- WebSite, LocalBusiness, Person and FAQPage structured-data blocks are present.
+- Navigation and quick-help areas link to blog, services, reviews, contact, Problem Finder, error glossary, categories and selected guides.
+- Search has a labelled input, GET submission and a 120-character maximum.
+- Reviewed external WhatsApp/Facebook/Telegram links use a new browsing context with `rel="noopener"`.
+- Hero and author-summary images include alt text and intrinsic dimensions; the hero image is prioritized.
+- The site-app bundle is preloaded at low priority and appended after a first-paint opportunity.
+- Tawk is configured to minimize on load and can be opened through an explicit live-chat action.
+- Policy modal includes a close button, Escape handling and backdrop-click handling; disclaimer copy rejects guaranteed recovery and platform affiliation.
+
+### Verification limits and safety boundary
+Static source review only. No live browser session, assistive-technology tree, mobile tap test, manifest installation, structured-data validator, Analytics/AdSense/OneSignal/Tawk network request, consent state, review dataset, rating calculation or actual service availability was tested. No production source, Apps Script, Google Sheets, posts, applications, customer records or deployment was changed. Only this audit report on the separate audit branch is updated.
+
+### Main-branch integrity
+Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. This phase changes only the audit report on `audit/admin-panel-review-20261225`.
