@@ -7572,3 +7572,136 @@ Static source review only. No legal counsel review, live ad/account configuratio
 
 ### Main-branch integrity
 Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. This phase changes only the audit report on `audit/admin-panel-review-20261225`.
+
+
+## Phase 613: Contact page — contact-channel integrity, user guidance, privacy requests and credential-safety boundaries (100-check focused audit, 26 December 2026)
+
+### Scope and non-duplication boundary
+Focused review of `contact.html` as a public support/contact gateway. This phase evaluates the distinct contact routes, application-form handoff, editorial correction and deletion requests, information users are told to send, credential-safety messaging, platform-independence expectations, and operational gaps in contact handling. The file appeared in an earlier broad public-page review; this phase is a focused functional/content audit, not a repeat of the generic page checklist. Source blob: `fc4b5598a85d6b89df2cad17c6048a0cacb2eee7`. No contact channel was contacted.
+
+### 100 distinct checks
+1. Contact page uses the HTML5 doctype.
+2. Document language is Bengali.
+3. Character encoding is UTF-8.
+4. Responsive viewport metadata is present.
+5. Document title identifies the Contact page.
+6. Document title includes the service name.
+7. Meta description summarizes contact channels and purposes.
+8. Canonical URL points to contact.html.
+9. Open Graph type is website.
+10. Open Graph URL matches the canonical page URL.
+11. Open Graph title matches the document title.
+12. Open Graph description matches the contact purpose.
+13. Twitter description metadata is present.
+14. Twitter image uses profile.jpg.
+15. Twitter image alt text identifies the contact page.
+16. Open Graph image uses profile.jpg.
+17. Twitter card type is summary.
+18. Favicon uses profile.jpg.
+19. Google Fonts preconnect is present.
+20. Google Fonts stylesheet preconnect uses crossorigin.
+21. Hind Siliguri font weights 400 to 700 are requested.
+22. Noto Serif Bengali font weights 600 and 700 are requested.
+23. Theme bootstrap runs in the head.
+24. Theme bootstrap catches storage or preference errors.
+25. Theme bootstrap reads localStorage theme.
+26. Saved dark preference activates the dark theme.
+27. System dark preference applies when no saved theme exists.
+28. Root CSS defines paper, card, ink, forest, border and muted colors.
+29. Dark theme overrides the principal page colors.
+30. Dark theme gives the header a distinct background.
+31. Universal box sizing is border-box.
+32. Body margin is reset.
+33. Body uses the paper and ink theme variables.
+34. Body uses Hind Siliguri.
+35. Body line-height is 1.75.
+36. Header uses the forest background.
+37. Header text is centered and white.
+38. Header brand is an anchor.
+39. Header brand links to index.html.
+40. Header brand text identifies the service.
+41. Main content uses a main landmark.
+42. Main wrapper is centered.
+43. Main wrapper maximum width is 720px.
+44. Main wrapper has responsive horizontal padding.
+45. Main wrapper has bottom spacing.
+46. Page has one visible h1 labelled Contact.
+47. Main heading uses Noto Serif Bengali.
+48. Main heading uses the forest color.
+49. Contact details are grouped in a card.
+50. Card uses the card background variable.
+51. Card uses a border variable.
+52. Card uses rounded corners.
+53. Card uses internal padding.
+54. The named contact person is displayed.
+55. A postal address is displayed.
+56. The displayed address includes village/locality.
+57. The displayed address includes upazila/district and country.
+58. A WhatsApp direct-contact link is provided.
+59. WhatsApp link uses wa.me format.
+60. WhatsApp link uses an international number format.
+61. WhatsApp link opens a new browsing context.
+62. WhatsApp link declares rel=noopener.
+63. A WhatsApp channel link is provided.
+64. WhatsApp channel link uses whatsapp.com/channel.
+65. WhatsApp channel opens a new browsing context.
+66. WhatsApp channel declares rel=noopener.
+67. A Telegram channel link is provided.
+68. Telegram link uses t.me.
+69. Telegram link opens a new browsing context.
+70. Telegram link declares rel=noopener.
+71. A general email contact is provided.
+72. General email uses a mailto link.
+73. A separate service email is provided.
+74. Service email uses a mailto link.
+75. A Facebook page link is provided.
+76. Facebook page link opens a new browsing context.
+77. Facebook page link declares rel=noopener.
+78. The page has a section explaining how to contact the service.
+79. The application form is identified as the route for submitting a personal issue.
+80. Application form link points to index.html?form=1.
+81. The page explains that an application number can be used to check status.
+82. WhatsApp is presented as a quick conversation route.
+83. The page asks users to mention which post they are referring to.
+84. The page provides a route for reporting blog-post errors.
+85. Editorial Policy is linked in the correction/reporting guidance.
+86. The page provides a route for requesting information deletion.
+87. Privacy Policy is linked in deletion guidance.
+88. A separate section lists useful information to include in a message.
+89. The message checklist asks which platform is involved.
+90. The message checklist names Facebook.
+91. The message checklist names Instagram.
+92. The message checklist names YouTube.
+93. The message checklist names TikTok.
+94. The message checklist names WhatsApp.
+95. The message checklist names Google.
+96. The checklist asks for the type of issue.
+97. The checklist asks for the exact on-screen error message.
+98. The checklist suggests a screenshot when possible.
+99. The checklist asks when the problem began.
+100. The checklist asks what the user has already tried.
+
+### Findings and observations
+1. **High — the page asks users to share an account/page link and optional screenshot without a nearby explicit redaction checklist.** Screenshots and profile links can expose email addresses, phone numbers, private conversations, IDs or other personal information. Add clear instructions to crop/redact unrelated personal data and never send identity documents, payment details, session cookies, passwords, OTPs or recovery codes unless a separately justified, secure process exists.
+2. **Medium — no response-time or service-hours expectation is stated.** Users may assume WhatsApp, email and social messages are monitored continuously. Publish realistic monitoring hours and an approximate response window if operationally supportable.
+3. **Medium — the deletion-request route is underspecified.** It says users can request deletion through any listed channel but does not explain how identity/ownership is checked proportionately, which data can be deleted, expected handling time, or exceptions. Align this guidance with the actual privacy policy and backend process.
+4. **Medium — public contact destinations have no visible last-verified date.** The page lists two mailboxes and multiple social destinations; periodically test ownership and availability, and remove obsolete routes promptly.
+5. **Low — no explicit impersonation-reporting procedure is provided.** Users are told to report suspicious credential requests, but no dedicated reporting subject/format or escalation route is specified.
+6. **Low — the page provides no business hours or fallback route if messaging services are unavailable.** Email is available, but no expected fallback/triage procedure is explained.
+7. **Informational — the page publishes direct contact details and a location.** This is a deliberate public-contact design, but ensure the listed details are intended for public use and that incoming channels are monitored safely.
+
+### Positive controls confirmed
+- The page provides WhatsApp, WhatsApp Channel, Telegram Channel, two email destinations and a Facebook Page.
+- External social links open in a new context and use `rel="noopener"`.
+- Users are directed to the application form for submitting a service issue and told how to use the application number to check status.
+- Editorial corrections route to the Editorial Policy; deletion requests route to the Privacy Policy.
+- The message checklist requests the platform, issue, visible error, approximate start time and prior troubleshooting, while explicitly saying not to send a password.
+- The security section explicitly says the service never asks for passwords, OTPs or login codes and warns about impersonation.
+- The page states that the service is not an official platform representative and does not guarantee account recovery.
+- No credential, payment, OTP or file-upload form is embedded in this contact page.
+
+### Verification limits and safety boundary
+Static source review only. No WhatsApp, Telegram, email, Facebook, application endpoint, mailbox, real-world address, privacy workflow or response-time operation was tested. No source code, Apps Script, Google Sheets, posts, applications, customer records or production deployment was changed. Only the audit report on the separate audit branch is updated.
+
+### Main-branch integrity
+Main tree SHA before this phase: `7c13f5c94dec62db376bac8b25181a93707f195c`. This phase changes only the audit report on `audit/admin-panel-review-20261225`.
