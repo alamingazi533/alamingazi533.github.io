@@ -16,6 +16,7 @@ before issuing a signed challenge. If the shared 60-second bucket reaches 120 re
 ## Why this design
 - This Apps Script route does not have a dependable client IP available for a safe per-IP key.
 - The existing `globalRateLimited_` helper is reused; no new service, property, trigger, sheet, or paid dependency is added.
+- Important limitation: this helper uses a non-atomic CacheService get/put counter and fixed time buckets. Concurrent requests can race and requests near a bucket boundary can straddle adjacent buckets; 120/minute is therefore a best-effort ceiling, not a strict hard quota.
 - Cache/rate-limit errors fail closed for CAPTCHA issuance only.
 - CAPTCHA signing, validation, one-time consumption, registration, and status lookup logic are otherwise unchanged.
 
@@ -27,6 +28,7 @@ The bucket is deployment-wide, not per visitor. During an unusually high burst, 
 - Node.js syntax check of the locally patched 5,215-line Apps Script candidate: PASS.
 - JavaScript parse check of the updated `site-app.js`: PASS.
 - Frontend now displays a temporary rate-limit message instead of silently falling back to an unsigned browser-generated challenge; receipt lookup also shows a retry message.
+- Follow-up audit: frontend handling PASS (F-1206); non-atomic counter / fixed-bucket limitation WARN (F-1207).
 - Apps Script runtime, CacheService behavior under concurrency, browser interaction, and live deployment: NOT TESTED.
 - No production Apps Script, Google Sheets, GitHub Pages default branch, or deployment was changed.
 
