@@ -444,6 +444,3 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-995**.
 - Latest batch: **20 PASS, 0 WARN, 0 FAIL**.
 - Next check: **F-996**.
-
-- Latest batch: **1 PASS, 4 WARN, 0 FAIL**.
-- Next check: **F-976**.
