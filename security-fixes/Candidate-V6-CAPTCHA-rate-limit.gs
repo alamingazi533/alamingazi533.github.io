@@ -2570,13 +2570,14 @@ function doPost_internal(e) {
       } else {
         return jsonOut({success: false, error: "no image"});
       }
-      clearCache(["cache_getPosts", "cache_approvedCommentCounts"]);
-      autoSnapshot_();
-      logAdminActivity_("update_post_image", "Post row " + rowIdx);
-      return jsonOut({success: true});
     } finally {
       uLock.releaseLock();
     }
+    // Cache invalidation, Drive-backed snapshot and activity logging do not need the post-row lock.
+    clearCache(["cache_getPosts", "cache_approvedCommentCounts"]);
+    autoSnapshot_();
+    logAdminActivity_("update_post_image", "Post row " + rowIdx);
+    return jsonOut({success: true});
   }
 
   if (data.action === "addPost") {
@@ -3933,13 +3934,14 @@ function doGet_internal(e) {
       const row = postSheet.getRange(rowIndex, 1, 1, Math.max(13, postSheet.getLastColumn())).getValues()[0];
       moveToTrash_("post", rowIndex, row);
       postSheet.deleteRow(rowIndex);
-      clearCache(["cache_getPosts","cache_approvedCommentCounts"]);
-      autoSnapshot_();
-      logAdminActivity_("trash_post", "Moved post to Trash: " + (row[1]||""));
-      return jsonOut({success:true,trashed:true});
     } finally {
       dpLock.releaseLock();
     }
+    // Keep the trash move and row deletion atomic; perform secondary work after releasing the lock.
+    clearCache(["cache_getPosts","cache_approvedCommentCounts"]);
+    autoSnapshot_();
+    logAdminActivity_("trash_post", "Moved post to Trash: " + (row[1]||""));
+    return jsonOut({success:true,trashed:true});
   }
 
   // ============ বিদ্যমান পোস্ট এডিট করা (টাইটেল/কনটেন্ট/ক্যাটাগরি) — id অপরিবর্তিত থাকে, তাই লাইক-কমেন্ট-শেয়ার করা লিংক সব ঠিক থাকে ============
