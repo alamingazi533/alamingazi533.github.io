@@ -1006,3 +1006,12 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - JavaScript parse: candidate Apps Script PASS; all 42 inline admin script blocks PASS. Structural assertions confirmed one definition per outbox helper, deterministic dedupe key, quota-before-claim, max-attempt guard, stale lease recovery, payment-state recheck, and trigger deduplication.
 - Remaining: execute the isolated Apps Script runtime tests, inspect trigger authorization/behavior, verify actual Main-sheet column mapping in the disposable project, and run CI. PR remains Draft/unmerged.
 - Safety: only candidate code, admin UI, and audit/test documentation on this branch changed. No live Apps Script project, production Sheets, outbound email, production trigger, default branch, or deployment changed.
+
+### F-1225 — F-1209/F-1210 CacheService and ScriptLock review/remediation
+- **Result:** PASS (static review and isolated synthetic counter checks; Apps Script runtime/load tests pending).
+- F-1209: Confirmed CacheService eviction can reset temporary counters, and `globalRateLimited_` remains a best-effort, non-atomic counter. Hardened numeric parsing so malformed values do not become persistent `NaN` counters. Added a short-lock, fail-closed per-phone/email registration counter with safe-integer validation.
+- F-1210: Confirmed ScriptLock is project-wide and shared by CAPTCHA, receipt, registration, payment outbox, visitor tracking, and other mutations. Lock contention can cause unrelated sensitive requests to fail closed. No broad lock removal or unsafe lock substitution was attempted.
+- Static/synthetic checks: Apps Script candidate parse PASS; all 42 admin inline script blocks parse PASS; global counter allows exactly the configured 3 in a sequential synthetic test then limits the 4th; per-identity counter allows 3 then denies the 4th; malformed global counter correctly fails closed when configured and fail-opens only when configured.
+- Added `security-fixes/F-1209-F-1210-Cache-Lock-Review.md` with confirmed limitations, required runtime/load tests, and safer future design direction.
+- Remaining: CacheService eviction and global counter races are inherent limitations of this best-effort design; project-wide lock contention requires isolated concurrent Apps Script load testing and measured redesign. No durable hard quota is claimed.
+- Safety: only isolated candidate source and audit documentation on this branch changed. No live Apps Script project, production Sheet/cache, trigger, default branch, or deployment changed.
