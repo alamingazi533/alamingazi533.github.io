@@ -1031,3 +1031,6 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Added fail-safe behavior for malformed requests and lock/Sheet errors. The fingerprint is not a permanent database ID; exact duplicate records intentionally cannot be individually selected and require manual review.
 - **Remaining:** Test concurrent moderation, stale UI after row deletion/reorder, duplicate records, and lock contention in a disposable Apps Script project. No live question data was used.
 - **Safety:** Candidate backend and admin UI only; no production Apps Script, live Sheets, public site, default branch, trigger, email, or deployment changed.
+
+- **F-1227 follow-up:** The first candidate request transport was corrected before completion: question moderation now uses the existing authenticated POST compatibility shim (`{__get:true, params}`), not a credential-bearing GET URL. This matches the backend rule that rejects sensitive credentials in query strings and also avoids long fingerprint query URLs.
+- **Post-patch syntax checks:** Candidate Apps Script parse PASS; all 42 inline admin scripts parse PASS. Synthetic fingerprint checks: unique match, stale/missing match, duplicate match refusal, and stale-status refusal all PASS.
