@@ -576,6 +576,41 @@ check("CAPTCHA rolling-window limit is a best-effort CacheService counter protec
     and 'lock.tryLock(3000)' in gs,
     "F-1207: document and test the temporary cache-backed counter and lock contention limitations")
 
+
+# Remaining finding-specific source mappings. These remain static assertions only.
+check("Payment-verification email outbox retries failed sends with bounded attempts",
+    'function processPaymentEmailOutbox_()' in gs
+    and 'state==="PENDING"' in gs
+    and 'const dead=claim.attempts>=5;' in gs
+    and 'Math.pow(2,claim.attempts-1)*5*60*1000' in gs
+    and 'dead?"DEAD":"PENDING"' in gs,
+    "F-1140: failed payment-verification email sends must be retried with bounded exponential backoff and a terminal attempt limit")
+
+check("Payment-verification email requires verified status and a validated recipient",
+    'if(String(data.paymentStatus)==="ভেরিফাইড")' in gs
+    and 'if(String(data[21]||"").trim()!=="ভেরিফাইড")' in gs
+    and '!/^' in gs and 'recipient)) return {queued:false,error:"invalid_recipient"};' in gs
+    and 'const key="payment-verified:"+id;' in gs,
+    "F-1180: only verified applications with a valid recipient may enter the deduplicated payment email outbox")
+
+check("Restoring an application invalidates the public-app cache",
+    'if (p.action === "restore")' in gs
+    and 'clearCache(["cache_getPublicApps"]);' in gs,
+    "F-1151: a successful application restore must invalidate cached public-app data")
+
+check("Post-image scan enforces a bounded row batch",
+    'if (p.action === "scanPostImages")' in gs
+    and 'const lim = Math.min(60, Math.max(1, parseInt(p.limit, 10) || 40));' in gs
+    and 'const end = Math.min(last, start + lim - 1);' in gs,
+    "F-1184: post-image scan must cap each request to at most 60 post rows")
+
+check("Reader-question submission applies an hourly cap and recent duplicate suppression",
+    'if (data.action === "askQuestion")' in gs
+    and 'globalRateLimited_("askq", 15, 3600)' in gs
+    and 'qsh.getRange(Math.max(2, qlast - 29), 4, Math.min(30, qlast - 1), 1).getValues()' in gs
+    and 'if (String(qprev[qi][0]).trim() === aq)' in gs,
+    "F-1194: public question submissions must be hourly limited and deduplicated against recent questions")
+
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
     print(f"{'PASS' if ok else 'FAIL'}: {name}")
