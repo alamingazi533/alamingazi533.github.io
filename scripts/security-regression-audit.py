@@ -119,6 +119,15 @@ check("Scheduled post image URLs are protocol-validated",
     and "scheduledImage?'<img src=\"'+esc(scheduledImage)" in admin
     and "esc(thumbSmall(p.imageUrl,180))" not in admin,
     "scheduled post thumbnails from backend data must pass the HTTP(S)-only validator before img src insertion")
+check("Revenue fee configuration rejects negative, malformed and excessive values",
+    "function configuredApplicationFee_()" in gs
+    and 'if (!/^\\d{1,7}$/.test(text)) return {value:20, valid:false};' in gs
+    and "value > 1000000" in gs
+    and "feeConfigValid: feeInfo.valid" in gs
+    and "feeConfigValid: feeInfoM.valid" in gs
+    and "d.feeConfigValid===false" in admin,
+    "revenue calculations must use a bounded non-negative integer fee and visibly disclose fallback to the default")
+
 check("Post-image duplicate scan does not load the full ImageHashes index",
     "fileIdRange.createTextFinder(fid).matchEntireCell(true)" in gs
     and "let match = finder.findNext(), latest = match;" in gs
