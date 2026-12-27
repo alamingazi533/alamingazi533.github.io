@@ -739,3 +739,15 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1200**.
 - Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
 - Next check: **F-1201**.
+
+### F-1201 — Concurrent duration updates can overwrite a larger visit duration
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `trackDuration` handler finds a visit row, reads its current DurationSec cell, and writes the submitted value only when it is larger. This read-compare-write sequence has no ScriptLock or other atomic update around the cell. Two concurrent requests can both read the same previous value and then write in reverse order, allowing the smaller submitted duration to overwrite the larger one.
+- **Assessment:** Visit duration can be underreported under concurrent page-exit/background requests. Serialize the read-compare-write operation (or use a monotonic update mechanism) and keep the existing 4-hour input cap.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1201**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1202**.
