@@ -405,9 +405,12 @@ function createSiteBackup_(opts) {
   } catch (eH) {}
   const fp = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,fpSrc));
   const prp = PropertiesService.getScriptProperties();
-  if (opts && opts.skipIfSame && prp.getProperty("BACKUP_FP")===fp) {
-    try { prp.setProperty("BACKUP_LAST", new Date().toISOString()); } catch (eS) {}
-    return {skipped:true,folderName:"",files:[]};
+  const githubTokenForBackup = prp.getProperty("GITHUB_TOKEN");
+  const zipRequired = !!githubTokenForBackup;
+  const previousZipOk = prp.getProperty("BACKUP_ZIP_OK") === "1";
+  if (opts && opts.skipIfSame && prp.getProperty("BACKUP_FP")===fp && (!zipRequired || previousZipOk)) {
+    try { prp.setProperty("BACKUP_CHECK_LAST", new Date().toISOString()); } catch (eS) {}
+    return {skipped:true,folderName:"",files:[],githubZipIncluded:previousZipOk};
   }
   const root=backupRoot_();
   const stamp=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),"yyyy-MM-dd_HH-mm-ss");
@@ -426,13 +429,15 @@ function createSiteBackup_(opts) {
       files.push("posts-backup.json");
     }
   } catch (eJ) {}
+  let githubZipIncluded = false, githubZipError = "";
   try {
-    const tk = PropertiesService.getScriptProperties().getProperty("GITHUB_TOKEN");
+    const tk = githubTokenForBackup;
     if (tk) {
       const zr = UrlFetchApp.fetch("https://api.github.com/repos/" + GITHUB_REPO_ + "/zipball", { headers: { Authorization: "Bearer " + tk, Accept: "application/vnd.github+json" }, muteHttpExceptions: true, followRedirects: true });
-      if (zr.getResponseCode() === 200) { folder.createFile(zr.getBlob().setName("github-site-files.zip")); files.push("github-site-files.zip"); }
+      if (zr.getResponseCode() === 200) { folder.createFile(zr.getBlob().setName("github-site-files.zip")); files.push("github-site-files.zip"); githubZipIncluded = true; }
+      else githubZipError = "GitHub ZIP export HTTP " + zr.getResponseCode();
     }
-  } catch (eZ) {}
+  } catch (eZ) { githubZipError = String(eZ).slice(0,160); }
   // Manifest সর্বশেষে লেখা হয়: ফাইলের নাম, আকার ও SHA-256 দিয়ে ব্যাকআপ যাচাই করা যাবে।
   try {
     const manifestFiles = [], fit = folder.getFiles();
@@ -449,9 +454,18 @@ function createSiteBackup_(opts) {
     logAdminActivity_("backup_manifest_error", String(manifestErr).slice(0,180));
     throw new Error("ব্যাকআপ Manifest তৈরি হয়নি; এই ব্যাকআপ যাচাইকৃত নয়");
   }
-  try { prp.setProperty("BACKUP_FP", fp); prp.setProperty("BACKUP_LAST", new Date().toISOString()); } catch (eB) {}
-  logAdminActivity_("backup", "Created " + folder.getName());
-  return {folderName:folder.getName(),files:files};
+  const backupCreatedAt = new Date().toISOString();
+  try {
+    prp.setProperty("BACKUP_LAST", backupCreatedAt);
+    prp.setProperty("BACKUP_ZIP_OK", githubZipIncluded ? "1" : (zipRequired ? "0" : "NO_TOKEN"));
+    if (!zipRequired || githubZipIncluded) prp.setProperty("BACKUP_FP", fp);
+    else {
+      prp.deleteProperty("BACKUP_FP");
+      prp.setProperty("BACKUP_ZIP_ERROR", githubZipError || "GitHub ZIP export missing");
+    }
+  } catch (eB) {}
+  logAdminActivity_("backup", "Created " + folder.getName() + (zipRequired && !githubZipIncluded ? " (GitHub ZIP missing; retry required)" : ""));
+  return {folderName:folder.getName(),files:files,githubZipIncluded:githubZipIncluded,githubZipError:githubZipError};
 }
 // পুরনো ব্যাকআপ পরিষ্কার: সর্বশেষ ৪টি রাখে, বাকিগুলো Drive-এর ট্র্যাশে পাঠায় (ট্র্যাশ থেকে ফেরানো যায়)
 function pruneOldBackups_(keep) {
