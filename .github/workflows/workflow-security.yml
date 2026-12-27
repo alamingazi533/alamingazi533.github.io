@@ -2,7 +2,7 @@ name: Workflow security policy
 
 on:
   pull_request:
-    branches: [main, security/f01-f03-hardening-20261226]
+    branches: [main, security/f01-f03-hardening-20261226, audit/security-review-log-2026-12-27]
   push:
     branches: [main]
   workflow_dispatch:

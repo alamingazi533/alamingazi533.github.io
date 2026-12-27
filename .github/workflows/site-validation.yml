@@ -4,7 +4,7 @@ on:
   push:
     branches: [stack/f15-on-f01-f03-20261226]
   pull_request:
-    branches: [main, security/f01-f03-hardening-20261226]
+    branches: [main, security/f01-f03-hardening-20261226, audit/security-review-log-2026-12-27]
   workflow_dispatch:
 
 permissions:

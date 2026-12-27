@@ -803,3 +803,85 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Open item: **F-1204** — public CAPTCHA challenge issuance has no endpoint-specific rate limit.
 - Next check: **None — this whole-file static-review pass is closed.**
 - This closure does not mean every possible runtime or deployment issue is ruled out; live testing remains separate.
+
+
+### F-1206 — Frontend explicitly handles CAPTCHA issuance throttling
+- **Result:** PASS
+- **Scope:** Isolated security-fix branch; static review of the public application form and receipt-lookup CAPTCHA flows.
+- **Evidence:** The updated `requestServerCaptcha` handler recognizes `captcha_rate_limited` and displays a retry-later message without invoking the browser-generated fallback. The receipt-lookup CAPTCHA refresh path recognizes the same response and displays a clear retry message. Existing successful signed-token handling remains in place.
+- **Assessment:** The new backend throttle response is surfaced to both reviewed frontend flows; a throttled response is not mistaken for a valid signed challenge.
+- **Runtime status:** Static source review and JavaScript parse check only; browser interaction not runtime-tested.
+
+### F-1207 — CAPTCHA issuance throttle inherits a best-effort, non-atomic counter
+- **Result:** WARN
+- **Scope:** Isolated security-fix branch; static review of `globalRateLimited_` reused by the new `getCaptcha` guard.
+- **Evidence:** The helper performs CacheService `get` followed by `put` without a lock or atomic increment. Its own comment documents that simultaneous requests can race. Two or more concurrent requests may read the same count and overwrite one another, so the configured 120-per-bucket threshold is a best-effort ceiling rather than a strict hard limit. The helper also uses fixed time buckets, so requests around a bucket boundary can be split between adjacent counters.
+- **Assessment:** The change materially reduces ordinary repeated challenge issuance, but it should not be described as a strict concurrency-safe quota. A stricter limiter would need a separately assessed atomic reservation design and its lock-contention trade-offs.
+- **Runtime status:** Static source review only; CacheService concurrency behavior not runtime-tested.
+
+## Latest remediation checkpoint
+- Reviewed remediation branch: `security/f-1204-captcha-rate-limit-2026-12-27`.
+- F-1204 mitigation implemented in isolated candidate; F-1206 PASS; F-1207 WARN remains open.
+- Production Apps Script, Google Sheets, GitHub Pages default branch, and deployment remain unchanged.
+- Next check: evaluate a concurrency-safe CAPTCHA reservation design without changing production.
+
+
+### F-1208 — CAPTCHA issuance reservation serializes rolling-window updates
+- **Result:** PASS
+- **Scope:** Isolated remediation candidate; static review of the replacement `reserveCaptchaIssue_` guard.
+- **Evidence:** The new reservation acquires `LockService.getScriptLock()` before reading, filtering, checking, and writing the shared CacheService timestamp list. Concurrent CAPTCHA issuance calls therefore cannot both reserve against the same stale list while the lock is held. The implementation enforces a rolling 60-second window with a 120-issuance ceiling while the cache state is retained. Lock acquisition, cache access, or state parsing failure rejects issuance (fail-closed).
+- **Assessment:** This removes the earlier non-atomic get/put race in the CAPTCHA limiter's critical section and avoids fixed-bucket boundary bursts. The lock is released in `finally`.
+- **Runtime status:** Static source review and whole-file JavaScript parse check only; Apps Script lock/cache concurrency not runtime-tested.
+
+### F-1209 — CAPTCHA rolling-window state depends on evictable ScriptCache and a project-wide lock
+- **Result:** WARN
+- **Scope:** Isolated remediation candidate; operational trade-off review of `reserveCaptchaIssue_`.
+- **Evidence:** The timestamp list is stored in ScriptCache with a 65-second TTL. Apps Script cache entries may be evicted before their requested expiration, which can reset the rolling count early. `LockService.getScriptLock()` is shared across the Apps Script project; static inspection found 35 ScriptLock acquisition sites in this candidate, including long-running admin mutations and existing CAPTCHA/receipt operations. These can contend with CAPTCHA issuance; its 3-second lock timeout fails closed and temporarily rejects a legitimate CAPTCHA request.
+- **Assessment:** The reservation is concurrency-safe while the cache entry remains available, but it is not a durable, absolute quota. Monitor lock contention and user-facing throttle errors before production use. A durable property/sheet-backed counter would add write quotas/latency and should be evaluated separately rather than assumed safer.
+- **Runtime status:** Static source review only; cache eviction, lock contention, and live traffic behavior not tested.
+
+## Latest remediation checkpoint
+- CAPTCHA limiter updated from non-atomic fixed buckets to a lock-protected rolling 60-second reservation (120 requests).
+- F-1208 PASS; F-1209 WARN remains open.
+- Updated candidate whole-file JavaScript parse check: PASS.
+- Production Apps Script, Google Sheets, GitHub Pages default branch, and deployment remain unchanged.
+- Next check: review remaining ScriptLock interactions and prepare a non-production runtime test plan.
+
+
+### F-1210 — Project-wide ScriptLock contention requires isolated runtime validation
+- **Result:** WARN
+- **Scope:** Static review of all ScriptLock acquisition sites in the isolated candidate and preparation of a non-production runtime test plan.
+- **Evidence:** The candidate contains 35 `LockService.getScriptLock()` acquisition sites: 27 use `waitLock` (including waits up to 20 seconds in the inspected source), and 8 use `tryLock`. CAPTCHA issuance now adds another 3-second `tryLock` on this same project-wide lock. Concurrent admin mutations, scheduled publishing, registration, receipt checks, CAPTCHA verification, and other lock-using routes may delay or reject CAPTCHA issuance.
+- **Assessment:** Do not claim production readiness based on static checks. A separate test project and deployment are required to measure concurrent issuance, lock timeouts, CAPTCHA success/replay rejection, and impact on unrelated lock-using actions. A detailed test plan was added at `security-fixes/CAPTCHA-rate-limit-runtime-test-plan.md`.
+- **Runtime status:** Not performed. No test project or deployment was created; production remains untouched.
+
+## Latest remediation checkpoint
+- F-1208 PASS: lock-protected rolling-window reservation by static inspection.
+- F-1209 WARN: ScriptCache eviction can reset limiter state early.
+- F-1210 WARN: shared ScriptLock contention needs isolated runtime testing.
+- Added a reproducible non-production runtime test plan; no live tests were claimed.
+- No production Apps Script, Google Sheets, GitHub Pages default branch, or deployment was changed.
+
+
+### F-1211 — Isolated CAPTCHA reservation test harness prepared
+- **Result:** PASS (static review only)
+- **Scope:** New standalone test harness and setup guide; no application or production resources.
+- **Evidence:** The harness defines only test-prefixed functions, uses a dedicated test cache key, has no `doGet`/`doPost` endpoint, and contains no Sheets, Drive, Gmail, Mail, UrlFetch, or trigger operations. It provides reset, sequential 125-attempt, concurrent 40-attempt batch, and state-inspection functions. JavaScript parse check: PASS. External-service reference scan: PASS — no executable calls found; `UrlFetchApp` appears only in a safety comment.
+- **Assessment:** Safe to copy into a brand-new standalone Apps Script test project with no production properties or integrations. The harness does not reproduce the full application's lock contention or verify signed CAPTCHA flows.
+- **Runtime status:** Not run. User-side execution in a separate test project is still required; no Apps Script project or deployment was created by this audit.
+
+
+### F-1212 — CI checks are not attached to the latest branch head
+- **Result:** WARN
+- **Evidence:** Latest PR head at review time is `8b6b73da0938a32a5583b644cbf5a5959e912dc1`. The Actions runs visible for this branch were created against earlier head `cdcda60104bd1c22ad2b6cac8c84f7f9025763db`: Site safety checks = SUCCESS, Workflow security policy = SUCCESS, PR #224 workflow = SUCCESS, Lighthouse performance audit = IN PROGRESS. A query for workflow runs attached directly to the latest head returned none.
+- **Assessment:** These earlier checks cannot be represented as validation of the latest commit, which includes the F-1211 harness/audit updates. Wait for or trigger CI on the current head and verify the resulting run SHA before treating PR checks as current. The latest PR metadata reports open, Draft, unmerged, and mergeable.
+- **Runtime status:** No production changes; no deployment.
+
+
+### F-1213 — CI workflow trigger correction verified on PR #224
+- **Result:** PASS
+- **Scope:** Added the audit PR base branch to the pull_request branch filters for `.github/workflows/site-validation.yml`, `.github/workflows/workflow-security.yml`, and `.github/workflows/lighthouse-performance.yml`.
+- **Evidence:** On PR head `01df6325684180daaefd87f35115c229fc3f5421`, GitHub created two pull-request checks: `workflow-security` and `validate`. Both completed with conclusion `success`. Their associated workflow runs were also confirmed completed successfully.
+- **Limitation:** No Lighthouse check was attached to that head at the time of verification; do not report Lighthouse as passed.
+- **Safety:** PR #224 remains open, Draft, and unmerged. No production deployment, default-branch change, Apps Script deployment, or Google Sheets mutation was performed.
+- **Next:** Confirm the latest head's check set after any further audit-log update; separately investigate why Lighthouse did not attach.

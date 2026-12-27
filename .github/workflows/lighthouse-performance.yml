@@ -2,7 +2,7 @@ name: Lighthouse performance audit
 
 on:
   push:
-    branches: [main]
+    branches: [main, audit/security-review-log-2026-12-27]
   pull_request:
     branches: [main]
     paths-ignore:

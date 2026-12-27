@@ -1191,6 +1191,11 @@ function requestServerCaptcha(apply){
       .then(function(d){
         clearTimeout(timer);
         if(d && d.success && d.token && Number(d.a) > 0 && Number(d.b) > 0){ apply(Number(d.a), Number(d.b), String(d.token)); }
+        else if(d && d.error === 'captcha_rate_limited'){
+          captchaLoading = false;
+          const qEl = document.getElementById('captchaQ');
+          if(qEl) qEl.textContent = 'কিছুক্ষণ পর আবার চেষ্টা করুন';
+        }
         else { fallback(); }
       })
       .catch(function(){ clearTimeout(timer); fallback(); });
@@ -3699,6 +3704,11 @@ if(reviewSubmitBtn){
     try{
       const res = await fetch(SCRIPT_URL + '?action=getCaptcha', {cache:'no-store'});
       const data = await res.json();
+      if(data && data.error === 'captcha_rate_limited'){
+        captchaQuestion.textContent = 'কিছুক্ষণ পর আবার চেষ্টা করুন';
+        say('নিরাপত্তা যাচাইয়ের অনুরোধ সীমায় পৌঁছেছে। কিছুক্ষণ পর “নতুন প্রশ্ন” চাপুন।', true);
+        return;
+      }
       if(!data || !data.success || !data.token) throw new Error('captcha unavailable');
       receiptCaptcha = data;
       captchaQuestion.textContent = data.a + ' + ' + data.b + ' = ?';
