@@ -869,3 +869,10 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Evidence:** The harness defines only test-prefixed functions, uses a dedicated test cache key, has no `doGet`/`doPost` endpoint, and contains no Sheets, Drive, Gmail, Mail, UrlFetch, or trigger operations. It provides reset, sequential 125-attempt, concurrent 40-attempt batch, and state-inspection functions. JavaScript parse check: PASS. External-service reference scan: PASS — no executable calls found; `UrlFetchApp` appears only in a safety comment.
 - **Assessment:** Safe to copy into a brand-new standalone Apps Script test project with no production properties or integrations. The harness does not reproduce the full application's lock contention or verify signed CAPTCHA flows.
 - **Runtime status:** Not run. User-side execution in a separate test project is still required; no Apps Script project or deployment was created by this audit.
+
+
+### F-1212 — CI checks are not attached to the latest branch head
+- **Result:** WARN
+- **Evidence:** Latest PR head at review time is `8b6b73da0938a32a5583b644cbf5a5959e912dc1`. The Actions runs visible for this branch were created against earlier head `cdcda60104bd1c22ad2b6cac8c84f7f9025763db`: Site safety checks = SUCCESS, Workflow security policy = SUCCESS, PR #224 workflow = SUCCESS, Lighthouse performance audit = IN PROGRESS. A query for workflow runs attached directly to the latest head returned none.
+- **Assessment:** These earlier checks cannot be represented as validation of the latest commit, which includes the F-1211 harness/audit updates. Wait for or trigger CI on the current head and verify the resulting run SHA before treating PR checks as current. The latest PR metadata reports open, Draft, unmerged, and mergeable.
+- **Runtime status:** No production changes; no deployment.
