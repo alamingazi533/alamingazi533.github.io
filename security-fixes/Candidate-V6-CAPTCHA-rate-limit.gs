@@ -314,11 +314,22 @@ function getAdminActivitySheet_() {
   return sh;
 }
 function logAdminActivity_(action, details) {
+  const logLock = LockService.getUserLock();
+  let held = false;
   try {
+    held = logLock.tryLock(5000);
+    if (!held) { Logger.log("AdminActivity log skipped: user lock unavailable"); return false; }
     const sh = getAdminActivitySheet_();
     sh.appendRow([new Date(), String(action || "").slice(0,120), String(details || "").slice(0,1000)]);
-    if (sh.getLastRow() > 1001) sh.deleteRows(2, sh.getLastRow() - 1001);
-  } catch (e) {}
+    const last = sh.getLastRow();
+    if (last > 1001) sh.deleteRows(2, last - 1001);
+    return true;
+  } catch (e) {
+    Logger.log("AdminActivity log failed: " + String(e && e.message || e).slice(0,160));
+    return false;
+  } finally {
+    if (held) try { logLock.releaseLock(); } catch (releaseError) { Logger.log("AdminActivity log lock release failed"); }
+  }
 }
 function getApplicationHistorySheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -327,16 +338,27 @@ function getApplicationHistorySheet_() {
   return sh;
 }
 function logApplicationHistory_(mainRow, action, details) {
+  const rowNum = Number(mainRow);
+  if (!Number.isSafeInteger(rowNum) || rowNum < 2) return false;
+  const logLock = LockService.getUserLock();
+  let held = false;
   try {
-    const rowNum=parseInt(mainRow,10);
-    if(!rowNum || rowNum<2) return;
-    const main=getMainSheet();
-    if(rowNum>main.getLastRow()) return;
-    const r=main.getRange(rowNum,1,1,Math.max(20,main.getLastColumn())).getValues()[0];
-    const sh=getApplicationHistorySheet_();
+    held = logLock.tryLock(5000);
+    if (!held) { Logger.log("ApplicationHistory log skipped: user lock unavailable"); return false; }
+    const main = getMainSheet();
+    if (rowNum > main.getLastRow()) return false;
+    const r = main.getRange(rowNum,1,1,Math.max(20,main.getLastColumn())).getValues()[0];
+    const sh = getApplicationHistorySheet_();
     sh.appendRow([new Date(),rowNum,String(r[14]||""),String(action||"").slice(0,120),String(details||"").slice(0,1000)]);
-    if(sh.getLastRow()>5001) sh.deleteRows(2,sh.getLastRow()-5001);
-  } catch(e) {}
+    const last = sh.getLastRow();
+    if (last > 5001) sh.deleteRows(2,last-5001);
+    return true;
+  } catch(e) {
+    Logger.log("ApplicationHistory log failed: " + String(e && e.message || e).slice(0,160));
+    return false;
+  } finally {
+    if (held) try { logLock.releaseLock(); } catch (releaseError) { Logger.log("ApplicationHistory log lock release failed"); }
+  }
 }
 function getTrashSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
