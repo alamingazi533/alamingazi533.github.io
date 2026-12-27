@@ -534,7 +534,15 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Assessment:** This is a useful duplicate-notification safeguard for payment verification. It does not guarantee email delivery; the handler returns `emailed:false` when the quota/validation gate is not met or sending fails.
 - **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
 
+
+### F-1181 — Activity/history log retention trimming is not serialized within the logger helpers
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `logAdminActivity_` appends a record, reads `getLastRow()`, and deletes excess rows above 1,001 without acquiring its own lock. `logApplicationHistory_` performs the same append/count/delete sequence with a 5,001-row ceiling and also has no internal lock. These helpers are invoked from multiple handlers, not all of which hold a common ScriptLock for the full logging operation.
+- **Assessment:** Concurrent log writes can interleave with the retention row-count and delete operations. A stale row count can make a trim delete a row range calculated before another execution appended or trimmed, risking removal of newer log entries or inconsistent retention. The helpers also swallow exceptions, so a failed append/trim is not reported to the caller. Consider one shared lock around each append-and-trim sequence and observable failure handling.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
 ## Latest audit checkpoint
-- Audited through **F-1180**.
-- Latest batch: **1 PASS, 0 WARN, 0 FAIL**.
-- Next check: **F-1181**.
+- Audited through **F-1181**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1182**.
