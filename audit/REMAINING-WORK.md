@@ -9,9 +9,10 @@ This file contains only unfinished work. When an item is fully completed and its
 ## Remaining tasks
 
 1. **Complete the 92-finding assertion crosswalk.**
-   - Initial crosswalk committed: 16 PASS findings directly mapped; 76 remain without a direct named assertion in `scripts/security-regression-audit.py`.
-   - Add targeted assertions for uncovered findings where feasible and record exact assertion names/evidence in `audit/92-PASS-VALIDATION-MATRIX.md` and `audit/92-PASS-ASSERTION-CROSSWALK.md`.
-   - Keep this task open until the remaining 76 are mapped or explicitly documented as requiring a different test type; static assertions are not runtime evidence.
+   - Expanded crosswalk committed: 61 PASS findings directly mapped; 31 remain without a direct named assertion in `scripts/security-regression-audit.py`.
+   - Added 21 targeted source checks covering subscription confirmation, application history, blocklist, archive safety, index checking, search-report bounds, restore collision handling, backup preview/integrity/staging, status notes, link-check limits, Drive privacy outcomes, visit tracking/analytics/duration, upload validation, and CAPTCHA reservation.
+   - First expanded CI attempt found seven assertion-pattern mismatches (68/75); corrected those patterns. Await a fresh green run before treating the corrected checks as passing.
+   - Keep this task open until the remaining 31 are mapped or explicitly documented as requiring a different test type; static assertions are not runtime evidence.
 
 2. **Run isolated Apps Script runtime tests.**
    - Use a disposable Apps Script project and synthetic spreadsheet only.
