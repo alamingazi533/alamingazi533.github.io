@@ -15,9 +15,9 @@ Validation stages are separate: (1) candidate source review, (2) automated regre
 - Original findings in scope: 96
 - Substantive open WARNs excluded: 4
 - PASS findings tracked here: 92
-- Current candidate has 75 executed named source checks (70 literal `check(...)` call sites plus five additional checks from the six-item escaped-HTML loop); these are static checks, not a substitute for Apps Script runtime tests.
-- Expanded conservative crosswalk: 61 of the 92 PASS findings now have directly relevant named-assertion mappings; 31 remain without a direct mapping in that script. See `audit/92-PASS-ASSERTION-CROSSWALK.md`.
-- The first expanded run reported 68/75 because seven new assertions did not match the actual candidate source. Those seven assertions were corrected in a follow-up commit; the corrected head still needs a fresh green CI run.
+- Current candidate has 82 expected executed named source checks (77 literal `check(...)` call sites plus five additional checks from the six-item escaped-HTML loop); these are static checks, not a substitute for Apps Script runtime tests.
+- Expanded conservative crosswalk: 75 of the 92 PASS findings now have directly relevant named-assertion mappings; 17 remain without a direct mapping in that script. See `audit/92-PASS-ASSERTION-CROSSWALK.md`.
+- The first expanded run reported 68/75 because seven assertions did not match the candidate source; those patterns were corrected. A second batch then added seven more checks, and the latest head still needs a fresh green CI run.
 - Earlier-head workflow results must not be reused as current-head green checks.
 - Runtime/Browser evidence is not presumed from the original PASS label. Each finding must be explicitly verified before closure.
 
