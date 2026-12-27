@@ -132,6 +132,17 @@ The candidate script now contains 70 literal named `check(...)` call sites plus 
 
 The crosswalk count is a static source-mapping count, not proof that the mapped behavior works under Apps Script services or in a browser.
 
+## Third source-assertion batch
+
+Two additional finding-specific source assertions now cover:
+ 
+| Finding | Assertion name |
+|---|---|
+| F-1119 | Subscription input enforces a maximum email length |
+| F-1120 | Subscription creation applies a bounded hourly rate limit |
+
+These checks inspect the candidate Apps Script source only. They do not exercise actual request throttling, cache eviction, or subscriber-sheet writes in Apps Script runtime.
+
 ## Second source-assertion batch
 
 Additional direct mappings now present in `scripts/security-regression-audit.py`:
