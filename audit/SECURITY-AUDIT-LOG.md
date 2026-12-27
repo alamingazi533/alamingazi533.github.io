@@ -510,7 +510,15 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Assessment:** A backup may be treated as current even though its GitHub site-files ZIP is absent, and the missing export may persist across unchanged daily runs. Track optional export failures separately or include export success in the fingerprint/skip decision.
 - **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
 
+
+### F-1178 — Review-request email deduplication is not atomic with sending
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `maybeSendReviewRequest` reads `REVIEW_SENT_<appId>`, returns only when that property already exists, sends the email, and writes the property afterward. The caller invokes this helper after releasing the application-status ScriptLock.
+- **Assessment:** Two concurrent status-update requests for the same application can both observe the flag as absent before either writes it, then both send a review-request email. The flag reduces ordinary repeat sends but does not provide atomic exactly-once behavior. Protect the check/send reservation with a lock or use an atomic reservation state with a recoverable send result.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
 ## Latest audit checkpoint
-- Audited through **F-1177**.
+- Audited through **F-1178**.
 - Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
-- Next check: **F-1178**.
+- Next check: **F-1179**.
