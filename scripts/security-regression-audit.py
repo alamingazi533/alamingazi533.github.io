@@ -147,7 +147,8 @@ check("Question listing credentials use authenticated POST transport",
     "question listing must not expose the admin password in the request URL")
 
 check("Link checker rejects obvious local/IP destinations and never follows redirects",
-    "const isIpLiteral = /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host) || authority.indexOf(\":\") >= 0;" in gs
+    "const isIpLiteral = /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host) ||" in gs
+    and "/^(?:(?:0x[0-9a-f]+|\\d+)(?:\\.(?:0x[0-9a-f]+|\\d+))*)$/i.test(host)" in gs
     and "const authorityMatch = u.match(" in gs
     and "new URL(u)" not in gs
     and 'host.endsWith(".localhost")' in gs
