@@ -3403,12 +3403,25 @@ function doGet_internal(e) {
   }
   if (p.action === "getStatusMessages") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
-    const sh = getStatusNotesSheet_(), last = sh.getLastRow(), map = {};
-    if (last > 1) {
-      const start = Math.max(2, last - 499);
-      sh.getRange(start, 1, last - start + 1, 2).getValues().forEach(function (r) { if (r[0]) map[String(r[0])] = String(r[1] || ""); });
+    const rawOffset = p.offset == null || p.offset === "" ? "0" : String(p.offset);
+    const rawLimit = p.limit == null || p.limit === "" ? "200" : String(p.limit);
+    if (!/^\\d{1,9}$/.test(rawOffset) || !/^\\d{1,3}$/.test(rawLimit)) return jsonOut({success:false,error:"invalid pagination"});
+    const offset = Number(rawOffset), limit = Number(rawLimit);
+    if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(limit) || limit < 1 || limit > 200) return jsonOut({success:false,error:"invalid pagination"});
+    const sh = getStatusNotesSheet_(), last = sh.getLastRow(), total = Math.max(0, last - 1), map = {};
+    if (offset > total) return jsonOut({success:false,error:"pagination offset out of range",total:total});
+    const count = Math.min(limit, total - offset);
+    if (count > 0) {
+      // Newest-first. First occurrence wins, so the newest note for a duplicate AppId is retained.
+      const firstRow = last - offset - count + 1;
+      const rows = sh.getRange(firstRow, 1, count, 2).getValues();
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const id = String(rows[i][0] || "").trim();
+        if (id && !Object.prototype.hasOwnProperty.call(map, id)) map[id] = String(rows[i][1] || "");
+      }
     }
-    return jsonOut({success:true,messages:map});
+    const nextOffset = offset + count;
+    return jsonOut({success:true,messages:map,offset:offset,limit:limit,total:total,nextOffset:nextOffset < total ? nextOffset : null,hasMore:nextOffset < total});
   }
   if (p.action === "setStatusMessage") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
