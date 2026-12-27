@@ -7300,7 +7300,18 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
     if(!confirm('আগের সব আবেদনের ছবি/স্ক্রিনশট "শুধু আপনি দেখতে পারবেন" করা হবে। এরপর প্যানেল ছাড়া লিংকে ছবি খুলবে না। করবেন?')) return;
     btn.disabled=true; msg.textContent='চলছে…';
     fetch(SCRIPT_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({__get:true, params:{action:'lockOldUploads', password:pw()}})}).then(function(r){return r.json();})
-      .then(function(d){ msg.textContent=(d&&d.success)?('✅ হয়েছে। বদলেছে: '+d.changed+'টি ফাইল'):'❌ হয়নি (Code.txt নতুন ভার্শনে ডিপ্লয় করেছেন?)'; btn.disabled=false; })
+      .then(function(d){
+        if(d&&d.success){
+          msg.textContent='✅ সম্পন্ন। পরীক্ষা: '+d.attempted+'টি, নতুন করে গোপন: '+d.changed+'টি, আগে থেকেই গোপন: '+d.alreadyPrivate+'টি, ব্যর্থ: ০টি।';
+        }else if(d&&d.partial){
+          msg.textContent='⚠️ আংশিক সম্পন্ন। পরীক্ষা: '+d.attempted+'টি, নতুন করে গোপন: '+d.changed+'টি, আগে থেকেই গোপন: '+d.alreadyPrivate+'টি, ব্যর্থ: '+d.failed+'টি (ফোল্ডার/তালিকা সমস্যা: '+d.failedFolders+'টি)। আবার চালিয়ে ব্যর্থ ফাইলগুলো পুনরায় চেষ্টা করুন।';
+        }else if(d&&d.failed>0){
+          msg.textContent='❌ সম্পন্ন হয়নি। ব্যর্থ: '+d.failed+'টি (ফোল্ডার/তালিকা সমস্যা: '+d.failedFolders+'টি)। পরে আবার চেষ্টা করুন।';
+        }else{
+          msg.textContent='❌ হয়নি (Code.txt নতুন ভার্শনে ডিপ্লয় করেছেন?)';
+        }
+        btn.disabled=false;
+      })
       .catch(function(){ msg.textContent='❌ সংযোগ সমস্যা'; btn.disabled=false; });
   };
   function build(){
