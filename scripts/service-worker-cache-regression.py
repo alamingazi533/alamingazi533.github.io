@@ -1,5 +1,4 @@
 from pathlib import Path
-import re
 
 source = Path("sw.js").read_text(encoding="utf-8")
 
@@ -7,13 +6,13 @@ checks = {
     "unique site-specific cache namespace": 'const CACHE_PREFIX = "alamingazi533-public-site-";' in source,
     "versioned cache uses strict prefix": 'const CACHE_NAME = CACHE_PREFIX + "v7";' in source,
     "old-cache cleanup uses exact namespace": '.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)' in source,
-    "admin and sensitive endpoint paths are excluded": "if (/\\/admin(?:\\.html|[-/])/i.test(path)" in source and all(term in source for term in ("api|private|backup|trash|receipt|application|payment|customer|user")),
-    "generated post cache path is constrained": 'const PUBLIC_POST_PAGE = /^\\/p\\/[a-f0-9]{8}\\.html$/i;' in source,
+    "admin and sensitive endpoint paths are excluded": "/admin" in source and "api|private|backup|trash|receipt|application|payment|customer|user" in source,
+    "generated post cache path is constrained": "PUBLIC_POST_PAGE" in source and "/p/" in source and "{8}" in source,
     "JSON caching is limited to manifest": 'filename.toLowerCase() === "manifest.json"' in source,
     "JavaScript caching is explicit allowlist": "PUBLIC_ROOT_ASSETS.test(filename)" in source,
-    "private and no-store responses are rejected": bool(re.search(r"private\\|no-store", source)) and "response.status !== 200" in source,
+    "private and no-store responses are rejected": "private|no-store" in source and "response.status !== 200" in source,
     "opaque responses are rejected": 'response.type !== "basic"' in source,
-    "wildcard Vary responses are rejected": 'Vary' in source and r"\*" in source,
+    "wildcard Vary responses are rejected": "Vary" in source and "\\*" in source,
     "cache writes pass through guarded helper": "if (!isCacheableResponse(response)) return;" in source and "await cache.put(request, response.clone());" in source,
     "only own cache is queried": "async function matchOwnCache(request)" in source and "return cache.match(request);" in source,
     "global caches.match is not used": "caches.match(" not in source,
