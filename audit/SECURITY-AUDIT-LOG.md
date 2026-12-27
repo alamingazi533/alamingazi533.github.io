@@ -237,8 +237,3 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-970**.
 - Latest batch: **5 PASS, 1 WARN, 0 FAIL**.
 - Next check: **F-971**.
-
-## Latest audit checkpoint
-- Audited through **F-970**.
-- Latest batch: **5 PASS, 1 WARN, 0 FAIL**.
-- Next check: **F-971**.
