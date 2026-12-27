@@ -4533,6 +4533,7 @@ function doGet_internal(e) {
       const r = values[i];
       if (!r[0]) continue;
       const ts = r[0] instanceof Date ? r[0] : new Date(r[0]);
+      if (!isFinite(ts.getTime()) || ts.getTime() > now.getTime() + 60000) continue;
       recent.push({
         time: Utilities.formatDate(ts, tz, "dd/MM/yyyy hh:mm a"),
         device: String(r[1] || "অজানা"),
