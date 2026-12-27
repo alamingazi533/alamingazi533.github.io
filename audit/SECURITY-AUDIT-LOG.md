@@ -675,3 +675,16 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1195**.
 - Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
 - Next check: **F-1196**.
+
+
+### F-1196 — Visit tracking reports success even when throttled or persistence fails
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In the public `trackVisit` handler, a rate-limited request throws inside each of two separate `try` blocks; both errors are swallowed. Failures while incrementing `VISITOR_COUNT` or appending/trimming the Visits sheet are also swallowed. Regardless of those outcomes, the handler ends with `jsonOut({success: true, id: newVisitId})`; when logging is skipped or fails, the ID remains an empty string.
+- **Assessment:** The caller receives a success response even when the visit was not counted or logged (including rate-limited requests). This can make client-side status and monitoring misleading and hides persistent tracking failures. Return an explicit throttled/partial-failure result and distinguish property count from sheet-log outcome.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1196**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1197**.
