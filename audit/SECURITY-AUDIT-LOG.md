@@ -962,3 +962,12 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **F-1150 pagination finding:** The current `getStatusMessages` endpoint returns only the latest 500 rows as an ID-to-message map. The admin UI currently makes one request and replaces `window.__statusMsgs` with that map; it has no page loop or completion metadata. Full coverage requires a stable page contract (offset/cursor, bounded page size, total/hasMore) and client-side accumulation before rendering, while preserving existing edits and handling duplicate IDs deterministically.
 - **Decision:** Do not patch either path in this batch without first defining and reviewing the queue sheet/schema and page contract. The retry change affects customer notifications and could create duplicates; pagination changes the admin data-loading contract. No Apps Script candidate, admin UI, production source, Google Sheets, default branch, or deployment was changed during this review.
 - **Next safe implementation:** Build the durable email outbox and pagination contract together in an isolated candidate, add tests for duplicate verification requests, quota exhaustion, retry caps, concurrent workers, page boundaries, duplicate IDs, and large sheets, then run CI and admin regression checks before integration.
+
+
+### F-1220 — F-1140/F-1150 implementation contract prepared
+- **Result:** PASS (design/static contract review); runtime implementation and tests pending.
+- Added `security-fixes/F-1140-F-1150-Implementation-Spec.md` on the isolated audit branch.
+- F-1140 contract defines a deterministic per-application outbox key, locked claims, quota-aware bounded retries, stale-claim recovery, idempotent trigger setup, and explicit at-least-once delivery caveat. Exactly-once email delivery is not claimed because MailApp send and sheet state update cannot be made transactional.
+- F-1150 contract defines bounded newest-first pagination, total/hasMore/nextOffset metadata, duplicate-ID resolution, compatibility, and atomic client-side accumulation.
+- Includes 12 acceptance tests covering concurrency, quota, retry exhaustion, stale claims, state changes, duplicate-delivery caveat, page boundaries, duplicate IDs, failed pages, and stale refresh races.
+- **No runtime code was changed.** No Apps Script, Google Sheets, production site, default branch, email, or trigger was modified. The design is not yet eligible for merge; implement and test in a separate synthetic Apps Script project first.
