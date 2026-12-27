@@ -4001,13 +4001,19 @@ function doGet_internal(e) {
   if (p.action === "listQuestions") {
     if (p.password !== getAdminPassword()) return jsonOut({success: false, error: "wrong password"});
     const lq = getQuestionSheet_(), ll = lq.getLastRow(), qs = [];
-    if (ll > 1) {
-      const lv = lq.getRange(2, 1, ll - 1, 6).getValues();
+    let cursor = ll, scannedRows = 0;
+    const maxScanRows = 2000, batchSize = 200;
+    while (cursor > 1 && qs.length < 100 && scannedRows < maxScanRows) {
+      const take = Math.min(batchSize, cursor - 1, maxScanRows - scannedRows);
+      const startRow = cursor - take + 1;
+      const lv = lq.getRange(startRow, 1, take, 6).getValues();
       for (let i = lv.length - 1; i >= 0 && qs.length < 100; i--) {
-        qs.push({row: i + 2, time: lv[i][0] instanceof Date ? Utilities.formatDate(lv[i][0], Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm") : String(lv[i][0]), postId: lv[i][1], postTitle: lv[i][2], question: lv[i][3], contact: lv[i][4], status: lv[i][5] || "নতুন"});
+        qs.push({row: startRow + i, time: lv[i][0] instanceof Date ? Utilities.formatDate(lv[i][0], Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm") : String(lv[i][0]), postId: lv[i][1], postTitle: lv[i][2], question: lv[i][3], contact: lv[i][4], status: lv[i][5] || "নতুন"});
       }
+      scannedRows += take;
+      cursor = startRow - 1;
     }
-    return jsonOut({success: true, questions: qs});
+    return jsonOut({success: true, questions: qs, scannedRows:scannedRows, partial:cursor>1, hasMore:cursor>1});
   }
   if (p.action === "questionAction") {
     if (p.password !== getAdminPassword()) return jsonOut({success: false, error: "wrong password"});
