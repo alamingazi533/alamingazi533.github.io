@@ -763,3 +763,15 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1202**.
 - Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
 - Next check: **F-1203**.
+
+### F-1203 — Registration evidence uploads validate file content and size
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `validateUpload_` checks the supplied MIME type against the endpoint allowlist, strips the optional data-URL prefix, validates the Base64 character set, decodes the payload, enforces the decoded-byte limit, and calls `sniffImageType_` to confirm the actual file signature is an allowed image type before returning the upload bytes. Registration screenshot and applicant-photo paths use this helper with 5 MiB limits and explicit image allowlists.
+- **Assessment:** This registration upload path does not rely on the client MIME label alone and applies both content-type and decoded-size checks before Drive file creation. This PASS applies only to these registration evidence uploads; separate post-media upload paths require their own review.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1203**.
+- Latest batch: **1 PASS, 0 WARN, 0 FAIL**.
+- Next check: **F-1204**.
