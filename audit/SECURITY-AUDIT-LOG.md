@@ -917,3 +917,28 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Candidate remediation batch: **7 finding areas addressed in source; CI/runtime verification pending**.
 - Production changes: **none**.
 - Final closure is pending CI and remaining WARN triage.
+
+### F-1217 — Final remediation batch 2: subscriptions, index status, restore and bounded admin reads
+- **Result:** PASS (static patch review; CI/runtime verification pending)
+- **Branch:** `audit/final-remediation-batch-2026-12-27`
+- **Candidate source commit before this log entry:** `149cc56c4cdbce07e1fd5c70d34c8de43daa8173`
+- **Finding areas addressed in the isolated candidate source:**
+  - F-1119: Reject subscription email values longer than 254 characters.
+  - F-1120: Rate-limit public confirmation-link requests before the Subscribers sheet scan.
+  - F-1129: Serialize blocklist add/remove operations with ScriptLock. Row-index requests can still be stale after an earlier deletion; stable-key removal is a remaining refinement.
+  - F-1138: Stop Google-index status mutation when the shared lock cannot be acquired.
+  - F-1139: Serialize Google-index manual status reads/writes; accept only `indexed`, `submitted`, or the UI's explicit blank-state removal.
+  - F-1141: Limit forced Search Report refresh to one request per ten minutes.
+  - F-1142: Limit returned Search Report queries to 100 and reject serialized payloads above 90 KB before caching/returning.
+  - F-1143: Preserve existing indexed state for unknown checker verdicts; only explicit `PASS` and `FAIL` update it.
+  - F-1144: Report partial/missing per-URL checker results as non-success rather than unconditional success.
+  - F-1145: Reject invalid Google-index status values instead of silently deleting state.
+  - F-1146: Reject empty/fully-invalid index-check batches before the external checker request.
+  - F-1147: Validate restored app IDs and reject duplicates under the existing Trash restore lock.
+  - F-1148: Apply a 3 MB cap to backup CSV preview only; full backup verification is not subject to this preview limit.
+  - F-1149: Strictly parse and round-trip-check follow-up dates in both request paths.
+  - F-1150: Bound the status-message response to the latest 500 sheet rows. This bounds the response but is not yet a full pagination interface; older notes may not appear in the admin response.
+  - F-1151: Clear the public-app cache after restoring an app.
+- **Scope/safety:** Only the isolated candidate source and this audit log on the audit branch were changed. No production Apps Script, Google Sheets, default branch, or live deployment was changed.
+- **Verification:** Static diff review only at this checkpoint. GitHub CI and Node syntax validation are pending. Apps Script runtime, lock contention, CacheService behavior, and UI regression are not yet tested.
+- **Remaining items:** F-1140 payment-verification email retry remains unresolved. F-1129 stable-key removal and F-1150 full pagination remain follow-up work. Earlier F-1209/F-1210 ScriptCache eviction and project-wide lock contention caveats remain open.
