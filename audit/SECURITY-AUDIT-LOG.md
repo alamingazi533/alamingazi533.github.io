@@ -1082,3 +1082,25 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - No application/backend logic changed in this batch. The fix is limited to the candidate branch regression test.
 - **Remaining:** A fresh PR workflow must confirm the harness executes and all assertions pass. Apps Script/Sheets runtime and browser tests remain pending.
 - **Safety:** Candidate branch only. No default-branch file, live Apps Script project, Google Sheets, public site, trigger, email, or deployment changed.
+
+
+### F-1233 — F-1181 activity/history log append-and-trim serialization
+- **Result:** PASS (isolated candidate static patch review; Apps Script runtime/concurrency validation pending).
+- Both `logAdminActivity_` and `logApplicationHistory_` now acquire a dedicated `LockService.getUserLock()` before sheet creation/read, append, and retention trimming. Each helper releases the lock in `finally`, uses a bounded 5-second acquisition attempt, and returns an explicit boolean result. Lock or sheet failures are written to the Apps Script execution log and return false rather than being silently swallowed.
+- The dedicated user lock is separate from the project-wide ScriptLock used by mutation handlers. This avoids attempting to reacquire ScriptLock from helpers that are already called inside ScriptLock-protected handlers. The current deployment manifest executes web-app code as the deploying user; triggers also execute under the script owner. Static review found no other UserLock acquisition in the candidate.
+- **Remaining:** Test simultaneous logger calls, nested invocation from ScriptLock-held handlers, lock timeout, sheet creation, append failure, and retention trimming in a disposable Apps Script project. Logging remains best-effort: a failed log write does not roll back the primary application action.
+- **Safety:** Candidate branch only. No live Sheets, production Apps Script, default branch, or deployment changed.
+
+### F-1234 — F-1182 bounded revision-history scan
+- **Result:** PASS (isolated candidate static implementation and regression assertions added; Apps Script/Sheets runtime and browser tests pending).
+- Replaced the full PostHistory sheet read with reverse batches of at most 500 rows, capped at 3,000 scanned rows per request, stopping after ten matching revisions. Response includes `scannedRows`, `partial`, and `hasMore` metadata. If the cap is reached before ten matches, the admin panel explicitly warns that older revisions may exist; it does not present the partial list as complete.
+- Updated revision-history retrieval to use the authenticated POST compatibility shim, so the admin token is no longer placed in the URL query string.
+- Added CI regression assertions for bounded reverse reads, partial-result disclosure, and POST credential transport.
+- **Remaining:** Test sparse and dense history, batch boundaries, missing sheet, invalid IDs, partial scans, and restore-to-editor behavior in disposable Apps Script/browser tests. No live PostHistory sheet was read or changed.
+- **Safety:** Candidate branch only. No production Apps Script, live Sheets, public site, default branch, or deployment changed.
+
+### F-1235 — F-1183 server-side link-checker SSRF limitation
+- **Result:** WARN (open; no unverified SSRF fix claimed).
+- Reconfirmed that `checkLinks` accepts administrator-supplied HTTP(S) URLs and uses `UrlFetchApp.fetch` with redirects enabled. A syntactic URL validator alone cannot guarantee that a hostname resolves only to public IP space, and following redirects can move a request to a different destination. Apps Script does not expose a dependable built-in DNS resolution/redirect inspection primitive for enforcing a complete public-IP policy.
+- **Decision:** Do not add a superficial hostname regex and label the SSRF issue fixed. A safe implementation needs a trusted external checker with enforced public-destination policy, or a deliberate change to the feature's behavior that stops server-side fetching. Keep this finding open for a separate design decision.
+- **Safety:** No change to link-check behavior or external network requests in this batch.
