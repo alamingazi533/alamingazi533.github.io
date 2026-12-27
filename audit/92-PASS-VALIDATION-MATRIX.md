@@ -15,7 +15,7 @@ Validation stages are separate: (1) candidate source review, (2) automated regre
 - Original findings in scope: 96
 - Substantive open WARNs excluded: 4
 - PASS findings tracked here: 92
-- Current candidate has 48 named assertions in `scripts/security-regression-audit.py`; these are source-level regression assertions, not a substitute for Apps Script runtime tests.
+- Current candidate has 49 named assertions in `scripts/security-regression-audit.py`; these are source-level regression assertions, not a substitute for Apps Script runtime tests.
 - Latest PR head CI checks were attached but still queued at last inspection; no green CI result is claimed.
 - Runtime/Browser evidence is not presumed from the original PASS label. Each finding must be explicitly verified before closure.
 
@@ -131,3 +131,13 @@ Validation stages are separate: (1) candidate source review, (2) automated regre
 - No claim of exactly-once email delivery; the outbox and review-request flows are at-least-once across the documented crash window.
 - No claim of complete SSRF protection while DNS/private-IP enforcement is unresolved.
 - Preserve existing posts, applications, and backups. No production changes are authorized by this validation matrix.
+
+
+## Latest execution snapshot — 2026-12-27
+
+- Candidate head: `8c494a05589570ff66dbe769b742d4dcdc8da2c8`.
+- GitHub Actions check-runs attached to this exact head: `validate`, `workflow-security`, `lighthouse`, and CodeQL analyses for Python, JavaScript/TypeScript, and Actions.
+- At the latest poll, all six checks were still `queued`; none is counted as passed.
+- The security regression source currently contains 49 named assertions (including the dynamic-HTML assertion family); the backup/recovery source audit contains 12 source-level checks.
+- The site-validation workflow also invokes the existing SEO, performance, service-worker, image, redirect, privacy, accessibility, internal-link, desktop, mobile, and reader-experience regression scripts.
+- This is execution inventory only. A script being present in the workflow is not evidence of a successful run. No Apps Script/Sheets/Drive/MailApp disposable runtime test has been performed.
