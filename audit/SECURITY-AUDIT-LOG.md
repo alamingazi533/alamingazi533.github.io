@@ -616,3 +616,23 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1190**.
 - Latest batch: **3 PASS, 5 WARN, 0 FAIL**.
 - Next check: **F-1191**.
+
+
+### F-1191 — Scheduled-post listing returns every future post with full content and no response cap
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The admin-authenticated `listScheduledPosts` action reads the complete Posts data range, filters future-dated non-draft entries, and adds each matching post's full content to the response. No maximum result count, paging parameter, or content truncation is visible.
+- **Assessment:** A large scheduled-post queue can produce a large Apps Script read and response payload, potentially causing slow admin loading or execution/response limits. Return a bounded page and avoid sending full post bodies when the listing only needs titles and scheduling metadata.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+### F-1192 — Bulk privacy-lock operation suppresses per-file permission failures and reports success
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The admin-authenticated `lockOldUploads` action iterates files in both designated upload-folder names, but each `setSharing(Access.PRIVATE, Permission.NONE)` failure is caught and ignored. The response still returns `success:true` and only the count of successful changes; it does not report how many files failed or whether every file was processed.
+- **Assessment:** The admin UI can report a successful operation even when some applicant images remain shared because permission changes failed. Track attempted, changed, and failed counts and return a partial-failure status so the remaining files can be reviewed and retried.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1192**.
+- Latest batch: **0 PASS, 2 WARN, 0 FAIL**.
+- Next check: **F-1193**.
