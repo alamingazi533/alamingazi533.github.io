@@ -591,6 +591,14 @@ check("Old-application archive copies source row to Trash before clearing person
     and 'sheet.getRange(row, 3, 1, 12).clearContent();' in gs,
     "F-1134/F-1135: archive must preserve a Trash copy and retain the Main row while clearing selected personal fields")
 
+check("Old-application archive performs cache invalidation and activity logging after ScriptLock release",
+    'archiveResult = archiveOldApps_(dys, String(p.apply || "") === "1");' in gs
+    and 'if (archiveResult && archiveResult.success && archiveResult.done > 0)' in gs
+    and gs.find('lockA.releaseLock()') < gs.find('clearCache(["cache_getStats", "cache_getHomeData"])', gs.find('if (p.action === "archiveOldApps")'))
+    and gs.find('clearCache(["cache_getStats", "cache_getHomeData"])', gs.find('if (p.action === "archiveOldApps")')) < gs.find('logAdminActivity_("archive_old_apps"', gs.find('if (p.action === "archiveOldApps")'))
+    and 'clearCache(["cache_getStats", "cache_getHomeData"]);' not in gs[gs.find('function archiveOldApps_'):gs.find('// ============ দুই ধাপের লগইন')],
+    "F-1210: preserve atomic Trash/Main writes but move secondary cache and activity work outside the project-wide lock")
+
 check("Unknown Google-index checker verdict preserves existing marker and reports failure",
     'else { cFailed++; cErr = "unknown checker verdict"; }' in gs
     and 'cMap[s] = "indexed"' in gs,
