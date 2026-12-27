@@ -1224,3 +1224,17 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Delivery limitation:** MailApp send and ScriptProperties update are not transactional. If an execution crashes after MailApp accepts the message but before the SENT marker is saved, a stale SENDING reservation may be retried after 15 minutes and a duplicate email is possible. This is at-least-once behavior, not exactly-once. The concurrency race is mitigated; this crash-window caveat remains documented.
 - Added CI assertion for reservation-before-send and legacy sent marker compatibility. Runtime tests must exercise concurrent completion updates, lock timeout, MailApp exception, and stale reservation recovery in a disposable project.
 - **Safety:** Candidate branch only. No production ScriptProperties, applicant email, live Sheets, default branch, or deployment changed.
+
+
+### F-1256 — F-1207 non-atomic CAPTCHA counter closure
+- **Result:** PASS (candidate static source review; runtime CacheService/LockService concurrency tests pending).
+- The earlier fixed-bucket `globalRateLimited_` counter is no longer the CAPTCHA issuance control. `getCaptcha` uses `reserveCaptchaIssue_`, which obtains ScriptLock before reading and writing the rolling-window timestamp list; concurrent requests cannot overwrite the same stale count while the lock is held. This resolves F-1207's non-atomic get/put race and fixed-bucket boundary issue for CAPTCHA issuance.
+- Cache eviction and project-wide lock contention remain separate WARNs under F-1209 and F-1210. No durable-quota claim is made.
+
+### F-1257 — F-1183 residual SSRF boundary remains open
+- **Result:** WARN (not fully resolved).
+- F-1242 through F-1244 add destination parsing, obvious local/IP rejection, alternate numeric IP rejection, and disable redirects. However Apps Script UrlFetchApp does not expose a reliable connection-time resolved-IP policy here; a public-looking hostname can still resolve or re-resolve to a private/metadata address. The checker is safer but does not provide complete SSRF protection. Keep F-1183 open until a trusted DNS/IP-enforcing proxy is available or server-side URL fetching is removed.
+
+### F-1258 — F-1212 current-head CI attachment restored
+- **Result:** PASS for run attachment (workflow outcomes pending).
+- GitHub Actions runs are now associated with the current PR head `7126e538934a38e34e98d20af29f0d6b8d5b1594`: Workflow security policy run `52073578382` is queued. Earlier latest-head runs for the immediately preceding commit also included Site Safety and Lighthouse. This resolves the specific “no checks attached to current head” condition; it does not mean the queued workflows have passed. Verify completed conclusions against the final head before considering CI green.
