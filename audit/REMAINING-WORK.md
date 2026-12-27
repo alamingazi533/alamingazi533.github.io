@@ -4,21 +4,17 @@ Last reconciled: 2026-12-27
 Branch: `audit/final-remediation-batch-2026-12-27`
 PR: #226 (Draft; keep unmerged)
 
-This file lists unfinished work only. Completed source-mapping, isolated sequential CAPTCHA harness, and current-head CI/Lighthouse tasks are not listed as pending.
+This file lists unfinished work only. Completed source-mapping, isolated sequential CAPTCHA harness, and current-head CI/Lighthouse checks are not listed as pending.
 
-## Completed verification on current head
+## Latest verification on current head
 
-Exact head: `aade59a55e11c592269984c07164c96423ee0d77`
+Exact head: `01e5b39277b08f77341c2733de0baef833cf059c`
 
-- Site safety checks #566: completed SUCCESS.
-- Workflow security policy #269: completed SUCCESS.
-- Lighthouse performance audit #351: completed SUCCESS; 16 lab reports generated and uploaded as artifact `lighthouse-performance-reports`.
-- Homepage local comparison (same Lighthouse settings): mobile Performance 96 → 97; desktop 100 → 100.
-- Category pages: mobile scores alerts 98 → 99, monetization 99 → 99, recovery 98 → 98; desktop scores all 100 → 100.
-- Four monitored posts: mobile scores 79 → 79, 100 → 99, 99 → 99, 80 → 80; desktop scores 97 → 98, 100 → 100, 100 → 100, 99 → 98.
-- The monitored-post sample shows small mixed LCP changes; this is not evidence of a site-wide regression or improvement. Lighthouse is lab data, not field-user CrUX data.
-- PageSpeed Insights/CrUX field data was skipped because no `PAGESPEED_INSIGHTS_API_KEY` secret is configured. No key was added.
-- Performance workflow success means the audit ran and reports were generated; it does not mean every individual page score improved.
+- Site safety checks #570: completed SUCCESS.
+- Workflow security policy #273: completed SUCCESS.
+- Lighthouse performance audit #355: completed SUCCESS; 16 lab reports generated and uploaded as artifact `lighthouse-performance-reports` (artifact ID `17986176365`, expires 2027-01-26).
+- These are CI/static and lab-audit results. They do not establish Apps Script runtime correctness, browser/admin behavior, production safety, or field-user Core Web Vitals.
+- Earlier Lighthouse comparison details remain in the prior audit evidence; the latest successful run confirms the audit workflow completed on this exact head.
 
 ## Remaining tasks
 
@@ -38,8 +34,8 @@ Exact head: `aade59a55e11c592269984c07164c96423ee0d77`
 3. **Run disposable browser/admin regression.**
    - Verify pagination, stale-response handling, moderation, backup preview/restore safeguards, receipt privacy, and error/retry states against a test deployment.
 
-4. **Fresh CI and final evidence reconciliation.**
-   - Verify all required workflows on the latest PR head after every audit/documentation/code commit.
+4. **Final evidence reconciliation after further changes.**
+   - The three required workflows are green on current head `01e5b392...`. Re-run them after any subsequent audit/documentation/code commit.
    - Reconcile each finding against actual test evidence; source assertions and harness preparation are not runtime evidence.
    - Keep PR #226 Draft until all required validation is complete.
 
