@@ -2358,7 +2358,7 @@ function doPost_internal(e) {
     } catch(err) { return jsonOut({success:false,error:"update busy or failed"}); }
     finally { try { payLock.releaseLock(); } catch (_) {} }
     let payQueued=false, queueError="";
-    if(String(data.paymentStatus)==="ভেরিফাইড" && prevPay!=="ভেরিফাইড") {
+    if(String(data.paymentStatus)==="ভেরিফাইড") {
       const queueResult=enqueuePaymentVerifiedEmail_(String(appData&&appData[14]||data.id));
       payQueued=!!queueResult.queued;
       queueError=queueResult.error||"";
