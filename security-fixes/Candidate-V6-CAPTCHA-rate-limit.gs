@@ -5228,16 +5228,29 @@ function sendStatusPushNotification(sheet, rowIndex, newStatus, applicationRow) 
 
 function maybeSendReviewRequest(sheet, rowIndex, newStatus, applicationRow) {
   if (newStatus !== "\u09b8\u09ae\u09cd\u09aa\u09a8\u09cd\u09a8") return; // শুধু "সম্পন্ন" স্ট্যাটাসে
+  let reservation = "", appId = "";
+  const props = PropertiesService.getScriptProperties();
   try {
     const row = Array.isArray(applicationRow) ? applicationRow : sheet.getRange(rowIndex, 1, 1, 18).getValues()[0];
-    const applicantEmail = row[5];
-    const applicantName = row[1];
-    const appId = row[14];
-    if (!applicantEmail) return;
-
-    const alreadySentFlag = PropertiesService.getScriptProperties().getProperty("REVIEW_SENT_" + appId);
-    if (alreadySentFlag) return;
-
+    const applicantEmail = String(row[5] || "").trim();
+    const applicantName = String(row[1] || "");
+    appId = String(row[14] || "").trim();
+    if (!applicantEmail || !appId || appId.length > 100) return;
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(3000)) return;
+    try {
+      if (props.getProperty("REVIEW_SENT_" + appId)) return;
+      const stateKey = "REVIEW_STATE_" + appId;
+      const state = String(props.getProperty(stateKey) || "");
+      if (state.indexOf("SENT:") === 0) return;
+      if (state.indexOf("SENDING:") === 0) {
+        const parts = state.split(":");
+        const started = Number(parts[1] || 0);
+        if (started && Date.now() - started < 15 * 60 * 1000) return;
+      }
+      reservation = "SENDING:" + Date.now() + ":" + Utilities.getUuid();
+      props.setProperty(stateKey, reservation);
+    } finally { lock.releaseLock(); }
     const subject = "আপনার সমস্যাটি সমাধান হয়েছে — একটি রিভিউ দিন";
     const body =
       "প্রিয় " + applicantName + ",\n\n" +
@@ -5245,8 +5258,25 @@ function maybeSendReviewRequest(sheet, rowIndex, newStatus, applicationRow) {
       "আমাদের সেবা কেমন লেগেছে জানাতে একটা ছোট রিভিউ দিলে খুব উপকার হয়:\n" + SITE_URL + "\n\n" +
       "ধন্যবাদ,\nমোঃ আলামিন ইসলাম";
     MailApp.sendEmail(applicantEmail, subject, body);
-    PropertiesService.getScriptProperties().setProperty("REVIEW_SENT_" + appId, "1");
+    const doneLock = LockService.getScriptLock();
+    if (!doneLock.tryLock(3000)) return;
+    try {
+      const stateKey = "REVIEW_STATE_" + appId;
+      if (props.getProperty(stateKey) === reservation) {
+        props.setProperty(stateKey, "SENT:" + Date.now());
+        props.setProperty("REVIEW_SENT_" + appId, "1");
+      }
+    } finally { doneLock.releaseLock(); }
   } catch (err) {
+    if (reservation && appId) {
+      const failLock = LockService.getScriptLock();
+      if (failLock.tryLock(3000)) {
+        try {
+          const stateKey = "REVIEW_STATE_" + appId;
+          if (props.getProperty(stateKey) === reservation) props.setProperty(stateKey, "FAILED:" + Date.now());
+        } finally { failLock.releaseLock(); }
+      }
+    }
     // ইমেইল পাঠাতে ব্যর্থ হলেও স্ট্যাটাস আপডেট প্রভাবিত হবে না
   }
 }
