@@ -158,6 +158,52 @@ check("Link checker rejects obvious local/IP destinations and never follows redi
     and "redirectsFollowed:false" in gs,
     "link checker must reject literal IPs/local hostnames and avoid following redirect chains")
 
+check("Manual and deferred static sync use atomic owner claims",
+    "function claimSyncRun_()" in gs
+    and "lock.tryLock(3000)" in gs
+    and 'pr.setProperty("SYNC_OWNER", owner)' in gs
+    and 'if (pr.getProperty("SYNC_OWNER") !== owner) return false;' in gs
+    and "const claim = claimSyncRun_();" in gs
+    and "finally { releaseSyncRun_(owner); }" in gs,
+    "sync start must atomically claim ownership and only its owner may refresh/release the run")
+
+check("Snapshot and full-sync actions report snapshot/static-sync failures",
+    "snapshot published but static sync failed:" in gs
+    and 'throw new Error("snapshot publish failed:' in gs,
+    "successful snapshot publication must not hide a failed static page sync")
+
+check("Deferred sync records failures and schedules bounded retries",
+    'pr.setProperty("SYNC_LAST_ERROR", failure)' in gs
+    and 'pr.setProperty("SYNC_RETRY_COUNT", String(retry))' in gs
+    and "if (retry <= 3) scheduleSync_" in gs
+    and 'pr.deleteProperty("SYNC_LAST_ERROR")' in gs,
+    "deferred failures must be visible and retried only a bounded number of times")
+
+check("Skipped backup does not refresh actual backup timestamp",
+    'prp.setProperty("BACKUP_CHECK_LAST", new Date().toISOString())' in gs
+    and 'prp.setProperty("BACKUP_LAST", new Date().toISOString())' not in gs,
+    "unchanged checks must not pretend a new backup artifact was created")
+
+check("Missing GitHub ZIP export prevents backup fingerprint from suppressing retry",
+    "const zipRequired = !!githubTokenForBackup;" in gs
+    and "(!zipRequired || previousZipOk)" in gs
+    and 'prp.deleteProperty("BACKUP_FP")' in gs
+    and 'prp.setProperty("BACKUP_ZIP_OK", githubZipIncluded ? "1"' in gs,
+    "a failed optional ZIP export must be retried on a later unchanged backup run")
+
+check("Static backlog alert reports unavailable hash-map state",
+    'alertOnce_("hashmap",' in gs
+    and "SG_HASHES_UNAVAILABLE" in gs,
+    "the checker must not silently skip backlog detection when the hash map is malformed")
+
+check("Single and bulk status updates notify only on actual transitions",
+    "const previousStatus = String(sheet.getRange(rowNum,16).getValue() || \"\");" in gs
+    and "const previousStatus=String(sheet.getRange(resolved.row,16).getValue()||\"\");" in gs
+    and "let updatedCount=0, changedCount=0;" in gs
+    and "if(previousStatus===String(p.status)) return;" in gs
+    and "changed:statusChanged" in gs,
+    "repeat saves with the same status must not send duplicate status notifications")
+
 check("Activity and application history append/trim operations use a dedicated user lock",
     gs.count("const logLock = LockService.getUserLock();") == 2
     and gs.count("held = logLock.tryLock(5000);") == 2
