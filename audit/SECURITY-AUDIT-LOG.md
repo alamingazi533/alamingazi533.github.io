@@ -701,3 +701,16 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1197**.
 - Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
 - Next check: **F-1198**.
+
+
+### F-1198 — A malformed visit timestamp can abort the entire analytics response
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In the admin `getVisitStats` aggregation loop, each nonempty timestamp cell is converted with `r[0] instanceof Date ? r[0] : new Date(r[0])`. The resulting `ts` is immediately passed to `Utilities.formatDate(ts, tz, "yyyy-MM-dd")` and later used for time arithmetic; no validity check (such as `isNaN(ts.getTime())`) appears before these operations. The recent-visits loop similarly formats the parsed timestamp without validation.
+- **Assessment:** A malformed nonempty timestamp in the Visits sheet can cause date formatting/aggregation to throw and prevent the complete cached analytics response, rather than skipping or reporting the bad row. Validate timestamps and isolate invalid records so one damaged row cannot disable the dashboard.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1198**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1199**.
