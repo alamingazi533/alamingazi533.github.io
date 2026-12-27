@@ -184,7 +184,61 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Runtime status:** Static source review only; no browser exploit test performed. Candidate V6 is not confirmed as deployed.
 - **Duplicate check:** No exact prior finding recorded for JSON-LD script-context escaping; distinct from ordinary HTML attribute escaping in the surrounding meta tags and from comment/post authorization findings.
 
+
+## F-965 — App share-preview metadata uses context-appropriate HTML attribute escaping
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `renderAppSEOPage_` derives the app preview title and description from stored app fields, then applies `escapeForHtmlAttr` to the title, description, canonical URL, Open Graph title/description/image/URL, and Twitter title/description fields before inserting them into HTML attributes. The app ID is URL-encoded when constructing the destination URL, and the icon field is accepted only when it begins with HTTP(S).
+- **Assessment:** The reviewed app share-preview metadata path applies the appropriate attribute escaping and URL encoding to the dynamic values examined. This check does not assess the safety of the remote image host itself.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-964, which concerns JSON-LD embedded in a script-data context on post previews; this check is limited to app-preview HTML attributes.
+
+## F-966 — Static post-page head metadata escaping
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `sgHead` and `sgHeadEn` apply `sgEsc` to the generated page title, meta description, and canonical URL before inserting them into HTML. The reviewed `sgEsc` helper encodes ampersands, angle brackets, double quotes, and apostrophes.
+- **Assessment:** The dynamic head metadata fields reviewed are escaped for their HTML text/attribute contexts, reducing the risk of malformed metadata or markup injection through post titles, descriptions, and canonical values.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-964's JSON-LD script-data context; this is the static page HTML head metadata path.
+
+## F-967 — Markdown link renderer restricts link schemes
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `sgInline` first HTML-escapes the supplied content, then recognizes Markdown links only when the destination matches an HTTP(S) URL, a root-relative path, or a query-relative path. The link label is therefore escaped before insertion, and the destination grammar does not accept `javascript:`, `data:`, or other arbitrary schemes.
+- **Assessment:** The reviewed static-post Markdown link renderer does not directly turn arbitrary script or data schemes into clickable links. External HTTP(S) links receive `rel="noopener"`.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-802/F-911/F-912 media MIME validation and from application ID-link normalization; this check concerns Markdown links in generated static post content.
+
+## F-968 — FAQ structured data escapes HTML script terminators
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `sgFaqLd` serializes the FAQPage object with `JSON.stringify(...)` and replaces every literal less-than sign with the JSON escape sequence `\\u003c` before embedding the result inside an `application/ld+json` script element.
+- **Assessment:** The FAQ structured-data renderer uses script-context-safe escaping for the character that could begin a literal closing script tag. This is separate from the older `renderPostSEOPage` JSON-LD path recorded in F-964, which does not apply the same escaping.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Not a duplicate of F-964; it verifies a separate FAQPage JSON-LD renderer that already applies the mitigation.
+
+## F-969 — RSS feed XML text fields are escaped
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `sgFeed` passes the generated feed title, each post title, and the post-description excerpt through `sgXml`. The helper encodes ampersands and angle brackets (and also double quotes) before those values are inserted into XML text nodes. Feed links are generated through `sgUrl`, whose slug helper restricts identifiers to alphanumeric characters and truncates them to eight characters.
+- **Assessment:** The reviewed dynamic RSS text fields are XML-escaped, so markup characters in post content do not directly break the feed's XML structure. The separate short-slug collision concern remains tracked under earlier audit findings and is not cleared by this check.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-752's invalid-date fallback and F-753's feed result limit; this check is specifically XML text escaping.
+
+## F-970 — Dynamic sitemap XML location values are escaped and post IDs URL-encoded
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `renderSitemapXml` URL-encodes each post ID when constructing its query URL, then applies `escapeForHtmlAttr` to the resulting `<loc>` text value. That helper encodes ampersands and angle brackets as well as quotes before the value is inserted into the XML document. The other sitemap fields are generated from fixed frequency/priority values and formatted dates.
+- **Assessment:** The reviewed dynamic sitemap location values are encoded for URL use and escaped for XML text insertion. This check does not re-verify sitemap reachability, indexing, completeness, or production deployment.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from earlier sitemap coverage/short-post findings; this check is limited to XML serialization of the generated location values.
+
 ## Latest audit checkpoint
-- Audited through **F-964**.
-- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
-- Next check: **F-965**.
+- Audited through **F-970**.
+- Latest batch: **5 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-971**.
+
+## Latest audit checkpoint
+- Audited through **F-970**.
+- Latest batch: **5 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-971**.
