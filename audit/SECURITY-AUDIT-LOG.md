@@ -89,6 +89,16 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Duplicate check:** Distinct check from prior findings about public post filtering and unbounded result size.
 
 ## Latest audit checkpoint
-- Audited through **F-955**.
-- Latest batch: **2 PASS, 0 WARN, 0 FAIL**.
-- Next check: **F-956**.
+- Audited through **F-956**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-957**.
+
+
+## F-956 — Admin post-list response has no pagination or result cap
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The password-protected `listPosts` action reads the entire Posts sheet using `getDataRange().getValues()`, iterates every non-empty post row, includes the complete post `content` plus media URLs and metadata in each item, and returns the full array. No page, offset, cursor, maximum result count, or truncation is applied in this handler.
+- **Assessment:** This is an authenticated admin endpoint, so it is not a public data-disclosure finding. As the post archive grows, the full content payload and full-sheet scan can increase Apps Script execution time, response size, and admin-panel loading time; sufficiently large responses may become unreliable.
+- **Recommendation:** Add bounded server-side pagination (stable ID/cursor preferred over mutable row offsets) and load full post content only when opening an individual post for editing. Preserve current authorization and existing post data.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct endpoint from F-945 public `getPosts`, F-947 `listTrash`, and F-949 `listSubscribers`; same general performance pattern, but separately scoped admin post-list response.
