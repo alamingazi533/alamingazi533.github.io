@@ -38,3 +38,22 @@ A durable quota would require a persistent store with a documented concurrency s
 
 ## Safety
 Only the candidate branch and audit/test documentation are changed. No live Apps Script project, production Sheet, production cache, trigger, default branch, or deployment is changed.
+
+## 2026-12-28 — Safe disposition of the four remaining WARNs
+
+This is a risk-disposition record, not a claim that any WARN has been closed. No candidate code or production configuration was changed.
+
+| Finding | What static review establishes | Safe next step | Why no code-only closure was applied |
+|---|---|---|---|
+| F-1183 — SSRF / DNS rebinding | The link checker rejects literal IPs, local hostnames, credentials, unusual ports, and does not follow redirects. It still cannot prove the resolved connection IP is public. | Use a trusted fetch proxy that enforces destination IP policy at connection time. Until then, keep the checker restricted to the current admin-only workflow and do not treat the checks as an SSRF-complete boundary. | Hostname allowlists or pre-resolving DNS in Apps Script do not prevent rebinding between validation and connection. Silently disabling the checker would remove an existing admin feature and is not authorized by this review. |
+| F-1195 — Shared public question quota | The current 15/hour counter is project-wide, best-effort, and has no trustworthy visitor identity. | Design a layered quota only after selecting a trusted identity source (for example, a trusted edge proxy) and defining a separate global abuse ceiling. | Browser IDs, cookies, and client-supplied headers are forgeable/resettable. Per-post limits alone do not establish per-visitor fairness. Raising/removing the global cap would change abuse exposure without evidence. |
+| F-1209 — CacheService eviction | CAPTCHA rolling-window state is serialized while present, but ScriptCache may evict it early. | Evaluate durable state with a documented atomic update strategy and measured Apps Script quota/latency impact in a disposable project. Keep the current fail-closed behavior on observed cache/lock errors. | Replacing CacheService with PropertiesService or Sheets without concurrency and quota tests could introduce lost updates, new bottlenecks, or quota exhaustion. A cache TTL is not a durability guarantee. |
+| F-1210 — Project-wide ScriptLock | The lock is shared across all executions in this Apps Script project; source review alone cannot quantify real contention. | Run the prepared contention test only in a disposable Apps Script project after the user explicitly chooses to resume the previously deferred authorization-sensitive test. | Changing ScriptLock broadly to UserLock/DocumentLock or removing locks can break cross-user atomicity. The user previously deferred the isolated trigger harness after Google showed an authorization warning; do not prompt for authorization or run it without a new explicit choice. |
+
+### Current decision
+
+- Keep all four findings **WARN / OPEN**. Do not relabel them PASS based on static assertions, CI success, or this document.
+- No production Apps Script, spreadsheet, Drive folder, trigger, mail recipient, or deployment was accessed or changed.
+- No new external service, paid service, proxy, database, or identity provider was introduced. Any future proxy/identity design must be free-service-compatible or separately approved before adoption.
+- PR #226 remains Draft and unmerged. The paired candidate backend/admin UI must not be deployed independently.
+- Next safe engineering work: prepare a proxy/identity architecture proposal and a disposable durable-counter experiment plan; neither requires touching production. Actual platform runtime validation remains blocked until a separate disposable Apps Script environment is available.
