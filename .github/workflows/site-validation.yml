@@ -1,6 +1,8 @@
 name: Site safety checks
 
 on:
+  push:
+    branches: [stack/f15-on-f01-f03-20261226]
   pull_request:
     branches: [main, security/f01-f03-hardening-20261226]
   workflow_dispatch:
