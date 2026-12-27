@@ -122,3 +122,45 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Recommendation:** Validate the requested post ID against the Posts sheet before returning comments; require an existing, currently published, public post. Return an empty/not-found response for draft, private, invalid, or future-scheduled posts. Preserve the approved-comment filter.
 - **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
 - **Duplicate check:** Distinct from F-957, which concerns creating comments against invalid/unpublished posts. F-958 concerns reading already-approved comments from a non-public post; also distinct from F-937 pagination/result-limit concerns.
+
+
+## F-959 — Concurrent blog subscription requests can create duplicate email rows
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `subscribeToBlog` handler reads the Subscribers sheet, scans existing email values, and then calls `appendRow` when no match is found. No lock or atomic uniqueness check protects the read-then-append sequence.
+- **Assessment:** Two overlapping requests for the same email can both observe no existing row and append duplicate pending subscriptions. This can inflate subscriber counts and create repeated confirmation messages or duplicate digest recipients (the digest has an in-memory per-run dedupe, but that does not prevent duplicate stored rows).
+- **Recommendation:** Serialize the duplicate-check/append sequence with a script lock and recheck inside the lock; optionally normalize and deduplicate existing rows through a separate, reviewed maintenance process. Do not delete existing rows automatically.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-72/F-404/F-536 subscriber deletion/duplicate race observations, which concern other subscriber operations; this check is specifically the public subscription create path.
+
+## F-960 — Weekly digest records completion even when delivery is partial or fails
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `sendWeeklyDigest` catches and ignores individual `MailApp.sendEmail` errors, increments `sent` only on successful calls, but writes `DIGEST_LAST = Date.now()` after the loop regardless of how many sends failed or whether any recipient was successfully mailed.
+- **Assessment:** A transient MailApp failure or quota/recipient error can leave some confirmed subscribers without the weekly digest, while the five-day suppression marker prevents an immediate retry. The function returns a sent count but does not persist a failed-recipient retry queue or expose per-recipient failures.
+- **Recommendation:** Track attempted/success/failed counts and persist a bounded retry state for failures; set the completion marker only according to an explicit partial-delivery policy. Avoid blind full-batch retries that could resend to recipients who already received the digest.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Related to prior scheduled-notification delivery findings, but this is the weekly email digest path and its own global suppression marker.
+
+## F-961 — Backup restore staging does not validate CSV headers against the selected sheet schema
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `restoreBackupSheet_` verifies the selected file checksum when a manifest exists, parses CSV syntax, pads rows to the widest row, and writes the result into a new staging tab. It does not compare the first row against the expected header schema for the requested sheet before creating/populating the tab. The preview helper reports headers but does not enforce a schema match in the restore handler.
+- **Assessment:** A syntactically valid CSV with the wrong sheet's columns or a modified header can be staged as if it were the selected sheet. The workflow does not overwrite the live sheet, which limits immediate impact, but a user may mistake an incompatible staging tab for a restorable backup.
+- **Recommendation:** Define expected headers/schema per supported sheet and reject mismatches before creating the staging tab; show the detected and expected headers in the preview. Preserve the current staging-only behavior.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Related to F-923/F-853 expected-schema warnings, but this entry documents the specific restore staging code path reviewed here; re-check whether those earlier records cover the same function before treating it as a separate remediation item.
+
+## F-962 — Pending TOTP setup secret has no visible expiry
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `totpSetup` generates a secret and stores it as `TOTP_PENDING`; `totpEnable` accepts that stored value when the supplied OTP verifies, then promotes it to `TOTP_SECRET`. In the reviewed setup/enable path, no creation timestamp, expiry check, or time-based cleanup for `TOTP_PENDING` is visible.
+- **Assessment:** An abandoned setup secret can remain in Script Properties indefinitely until another setup overwrites it or it is explicitly cleared. This is primarily a security-state hygiene and setup-integrity concern; it is not evidence that the secret is publicly exposed.
+- **Recommendation:** Store a pending-secret creation time and enforce a short setup window during enable; clear expired pending state. Keep the active TOTP secret and existing login checks unchanged.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Related to prior TOTP pending-state/concurrency findings (including F-263/F-266/F-269/F-272/F-645/F-695), but this check is specifically the absence of a pending-secret expiry in the setup-to-enable lifecycle; compare against those earlier scopes before counting as a unique root cause.
+
+## Latest audit checkpoint
+- Audited through **F-962**.
+- Latest batch: **0 PASS, 4 WARN, 0 FAIL**.
+- Next check: **F-963**.
