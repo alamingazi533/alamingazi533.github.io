@@ -3924,12 +3924,33 @@ function doGet_internal(e) {
   }
   if (p.action === "questionAction") {
     if (p.password !== getAdminPassword()) return jsonOut({success: false, error: "wrong password"});
-    const qa = getQuestionSheet_(), qr = parseInt(p.row, 10), qop = String(p.op || "");
-    if (!qr || qr < 2 || qr > qa.getLastRow()) return jsonOut({success: false, error: "not found"});
-    if (qop === "delete") qa.deleteRow(qr);
-    else if (qop === "done" || qop === "new") qa.getRange(qr, 6).setValue(qop === "done" ? "দেখা হয়েছে" : "নতুন");
-    else return jsonOut({success: false, error: "bad op"});
-    return jsonOut({success: true});
+    const qop = String(p.op || "");
+    if (["delete", "done", "new"].indexOf(qop) === -1) return jsonOut({success: false, error: "bad op"});
+    const qtime = String(p.qtime || ""), qpost = String(p.qpost || ""), qtitle = String(p.qtitle || "");
+    const qtext = String(p.qtext || ""), qcontact = String(p.qcontact || ""), qstatus = String(p.qstatus || "");
+    if (!qtime || !qtext || !["নতুন", "দেখা হয়েছে"].includes(qstatus) ||
+        qtime.length > 40 || qpost.length > 120 || qtitle.length > 300 || qtext.length > 1200 || qcontact.length > 254) {
+      return jsonOut({success: false, error: "প্রশ্নের তথ্য অসম্পূর্ণ বা অবৈধ; তালিকা রিফ্রেশ করুন"});
+    }
+    const qLock = LockService.getScriptLock();
+    try {
+      qLock.waitLock(15000);
+      const qa = getQuestionSheet_(), qlast = qa.getLastRow();
+      if (qlast < 2) return jsonOut({success: false, error: "not found"});
+      const qrows = qa.getRange(2, 1, qlast - 1, 6).getValues(), matches = [];
+      for (let i = 0; i < qrows.length; i++) {
+        const qr = qrows[i], qt = qr[0] instanceof Date ? Utilities.formatDate(qr[0], Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm") : String(qr[0] || "");
+        const qs = String(qr[5] || "নতুন");
+        if (qt === qtime && String(qr[1] || "") === qpost && String(qr[2] || "") === qtitle &&
+            String(qr[3] || "") === qtext && String(qr[4] || "") === qcontact && qs === qstatus) matches.push(i + 2);
+      }
+      if (matches.length !== 1) return jsonOut({success: false, error: matches.length ? "একাধিক একই প্রশ্ন পাওয়া গেছে; নিরাপত্তার জন্য পরিবর্তন করা হয়নি" : "প্রশ্নটি বদলে গেছে বা পাওয়া যায়নি; তালিকা রিফ্রেশ করুন"});
+      const target = matches[0];
+      if (qop === "delete") qa.deleteRow(target);
+      else qa.getRange(target, 6).setValue(qop === "done" ? "দেখা হয়েছে" : "নতুন");
+      return jsonOut({success: true});
+    } catch (err) { return jsonOut({success: false, error: "প্রশ্নের তালিকা ব্যস্ত বা পরিবর্তন ব্যর্থ"}); }
+    finally { try { qLock.releaseLock(); } catch (_) {} }
   }
   if (p.action === "listRevisions") {
     if (p.password !== getAdminPassword()) return jsonOut({success: false, error: "wrong password"});
