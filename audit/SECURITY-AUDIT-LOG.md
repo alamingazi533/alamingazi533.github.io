@@ -587,3 +587,154 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1015**.
 - Latest batch: **18 PASS, 2 WARN, 0 FAIL**.
 - Next check: **F-1016**.
+
+
+## F-1016 — Backup root folder is forced to private sharing
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `backupRoot_` sets an existing or newly created root folder to `DriveApp.Access.PRIVATE` with `DriveApp.Permission.NONE` before returning it.
+- **Assessment:** The backup root is not intentionally left with link/public sharing by this helper.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1017 — Each newly created backup folder is explicitly private
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `createSiteBackup_` calls `folder.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE)` immediately after creating the timestamped backup folder.
+- **Assessment:** New backup folders receive an explicit private-sharing setting.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1018 — Backup manifest records SHA-256 digests for files present at manifest creation
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The manifest builder iterates the backup folder's files, reads each blob, and stores its name, byte size, and SHA-256 hex digest.
+- **Assessment:** The manifest supports later detection of content/size changes to listed files.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1019 — Backup manifest is written after the backup payload files
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** CSV files and optional posts JSON/GitHub ZIP are created before the manifest enumeration and `backup-manifest.json` creation.
+- **Assessment:** The manifest enumeration includes payload files successfully created before it; the manifest itself is not self-listed.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1020 — Malformed manifest entries can break the verifier's error-reporting path
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `verifyBackupFolder_` iterates `manifest.files`; its catch handler also reads `entry.name`. If an entry is null or otherwise lacks a usable object shape, the catch handler can itself throw instead of returning a controlled verification result.
+- **Assessment:** A malformed manifest can escape the intended per-file mismatch handling and produce a generic verification failure.
+- **Recommendation:** Validate every manifest entry's object shape, filename, integer size, and 64-character hexadecimal digest before iteration; use a safe fallback label in catch handlers.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1021 — SHA-256 manifest detects corruption but does not authenticate the manifest
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The verifier compares each file against a digest stored in the same Drive folder's JSON manifest; no keyed MAC or signature over the manifest is visible.
+- **Assessment:** This is useful for accidental corruption detection, but an actor able to modify both a backup file and its manifest could recalculate the digest. It should not be described as tamper-proof authenticity.
+- **Recommendation:** Keep backup folders private and restrict Drive editor access; if adversarial tamper evidence is required, authenticate the manifest with a separately protected secret or signing key.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1022 — Automatic backup pruning runs only after a successful verification result
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `dailySiteBackup` calls `pruneOldBackups_(4)` only when the newly created backup returns `verified === true`; otherwise it logs a verification error and retains older backups.
+- **Assessment:** The daily cleanup path does not intentionally prune older backups when the new backup fails verification.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1023 — Legacy backups without a manifest remain eligible for staging restore
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `restoreBackupSheet_` logs a legacy-restore activity when no manifest exists, then continues parsing the CSV and creates a staging tab without a checksum comparison.
+- **Assessment:** The staging-only design avoids directly overwriting the live sheet, but legacy input is not cryptographically integrity-checked before staging.
+- **Recommendation:** Keep legacy restore clearly marked unverified and require an explicit additional confirmation before any later import from that staging tab.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1024 — Restore verifies a present manifest's CSV size and SHA-256 before parsing
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** When a manifest exists, `restoreBackupSheet_` locates the selected CSV record and rejects missing records, size mismatch, or SHA-256 mismatch before calling `csvParse_`.
+- **Assessment:** A changed or unrecorded CSV is not silently staged through the manifest-backed restore path.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1025 — CSV parser rejects an unterminated quoted field
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `csvParse_` tracks quote state and throws an error when the input ends while still inside a quoted field.
+- **Assessment:** Truncated CSV quoting is rejected rather than silently staged as a completed record.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1026 — CSV parser does not strictly reject misplaced quote characters
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Outside a quoted field, `csvParse_` treats any quote character as the start of quoted mode, even when it appears after unquoted field text; after a closing quote it also accepts ordinary characters before the delimiter.
+- **Assessment:** Malformed CSV such as an unquoted value containing a quote, or text appended immediately after a closing quote, may be parsed into altered field content instead of rejected.
+- **Recommendation:** Enforce CSV grammar: quotes may begin only at an empty field, and after a closing quote only a delimiter, record ending, or permitted whitespace may follow.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1027 — CSV parser removes a UTF-8 byte-order mark before parsing
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `csvParse_` removes a leading `\uFEFF` before processing the first field.
+- **Assessment:** A BOM-prefixed export does not become part of the first header name during parsing.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1028 — CSV parser correctly handles doubled quote escapes inside quoted fields
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** While in quoted mode, two consecutive quote characters are converted to one literal quote and the parser advances past the escaped pair.
+- **Assessment:** Standard CSV-escaped quotation marks are preserved in parsed cell values.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1029 — Missing admin password does not fall back to a fixed default credential
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `getAdminPassword` returns a newly generated UUID-suffixed sentinel when `ADMIN_PASSWORD` is absent, rather than a constant usable password.
+- **Assessment:** An unset Script Property does not expose a predictable default admin password.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1030 — Admin password is stored as plaintext in Script Properties
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `setAdminPassword` writes `newPw` directly to the `ADMIN_PASSWORD` Script Property, and `getAdminPassword` reads that value directly for comparisons.
+- **Assessment:** The application does not hash the password before storage. Anyone with sufficient Apps Script project/property access may be able to read the stored credential.
+- **Recommendation:** Plan a compatibility-safe salted password-hash migration with a one-time legacy conversion; do not change the deployed property format without a tested migration and recovery path.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1031 — Password failure counter updates are serialized with a script lock
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `adminAuthGuard_` acquires the script lock before reading and updating the shared `adm_fail` counter, then releases it in `finally`.
+- **Assessment:** Concurrent password failures are less likely to overwrite one another's counter updates.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1032 — Admin password guard fails closed when lock/cache verification fails
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Lock acquisition failure returns a temporary-unavailable response; exceptions from cache/property/password verification are caught and also return a denial response.
+- **Assessment:** A verification infrastructure error does not grant password-based access.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1033 — Correct password is checked before the shared failure threshold is applied
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `adminAuthGuard_` compares the supplied value with `getAdminPassword()` before returning the locked response for a high failure count, and clears the counter after a correct password.
+- **Assessment:** An unauthenticated caller cannot permanently lock out the legitimate administrator merely by filling the shared wrong-password counter.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1034 — TOTP configuration-read failure fails closed
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `twoFactorOn_` returns true if reading Script Properties throws; the request flow therefore requires token-based session behavior rather than treating the second factor as disabled.
+- **Assessment:** A Script Properties read error does not silently bypass the configured second-factor gate.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1035 — Password-reset issuance requires a signed CAPTCHA token before OTP generation
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `sendResetCode` rejects requests without `captchaToken`, calls `checkCaptcha_` while holding the reset lock, and consumes the challenge before updating reset state or sending the email.
+- **Assessment:** The reset flow does not use the optional unsigned legacy CAPTCHA branch when the request omits a token.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## Latest audit checkpoint
+- Audited through **F-1035**.
+- Latest batch: **15 PASS, 5 WARN, 0 FAIL**.
+- Next check: **F-1036**.
