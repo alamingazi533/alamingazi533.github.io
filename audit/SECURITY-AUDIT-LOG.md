@@ -1,0 +1,72 @@
+# Security & Reliability Audit Log
+
+Repository: `alamingazi533/alamingazi533.github.io`  
+Project: GitHub Pages + Google Apps Script + Google Sheets  
+Audit record initialized: 2026-12-27  
+Working branch: `audit/security-review-log-2026-12-27`
+
+## Purpose
+
+Keep an editable, version-controlled record of audit findings so later work can resume from the same point. This file is an audit record only; it does not change application code or production data.
+
+## Audit baseline
+
+- Previous audit sequence recorded through **F-953**.
+- Current review source is the candidate V6 Apps Script source and/or the identified PR branch, depending on the individual check.
+- Candidate V6 is a review artifact and is **not confirmed as the currently deployed Apps Script source**.
+- PR #223 is open/draft and has not been merged, based on the last recorded project state.
+- No merge, deployment, Apps Script version creation, or live data mutation is authorized by this log.
+
+## Latest batch summary
+
+| Item | Result |
+|---|---:|
+| Checks in batch | 2 |
+| WARN | 1 |
+| PASS | 1 |
+| FAIL | 0 reported |
+
+**Detail limitation:** The check names, individual descriptions, and source evidence for this two-check batch were not present in the audit handoff. They must be added when the exact check records are available; no finding IDs or details are inferred here.
+
+## Outstanding findings carried forward
+
+The following are previously recorded concerns. Re-check the source before implementing fixes; repeated observations should not be counted as new unique findings.
+
+### High-priority privacy/security
+- OneSignal identity binding uses a public application ID as an external identity; a server-issued, secret-derived push identity was proposed but not implemented.
+- Blog image/video uploads rely on caller-supplied MIME information without confirmed file-signature validation; media sharing is public-link based.
+- Registration notifications send excessive applicant personal information through Telegram/email.
+- Admin activity logging includes full blocklist identifiers.
+- Historical application seeding retry may append duplicate placeholder rows after partial failure.
+
+### Reliability and data integrity
+- Static/background sync has possible guard, retry, and partial-failure visibility weaknesses.
+- Application archive and restore workflows may leave partial state after failures.
+- Daily backup trigger replacement can lose the previous trigger if creating the replacement fails.
+- Scheduled-post notification state may be marked before successful delivery.
+- Telegram/OneSignal response validation has known gaps.
+- GitHub snapshot/update flow has SHA validation and concurrent-update concerns.
+- Duplicate Drive folder/file names may cause ambiguous selection.
+- Restore schema, limits, staging collisions, and cleanup require further verification.
+- Visitor counter trimming and cache-based rate limits have concurrency concerns.
+
+### Performance and public API observations
+- Public post listing has no confirmed maximum result count.
+- Review aggregation scans the full Reviews sheet despite returning a limited number of reviews.
+- Trash and subscriber admin listings have no confirmed pagination/result cap.
+- Public post GET may run schema helpers that can write/migrate sheet columns.
+- Post upload failure may leave orphaned Drive media.
+
+## Audit rules for future entries
+
+1. Continue numbering from **F-954**.
+2. Record each check with: ID, title, result (PASS/WARN/FAIL), evidence/source location, impact, confidence, and whether it duplicates an earlier finding.
+3. Do not count repeated observations as new unique vulnerabilities.
+4. Distinguish static source review from runtime testing.
+5. Do not claim candidate V6 is deployed unless deployment is independently verified.
+6. Do not modify code, merge PRs, deploy, create Apps Script versions, or change live data unless separately and explicitly requested.
+7. Preserve existing posts, applications, and user data.
+
+## Next audit position
+
+Resume at **F-954**. Add the two latest batch check titles and evidence when recovered, then continue with fresh, non-duplicate checks.
