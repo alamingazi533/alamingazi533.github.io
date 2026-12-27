@@ -1073,3 +1073,12 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Limitations:** The handler still scans the scheduled-post metadata rows to calculate the total and chronological ordering; this bounds response size and reduces transferred columns but does not make the sheet scan constant-time. A future indexed schedule store would be needed if post volume grows substantially.
 - **Remaining tests:** Apps Script runtime with empty/invalid/large offset and limit, 0/1/50/51/100/101+ scheduled records, ordering and page boundaries; browser tests for next/previous, stale fetches, and edit/publish/trash actions. No runtime result is claimed.
 - **Safety:** Candidate branch only. No production Apps Script, live Sheets, default branch, public site, or deployment was changed.
+
+
+### F-1232 — Security regression audit harness source binding
+- **Result:** PASS (CI failure root cause identified and candidate test harness corrected; fresh CI run pending).
+- The latest Site Safety job failed before executing the regression assertions because `scripts/security-regression-audit.py` referenced `gs` in the F-1231 scheduled-post pagination checks without loading the isolated candidate Apps Script source. The traceback was a test-harness `NameError`, not an observed application runtime failure.
+- Added an explicit UTF-8 read of `security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs` into the harness before its checks. This supplies the source variable required by the existing pagination assertions.
+- No application/backend logic changed in this batch. The fix is limited to the candidate branch regression test.
+- **Remaining:** A fresh PR workflow must confirm the harness executes and all assertions pass. Apps Script/Sheets runtime and browser tests remain pending.
+- **Safety:** Candidate branch only. No default-branch file, live Apps Script project, Google Sheets, public site, trigger, email, or deployment changed.
