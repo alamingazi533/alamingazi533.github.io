@@ -1,7 +1,8 @@
-// OneSignal v16 + performance-focused site cache worker
+// OneSignal v16 + privacy-scoped public-site cache worker
 importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");
 
-const CACHE_NAME = "alamin-ai-v6";
+const CACHE_PREFIX = "alamingazi533-public-site-";
+const CACHE_NAME = CACHE_PREFIX + "v7";
 
 const APP_SHELL = [
   "./",
@@ -13,7 +14,43 @@ const APP_SHELL = [
   "./terms.html"
 ];
 
-const STATIC_EXTENSIONS = /\.(?:css|js|png|jpg|jpeg|webp|gif|svg|ico|woff2?|ttf)$/i;
+const PUBLIC_ROOT_ASSETS = /^(?:professional\.css|site-app\.js|receipt-qr-fallback\.js|favicon(?:-[\w-]+)?\.(?:png|ico)|icon-[\w-]+\.(?:png|webp)|logo-[\w-]+\.(?:png|jpg|webp)|profile\.(?:jpg|webp))$/i;
+const PUBLIC_POST_PAGE = /^\/p\/[a-f0-9]{8}\.html$/i;
+const PUBLIC_ROOT_ASSET = /^\/[^/]+\.(?:css|js|png|jpg|jpeg|webp|gif|svg|ico|woff2?|ttf)$/i;
+
+function isPublicCachePath(url) {
+  const path = url.pathname;
+  if (/\/admin(?:\.html|[-/])/i.test(path) || /(?:^|\/)(?:api|private|backup|trash|receipt|application|payment|customer|user)(?:\/|\.|$)/i.test(path)) {
+    return false;
+  }
+  if (path === "/" || /\/(?:index|404|about|privacy|terms)\.html$/i.test(path)) return true;
+  if (PUBLIC_POST_PAGE.test(path)) return true;
+  if (!PUBLIC_ROOT_ASSET.test(path)) return false;
+  const filename = path.slice(path.lastIndexOf("/") + 1);
+  if (/\.json$/i.test(filename)) return filename.toLowerCase() === "manifest.json";
+  if (/\.js$/i.test(filename)) return PUBLIC_ROOT_ASSETS.test(filename);
+  if (/\.css$/i.test(filename)) return filename.toLowerCase() === "professional.css";
+  return PUBLIC_ROOT_ASSETS.test(filename);
+}
+
+function isCacheableResponse(response) {
+  if (!response || response.status !== 200 || response.type !== "basic") return false;
+  const cacheControl = (response.headers.get("Cache-Control") || "").toLowerCase();
+  if (/(?:^|,)\s*(?:private|no-store)\b/.test(cacheControl)) return false;
+  if (/\bvary\s*:\s*\*/i.test(response.headers.get("Vary") || "")) return false;
+  return true;
+}
+
+async function cachePublicResponse(request, response) {
+  if (!isCacheableResponse(response)) return;
+  const cache = await caches.open(CACHE_NAME);
+  await cache.put(request, response.clone());
+}
+
+async function matchOwnCache(request) {
+  const cache = await caches.open(CACHE_NAME);
+  return cache.match(request);
+}
 
 self.addEventListener("install", event => {
   event.waitUntil(
@@ -28,8 +65,8 @@ self.addEventListener("activate", event => {
     caches.keys().then(keys =>
       Promise.all(
         keys
-          // শুধু এই সাইটের নিজস্ব পুরোনো ক্যাশ মুছবে; অন্য সার্ভিসের ক্যাশ অক্ষত থাকবে।
-          .filter(key => key.startsWith("alamin-ai-") && key !== CACHE_NAME)
+          // Only this site's uniquely namespaced cache versions are eligible for cleanup.
+          .filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
           .map(key => caches.delete(key))
       )
     ).then(() => self.clients.claim())
@@ -41,60 +78,28 @@ self.addEventListener("fetch", event => {
 
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  if (!isPublicCachePath(url)) return;
 
-  // Never cache the admin panel; always get the current version.
-  if (url.pathname.endsWith("/admin.html")) return;
-
-  // JS ও JSON: নেটওয়ার্ক-ফার্স্ট — সাইট আপডেট করলে ভিজিটর সাথে সাথে নতুন কোড পায়; অফলাইনে ক্যাশ থেকে চলে।
-  if (/\.(?:js|json)$/i.test(url.pathname) && !url.pathname.endsWith("/sw.js")) {
-    event.respondWith(
-      fetch(event.request)
-        .then(response => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)).catch(() => {});
-          }
-          return response;
-        })
-        .catch(() => caches.match(event.request))
-    );
-    return;
-  }
-
-  // Static files: network-first so CSS, images and fonts update immediately after deployment.
-  // Cached copies are used only when the network is unavailable.
-  if (STATIC_EXTENSIONS.test(url.pathname)) {
-    event.respondWith(
-      fetch(event.request)
-        .then(response => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME)
-              .then(cache => cache.put(event.request, copy))
-              .catch(() => {});
-          }
-          return response;
-        })
-        .catch(() => caches.match(event.request))
-    );
-    return;
-  }
-
-  // HTML/documents: network-first so users see new site changes quickly.
+  // Query-string variants are not persisted; public share URLs still use the
+  // normal network-first path and fall back to the public app shell offline.
+  const cacheRequest = new Request(event.request, { cache: "no-store" });
   event.respondWith(
     fetch(event.request)
-      .then(response => {
-        if (response && response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME)
-            .then(cache => cache.put(event.request, copy))
-            .catch(() => {});
+      .then(async response => {
+        try {
+          if (!url.search && !url.hash) await cachePublicResponse(cacheRequest, response);
+        } catch (_) {
+          // A cache write failure must never prevent the network response.
         }
         return response;
       })
-      .catch(() =>
-        caches.match(event.request)
-          .then(cached => cached || caches.match("./index.html"))
-      )
+      .catch(async () => {
+        const cached = !url.search && !url.hash ? await matchOwnCache(cacheRequest) : null;
+        if (cached) return cached;
+        if (url.pathname === "/" || /\/(?:index|404)\.html$/i.test(url.pathname)) {
+          return (await matchOwnCache("./index.html")) || Response.error();
+        }
+        return Response.error();
+      })
   );
 });
