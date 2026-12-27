@@ -25,6 +25,7 @@ Exact head: `aade59a55e11c592269984c07164c96423ee0d77`
 1. **Complete isolated Apps Script runtime tests.**
    - CAPTCHA isolated reset and sequential rolling-window harness: PASS (user-reported Apps Script execution logs recorded in `audit/runtime-evidence/CAPTCHA-LIMITER-SEQUENTIAL-RUNTIME-2026-12-27.md`).
    - One 40-attempt concurrent-batch smoke run was observed, but true overlapping multi-execution contention was NOT tested.
+   - Added a disposable 12-trigger ScriptLock contention harness at `security-fixes/ISOLATED-SCRIPTLOCK-CONTENTION-HARNESS.gs` and execution instructions in the runtime test plan. Harness is prepared but NOT executed; it requires the user to run it in a brand-new disposable Apps Script project and provide the sanitized result.
    - Still required: concurrent ScriptLock behavior, CacheService early-eviction characterization, CAPTCHA issue/verify integration, pagination, moderation, backup/restore, Drive privacy, and MailApp outbox tests.
    - Use only a disposable Apps Script project and synthetic spreadsheet/files. No production project, applicant data, live triggers, or real recipients.
 
