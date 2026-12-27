@@ -1003,6 +1003,46 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Duplicate check:** Distinct from F-1050, which reviews the web action for authenticated TOTP disable; this checks the separate editor-level emergency recovery helper.
 
 ## Latest audit checkpoint
-- Audited through **F-1068**.
+- Audited through **F-1072**.
 - Latest batch: **4 PASS, 1 WARN, 0 FAIL**.
 - Next check: **F-1069**.
+
+
+## F-1069 — Visitor analytics source field is sanitized against spreadsheet formula injection
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `trackVisit` action applies `stripMarkup_` to `p.src`, removes leading formula-triggering characters (`=`, `+`, `-`, `@`, and whitespace), and caps the stored source value at 40 characters before appending it to the Visits sheet.
+- **Assessment:** The reviewed source field has explicit formula-prefix neutralization and a bounded stored length before it is written to Sheets.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from prior CSV-export formula-injection findings; this check concerns direct public visit-source ingestion into the Visits sheet.
+
+## F-1070 — Visitor device and location fields are markup-stripped and length-bounded
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `trackVisit` action passes the device field through `stripMarkup_(..., 30)` and the location field through `stripMarkup_(..., 60)` before appending the visit row.
+- **Assessment:** These public analytics text fields are normalized and length-limited at the write boundary, reducing markup injection and oversized-cell input.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-1069, which checks the separate source/referrer field and its spreadsheet-formula prefix handling.
+
+## F-1071 — Visitor return-visit flag is restricted to the two expected values
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `trackVisit` action stores `ret` only when the submitted value is exactly `"1"` or `"0"`; all other values become an empty string.
+- **Assessment:** Arbitrary caller-supplied strings cannot be persisted in the return-visit flag column through this action.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** No prior check specifically records this field's strict two-value normalization.
+
+## F-1072 — Public visit ID uses only 32 bits, creating a collision risk as the visit log grows
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Each new visit ID is generated from a UUID with hyphens removed and truncated to the first eight hexadecimal characters, then used as the lookup key by the public duration and form-stage tracking actions.
+- **Assessment:** Eight hexadecimal characters provide a 32-bit identifier space. As the number of visits grows, collisions become increasingly plausible; a collision can cause a later duration or form-stage update to match the wrong visit row because the lookup uses this short ID.
+- **Recommendation:** Use a longer opaque visit identifier (at least 96–128 random bits) consistently in the Visits sheet and the duration/form-stage endpoints; preserve compatibility for existing rows during migration.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-1053/F-1061 rate-limit observations and F-1062/F-1063 monotonic-update behavior; this concerns identifier collision probability and cross-visit attribution.
+
+
+## Latest audit checkpoint
+- Audited through **F-1072**.
+- Latest batch: **3 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1073**.
