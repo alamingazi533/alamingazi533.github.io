@@ -1254,3 +1254,12 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **F-1209:** CAPTCHA rolling-window state remains in evictable ScriptCache; early eviction can reset the temporary count.
 - **F-1210:** CAPTCHA reservation shares the project-wide ScriptLock with other endpoints; contention can delay or reject legitimate requests. Isolated concurrency/load testing is still required.
 - These four are the current open WARNs. F-1208 and F-1211 are PASS for static implementation/harness preparation; runtime execution is separately pending. F-1212 is PASS for current-head CI attachment, but current workflow outcomes remain queued.
+
+
+### F-1262 — 92-PASS validation matrix established
+- **Result:** PASS (tracking artifact created; no finding is closed by this documentation change).
+- Added `audit/92-PASS-VALIDATION-MATRIX.md` containing all 92 original PASS findings, with explicit separation between candidate static review, automated regression assertions, synthetic tests, disposable Apps Script/Sheets/Drive/MailApp runtime tests, and browser regression.
+- The matrix explicitly excludes the four substantive open WARNs (F-1183, F-1195, F-1209, F-1210) and prevents a static PASS label from being treated as production readiness.
+- Current `scripts/security-regression-audit.py` contains 48 named source-level assertions; `scripts/backup-recovery-safety-audit.py` contains 12 source-level safety checks. These are not substitutes for Apps Script runtime tests.
+- PR #226 remains Draft and unmerged. Latest head after adding the matrix: `1275ede30a47b54ca3785efe0aba2630c235d967`. At last check, validate, workflow-security, lighthouse, and three CodeQL analyses were attached but queued; no green CI result is claimed.
+- **Remaining:** Map all 92 findings to regression coverage; resolve any uncovered cases; obtain green CI; execute disposable runtime and browser tests; record evidence row by row. No production Apps Script, Sheets, Drive, live data, triggers, emails, default branch, or deployment changed.
