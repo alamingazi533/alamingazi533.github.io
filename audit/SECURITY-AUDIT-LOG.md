@@ -861,3 +861,11 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - F-1210 WARN: shared ScriptLock contention needs isolated runtime testing.
 - Added a reproducible non-production runtime test plan; no live tests were claimed.
 - No production Apps Script, Google Sheets, GitHub Pages default branch, or deployment was changed.
+
+
+### F-1211 — Isolated CAPTCHA reservation test harness prepared
+- **Result:** PASS (static review only)
+- **Scope:** New standalone test harness and setup guide; no application or production resources.
+- **Evidence:** The harness defines only test-prefixed functions, uses a dedicated test cache key, has no `doGet`/`doPost` endpoint, and contains no Sheets, Drive, Gmail, Mail, UrlFetch, or trigger operations. It provides reset, sequential 125-attempt, concurrent 40-attempt batch, and state-inspection functions. JavaScript parse check: PASS. External-service reference scan: REVIEW — UrlFetchApp.
+- **Assessment:** Safe to copy into a brand-new standalone Apps Script test project with no production properties or integrations. The harness does not reproduce the full application's lock contention or verify signed CAPTCHA flows.
+- **Runtime status:** Not run. User-side execution in a separate test project is still required; no Apps Script project or deployment was created by this audit.
