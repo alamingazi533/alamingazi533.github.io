@@ -1289,3 +1289,20 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - A proxy URL/key must be a fixed, administrator-controlled configuration, not supplied by the request. Proxy authentication, quotas, response-size/time limits, and redirect policy also require review.
 - No proxy is configured or verified in this task. The link-checker endpoint was **not** disabled because doing so would remove an existing admin feature without an agreed replacement. Therefore F-1183 remains an explicit WARN and is not eligible for PASS or production-readiness closure.
 - No production Apps Script, live data, admin feature, deployment, or default branch was changed. PR #226 remains Draft/unmerged.
+
+
+## F-1195 — Reader-question quota identity and enforcement review (2026-12-27)
+
+- **Result:** WARN retained; no spoofable client identifier was promoted into a security identity.
+- Re-read the candidate `askQuestion` handler and its public post-page submission code.
+- Server-side behavior observed:
+  - `globalRateLimited_("askq", 15, 3600)` applies a project-wide hourly bucket, not a per-reader quota.
+  - `globalRateLimited_` uses ScriptCache get/put without a lock around the read-modify-write sequence; simultaneous requests can race and exceed the nominal counter.
+  - The same handler checks a honeypot, validates question length, applies spam heuristics, and suppresses exact duplicates among the latest 30 rows.
+  - The post-page JavaScript also limits a browser's localStorage key to three submissions per calendar day, but this is client-side only and can be cleared, bypassed, or reset on another browser/device. It is not an abuse-control boundary.
+- **Identity finding:** The Apps Script web-app request path does not currently provide a trustworthy per-visitor identity. IP address is not exposed as a dependable authenticated identity; browser-generated/localStorage IDs are attacker-controlled. Contact details are optional and user-supplied, so they cannot safely serve as identity keys.
+- **Why no code-only per-visitor fix was applied:** adding a client token, hashing a browser ID, or using optional contact data would create a spoofable identity and falsely imply per-person enforcement. A new project-wide ScriptLock counter could serialize requests but would increase contention across unrelated endpoints and still would not create per-reader identity. It would not close F-1195.
+- **Safe options for a true per-visitor quota:** place a trusted edge/proxy in front of the endpoint that supplies a verified client identity and enforces a durable atomic quota; or use a trusted identity provider with authenticated accounts. Both require architecture, privacy, operational, and free-tier/availability review. Do not trust forwarding headers unless the trusted proxy strips inbound copies and sets its own verified value.
+- **Interim controls remain defense-in-depth only:** honeypot, input bounds, spam checks, duplicate suppression, browser-side convenience limit, and project-wide server limit. The project-wide CacheService counter is temporary and non-atomic under concurrency; it is not a durable per-reader quota.
+- **Decision:** F-1195 remains WARN pending a trusted identity/quota architecture or an explicitly documented accepted-risk decision by the site owner. No new third-party service, paid service, login requirement, or production behavior change was introduced.
+- No production Apps Script, live Sheets, applicant data, admin panel, deployment, or default branch was changed. PR #226 remains Draft/unmerged.
