@@ -1251,3 +1251,151 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1098**.
 - Latest batch: **17 PASS, 3 WARN, 0 FAIL**.
 - Next check: **F-1099**.
+
+
+## Batch F-1099–F-1118 — Comment moderation, app previews, and subscriptions
+
+### F-1099 — Public comments are auto-approved by default unless a Script Property enables moderation
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `addComment` path sets status to `pending` only when `COMMENTS_REQUIRE_APPROVAL` equals `on`; every other state, including a missing property, sets status to `approved`.
+- **Assessment:** A fresh or misconfigured deployment therefore publishes user comments immediately after the filters pass. Set moderation to fail closed by default, or explicitly verify the deployment property.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1100 — Comment submission requires a signed CAPTCHA that is verified and consumed once
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `addComment` branch calls `verifyAndConsumeCaptcha_(data)` and rejects the request if verification or consumption fails.
+- **Assessment:** The comment endpoint does not rely only on a client-side CAPTCHA answer; successful tokens are consumed atomically.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1101 — Comment submission has a honeypot early-rejection check
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** A nonempty `data.hp` returns success before any comment is written.
+- **Assessment:** A common automated-form signal is discarded without creating a comment row.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1102 — Comment submissions have a global flood limit
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The endpoint applies `globalRateLimited_("comment", 30, 600)` before the sheet append.
+- **Assessment:** The public path is bounded to 30 accepted attempts per ten-minute bucket, subject to the documented best-effort cache limiter.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1103 — Comment author name is capped at 60 characters
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The server trims the submitted name, supplies a generic fallback when blank, and slices the result to 60 characters.
+- **Assessment:** The stored/displayed author field is bounded server-side.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1104 — Comment body is capped at 1,000 characters before storage
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The append operation stores `text.slice(0, 1000)`.
+- **Assessment:** Oversized comment content cannot expand the stored comment field beyond the explicit limit.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1105 — Comment submission rejects missing post ID or empty comment text
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The endpoint trims the post ID and comment, then returns invalid when either is empty.
+- **Assessment:** Blank comment submissions are rejected before persistence.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1106 — Likely spam comments are discarded before persistence
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `isLikelySpamComment(text)` is checked and matching content returns a generic success response without appending a row.
+- **Assessment:** The endpoint avoids storing content identified by its spam filter and does not reveal the filter decision to the submitter.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1107 — Comment mutations do not invalidate the cached approved-comment counts
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `getApprovedCommentCounts()` caches counts for 300 seconds. The `addComment` append path and the `commentAction` moderation path do not clear `cache_approvedCommentCounts`.
+- **Assessment:** Post-list comment counts can remain stale for up to the cache TTL after a new auto-approved comment is added or a comment is approved/deleted. Clear the count cache after successful mutations.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1108 — Public comment retrieval returns only approved comments
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `getComments` includes a row only when its PostId matches the request and its status is exactly `approved`.
+- **Assessment:** Pending and other moderation states are not included in the public response.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1109 — The full comment moderation list requires the administrator password
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `listComments` checks `p.password` against `getAdminPassword()` before reading the comments sheet.
+- **Assessment:** Unauthenticated callers cannot retrieve the moderation queue through this action.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1110 — Comment moderation actions require the administrator password
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `commentAction` checks the supplied password before deleting a comment or changing its status.
+- **Assessment:** The public interface cannot invoke comment moderation without administrator authentication.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1111 — App share-preview lookup excludes hidden apps
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `renderAppSEOPage_` matches the requested app ID only when `isAppHidden_` is false; otherwise it returns the not-found/home redirect page.
+- **Assessment:** A hidden app does not receive a public app-specific share-preview page through this renderer.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1112 — App share-preview metadata is HTML-attribute escaped
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The renderer applies `escapeForHtmlAttr` to title, description, canonical URL, Open Graph values, and Twitter metadata values before concatenating them into HTML.
+- **Assessment:** Stored app metadata cannot directly break out of these quoted HTML attributes through this rendering path.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1113 — App share-preview pages explicitly request no indexing
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The generated head includes `<meta name="robots" content="noindex">`.
+- **Assessment:** Search crawlers are instructed not to index the intermediate share-preview page.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1114 — App share-preview destination keeps the requested ID inside a fixed site URL
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The destination is built from the fixed `SITE_URL` plus `?app=` and `encodeURIComponent(appId)`; the requested ID is not used as an arbitrary redirect URL.
+- **Assessment:** The redirect destination is constrained to the site's own app route rather than a caller-supplied external destination.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1115 — Public subscription endpoint validates email syntax before storage
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `subscribeToBlog` trims and lowercases the address and rejects it unless it matches the non-whitespace email pattern.
+- **Assessment:** Malformed address strings are rejected before a subscriber row or confirmation email is created.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1116 — Public subscription creation has a global hourly limit
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `subscribeToBlog` calls `globalRateLimited_("subscribe", 30, 3600)` before reading or appending subscriber records.
+- **Assessment:** The public endpoint has a coarse global cap on subscription attempts; the limiter is best-effort because it uses the script cache.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1117 — Public subscriber count excludes pending, unconfirmed addresses
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `getSubscriberCount` increments only when an email exists and its status is not `pending`.
+- **Assessment:** Unconfirmed sign-ups are not represented as confirmed subscribers in the public count.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1118 — Public subscriber-count response exposes only an aggregate count
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `getSubscriberCount` returns `{success:true, count:count}` and does not include email addresses or subscriber row details.
+- **Assessment:** The public count endpoint does not expose the subscriber list or individual email addresses.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## Latest audit checkpoint
+- Audited through **F-1118**.
+- Latest batch: **17 PASS, 3 WARN, 0 FAIL**.
+- Next check: **F-1119**.
