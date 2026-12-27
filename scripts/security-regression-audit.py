@@ -354,6 +354,121 @@ check("Print receipt escapes dynamic fields before document.write",
     and "const safeName = blogEscape(d.name)" in site,
     "the existing print view uses document.write only with escaped dynamic receipt fields")
 
+
+# Additional finding-specific source assertions. These deliberately inspect the
+# candidate Apps Script source; they do not claim Apps Script runtime coverage.
+check("Subscription confirmation validates and normalizes bounded email and rate-limits attempts",
+    'globalRateLimited_("confirm_subscription", 12, 60, true)' in gs
+    and 'String(p.e || "").trim().toLowerCase()' in gs
+    and 'ce.length <= 254' in gs
+    and 'subToken_(ce)' in gs,
+    "F-1121/F-1123: confirmation must normalize and bound the supplied email before token comparison")
+check("Subscription confirmation only transitions pending records",
+    'if (String(cv[i][2] || "") === "pending")' in gs
+    and 'csh.getRange(i + 1, 3).setValue("confirmed")' in gs,
+    "F-1122: only pending subscriber rows may transition to confirmed")
+check("Application history endpoint authenticates and caps returned events",
+    'if (p.action === "getApplicationHistory")' in gs
+    and 'p.password !== getAdminPassword()' in gs
+    and 'events:unique.slice(0,100)' in gs,
+    "F-1124/F-1125: application history must require admin authentication and cap its event response")
+check("Admin activity endpoint authenticates and caps rows",
+    'if (p.action === "listAdminActivity")' in gs
+    and 'p.password !== getAdminPassword()' in gs
+    and 'rows.length<100' in gs,
+    "F-1126: admin activity listing must be authenticated and bounded")
+check("Blocklist listing authenticates and caps records",
+    'if (p.action === "listBlocked")' in gs
+    and 'p.password !== getAdminPassword()' in gs
+    and 'rows.length < 300' in gs,
+    "F-1127: blocklist listing must be authenticated and bounded")
+check("Blocklist writes validate types, normalize values, and serialize mutations",
+    'if (["phone","email","txn"].indexOf(bt) === -1 || !bval)' in gs
+    and 'const bLock = LockService.getScriptLock()' in gs
+    and 'const bRemoveLock = LockService.getScriptLock()' in gs
+    and 'if (last < 2)' in gs,
+    "F-1128/F-1129/F-1130: blocklist mutations must validate allowlisted types and serialize add/remove with current-sheet bounds")
+check("Old-application archive excludes active payment states and is bounded and reversible",
+    'if (st !== "সম্পন্ন" && st !== "বাতিল") continue;' in gs
+    and 'if (pay === "যাচাই হচ্ছে" || pay === "ফেরত প্রক্রিয়াধীন") continue;' in gs
+    and 'const batch = targets.slice(0, 80);' in gs
+    and 'moveToTrash_("application_archive", row, rv);' in gs
+    and 'LockService.getScriptLock()' in gs[gs.find('if (p.action === "archiveOldApps")'):gs.find('// ============ অ্যাডমিন: দুই ধাপের লগইন')],
+    "F-1131–F-1136: archive only terminal/non-refund records, cap 80, copy to Trash, and run under authenticated ScriptLock")
+check("Google index checker normalizes and caps slugs and rejects empty batches",
+    'replace(/[^a-z0-9]/g, "").slice(0, 8)' in gs
+    and '.filter(Boolean).slice(0, 25)' in gs
+    and 'if (!cSlugs.length)' in gs
+    and 'if (!cResp || !cResp.success)' in gs,
+    "F-1137/F-1144/F-1146: index checker must sanitize/cap inputs, reject empty batches, and propagate checker failure")
+check("Search report force refresh is throttled and payload is bounded before caching",
+    'globalRateLimited_("search_report_force_refresh", 1, 600, true)' in gs
+    and 'sr.queries = (sr.queries || []).slice(0, 100)' in gs
+    and 'sr.pages = (sr.pages || []).slice(0, 100)' in gs,
+    "F-1141/F-1142: forced report refresh must be rate-limited and response arrays bounded")
+check("Trash app restore rejects duplicate application IDs",
+    'if(matches.length!==1)return jsonOut({success:false,error:matches.length>1?"duplicate trashed application id"' in gs
+    and 'row>tr.getLastRow()' in gs,
+    "F-1147: application restore must require exactly one matching trashed ID and a valid row")
+check("Backup preview is size-bounded and restricted to known sheets",
+    'fileSize > 3 * 1024 * 1024' in gs
+    and '["Main","Posts","Reviews","Comments","Subscribers","Visits","AdminActivity","Trash"].indexOf(sname) === -1' in gs
+    and 'if (p.action === "previewBackupSheet")' in gs
+    and 'p.password !== getAdminPassword()' in gs,
+    "F-1148/F-1153/F-1154: preview must enforce a size limit, sheet allowlist, and admin authentication")
+check("Backup restore verifies manifest integrity and uses bounded staging writes",
+    'record.sha256 !== backupSha256Hex_(backupFile.getBlob().getBytes())' in gs
+    and 'backupFile.getSize()' in gs
+    and 'getSheetByName(stagingName)' in gs
+    and 'setNumberFormat("@")' in gs
+    and 'const chunkSize = 500' in gs,
+    "F-1156–F-1158/F-1165/F-1166: restore must verify selected CSV integrity and stage text-formatted writes in bounded chunks")
+check("Backup pruning follows successful verification only",
+    'if (check && check.verified === true) pruneOldBackups_(4)' in gs
+    and 'if (check && check.verified === true)' in gs,
+    "F-1159: old backups must be pruned only after new backup integrity verification succeeds")
+check("Status-note listing requires admin auth and enforces bounded pagination",
+    'if (p.action === "getStatusMessages")' in gs
+    and 'p.password !== getAdminPassword()' in gs
+    and 'limit > 200' in gs
+    and 'sh.getRange(firstRow, 1, count, 2).getValues()' in gs,
+    "F-1188/F-1189: status notes must be authenticated and read in bounded pages")
+check("Link-check endpoint limits outbound attempts and disables redirects",
+    'urls.slice(0, 8).map(function (u)' in gs
+    and 'followRedirects: false' in gs,
+    "F-1190: link-check requests must cap attempts and not follow redirects")
+check("Bulk applicant-image privacy operation reports partial failures",
+    'const result = {attempted:0, changed:0, alreadyPrivate:0, failed:0, failedFolders:0}' in gs
+    and 'result.failed++' in gs
+    and 'result.failedFolders++' in gs,
+    "F-1192: privacy-lock failures must be counted instead of silently reported as success")
+check("Visit tracking returns explicit rate-limit and persistence outcomes",
+    'counterUpdated: false, logged: false' in gs
+    and 'visitLock.tryLock(3000)' in gs
+    and 'counterUpdated = true' in gs
+    and 'logSaved = true' in gs
+    and 'counterUpdated:counterUpdated' in gs,
+    "F-1196/F-1197: visit tracking must not claim persistence when throttled or lock/counter writes fail")
+check("Visit analytics rejects future timestamps and normalizes device categories",
+    'visitDate.getTime() > Date.now()' in gs
+    and '["মোবাইল","ডেস্কটপ","ট্যাবলেট"].indexOf(deviceType)' in gs,
+    "F-1198–F-1200: malformed/future timestamps and unrecognized device labels must not corrupt analytics")
+check("Visit duration updates use a bounded rate limiter and lock",
+    'globalRateLimited_("visit_duration", 60, 60, true)' in gs
+    and 'durationLock.tryLock(3000)' in gs,
+    "F-1201/F-1202: duration writes must serialize and be endpoint-rate-limited")
+check("CAPTCHA issuance uses a lock-protected rolling-window reservation",
+    'function reserveCaptchaIssue_()' in gs
+    and 'lock.tryLock(3000)' in gs
+    and 'const cutoff = now - 60000' in gs
+    and 'if (!reserveCaptchaIssue_())' in gs,
+    "F-1204/F-1208: CAPTCHA issuance reservation must serialize the rolling window and fail closed on reservation failure")
+check("Registration evidence upload validates MIME type and byte size",
+    'function validateRegistrationUpload_' in gs
+    and 'getBytes().length' in gs
+    and 'MAX_REGISTRATION_UPLOAD_BYTES' in gs,
+    "F-1203: uploaded evidence must be checked against allowed content types and a byte-size ceiling")
+
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
     print(f"{'PASS' if ok else 'FAIL'}: {name}")
