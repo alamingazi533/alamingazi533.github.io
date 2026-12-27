@@ -2265,7 +2265,7 @@ function doPost_internal(e) {
     const raw=String(data.followupDate||"").trim();
     let dateValue=null;
     if(raw){
-      const dm = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(raw);
+      const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
       if (!dm) return jsonOut({success:false,error:"invalid date"});
       const yy=Number(dm[1]), mm=Number(dm[2]), dd=Number(dm[3]);
       dateValue = new Date(yy, mm - 1, dd);
@@ -3033,7 +3033,7 @@ function doGet_internal(e) {
   if (p.action === "confirmSubscription") {
     if (globalRateLimited_("confirm_subscription", 12, 60, true)) return HtmlService.createHtmlOutput("অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।");
     const ce = String(p.e || "").trim().toLowerCase();
-    const okTok = ce.length <= 254 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(ce) && String(p.t || "") === subToken_(ce);
+    const okTok = ce.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ce) && String(p.t || "") === subToken_(ce);
     let done = false;
     if (okTok) {
       const csh = getSubscribeSheet(), cv = csh.getDataRange().getValues();
@@ -4295,7 +4295,7 @@ function doGet_internal(e) {
     ensureMainWorkflowColumns_(sheet);
     const raw=String(p.followupDate||"").trim(); let dateValue=null;
     if(raw){
-      const dm=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(raw);
+      const dm=/^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
       if(!dm)return jsonOut({success:false,error:"invalid date"});
       const yy=Number(dm[1]),mm=Number(dm[2]),dd=Number(dm[3]);
       dateValue=new Date(yy,mm-1,dd);
