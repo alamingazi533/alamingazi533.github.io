@@ -662,3 +662,16 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1194**.
 - Latest batch: **1 PASS, 0 WARN, 0 FAIL**.
 - Next check: **F-1195**.
+
+
+### F-1195 — Public question-submission quota is shared by every visitor
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `askQuestion` handler calls `globalRateLimited_("askq", 15, 3600)`. The helper uses ScriptCache and constructs its key only from the action name and time bucket; it does not include a visitor, session, or post identifier.
+- **Assessment:** The 15-per-hour allowance is project-wide. A single visitor or automated source can consume the shared allowance and prevent unrelated readers from submitting questions until the next bucket. Consider a per-visitor limit plus a separate higher global abuse ceiling. The existing cache counter is best-effort and can race, as separately documented in earlier audit findings.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1195**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1196**.
