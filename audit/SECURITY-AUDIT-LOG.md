@@ -1053,3 +1053,13 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Verification:** Re-inspected the current candidate around `questionAction` and the admin request. Confirmed lock acquisition precedes sheet re-read/mutation, and lock release is in `finally`. F-1227 synthetic cases cover unique, stale/missing, duplicate and stale-status matches.
 - **Remaining:** Real Sheets row-reorder and concurrent delete/status-change tests remain pending in a disposable Apps Script project. Exact duplicate records intentionally require manual review.
 - **Safety:** No production Questions sheet, Apps Script, default branch or deployment changed.
+
+### F-1230 — F-1195/F-1196 public visit-question and analytics follow-up
+- **F-1195 result:** WARN (limitation confirmed; no unsafe identity approximation added).
+- The public reader-question endpoint still has a project-wide 15-per-hour ceiling. Apps Script Web App code in this deployment does not expose a dependable, privacy-preserving visitor IP or authenticated visitor identity to key a per-visitor quota. A browser-generated/localStorage identifier is client-controlled and trivially resettable, so it would not provide a trustworthy abuse boundary. Keep the global ceiling as a backstop; a reliable per-visitor limit needs a separately designed trusted identity/proxy layer. This remains an open design limitation, not a completed fix.
+- **F-1196 result:** PASS (isolated candidate static patch review; runtime pending).
+- The trackVisit handler now returns an explicit rateLimited=true and success=false without attempting persistence when the global limit is reached.
+- Counter and Visits-sheet persistence outcomes are tracked independently. The response now exposes counterUpdated, logged, and partial; success is true only when at least one persistence path succeeded, and false when both failed. A generated visit ID is returned only when sheet logging succeeded.
+- **Regression checks still required:** Apps Script/Properties/Sheets runtime tests for rate-limit, lock timeout, property failure, append failure, each partial-success combination, and both-failed behavior. The static change does not establish that the live deployment contains this candidate.
+- **F-1197/F-1198/F-1199 cross-reference:** Candidate mitigations were already recorded under F-1216 (lock acquisition enforced; invalid timestamps skipped; future timestamps beyond 60-second skew excluded). Apps Script runtime and concurrency checks remain pending.
+- **Safety:** Candidate branch only. No production Apps Script, live Google Sheets, default branch, public site, or deployment was changed.
