@@ -2264,7 +2264,13 @@ function doPost_internal(e) {
     ensureMainWorkflowColumns_(sheet);
     const raw=String(data.followupDate||"").trim();
     let dateValue=null;
-    if(raw){ dateValue=new Date(raw); if(isNaN(dateValue.getTime()) || dateValue.getFullYear()<2020 || dateValue.getFullYear()>2100) return jsonOut({success:false,error:"invalid date"}); }
+    if(raw){
+      const dm = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(raw);
+      if (!dm) return jsonOut({success:false,error:"invalid date"});
+      const yy=Number(dm[1]), mm=Number(dm[2]), dd=Number(dm[3]);
+      dateValue = new Date(yy, mm - 1, dd);
+      if (yy<2020 || yy>2100 || dateValue.getFullYear()!==yy || dateValue.getMonth()!==mm-1 || dateValue.getDate()!==dd) return jsonOut({success:false,error:"invalid date"});
+    }
     const fLock=LockService.getScriptLock();
     try {
       fLock.waitLock(15000);
@@ -3025,7 +3031,9 @@ function doGet_internal(e) {
 
   // ============ পাবলিক: ইমেইলের নিশ্চিতকরণ লিংক ============
   if (p.action === "confirmSubscription") {
-    const ce = String(p.e || "").trim().toLowerCase(), okTok = ce && String(p.t || "") === subToken_(ce);
+    if (globalRateLimited_("confirm_subscription", 12, 60, true)) return HtmlService.createHtmlOutput("অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।");
+    const ce = String(p.e || "").trim().toLowerCase();
+    const okTok = ce.length <= 254 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(ce) && String(p.t || "") === subToken_(ce);
     let done = false;
     if (okTok) {
       const csh = getSubscribeSheet(), cv = csh.getDataRange().getValues();
@@ -3044,7 +3052,7 @@ function doGet_internal(e) {
   if (p.action === "subscribeToBlog") {
     const email = String(p.email || "").trim().toLowerCase();
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailPattern.test(email)) {
+    if (email.length > 254 || !emailPattern.test(email)) {
       return jsonOut({success: false, error: "invalid email"});
     }
     // স্প্যাম সাবস্ক্রাইব ঠেকাতে ঘণ্টায় সর্বোচ্চ ৩০টা
@@ -3263,8 +3271,13 @@ function doGet_internal(e) {
         clearCache(["cache_getStats","cache_getHomeData"]);
         logAdminActivity_("restore_application", "Restored application " + (payload[1] || "") + " (" + restoreAppId + ")");
       } else if (type === "app") {
-        getAppsSheet_().appendRow(sanitizeRow(payload));
-        logAdminActivity_("restore_app", "Restored app " + (payload[1] || ""));
+        const appId = String(payload[0] || "").trim();
+        if (!/^[A-Za-z0-9_-]{1,100}$/.test(appId)) return jsonOut({success:false,error:"invalid app id"});
+        const appsSheet = getAppsSheet_();
+        if (findAppRowById_(appsSheet, appId)) return jsonOut({success:false,error:"app id already exists"});
+        appsSheet.appendRow(sanitizeRow(payload));
+        clearCache(["cache_getPublicApps"]);
+        logAdminActivity_("restore_app", "Restored app " + (payload[1] || "") + " (" + appId + ")");
       } else {
         return jsonOut({success:false,error:"unsupported type"});
       }
@@ -3282,6 +3295,7 @@ function doGet_internal(e) {
     const CHECKER_KEY = PropertiesService.getScriptProperties().getProperty("CHECKER_KEY") || "";
     if (!CHECKER_URL) return jsonOut({success:false,error:"checker not configured"});
     const cSlugs = String(p.slugs || "").split(",").map(function (s) { return s.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8); }).filter(Boolean).slice(0, 25);
+    if (!cSlugs.length) return jsonOut({success:false,error:"কোনো বৈধ পোস্ট ID পাওয়া যায়নি"});
     const cUrls = cSlugs.map(function (s) { return "https://alamingazi533.github.io/p/" + s + ".html"; });
     let cResp;
     let cLastEx = "";
@@ -3296,7 +3310,9 @@ function doGet_internal(e) {
     let cMap = {};
     // একসাথে কয়েকটা অনুরোধ চললে ফলাফল যাতে একে অন্যকে মুছে না দেয়, তাই লক
     const cLock = LockService.getScriptLock();
-    try { cLock.waitLock(20000); } catch (eLock) {}
+    let cLocked = false;
+    try { cLocked = cLock.tryLock(20000); } catch (eLock) { cLocked = false; }
+    if (!cLocked) return jsonOut({success:false,error:"index status is busy; try again"});
     try { cMap = JSON.parse(cProps.getProperty("GOOGLE_STATUS") || "{}") || {}; } catch (e) { cMap = {}; }
     let cErr = "", cOk = 0;
     // Google API মাঝে মাঝে "Internal error" দেয় — ব্যর্থ লিংকগুলো একবার আবার চেষ্টা করা হয়
@@ -3308,22 +3324,26 @@ function doGet_internal(e) {
         if (cR2 && cR2.success && cR2.results) { cBad.forEach(function (u) { if (cR2.results[u] && !cR2.results[u].error) cResp.results[u] = cR2.results[u]; }); }
       }
     } catch (e) {}
+    let cFailed = 0, cMissing = 0;
     cSlugs.forEach(function (s, i) {
       const r = (cResp.results || {})[cUrls[i]];
-      if (!r) return;
-      if (r.error) { cErr = r.error; return; }
-      cOk++;
-      if (r.verdict === "PASS") cMap[s] = "indexed";
-      else if (cMap[s] === "indexed") delete cMap[s];
+      if (!r) { cMissing++; return; }
+      if (r.error) { cErr = String(r.error).slice(0, 160); cFailed++; return; }
+      if (r.verdict === "PASS") { cMap[s] = "indexed"; cOk++; }
+      else if (r.verdict === "FAIL") { if (cMap[s] === "indexed") delete cMap[s]; cOk++; }
+      else { cFailed++; cErr = "unknown checker verdict"; }
     });
     cProps.setProperty("GOOGLE_STATUS", JSON.stringify(cMap));
     try { cLock.releaseLock(); } catch (eRel) {}
-    return jsonOut({success:true,status:cMap,checked:cOk,error:cErr});
+    return jsonOut({success:cFailed === 0 && cMissing === 0,status:cMap,checked:cOk,failed:cFailed,missing:cMissing,partial:cFailed > 0 || cMissing > 0,error:cErr});
   }
   // ============ গুগল সার্চ রিপোর্ট (Search Console, গত ২৮ দিন) — ৬ ঘণ্টা ক্যাশ ============
   if (p.action === "getSearchReport") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     const srCache = CacheService.getScriptCache();
+    if (String(p.fresh || "") === "1" && globalRateLimited_("search_report_force_refresh", 1, 600, true)) {
+      return jsonOut({success:false,error:"রিপোর্ট নতুন করে আনার অনুরোধ সীমিত। ১০ মিনিট পরে আবার চেষ্টা করুন।"});
+    }
     if (String(p.fresh || "") !== "1") {
       const hit = srCache.get("searchReport");
       if (hit) { try { const o = JSON.parse(hit); o.cached = true; return jsonOut(o); } catch (eC) {} }
@@ -3338,12 +3358,20 @@ function doGet_internal(e) {
     if (!sr) return jsonOut({success:false,error:"checker unreachable: " + srEx});
     if (!sr.success) return jsonOut({success:false,error:sr.error || "report failed (চেকার স্ক্রিপ্ট নতুন করে ডিপ্লয় করেছেন?)"});
     if (!Array.isArray(sr.queries)) return jsonOut({success:false,error:"চেকার স্ক্রিপ্ট পুরোনো সংস্করণে আছে। checker.gs-এর নতুন কোড সেই প্রজেক্টে বসিয়ে Deploy → Manage deployments → Edit → New version করুন।"});
-    try { srCache.put("searchReport", JSON.stringify(sr), 21600); } catch (eP) {}
+    if (sr.queries.length > 100) sr.queries = sr.queries.slice(0, 100);
+    const srText = JSON.stringify(sr);
+    if (srText.length > 90000) return jsonOut({success:false,error:"সার্চ রিপোর্টের আকার নিরাপদ সীমার বেশি; রিপোর্ট সংক্ষিপ্ত করে আবার চেষ্টা করুন।"});
+    try { srCache.put("searchReport", srText, 21600); } catch (eP) {}
     return jsonOut(sr);
   }
   // ============ গুগল ইন্ডেক্স স্ট্যাটাস (slug -> "indexed" | "submitted") ============
   if (p.action === "getGoogleStatus" || p.action === "setGoogleStatus") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
+    const gLock = LockService.getScriptLock();
+    let gLocked = false;
+    try { gLocked = gLock.tryLock(15000); } catch (eLock) { gLocked = false; }
+    if (!gLocked) return jsonOut({success:false,error:"Google status is busy; try again"});
+    try {
     const gProps = PropertiesService.getScriptProperties();
     let gMap = {};
     const gRaw = gProps.getProperty("GOOGLE_STATUS");
@@ -3351,12 +3379,13 @@ function doGet_internal(e) {
     else { ["6ecf7f09","7839cc81","34a4c70e","8ff98368","992abb34","6536b57d","c5a48939","4a69f0cb","6cae20df","411c670d","3de61ecf","36923db2","ec80e8ab","3320f7cd","d4d1d775","b38e47f6","a0bffbee","1b62d3c0","dbfc012d","d791e0d3","88252990","91957b7b","41453083","8bb5d20a","e2b1ef39","259fd7ca"].forEach(function (s) { gMap[s] = "indexed"; }); gProps.setProperty("GOOGLE_STATUS", JSON.stringify(gMap)); }
     if (p.action === "setGoogleStatus") {
       const gSlug = String(p.slug || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8);
-      const gState = String(p.state || "");
-      if (!gSlug) return jsonOut({success:false,error:"invalid"});
+      const gState = String(p.state == null ? "" : p.state);
+      if (!/^[a-z0-9]{8}$/.test(gSlug) || ["indexed","submitted",""].indexOf(gState) === -1) return jsonOut({success:false,error:"invalid status"});
       if (gState === "indexed" || gState === "submitted") gMap[gSlug] = gState; else delete gMap[gSlug];
       gProps.setProperty("GOOGLE_STATUS", JSON.stringify(gMap));
     }
     return jsonOut({success:true,status:gMap});
+    } finally { if (gLocked) { try { gLock.releaseLock(); } catch (_) {} } }
   }
   if (p.action === "emptyTrash") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
@@ -3375,7 +3404,10 @@ function doGet_internal(e) {
   if (p.action === "getStatusMessages") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     const sh = getStatusNotesSheet_(), last = sh.getLastRow(), map = {};
-    if (last > 1) sh.getRange(2, 1, last - 1, 2).getValues().forEach(function (r) { if (r[0]) map[String(r[0])] = String(r[1] || ""); });
+    if (last > 1) {
+      const start = Math.max(2, last - 499);
+      sh.getRange(start, 1, last - start + 1, 2).getValues().forEach(function (r) { if (r[0]) map[String(r[0])] = String(r[1] || ""); });
+    }
     return jsonOut({success:true,messages:map});
   }
   if (p.action === "setStatusMessage") {
@@ -3954,19 +3986,29 @@ function doGet_internal(e) {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     const bt = String(p.type || ""), bval = blockNorm_(bt, p.value);
     if (["phone","email","txn"].indexOf(bt) === -1 || !bval) return jsonOut({success:false,error:"ধরন বা মান ঠিক নয়"});
-    const bs2 = getBlocklistSheet_(), bv2 = bs2.getDataRange().getValues();
-    for (let i = 1; i < bv2.length; i++) { if (String(bv2[i][0]) === bt && blockNorm_(bt, bv2[i][1]) === bval) return jsonOut({success:false,error:"এটা আগেই ব্লক করা আছে"}); }
-    bs2.appendRow([bt, "'" + bval, String(p.note || "").slice(0, 200), Utilities.formatDate(new Date(), "Asia/Dhaka", "dd/MM/yyyy HH:mm")]);
-    logAdminActivity_("block_add", bt + ": " + bval);
-    return jsonOut({success:true});
+    const bLock = LockService.getScriptLock();
+    try {
+      bLock.waitLock(15000);
+      const bs2 = getBlocklistSheet_(), bv2 = bs2.getDataRange().getValues();
+      for (let i = 1; i < bv2.length; i++) { if (String(bv2[i][0]) === bt && blockNorm_(bt, bv2[i][1]) === bval) return jsonOut({success:false,error:"এটা আগেই ব্লক করা আছে"}); }
+      bs2.appendRow([bt, "'" + bval, String(p.note || "").slice(0, 200), Utilities.formatDate(new Date(), "Asia/Dhaka", "dd/MM/yyyy HH:mm")]);
+      logAdminActivity_("block_add", bt + ": " + bval);
+      return jsonOut({success:true});
+    } catch (err) { return jsonOut({success:false,error:"block list busy or failed"}); }
+    finally { try { bLock.releaseLock(); } catch (_) {} }
   }
   if (p.action === "removeBlocked") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
-    const bs3 = getBlocklistSheet_(), br = parseInt(p.row, 10);
-    if (!br || br < 2 || br > bs3.getLastRow()) return jsonOut({success:false,error:"not found"});
-    logAdminActivity_("block_remove", String(bs3.getRange(br, 1).getValue()) + ": " + String(bs3.getRange(br, 2).getValue()));
-    bs3.deleteRow(br);
-    return jsonOut({success:true});
+    const bRemoveLock = LockService.getScriptLock();
+    try {
+      bRemoveLock.waitLock(15000);
+      const bs3 = getBlocklistSheet_(), br = parseInt(p.row, 10);
+      if (!br || br < 2 || br > bs3.getLastRow()) return jsonOut({success:false,error:"not found"});
+      logAdminActivity_("block_remove", String(bs3.getRange(br, 1).getValue()) + ": " + String(bs3.getRange(br, 2).getValue()));
+      bs3.deleteRow(br);
+      return jsonOut({success:true});
+    } catch (err) { return jsonOut({success:false,error:"block list busy or failed"}); }
+    finally { try { bRemoveLock.releaseLock(); } catch (_) {} }
   }
   // ============ অ্যাডমিন: পুরোনো আবেদনের ব্যক্তিগত তথ্য আর্কাইভ (সারি থাকে, গণনা বদলায় না; আসল তথ্য Trash-এ ১টা কপি থাকে) ============
   if (p.action === "archiveOldApps") {
@@ -4252,7 +4294,13 @@ function doGet_internal(e) {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     ensureMainWorkflowColumns_(sheet);
     const raw=String(p.followupDate||"").trim(); let dateValue=null;
-    if(raw){dateValue=new Date(raw);if(isNaN(dateValue.getTime())||dateValue.getFullYear()<2020||dateValue.getFullYear()>2100)return jsonOut({success:false,error:"invalid date"});}
+    if(raw){
+      const dm=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(raw);
+      if(!dm)return jsonOut({success:false,error:"invalid date"});
+      const yy=Number(dm[1]),mm=Number(dm[2]),dd=Number(dm[3]);
+      dateValue=new Date(yy,mm-1,dd);
+      if(yy<2020||yy>2100||dateValue.getFullYear()!==yy||dateValue.getMonth()!==mm-1||dateValue.getDate()!==dd)return jsonOut({success:false,error:"invalid date"});
+    }
     const fLock=LockService.getScriptLock();
     try {
       fLock.waitLock(15000);
@@ -5016,6 +5064,8 @@ function backupSheetFile_(bname, sname) {
 
 function inspectBackupSheet_(bname, sname) {
   const file = backupSheetFile_(bname, sname);
+  const fileSize = file.getSize();
+  if (!isFinite(fileSize) || fileSize > 3 * 1024 * 1024) throw new Error("CSV ফাইল ৩ MB-এর বেশি; Preview সীমার কারণে পড়া বন্ধ করা হয়েছে।");
   const csvText = file.getBlob().getDataAsString("UTF-8");
   if (!String(csvText || "").trim()) throw new Error("CSV ফাইল খালি");
   const rows = csvParse_(csvText);
