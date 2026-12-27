@@ -994,3 +994,15 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Re-reviewed the current payment-verification path: it sends synchronously after the payment update and has no durable retry record. F-1140 remains a substantive runtime change, not a documentation-only completion.
 - The attempted outbox patch did not match the full payment block and was not written. No partial outbox code was committed.
 - No production Apps Script, live Sheets, triggers, outbound email, default branch, or deployment changed. PR remains Draft/unmerged.
+### F-1224 — F-1140 durable payment email outbox implemented in isolated candidate
+- **Result:** PASS (static implementation review and JavaScript parse only; Apps Script/Sheets/MailApp runtime tests pending).
+- Added a deterministic `payment-verified:<AppId>` outbox record in a dedicated `PaymentEmailOutbox` sheet. Duplicate enqueue requests reuse the existing event; SENT events are not re-sent, and DEAD events require explicit investigation rather than silent requeue.
+- Added an idempotent 15-minute time trigger and a worker that claims one due event under ScriptLock, checks quota before consuming an attempt, sends outside the lock, and writes SENT/PENDING/DEAD state afterward.
+- Retry policy: maximum five send attempts, bounded exponential backoff, and recovery of SENDING leases older than 15 minutes. The worker re-reads the Main row and suppresses notification if payment is no longer verified.
+- Repeated admin saves while payment remains verified retry queue/trigger setup, so a transient enqueue/trigger-authorization failure can be recovered without toggling payment status.
+- Changed mail-quota lookup to fail closed when quota cannot be read. Admin UI now reports when payment status saved but notification could not be queued, and labels queued email as queued (not sent).
+- **Delivery guarantee:** at-least-once. MailApp send and sheet update are not transactional; a crash after send acceptance but before SENT persistence can cause a duplicate after lease recovery. No exactly-once claim.
+- Added `security-fixes/F-1140-Outbox-Test-Runbook.md` with synthetic-only runtime scenarios. No runtime test has been executed.
+- JavaScript parse: candidate Apps Script PASS; all 42 inline admin script blocks PASS. Structural assertions confirmed one definition per outbox helper, deterministic dedupe key, quota-before-claim, max-attempt guard, stale lease recovery, payment-state recheck, and trigger deduplication.
+- Remaining: execute the isolated Apps Script runtime tests, inspect trigger authorization/behavior, verify actual Main-sheet column mapping in the disposable project, and run CI. PR remains Draft/unmerged.
+- Safety: only candidate code, admin UI, and audit/test documentation on this branch changed. No live Apps Script project, production Sheets, outbound email, production trigger, default branch, or deployment changed.
