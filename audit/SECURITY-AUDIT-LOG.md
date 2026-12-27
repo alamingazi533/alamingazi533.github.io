@@ -1364,3 +1364,11 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Remaining limitation:** post-image Drive create/share still occurs while holding ScriptLock; moving it safely requires a stable post identity and a staged-upload/cleanup design. Registration Drive uploads remain under lock to preserve duplicate recheck + upload + row append consistency. No unsafe lock removal was attempted.
 - **Verification boundary:** source-level boundary checks inspected after the edit; Python regression suite not executed; no Apps Script syntax/runtime/concurrency test performed. F-1210 remains WARN.
 - No production Apps Script, live Sheets, Drive files, triggers, applicant data, or deployment changed. PR #226 remains Draft/unmerged.
+
+
+## F-1210 additional remediation candidate — old-application archive secondary work (2026-12-27)
+
+- Reviewed `archiveOldApps_`: the Trash append must precede clearing the corresponding Main-row personal fields, and both mutations must remain protected by the same project-wide ScriptLock to prevent concurrent row shifts or partial ownership changes. The 80-row batch bound remains unchanged.
+- Moved only cache invalidation and AdminActivity logging out of the critical section. The handler now captures the archive result while locked, releases ScriptLock in `finally`, then invalidates public stats/home caches and writes the activity log when at least one row was archived.
+- Added a source regression assertion for the lock boundary and retained the Trash-before-clear assertion. This is a candidate-source change; CI must execute the assertion before it is considered statically validated.
+- No live Apps Script, Sheets, Drive, applicant data, trigger, or deployment changed. F-1210 remains WARN pending current-head CI, isolated runtime and true overlapping-concurrency evidence.
