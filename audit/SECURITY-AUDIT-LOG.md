@@ -959,3 +959,50 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1063**.
 - Latest batch: **6 PASS, 2 WARN, 0 FAIL**.
 - Next check: **F-1064**.
+
+
+## F-1064 — TOTP state read failure blocks email-based password reset
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `resetBlockedByTwoFactor_()` returns `true` when reading Script Properties throws; both password-reset issuance and completion call this helper before proceeding.
+- **Assessment:** A property-service failure cannot silently disable the TOTP reset restriction and permit email-OTP recovery.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** F-1057 covers blocking reset while TOTP is enabled; this check covers the helper's fail-closed behavior when configuration cannot be read.
+
+## F-1065 — Security configuration status returns state indicators, not secret values
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The authenticated `securityConfigStatus` response returns only whether legacy CAPTCHA is enabled, a derived TOTP state, a boolean TOTP-enabled value, and a timestamp. It does not return the CAPTCHA secret, TOTP secret, or pending TOTP secret.
+- **Assessment:** The diagnostic endpoint exposes configuration status without directly disclosing stored authentication secrets.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-1052, which reviews the authenticated TOTP setup response and its provisioning secret; this check concerns the separate security-status endpoint.
+
+## F-1066 — TOTP seed generation uses a 160-bit output derived from UUID material
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `randomBase32_()` hashes two UUID values plus the current timestamp with SHA-256, then maps 32 digest bytes to the 32-character Base32 alphabet. Each output character carries five bits, yielding a 160-bit seed.
+- **Assessment:** The generated TOTP seed has a 160-bit output space and is not based on a short human-readable phrase or `Math.random`.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-1047, which reviews password-reset OTP generation; this checks the separate TOTP seed generator.
+
+## F-1067 — Visitor counter increment proceeds even when the optional script lock was not acquired
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In `trackVisit`, the code calls `visitLock.tryLock(3000)` but does not inspect its boolean return value. It then reads and writes `VISITOR_COUNT` regardless; the lock variable remains non-null even when acquisition returns false, and the later release is attempted.
+- **Assessment:** Under contention, multiple executions may perform an unlocked read-modify-write and overwrite one another, causing the property-based visitor total to undercount. The endpoint still separately attempts to append a visit row.
+- **Recommendation:** Check the `tryLock` result before modifying the shared property. If the lock is unavailable, skip that counter update or use an atomic counter design; keep visit-row logging independent if desired.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-899, which concerns visitor-counter trimming order; this finding concerns concurrent increments in the public `trackVisit` path.
+
+## F-1068 — Emergency TOTP disable helper clears both active and pending TOTP state
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The standalone `disableTwoFactor()` helper deletes `TOTP_ON`, `TOTP_SECRET`, and `TOTP_PENDING`, rather than leaving a pending enrollment secret behind after emergency disable.
+- **Assessment:** When invoked by an authorized Apps Script project editor, the recovery helper clears the active and in-progress TOTP configuration together. It is a project-editor recovery function, not an unauthenticated web action.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-1050, which reviews the web action for authenticated TOTP disable; this checks the separate editor-level emergency recovery helper.
+
+## Latest audit checkpoint
+- Audited through **F-1068**.
+- Latest batch: **4 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1069**.
