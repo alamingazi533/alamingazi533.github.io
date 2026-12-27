@@ -4413,9 +4413,21 @@ function configuredApplicationFee_() {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     const dys = Math.max(30, parseInt(p.days, 10) || 180);
     const lockA = LockService.getScriptLock();
-    try { lockA.waitLock(20000); return jsonOut(archiveOldApps_(dys, String(p.apply || "") === "1")); }
-    catch (eA) { return jsonOut({success:false,error:String(eA && eA.message || eA).slice(0, 150)}); }
-    finally { try { lockA.releaseLock(); } catch (eL) {} }
+    let archiveResult = null;
+    try {
+      lockA.waitLock(20000);
+      archiveResult = archiveOldApps_(dys, String(p.apply || "") === "1");
+    } catch (eA) {
+      return jsonOut({success:false,error:String(eA && eA.message || eA).slice(0, 150)});
+    } finally {
+      try { lockA.releaseLock(); } catch (eL) {}
+    }
+    // Keep cache and activity-log work outside the project-wide lock.
+    if (archiveResult && archiveResult.success && archiveResult.done > 0) {
+      clearCache(["cache_getStats", "cache_getHomeData"]);
+      logAdminActivity_("archive_old_apps", "days=" + dys + ", archived=" + archiveResult.done);
+    }
+    return jsonOut(archiveResult);
   }
   // ============ অ্যাডমিন: দুই ধাপের লগইন (TOTP) ============
   if (p.action === "totpStatus") {
@@ -5446,8 +5458,7 @@ function archiveOldApps_(days, apply) {
     sheet.getRange(row, 17, 1, 2).clearContent();          // ছবি, আইডি লিংক
     sheet.getRange(row, 25).clearContent();
   });
-  clearCache(["cache_getStats", "cache_getHomeData"]);
-  logAdminActivity_("archive_old_apps", "days=" + days + ", archived=" + batch.length);
+  // Cache invalidation and activity logging are secondary work; the caller runs them after releasing ScriptLock.
   return {success:true, count:targets.length, done:batch.length, remaining:targets.length - batch.length};
 }
 // ============ দুই ধাপের লগইন (TOTP, Google Authenticator ইত্যাদি) ============
