@@ -518,7 +518,15 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Assessment:** Two concurrent status-update requests for the same application can both observe the flag as absent before either writes it, then both send a review-request email. The flag reduces ordinary repeat sends but does not provide atomic exactly-once behavior. Protect the check/send reservation with a lock or use an atomic reservation state with a recoverable send result.
 - **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
 
+
+### F-1179 — Reapplying an unchanged application status still sends another push notification
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `updateStatus` path writes the requested status without comparing it to the existing status, then unconditionally calls `sendStatusPushNotification` after releasing the lock. The `bulkUpdateStatus` path likewise writes the selected status for every requested application and subsequently calls the push helper for every collected row.
+- **Assessment:** Repeating an update with the status already stored can send another status-change push even though no state transition occurred. This can create confusing or duplicate notifications for applicants. Compare old and new status and notify only when a real transition occurs.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
 ## Latest audit checkpoint
-- Audited through **F-1178**.
+- Audited through **F-1179**.
 - Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
-- Next check: **F-1179**.
+- Next check: **F-1180**.
