@@ -583,46 +583,10 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Assessment:** Arbitrary caller-supplied sheet names are rejected before Drive file lookup.
 - **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
 
-## F-1016 — Backup inspection validates the backup folder-name format
-- **Result:** PASS
-- **Scope:** Candidate V6 static source review.
-- **Evidence:** `backupSheetFile_` and `verifyBackupFolder_` require names matching the `Backup_[0-9_-]{10,25}` pattern.
-- **Assessment:** Unexpected folder-name input is rejected before selecting a Drive backup folder.
-- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
-
-## F-1017 — Backup manifest structure and backup identity are validated
-- **Result:** PASS
-- **Scope:** Candidate V6 static source review.
-- **Evidence:** `verifyBackupFolder_` requires manifest version 1, a backup name matching the requested folder, and array-valued `files` and `requiredCsv` fields.
-- **Assessment:** Malformed manifests or manifests belonging to a different backup are rejected.
-- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
-
-## F-1018 — Backup verification compares file size and SHA-256 digest
-- **Result:** PASS
-- **Scope:** Candidate V6 static source review.
-- **Evidence:** `verifyBackupFolder_` computes SHA-256 for manifest-listed files and compares both digest and byte size; required CSV entries are also checked before setting `verified`.
-- **Assessment:** The verification path detects missing or altered content for files represented in the manifest.
-- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
-
-## F-1019 — Legacy backup restore can proceed without a checksum manifest
-- **Result:** WARN
-- **Scope:** Candidate V6 static source review.
-- **Evidence:** `restoreBackupSheet_` continues to parse and stage a backup when `backup-manifest.json` is absent, merely logging a legacy-restore activity; the source explicitly notes that this path is not checksum-verified.
-- **Assessment:** An older backup without a manifest can still be staged even though its integrity is not established by this flow.
-- **Recommendation:** Require a verified manifest for routine restore, or make legacy restore an explicit separately confirmed recovery path with a prominent unverified warning.
-- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
-
-## F-1020 — Backup CSV parser rejects unterminated quoted fields before staging
-- **Result:** PASS
-- **Scope:** Candidate V6 static source review.
-- **Evidence:** `csvParse_` throws an error when parsing ends while still inside a quoted field; `restoreBackupSheet_` calls this parser before creating the staging sheet.
-- **Assessment:** A truncated or malformed CSV with an unclosed quote is rejected before any restore staging tab is created.
-- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
-
 ## Latest audit checkpoint
-- Audited through **F-1020**.
-- Latest batch: **17 PASS, 3 WARN, 0 FAIL**.
-- Next check: **F-1021**.
+- Audited through **F-1015**.
+- Latest batch: **18 PASS, 2 WARN, 0 FAIL**.
+- Next check: **F-1016**.
 
 - Latest batch: **20 PASS, 0 WARN, 0 FAIL**.
 - Next check: **F-996**.
