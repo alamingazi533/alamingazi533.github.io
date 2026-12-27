@@ -886,6 +886,14 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Safety:** PR #224 remains open, Draft, and unmerged. No production deployment, default-branch change, Apps Script deployment, or Google Sheets mutation was performed.
 - **Next:** Confirm the latest head's check set after any further audit-log update; separately investigate why Lighthouse did not attach.
 
+
+### F-1215 — Conditional legacy CAPTCHA path accepts partially numeric answers
+- **Result:** WARN (superseded by F-1216 candidate remediation)
+- **Scope:** Candidate V6 Apps Script static source review; conditional compatibility path in `checkCaptcha_`.
+- **Evidence:** When `CAPTCHA_LEGACY=on` and no signed `captchaToken` is supplied, the legacy helper compared the answer using `parseInt()`, accepting a valid numeric prefix followed by nonnumeric characters. The legacy branch also lacks the signed nonce and one-time-use marker.
+- **Runtime/configuration status:** Static source review only. The live Apps Script property was not inspected; this is not evidence that the legacy mode is enabled in production.
+- **Resolution reference:** F-1216 adds strict complete-string validation in the isolated candidate branch. CI/runtime verification remains pending; no production source was changed.
+
 ### F-1216 — Final remediation batch 1: CAPTCHA input and visit analytics integrity
 - **Result:** PASS (static patch review; CI/runtime verification pending)
 - **Branch:** `audit/final-remediation-batch-2026-12-27`
