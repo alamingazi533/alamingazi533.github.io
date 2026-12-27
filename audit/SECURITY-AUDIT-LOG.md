@@ -971,3 +971,10 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - F-1150 contract defines bounded newest-first pagination, total/hasMore/nextOffset metadata, duplicate-ID resolution, compatibility, and atomic client-side accumulation.
 - Includes 12 acceptance tests covering concurrency, quota, retry exhaustion, stale claims, state changes, duplicate-delivery caveat, page boundaries, duplicate IDs, failed pages, and stale refresh races.
 - **No runtime code was changed.** No Apps Script, Google Sheets, production site, default branch, email, or trigger was modified. The design is not yet eligible for merge; implement and test in a separate synthetic Apps Script project first.
+
+
+### F-1221 — Synthetic test matrix and operational runbook
+- **Result:** PASS (test-design review; no runtime execution).
+- Expanded the F-1140/F-1150 specification with disposable-project test fixtures, outbox concurrency/quota/retry/crash-window cases, pagination boundary tests through 5,000 rows, duplicate/blank IDs, failed-page atomicity, and operational safeguards.
+- Explicitly prohibits copying live applicant data into the test project and prohibits bulk email testing; only a controlled test inbox may be used.
+- No runtime code, Apps Script project, Google Sheets, trigger, outbound email, production site, default branch, or deployment was changed.
