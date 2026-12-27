@@ -140,7 +140,7 @@ check("Question listing scans reverse batches with an explicit partial-result fl
     "const maxScanRows = 2000, batchSize = 200;" in gs
     and "lq.getRange(startRow, 1, take, 6).getValues()" in gs
     and "partial:cursor>1, hasMore:cursor>1" in gs
-    and "સাম্প্রতিক ২,০০০টি রেকর্ড দেখা হয়েছে" in admin,
+    and "সাম্প্রতিক ২,০০০টি রেকর্ড দেখা হয়েছে" in admin,
     "question listing must bound each request's sheet reads and disclose that older questions may remain")
 
 check("Question listing credentials use authenticated POST transport",
