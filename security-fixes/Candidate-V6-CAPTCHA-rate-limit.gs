@@ -4087,7 +4087,9 @@ function doGet_internal(e) {
       const colonAt = authority.lastIndexOf(":");
       const host = (colonAt >= 0 ? authority.slice(0, colonAt) : authority).toLowerCase().replace(/\.$/, "");
       const port = colonAt >= 0 ? authority.slice(colonAt + 1) : "";
-      const isIpLiteral = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || authority.indexOf(":") >= 0;
+      const isIpLiteral = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) ||
+        /^(?:(?:0x[0-9a-f]+|\d+)(?:\.(?:0x[0-9a-f]+|\d+))*)$/i.test(host) ||
+        authority.indexOf(":") >= 0;
       const localHost = !host || host === "localhost" || host.endsWith(".localhost") ||
         host.endsWith(".local") || host.endsWith(".internal") ||
         host === "metadata.google.internal" || host === "metadata";
