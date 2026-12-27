@@ -636,3 +636,16 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1192**.
 - Latest batch: **0 PASS, 2 WARN, 0 FAIL**.
 - Next check: **F-1193**.
+
+
+### F-1193 — Question moderation mutates row indexes without a ScriptLock
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The admin-authenticated `questionAction` handler parses a caller-supplied sheet row, checks that it is within the current `Questions` sheet bounds, and then calls `deleteRow` or writes the status cell directly. No ScriptLock surrounds the bounds check and mutation.
+- **Assessment:** Concurrent question deletions or other row insertions/deletions can shift row positions between validation and mutation, so an action may affect a different question than the administrator selected. Use a shared lock and preferably a stable question ID rather than a mutable row number.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1193**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1194**.
