@@ -132,6 +132,25 @@ The candidate script now contains 70 literal named `check(...)` call sites plus 
 
 The crosswalk count is a static source-mapping count, not proof that the mapped behavior works under Apps Script services or in a browser.
 
+## Fourth source-assertion batch
+
+The candidate source now has additional named checks for these finding groups:
+
+| Finding(s) | Assertion name |
+|---|---|
+| F-1132 | Old-application archive excludes active and refund-processing payment states |
+| F-1133 | Old-application archive caps each applied batch at 80 rows |
+| F-1134, F-1135 | Old-application archive copies source row to Trash before clearing personal fields |
+| F-1143 | Unknown Google-index checker verdict preserves existing marker and reports failure |
+| F-1145 | Google-index setter accepts only documented states |
+| F-1150 | Status-message endpoint enforces bounded offset and limit pagination |
+| F-1155 | Backup preview path is read-only and rejects oversized preview files |
+| F-1157 | Backup restore creates a separate text-formatted staging tab in bounded chunks |
+| F-1206 | CAPTCHA issuance endpoint returns an explicit throttling outcome |
+| F-1207 | CAPTCHA rolling-window limit is a best-effort CacheService counter protected by ScriptLock |
+
+These are source-level assertions only. They do not prove service behavior or concurrency outcomes.
+
 ## Third source-assertion batch
 
 Two additional finding-specific source assertions now cover:
