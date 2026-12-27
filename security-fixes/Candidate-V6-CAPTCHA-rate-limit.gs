@@ -1269,13 +1269,38 @@ function globalRateLimited_(name, max, windowSec, failClosed) {
   try {
     const cache = CacheService.getScriptCache();
     const key = "grl_" + name + "_" + Math.floor(Date.now() / (windowSec * 1000));
-    const n = parseInt(cache.get(key) || "0", 10);
+    const raw = cache.get(key);
+    const n = raw === null ? 0 : Number(raw);
+    // Cache corruption must not become NaN and silently disable the limit.
+    if (!Number.isSafeInteger(n) || n < 0) return !!failClosed;
     if (n >= max) return true;
     cache.put(key, String(n + 1), windowSec + 5);
     return false;
   } catch (err) {
     // সাধারণ ট্রাফিকে fail-open; নিরাপত্তা-সংবেদনশীল endpoint চাইলে fail-closed।
     return !!failClosed;
+  }
+}
+// Per phone/email registration counter: serialize read-modify-write and fail closed
+// on cache or project-lock trouble. Cache eviction can still reset this temporary limit.
+function reserveRegistrationIdentityAttempt_(phone, email) {
+  const lock = LockService.getScriptLock();
+  let locked = false;
+  try {
+    locked = lock.tryLock(2000);
+    if (!locked) return false;
+    const cache = CacheService.getScriptCache();
+    const key = "reg_rl_" + securityHash_(String(phone || "") + "|" + String(email || "")).slice(0, 32);
+    const raw = cache.get(key);
+    const count = raw === null ? 0 : Number(raw);
+    if (!Number.isSafeInteger(count) || count < 0) return false;
+    if (count >= 3) return false;
+    cache.put(key, String(count + 1), 600);
+    return true;
+  } catch (err) {
+    return false;
+  } finally {
+    if (locked) { try { lock.releaseLock(); } catch (releaseErr) {} }
   }
 }
 // রশিদ পুনরুদ্ধারে একসাথে বহু অনুরোধ এলে rate-limit যেন race condition-এ পাশ কাটানো না যায়।
@@ -2240,10 +2265,8 @@ function registrationRateLimit_(data) {
   const cache=CacheService.getScriptCache();
   const phone=String(data.phone||"").replace(/\D/g,"");
   const email=String(data.email||"").trim().toLowerCase();
-  const key="reg_rl_"+securityHash_(phone+"|"+email).slice(0,32);
-  const count=parseInt(cache.get(key)||"0",10);
-  if(count>=3) return jsonOut({status:"error",error:"অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।"});
-  cache.put(key,String(count+1),600); return null;
+  if(!reserveRegistrationIdentityAttempt_(phone,email)) return jsonOut({status:"error",error:"অনেকবার চেষ্টা হয়েছে অথবা সাময়িক সমস্যা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।"});
+  return null;
 }
 function validateRegistrationInput_(data) {
   const fullName=String(data.fullName||"").trim(), phone=String(data.phone||"").trim(), email=String(data.email||"").trim(), txnId=String(data.txnId||"").trim();
