@@ -987,3 +987,10 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Compatibility:** Existing no-offset callers receive the first newest-first page and retain `success`/`messages`; response now includes pagination metadata.
 - **Remaining:** F-1140 durable payment-email outbox is not implemented. Apps Script runtime, actual spreadsheet pagination, admin UI behavior, and full CI remain pending. PR stays Draft/unmerged.
 - **Safety:** Only the isolated candidate Apps Script and admin HTML plus audit documentation on this branch changed. No production Apps Script, live Sheets, outbound email, triggers, default branch, or deployment changed.
+
+### F-1223 — Pagination validation regression correction and F-1140 implementation review
+- **Result:** PASS (static review only; runtime remains pending).
+- A second-pass review found the pagination digit-validation regex had been over-escaped in the generated source. Corrected it to validate ordinary decimal digits for offset and limit.
+- Re-reviewed the current payment-verification path: it sends synchronously after the payment update and has no durable retry record. F-1140 remains a substantive runtime change, not a documentation-only completion.
+- The attempted outbox patch did not match the full payment block and was not written. No partial outbox code was committed.
+- No production Apps Script, live Sheets, triggers, outbound email, default branch, or deployment changed. PR remains Draft/unmerged.
