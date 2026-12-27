@@ -549,7 +549,7 @@ check("Google-index setter accepts only documented states",
     "F-1145: Google index status writes must reject unrecognized state values")
 
 check("Status-message endpoint enforces bounded offset and limit pagination",
-    'if (limit < 1 || limit > 200)' in gs
+    'limit < 1 || limit > 200' in gs
     and 'nextOffset:nextOffset < total ? nextOffset : null' in gs,
     "F-1150: status-message listing must return bounded pages with a continuation offset")
 
