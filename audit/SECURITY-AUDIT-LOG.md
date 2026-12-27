@@ -502,7 +502,15 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Assessment:** If the property is absent or malformed, this check produces no backlog alert and does not report that the comparison data is unavailable. Emit a separate diagnostic when the hash map cannot be loaded.
 - **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
 
+
+### F-1177 — Failed GitHub ZIP export can be suppressed by the unchanged-backup fingerprint
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In `createSiteBackup_`, the GitHub `/zipball` export is attempted inside a catch that ignores failures; a ZIP is added only when the response code is 200. The function then proceeds to write the manifest and saves `BACKUP_FP` regardless of whether the ZIP was created. On a later daily run, an unchanged fingerprint returns early with `skipped:true`, so the failed ZIP export is not retried until the fingerprint changes.
+- **Assessment:** A backup may be treated as current even though its GitHub site-files ZIP is absent, and the missing export may persist across unchanged daily runs. Track optional export failures separately or include export success in the fingerprint/skip decision.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
 ## Latest audit checkpoint
-- Audited through **F-1176**.
-- Latest batch: **7 PASS, 1 WARN, 0 FAIL**.
-- Next check: **F-1177**.
+- Audited through **F-1177**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1178**.
