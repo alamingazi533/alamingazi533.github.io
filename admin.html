@@ -4902,8 +4902,8 @@ function insertPostImage(id){
     return p;
   }
   async function qnCall(op, q){
-    const params = new URLSearchParams({action:'questionAction', op:op, password:pwd(), qtime:q.time || '', qpost:String(q.postId || ''), qtitle:String(q.postTitle || ''), qtext:String(q.question || ''), qcontact:String(q.contact || ''), qstatus:String(q.status || ''), _:String(Date.now())});
-    try{ return await (await fetch(SCRIPT_URL + '?' + params.toString(), {cache:'no-store'})).json(); }catch(e){ return {success:false}; }
+    const params = {action:'questionAction', op:op, password:pwd(), qtime:q.time || '', qpost:String(q.postId || ''), qtitle:String(q.postTitle || ''), qtext:String(q.question || ''), qcontact:String(q.contact || ''), qstatus:String(q.status || ''), _:String(Date.now())};
+    try{ return await (await fetch(SCRIPT_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({__get:true, params:params})})).json(); }catch(e){ return {success:false}; }
   }
   window.__qnRun = async function(){
     const p = panel(); p.innerHTML = '<b>❓ পাঠকের প্রশ্ন</b><div style="margin-top:6px;">⏳ আনা হচ্ছে…</div>';
