@@ -5626,13 +5626,16 @@ function checkAlerts() {
     if (pd && pd.success && Array.isArray(pd.posts)) {
       const eligible = sgEligible(pd.posts);
       let hashes = null; try { hashes = JSON.parse(pr.getProperty("SG_HASHES") || ""); } catch (e3) {}
-      if (hashes) {
+      if (hashes && typeof hashes === "object" && !Array.isArray(hashes)) {
+        pr.deleteProperty("SG_HASHES_UNAVAILABLE");
         const pending = eligible.filter(function (q) { return hashes[sgSlug(q) + ".html"] !== sgHashR(q, eligible); }).length;
         if (pending > 0) {
           let since = Number(pr.getProperty("PENDING_SINCE") || 0);
           if (!since) { since = Date.now(); pr.setProperty("PENDING_SINCE", String(since)); }
           if (Date.now() - since > 3 * 24 * 3600 * 1000) alertOnce_("pending", "⚠️ " + pending + "টি পেজ ৩ দিনের বেশি আপডেট বাকি। অ্যাডমিন থেকে 'সব পেজ আপডেট করুন' চাপুন।");
         } else { pr.deleteProperty("PENDING_SINCE"); }
+      } else {
+        alertOnce_("hashmap", "⚠️ স্ট্যাটিক পেজের SG_HASHES যাচাই করা যাচ্ছে না; পেজ আপডেটের অবস্থা নিশ্চিত নয়।", 24);
       }
     }
   } catch (e4) {}
