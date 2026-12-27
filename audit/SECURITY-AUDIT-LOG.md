@@ -1129,3 +1129,9 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - F-1188's unbounded StatusNotes response is addressed by F-1222: the backend validates offset/limit (1–200), returns newest-first pages with total/nextOffset/hasMore, and resolves duplicate AppIds to the newest row. The admin UI accumulates pages into a temporary map and replaces the active map only after every page succeeds; failed pages retain the prior complete map and stale overlapping requests cannot overwrite a newer refresh.
 - The pagination regression suite covered synthetic sizes 0, 1, 199, 200, 201, 500, 501, 1,000 and 5,000 with duplicate AppIds. Real Apps Script/Sheets and browser tests remain pending.
 - **Safety:** No live StatusNotes sheet, production Apps Script, default branch, or deployment changed.
+
+
+### F-1240 — F-1185 exact FileId matching correction
+- **Result:** PASS (static review and regression assertion updated; runtime tests pending).
+- Tightened the F-1185 TextFinder lookup to use both `matchCase(true)` and `matchEntireCell(true)`. Drive file IDs are case-sensitive, so this preserves the prior JavaScript map's exact-key semantics and prevents case-only ID collisions from reusing another file's hash.
+- Updated the CI assertion to require case-sensitive matching. No other behavior changed.
