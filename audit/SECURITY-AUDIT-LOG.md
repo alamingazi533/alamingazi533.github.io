@@ -1023,3 +1023,11 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Checked the phone/email/transaction normalization cases and duplicate-key refusal logic with isolated synthetic examples. This does not substitute for actual Google Sheets/LockService concurrency tests.
 - **Remaining:** Verify row reorder/stale UI behavior, concurrent add/remove, duplicate legacy rows, and lock contention in a disposable Apps Script project. A production Sheet was not used.
 - **Safety:** No source code change was required in this batch because the current candidate already implements stable-key matching under lock. No live Apps Script, Google Sheets, production site, default branch, trigger, email, or deployment was changed.
+
+### F-1227 — Reader-question moderation stale-row race
+- **Result:** PASS (static patch review and isolated matching tests; Apps Script/Sheets concurrency runtime tests pending).
+- Replaced direct client-supplied row-number mutation with a stable content fingerprint: timestamp, post ID/title, question text, contact, and current status. The admin UI sends the displayed record fields; it no longer asks the server to mutate an arbitrary row number.
+- Backend validates the operation and field bounds, acquires ScriptLock, re-reads the current question rows, and mutates only when exactly one full fingerprint match exists. Missing/stale or duplicate matches are refused. Delete and status changes are both protected by the same lock.
+- Added fail-safe behavior for malformed requests and lock/Sheet errors. The fingerprint is not a permanent database ID; exact duplicate records intentionally cannot be individually selected and require manual review.
+- **Remaining:** Test concurrent moderation, stale UI after row deletion/reorder, duplicate records, and lock contention in a disposable Apps Script project. No live question data was used.
+- **Safety:** Candidate backend and admin UI only; no production Apps Script, live Sheets, public site, default branch, trigger, email, or deployment changed.
