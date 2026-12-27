@@ -478,30 +478,40 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw2FzjW0j1KP9rGUtiRO
 (function(){
   const nativeFetch = window.fetch.bind(window);
   window.fetch = function(input, init){
-    // অ্যাডমিন API-তে টোকেন/ব্যক্তিগত তথ্যযুক্ত রেসপন্স ব্রাউজার ক্যাশে রাখা হবে না;
-    // একই সঙ্গে Apps Script-এ অন্য পেজের URL রেফারার হিসেবে পাঠানো হবে না।
+    let requestUrl = '';
     try{
-      const requestUrl = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+      requestUrl = typeof input === 'string' ? input : (input && input.url ? input.url : '');
       if(requestUrl.indexOf(SCRIPT_URL) === 0){
         init = Object.assign({}, init || {}, { cache: 'no-store', referrerPolicy: 'no-referrer' });
       }
     }catch(e){}
+    // Sensitive query keys are detected case-insensitively, including encoded keys
+    // and empty values. Request objects are covered as well as string URLs.
     try{
-      if(typeof input === 'string' && input.indexOf(SCRIPT_URL + '?') === 0 &&
-         /[?&]action=[a-zA-Z_]+(&|$)/.test(input) &&
-         /[?&](password|newPassword|otp)=/.test(input) &&
-         !(init && init.method && String(init.method).toUpperCase() !== 'GET')){
-        const params = {};
-        new URLSearchParams(input.slice(SCRIPT_URL.length + 1)).forEach(function(v, k){ params[k] = v; });
-        const postInit = Object.assign({}, init || {}, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ __get: true, params: params }) });
-        return nativeFetch(SCRIPT_URL, postInit).then(function(resp){
-          return resp.text().then(function(text){
-            JSON.parse(text);
-            return new Response(text, { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if(requestUrl.indexOf(SCRIPT_URL + '?') === 0){
+        const query = requestUrl.slice(SCRIPT_URL.length + 1);
+        const parsed = new URLSearchParams(query);
+        let hasSensitive = false;
+        parsed.forEach(function(v, k){
+          if(['password','newpassword','otp'].indexOf(String(k).trim().toLowerCase()) !== -1) hasSensitive = true;
+        });
+        if(hasSensitive){
+          const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+          // Do not transmit a credential-bearing URL as either GET or POST.
+          if(method !== 'GET') return Promise.reject(new Error('Sensitive query parameters are not allowed.'));
+          if(!/[?&]action=[a-zA-Z_]+(&|$)/i.test(query)) return Promise.reject(new Error('Sensitive query parameters are not allowed.'));
+          const params = {};
+          parsed.forEach(function(v, k){ params[k] = v; });
+          const postInit = Object.assign({}, init || {}, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ __get: true, params: params }) });
+          return nativeFetch(SCRIPT_URL, postInit).then(function(resp){
+            return resp.text().then(function(text){
+              JSON.parse(text);
+              return new Response(text, { status: 200, headers: { 'Content-Type': 'application/json' } });
+            });
           });
-        }).catch(function(err){ throw err; });
+        }
       }
-    }catch(e){}
+    }catch(e){ return Promise.reject(e); }
     return nativeFetch(input, init);
   };
 })();
