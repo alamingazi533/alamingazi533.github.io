@@ -1113,3 +1113,12 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Trade-off:** The index lookup now performs up to 60 server-side searches per batch. This bounds data transferred into script memory but may have different runtime cost; benchmark against a synthetic large ImageHashes sheet before production integration. Existing fallback MD5 computation and append behavior are unchanged.
 - **Remaining:** Test no index, one match, duplicate file IDs, missing/corrupt hash, large index, and scan batch boundaries in a disposable Apps Script project. No live Drive files or ImageHashes sheet were accessed.
 - **Safety:** Candidate branch only. No production Apps Script, live Sheets, Drive files, default branch, or deployment changed.
+
+
+### F-1238 — F-1187 configured application fee validation
+- **Result:** PASS (isolated candidate static implementation and regression assertions; runtime/property-value tests pending).
+- Added one shared `configuredApplicationFee_()` helper for both `getRevenue` and `getMonthlySummary`. It accepts only non-negative integer text up to seven digits and a maximum of 1,000,000; missing configuration uses the existing default of 20. Negative, malformed, fractional, unsafe, or excessive values fall back to 20 and set `feeConfigValid:false`.
+- Both admin responses now expose the configuration-validity flag. Revenue and monthly-summary UI displays a Bengali warning when the fallback is used, avoiding silent misleading totals.
+- Added CI assertions for the strict bound, both response flags, and visible admin warning.
+- **Remaining:** Verify configured values 0, 20, 1,000,000, negative, decimal, non-numeric, blank, and above maximum in a disposable Apps Script project. No live Script Properties were read or changed.
+- **Safety:** Candidate branch only. No production Apps Script, live Script Properties, Sheets, default branch, or deployment changed.
