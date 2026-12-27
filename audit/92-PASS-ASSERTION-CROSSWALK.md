@@ -103,9 +103,9 @@ These mappings close the five remaining source-mapping gaps; they do not close t
 
 ## Current conclusion
 
-- Current-head named source regression checks: 95 expected executions; current-head Site Safety CI passed.
-- Directly mapped PASS findings: 88 of 92.
-- Remaining source-mapping gaps: 4; they require a direct assertion or explicit alternate-evidence mapping.
+- Candidate named source regression checks: 100 expected executions; the five newly added finding-specific assertions have been checked against the exact candidate source, but fresh CI on the latest commit is still pending.
+- Directly mapped PASS findings: 92 of 92.
+- Remaining source-mapping gaps: 0.
 - Additional evidence-only items: 5; source assertions alone cannot close them.
 - Apps Script/Sheets/Drive/MailApp runtime validation: not performed.
 - Disposable browser/admin regression: not performed.
