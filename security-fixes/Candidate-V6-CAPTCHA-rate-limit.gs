@@ -4117,6 +4117,16 @@ function doGet_internal(e) {
     return jsonOut({success:true,posts:page,total:total,offset:offset,limit:limit,nextOffset:offset + page.length,hasMore:offset + page.length < total});
   }
 
+function configuredApplicationFee_() {
+  const raw = PropertiesService.getScriptProperties().getProperty("FEE_PER_APPLICATION");
+  if (raw == null || String(raw).trim() === "") return {value:20, valid:true};
+  const text = String(raw).trim();
+  if (!/^\d{1,7}$/.test(text)) return {value:20, valid:false};
+  const value = Number(text);
+  if (!Number.isSafeInteger(value) || value > 1000000) return {value:20, valid:false};
+  return {value:value, valid:true};
+}
+
   // ============ অ্যাডমিন: ভেরিফাইড পেমেন্ট ভিত্তিক আয় (ফি Script Property FEE_PER_APPLICATION, ডিফল্ট ২০ টাকা) ============
   if (p.action === "getRevenue") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
@@ -4129,8 +4139,9 @@ function doGet_internal(e) {
         if (vals[i][1] && String(vals[i][21] || "").trim() === "ভেরিফাইড") verifiedCount++;
       }
     }
-    const fee = parseInt(PropertiesService.getScriptProperties().getProperty("FEE_PER_APPLICATION") || "20", 10) || 20;
-    return jsonOut({success: true, verifiedCount: verifiedCount, feePerApplication: fee, verifiedRevenue: verifiedCount * fee});
+    const feeInfo = configuredApplicationFee_();
+    const fee = feeInfo.value;
+    return jsonOut({success: true, verifiedCount: verifiedCount, feePerApplication: fee, verifiedRevenue: verifiedCount * fee, feeConfigValid: feeInfo.valid});
   }
 
   // ============ অ্যাডমিন: মাসভিত্তিক সারাংশ ও বারবার আবেদনকারী ফোন নম্বর (শুধু পড়ে, কিছু বদলায় না) ============
@@ -4138,7 +4149,8 @@ function doGet_internal(e) {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     try {
       const lastRowM = sheet.getLastRow();
-      const feeM = parseInt(PropertiesService.getScriptProperties().getProperty("FEE_PER_APPLICATION") || "20", 10) || 20;
+      const feeInfoM = configuredApplicationFee_();
+      const feeM = feeInfoM.value;
       const tz = Session.getScriptTimeZone();
       const months = {}, phones = {};
       if (lastRowM >= 2) {
@@ -4167,7 +4179,7 @@ function doGet_internal(e) {
       const repeats = Object.keys(phones).map(function(k) { return phones[k]; })
         .filter(function(x) { return x.count > 1; })
         .sort(function(a, b) { return b.count - a.count; }).slice(0, 15);
-      return jsonOut({success: true, months: monthList, repeatPhones: repeats, feePerApplication: feeM});
+      return jsonOut({success: true, months: monthList, repeatPhones: repeats, feePerApplication: feeM, feeConfigValid: feeInfoM.valid});
     } catch (err) {
       return jsonOut({success: false, error: "summary failed"});
     }
