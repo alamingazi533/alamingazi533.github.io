@@ -33,6 +33,14 @@ check("Admin secret-bearing requests are rewritten to POST",
 check("Admin API requests disable browser caching and referrers",
     "cache: 'no-store', referrerPolicy: 'no-referrer'" in admin,
     "admin fetch wrapper must apply no-store and no-referrer")
+
+check("Admin lockout rejects malformed cache counters without blocking a correct password",
+    'if (pw === getAdminPassword()) {\\n      cache.remove("adm_fail");\\n      return null;\\n    }' in gs
+    and 'const rawFails = cache.get("adm_fail");' in gs
+    and '!/^(0|[1-9][0-9]*)$/.test(rawFails)' in gs
+    and 'Number.isSafeInteger(parsedFails) || parsedFails < 0' in gs
+    and 'error: "temporarily unavailable"' in gs,
+    "F-ADMIN-AUTH: malformed, partial, negative, fractional, or unsafe lockout counters must fail closed; a correct password must still clear the counter and authenticate")
 check("Admin stores the server-issued token in sessionStorage",
     "sessionStorage.setItem('adminPw', data.token)" in admin
     and "localStorage.setItem('adminPw'" not in admin
