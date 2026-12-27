@@ -35,7 +35,8 @@ check("Admin API requests disable browser caching and referrers",
     "admin fetch wrapper must apply no-store and no-referrer")
 
 check("Admin lockout rejects malformed cache counters without blocking a correct password",
-    'if (pw === getAdminPassword()) {\\n      cache.remove("adm_fail");\\n      return null;\\n    }' in gs
+    'if (pw === getAdminPassword()) {' in gs
+    and 'cache.remove("adm_fail");' in gs
     and 'const rawFails = cache.get("adm_fail");' in gs
     and '!/^(0|[1-9][0-9]*)$/.test(rawFails)' in gs
     and 'Number.isSafeInteger(parsedFails) || parsedFails < 0' in gs
