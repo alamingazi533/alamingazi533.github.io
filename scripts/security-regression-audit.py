@@ -525,6 +525,57 @@ check("Subscription creation applies a bounded hourly rate limit",
     "F-1120: subscription creation must enforce the hourly request limit before writing subscriber data")
 
 
+
+check("Old-application archive excludes active and refund-processing payment states",
+    'if (pay === "যাচাই হচ্ছে" || pay === "ফেরত প্রক্রিয়াধীন") continue;' in gs,
+    "F-1132: applications with payment verification or refund processing must never enter the archive batch")
+
+check("Old-application archive caps each applied batch at 80 rows",
+    'const batch = targets.slice(0, 80);' in gs,
+    "F-1133: a single archive execution must not process more than 80 applications")
+
+check("Old-application archive copies source row to Trash before clearing personal fields",
+    'moveToTrash_("application_archive", row, rv);' in gs
+    and 'sheet.getRange(row, 3, 1, 12).clearContent();' in gs,
+    "F-1134/F-1135: archive must preserve a Trash copy and retain the Main row while clearing selected personal fields")
+
+check("Unknown Google-index checker verdict preserves existing marker and reports failure",
+    'else { cFailed++; cErr = "unknown checker verdict"; }' in gs
+    and 'cMap[s] = "indexed"' in gs,
+    "F-1143: unknown checker responses must be reported as failures, not treated as a negative indexing verdict")
+
+check("Google-index setter accepts only documented states",
+    '[ "indexed", "submitted", "" ]' in gs or '["indexed","submitted",""].indexOf(gState) === -1' in gs,
+    "F-1145: Google index status writes must reject unrecognized state values")
+
+check("Status-message endpoint enforces bounded offset and limit pagination",
+    'if (limit < 1 || limit > 200)' in gs
+    and 'nextOffset:nextOffset < total ? nextOffset : null' in gs,
+    "F-1150: status-message listing must return bounded pages with a continuation offset")
+
+check("Backup preview path is read-only and rejects oversized preview files",
+    'if (previewOnly && (!isFinite(fileSize) || fileSize > 3 * 1024 * 1024))' in gs
+    and 'const csvText = file.getBlob().getDataAsString("UTF-8");' in gs
+    and 'return { success:true, backup:String(bname)' in gs,
+    "F-1155: preview helper must inspect bounded backup content without modifying spreadsheet state")
+
+check("Backup restore creates a separate text-formatted staging tab in bounded chunks",
+    'const tab = "Restore_" + sname + "_" + Utilities.formatDate' in gs
+    and 'sh.getRange(1, 1, data.length, w).setNumberFormat("@");' in gs
+    and 'for (let st = 0; st < data.length; st += 500)' in gs,
+    "F-1157: restore must stage data separately, preserve text formatting, and write in bounded chunks")
+
+check("CAPTCHA issuance endpoint returns an explicit throttling outcome",
+    'if (!reserveCaptchaIssue_())' in gs
+    and 'error:"captcha_rate_limited", rateLimited:true' in gs,
+    "F-1206: frontend/API contract must expose a distinct rate-limited CAPTCHA issuance response")
+
+check("CAPTCHA rolling-window limit is a best-effort CacheService counter protected by ScriptLock",
+    'function reserveCaptchaIssue_()' in gs
+    and 'CacheService.getScriptCache()' in gs
+    and 'lock.tryLock(3000)' in gs,
+    "F-1207: document and test the temporary cache-backed counter and lock contention limitations")
+
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
     print(f"{'PASS' if ok else 'FAIL'}: {name}")
