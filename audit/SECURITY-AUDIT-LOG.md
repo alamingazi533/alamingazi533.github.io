@@ -1104,3 +1104,12 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Reconfirmed that `checkLinks` accepts administrator-supplied HTTP(S) URLs and uses `UrlFetchApp.fetch` with redirects enabled. A syntactic URL validator alone cannot guarantee that a hostname resolves only to public IP space, and following redirects can move a request to a different destination. Apps Script does not expose a dependable built-in DNS resolution/redirect inspection primitive for enforcing a complete public-IP policy.
 - **Decision:** Do not add a superficial hostname regex and label the SSRF issue fixed. A safe implementation needs a trusted external checker with enforced public-destination policy, or a deliberate change to the feature's behavior that stops server-side fetching. Keep this finding open for a separate design decision.
 - **Safety:** No change to link-check behavior or external network requests in this batch.
+
+
+### F-1237 — F-1185 ImageHashes index lookup memory bound
+- **Result:** PASS (isolated candidate static implementation and regression assertion; Apps Script/Sheets runtime performance validation pending).
+- `scanPostImages` no longer reads every ImageHashes row into a JavaScript array on each 60-post batch. It now builds the set of distinct file IDs needed for the current post batch and uses exact-cell `TextFinder` searches limited to the FileId column, reading only the matching hash cell. When multiple index entries exist for one file ID, the last matching row is used, preserving the previous last-write-wins map behavior.
+- Added a CI regression assertion that the batch uses exact TextFinder lookups and does not call the prior full-index `getValues()` read.
+- **Trade-off:** The index lookup now performs up to 60 server-side searches per batch. This bounds data transferred into script memory but may have different runtime cost; benchmark against a synthetic large ImageHashes sheet before production integration. Existing fallback MD5 computation and append behavior are unchanged.
+- **Remaining:** Test no index, one match, duplicate file IDs, missing/corrupt hash, large index, and scan batch boundaries in a disposable Apps Script project. No live Drive files or ImageHashes sheet were accessed.
+- **Safety:** Candidate branch only. No production Apps Script, live Sheets, Drive files, default branch, or deployment changed.
