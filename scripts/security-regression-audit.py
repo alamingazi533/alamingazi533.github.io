@@ -129,7 +129,7 @@ check("Revenue fee configuration rejects negative, malformed and excessive value
     "revenue calculations must use a bounded non-negative integer fee and visibly disclose fallback to the default")
 
 check("Post-image duplicate scan does not load the full ImageHashes index",
-    "fileIdRange.createTextFinder(fid).matchEntireCell(true)" in gs
+    "fileIdRange.createTextFinder(fid).matchCase(true).matchEntireCell(true)" in gs
     and "let match = finder.findNext(), latest = match;" in gs
     and "hs.getRange(2, 1, hn - 1, 2).getValues()" not in gs,
     "each scan batch must look up only its required file IDs without transferring the complete ImageHashes index into memory")
