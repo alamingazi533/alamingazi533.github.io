@@ -4368,10 +4368,17 @@ function insertPostImage(id){
             box = document.createElement('div'); box.id = 'revBox' + row; box.style.cssText = 'margin:0 0 10px; padding:9px 11px; border:1px solid var(--line); border-radius:8px; font-size:12.5px;'; box.textContent = '⏳ লোড হচ্ছে…'; b.after(box);
             try{
               const pw = sessionStorage.getItem('adminPw') || '';
-              const d = await (await fetch(SCRIPT_URL + '?action=listRevisions&password=' + encodeURIComponent(pw) + '&id=' + encodeURIComponent(p.id) + '&_=' + Date.now(), {cache: 'no-store'})).json();
+              const response = await fetch(SCRIPT_URL, {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({__get:true,params:{action:'listRevisions',password:pw,id:p.id}}),cache:'no-store',referrerPolicy:'no-referrer'});
+              const d = await response.json();
               const rv = (d && d.revisions) || [];
-              if(!rv.length){ box.innerHTML = 'এখনো কোনো আগের ভার্সন জমা নেই। (এখন থেকে প্রতিবার লেখা বদলে সেভ করলে আগেরটা জমা থাকবে।)'; return; }
+              if(!rv.length){
+                box.innerHTML = d && d.partial
+                  ? 'সাম্প্রতিক ৩,০০০টি রেকর্ড পরীক্ষা করা হয়েছে; আরও পুরনো রেকর্ড থাকতে পারে।'
+                  : 'এখনো কোনো আগের ভার্সন জমা নেই। (এখন থেকে প্রতিবার লেখা বদলে সেভ করলে আগেরটা জমা থাকবে।)';
+                return;
+              }
               box.innerHTML = '<b>' + rv.length + 'টি আগের ভার্সন (নতুন আগে)</b>' + rv.map((x, i) => '<div style="border-top:1px solid var(--line); margin-top:6px; padding-top:6px;"><div>' + esc(new Date(x.ts).toLocaleString('bn-BD')) + ' · ' + wordsOf(x.content) + ' শব্দ</div><div style="color:var(--muted);">' + esc(plain(x.content).slice(0, 110)) + '…</div><button type="button" data-rv="' + i + '" style="' + btnSt + ' margin-top:4px;">↩ এটা বসান (তারপর সেভ চাপুন)</button></div>').join('');
+              if(d && d.partial) box.insertAdjacentHTML('beforeend','<div style="margin-top:8px;color:var(--muted);">সাম্প্রতিক ৩,০০০টি রেকর্ড পরীক্ষা করা হয়েছে; আরও পুরনো ভার্সন থাকতে পারে।</div>');
               box.querySelectorAll('button[data-rv]').forEach(bt => { bt.onclick = () => { const x = rv[Number(bt.getAttribute('data-rv'))]; if(!confirm('এই ভার্সনের লেখা এখনকার লেখার জায়গায় বসাবেন? (সেভ না চাপা পর্যন্ত কিছু বদলাবে না)')) return; const te = document.getElementById('editTitle' + row); if(te) te.value = x.title; ta.value = x.content; ta.dispatchEvent(new Event('input', {bubbles: true})); toast('↩ বসানো হয়েছে — এখন "সেভ করুন" চাপুন', 'ok'); }; });
             }catch(err){ box.textContent = '❌ আনা যায়নি: ' + err; }
           };
