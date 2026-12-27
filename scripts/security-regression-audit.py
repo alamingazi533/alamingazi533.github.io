@@ -487,6 +487,21 @@ check("Google index status reads and writes serialize under one ScriptLock",
     and 'if (!gLocked) return jsonOut({success:false,error:"Google status is busy; try again"});' in gs
     and 'gLock.releaseLock()' in gs,
     "F-1138/F-1139: shared Google index status updates must fail closed when the common writer lock is unavailable")
+
+google_check_start = gs.find('if (p.action === "checkGoogleIndex")')
+google_check_end = gs.find('// ============ গুগল সার্চ রিপোর্ট', google_check_start)
+google_check_block = gs[google_check_start:google_check_end] if google_check_start >= 0 and google_check_end > google_check_start else ""
+google_lock_start = google_check_block.find("try {\\n      // Re-read the latest map only after locking")
+google_lock_end = google_check_block.find("cLock.releaseLock()", google_lock_start)
+google_critical_section = google_check_block[google_lock_start:google_lock_end] if google_lock_start >= 0 and google_lock_end > google_lock_start else ""
+check("Google index checker retries external calls before acquiring the project-wide ScriptLock",
+    google_check_block.find("// Network retry and wait happen BEFORE acquiring the project-wide lock.") >= 0
+    and google_check_block.find("Utilities.sleep(2500)") < google_check_block.find("const cLock = LockService.getScriptLock();")
+    and google_lock_start >= 0 and google_lock_end > google_lock_start
+    and "UrlFetchApp.fetch(" not in google_critical_section
+    and "Utilities.sleep(" not in google_critical_section
+    and "cProps.setProperty(\\"GOOGLE_STATUS\\"") in google_critical_section,
+    "F-1210: checker network calls and retry sleeps must stay outside ScriptLock; re-read/merge/persist the latest map only inside the lock")
 check("Backup folder listing is capped and backup creation actions authenticate",
     'backups: bl.slice(0, 30)' in gs
     and 'if (p.action === "backupNow")' in gs
