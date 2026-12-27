@@ -514,6 +514,17 @@ check("Legacy CAPTCHA accepts only complete decimal operands and exact integer a
     and 'Number(answerText) !== a + b' in gs,
     "F-1215: legacy CAPTCHA must reject partially numeric and non-integer answer strings")
 
+
+check("Subscription input enforces a maximum email length",
+    'if (email.length > 254 || !emailPattern.test(email))' in gs,
+    "F-1119: subscription input must reject email addresses longer than the documented maximum")
+
+check("Subscription creation applies a bounded hourly rate limit",
+    'globalRateLimited_("subscribe", 30, 3600)' in gs
+    and 'if (globalRateLimited_("subscribe", 30, 3600))' in gs,
+    "F-1120: subscription creation must enforce the hourly request limit before writing subscriber data")
+
+
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
     print(f"{'PASS' if ok else 'FAIL'}: {name}")
