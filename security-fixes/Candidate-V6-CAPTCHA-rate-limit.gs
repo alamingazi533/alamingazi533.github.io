@@ -2262,7 +2262,6 @@ function securityHash_(value) {
 function registrationRateLimit_(data) {
   // সব আবেদন মিলিয়ে ঘণ্টায় সর্বোচ্চ ৬০টি — স্প্যাম/ফ্লাডে শিট, Drive ও মেইল ভরে যাওয়া ঠেকাতে
   if (globalRateLimited_("registration", 60, 3600)) return jsonOut({status:"error",error:"এই মুহূর্তে অনেক আবেদন জমা পড়ছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।"});
-  const cache=CacheService.getScriptCache();
   const phone=String(data.phone||"").replace(/\D/g,"");
   const email=String(data.email||"").trim().toLowerCase();
   if(!reserveRegistrationIdentityAttempt_(phone,email)) return jsonOut({status:"error",error:"অনেকবার চেষ্টা হয়েছে অথবা সাময়িক সমস্যা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।"});
