@@ -885,3 +885,20 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Limitation:** No Lighthouse check was attached to that head at the time of verification; do not report Lighthouse as passed.
 - **Safety:** PR #224 remains open, Draft, and unmerged. No production deployment, default-branch change, Apps Script deployment, or Google Sheets mutation was performed.
 - **Next:** Confirm the latest head's check set after any further audit-log update; separately investigate why Lighthouse did not attach.
+
+### F-1214 — Post-merge Lighthouse workflow completed and reports uploaded
+- **Result:** PASS
+- **Scope:** GitHub Actions Lighthouse performance workflow for merge commit `6dcb5df4cd47c53ed693d1c3f815f843b446cfbc`.
+- **Evidence:** Workflow run `52065347974` completed with conclusion `success`. Mobile and desktop audits completed successfully; the summary step processed 16 Lighthouse lab reports; the upload step published artifact `lighthouse-performance-reports` (50 files, 23,047,158 bytes; artifact ID `17957808040`).
+- **Assessment:** The configured Lighthouse workflow completed its lab audits and retained the generated reports. Comparison steps were skipped in this push-triggered run, so this does not establish a before/after improvement or a numeric score threshold.
+- **Limitation:** No `PAGESPEED_INSIGHTS_API_KEY` was configured; CrUX/PageSpeed Insights field data was skipped. Lighthouse lab reports were still generated and uploaded.
+- **Runtime status:** Automated Lighthouse lab audit completed against the deployed GitHub Pages site; this is not an Apps Script runtime test.
+- **Artifact:** https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52065347974/artifacts/17957808040
+
+## Latest audit checkpoint
+- Audited through **F-1214**.
+- Latest recorded check: **1 PASS, 0 WARN, 0 FAIL**.
+- Next check: **F-1215**.
+
+## Historical note
+- Earlier entries that describe PR #224 as open/draft are historical snapshots and are superseded by the verified merge on 2026-12-27 (merge commit `6dcb5df4cd47c53ed693d1c3f815f843b446cfbc`). GitHub Actions completed the associated Pages deployment; no separate manual deployment was performed by this audit.
