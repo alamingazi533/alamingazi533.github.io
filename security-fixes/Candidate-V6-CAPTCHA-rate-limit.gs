@@ -3237,18 +3237,66 @@ function doGet_internal(e) {
   // ============ অ্যাডমিন: আগের সব আবেদনের ছবি/স্ক্রিনশট "শুধু মালিক" করা (একবার চালালেই হয়) ============
   if (p.action === "lockOldUploads") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
-    let n = 0;
+    const result = {attempted:0, changed:0, alreadyPrivate:0, failed:0, failedFolders:0};
     ["Registration Screenshots", "Applicant Photos"].forEach(function(fn) {
-      const fs = DriveApp.getFoldersByName(fn);
-      while (fs.hasNext()) {
-        const files = fs.next().getFiles();
-        while (files.hasNext()) {
-          const fl = files.next();
-          try { if (fl.getSharingAccess() !== DriveApp.Access.PRIVATE) { fl.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE); n++; } } catch (le) {}
+      let folders;
+      try {
+        folders = DriveApp.getFoldersByName(fn);
+      } catch (folderLookupErr) {
+        result.failed++;
+        result.failedFolders++;
+        return;
+      }
+      while (true) {
+        let folder;
+        try {
+          if (!folders.hasNext()) break;
+          folder = folders.next();
+        } catch (folderIterErr) {
+          result.failed++;
+          result.failedFolders++;
+          break;
+        }
+        let files;
+        try {
+          files = folder.getFiles();
+        } catch (fileListErr) {
+          result.failed++;
+          result.failedFolders++;
+          continue;
+        }
+        while (true) {
+          let fl;
+          try {
+            if (!files.hasNext()) break;
+            fl = files.next();
+          } catch (fileIterErr) {
+            result.failed++;
+            result.failedFolders++;
+            break;
+          }
+          result.attempted++;
+          try {
+            if (fl.getSharingAccess() === DriveApp.Access.PRIVATE) {
+              result.alreadyPrivate++;
+              continue;
+            }
+            fl.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
+            if (fl.getSharingAccess() === DriveApp.Access.PRIVATE) {
+              result.changed++;
+            } else {
+              result.failed++;
+            }
+          } catch (permissionErr) {
+            result.failed++;
+          }
         }
       }
     });
-    return jsonOut({success:true, changed:n});
+    result.success = result.failed === 0;
+    result.partial = result.failed > 0 && (result.changed + result.alreadyPrivate) > 0;
+    result.status = result.success ? "complete" : (result.partial ? "partial" : "failed");
+    return jsonOut(result);
   }
 
   // ============ অ্যাডমিন: ব্লগ সাবস্ক্রাইবার তালিকা ============
