@@ -164,3 +164,18 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-962**.
 - Latest batch: **0 PASS, 4 WARN, 0 FAIL**.
 - Next check: **F-963**.
+
+
+## F-963 — Legacy post IDs are derived from mutable sheet row numbers
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `getPostId(row, rowIndex)` returns the stored ID when present, but for legacy rows with an empty ID column it returns `"r" + rowIndex`. The source comment explicitly describes this as row-index-based compatibility for older posts.
+- **Assessment:** A legacy post without a stored ID can receive a different public identifier after rows above it are inserted, deleted, or reordered. Links, comment associations, share URLs, or cached references using the prior `rN` identifier may then point to a different post or stop resolving. This is a content-link stability issue, not evidence of unauthorized access.
+- **Recommendation:** During a controlled migration, assign and persist a unique stable ID to every legacy post before relying on it in public URLs. Keep a redirect/alias map for previously issued `rN` links; do not bulk-edit production rows without a backup and explicit approval.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-151/F-646/F-680/F-701/F-797 static-page slug collision checks; this finding concerns the source post identifier itself for legacy rows.
+
+## Latest audit checkpoint
+- Audited through **F-963**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-964**.
