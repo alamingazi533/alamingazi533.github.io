@@ -588,13 +588,13 @@ check("Payment-verification email outbox retries failed sends with bounded attem
 
 check("Payment-verification email requires verified status and a validated recipient",
     'if(String(data.paymentStatus)==="ভেরিফাইড")' in gs
-    and 'if(String(data[21]||"").trim()!=="ভেরিফাইড")' in gs
-    and '!/^' in gs and 'recipient)) return {queued:false,error:"invalid_recipient"};' in gs
+    and 'data[21]||"").trim()!=="ভেরিফাইড"' in gs
+    and 'if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recipient))' in gs
     and 'key="payment-verified:"+id;' in gs,
     "F-1180: only verified applications with a valid recipient may enter the deduplicated payment email outbox")
 
 check("Restoring an application invalidates the public-app cache",
-    'if (type === "app")' in gs
+    'else if (type === "app") {' in gs
     and 'clearCache(["cache_getPublicApps"]);' in gs,
     "F-1151: a successful application restore must invalidate cached public-app data")
 
