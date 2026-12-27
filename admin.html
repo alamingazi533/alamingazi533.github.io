@@ -4937,11 +4937,12 @@ function insertPostImage(id){
   }
   window.__qnRun = async function(){
     const p = panel(); p.innerHTML = '<b>❓ পাঠকের প্রশ্ন</b><div style="margin-top:6px;">⏳ আনা হচ্ছে…</div>';
-    let d; try{ d = await (await fetch(SCRIPT_URL + '?action=listQuestions&password=' + encodeURIComponent(pwd()) + '&_=' + Date.now(), {cache: 'no-store'})).json(); }catch(e){ d = {success: false}; }
+    let d; try{ d = await (await fetch(SCRIPT_URL, {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({__get:true,params:{action:'listQuestions',password:pwd()}}),cache:'no-store',referrerPolicy:'no-referrer'})).json(); }catch(e){ d = {success: false}; }
     const close = '<button type="button" onclick="this.closest(\'#qnPanel\').remove()" style="' + btn + ' margin-top:10px;">✖ বন্ধ করুন</button>';
     if(!d || !d.success){ p.innerHTML = '<b>❓ পাঠকের প্রশ্ন</b><div style="color:#b3261e;margin-top:6px;">❌ আনা যায়নি। Apps Script-এ নতুন Code.txt বসিয়ে New version করেছেন কিনা দেখুন।</div>' + close; return; }
     const qs = (Array.isArray(d.questions) ? d.questions : []).map(q => Object.assign({}, q)), nw = qs.filter(q => q.status !== 'দেখা হয়েছে').length;
     p.innerHTML = '<b>❓ পাঠকের প্রশ্ন</b> <span style="font-size:12px;color:var(--muted);">(নতুন ' + nw + ', মোট ' + qs.length + ')</span>' +
+      (d.partial ? '<div style="margin:6px 0;color:var(--muted);">সাম্প্রতিক ২,০০০টি রেকর্ড দেখা হয়েছে; আরও পুরনো প্রশ্ন থাকতে পারে।</div>' : '') +
       (qs.length ? qs.map((q, qi) => '<div data-r="' + qi + '" style="border-top:1px solid var(--line); padding:8px 0; font-size:13.5px;' + (q.status === 'দেখা হয়েছে' ? 'opacity:.55;' : '') + '"><div style="font-size:12px;color:var(--muted);">' + esc(q.time) + (q.postTitle ? ' · ' + esc(String(q.postTitle).slice(0, 50)) : '') + (q.contact ? ' · 📞 ' + esc(q.contact) : '') + '</div><div style="margin:4px 0; line-height:1.6;">' + esc(q.question) + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="qnCp" style="' + btn + '">📋 কপি</button><button type="button" class="qnDn" style="' + btn + '">' + (q.status === 'দেখা হয়েছে' ? '↩ আবার নতুন' : '✅ উত্তর দেওয়া হয়েছে') + '</button><button type="button" class="qnDl" style="' + btn + 'color:#b3261e;">🗑 মুছুন</button></div></div>').join('') : '<div style="margin-top:8px;color:var(--muted);">এখনো কোনো প্রশ্ন আসেনি।</div>') + '<div>' + close + '</div>';
     const byRow = {}; qs.forEach((q, qi) => { byRow[String(qi)] = q; });
     p.querySelectorAll('[data-r]').forEach(el => {
