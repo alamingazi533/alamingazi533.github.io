@@ -1,6 +1,6 @@
 # Remaining Work — PR #226
 
-Last reconciled: 2026-12-27
+Last reconciled: 2026-12-27 (current-head CI refreshed)
 Branch: `audit/final-remediation-batch-2026-12-27`
 PR: #226 (Draft; keep unmerged)
 
@@ -11,7 +11,7 @@ This file contains only unfinished work. When an item is fully completed and its
 1. **Complete the 92-finding assertion crosswalk.**
    - Expanded crosswalk committed: 88 PASS findings directly mapped; 4 require a direct source assertion or an explicit alternate-evidence record in `scripts/security-regression-audit.py`.
    - Added 40 targeted source checks across four batches covering subscription confirmation, application history, blocklist, archive safety, index checking, search-report bounds, restore collision handling, backup preview/integrity/staging, status notes, link-check limits, Drive privacy outcomes, visit tracking/analytics/duration, upload validation, CAPTCHA reservation, follow-up date validation, weekly digest/report, and application-source analytics.
-   - First expanded CI attempt found seven assertion-pattern mismatches (68/75); corrected those patterns. The latest added assertions have not yet been executed by a current-head green CI run.
+   - The current candidate has 95 expected executed checks (90 literal calls plus five expanded escaped-HTML checks). Current-head Site Safety passed on `9cf6ec320a35fc8bcd2ad145640de0d3bb770b12` (run `52086325332`), confirming the regression audit passed at that head. The earlier 68/75 and 75/82 results are historical only.
    - Keep this task open until the remaining 4 source-mapping gaps and 5 evidence-only items are explicitly reconciled against the 92-row matrix; static assertions are not runtime evidence.
 
 2. **Run isolated Apps Script runtime tests.**
