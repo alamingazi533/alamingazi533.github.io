@@ -514,6 +514,31 @@ check("Scheduled-post snapshot work runs after releasing the project-wide Script
     and publish_after_release.find("autoSnapshot_()") > publish_after_release.find("lock.releaseLock()"),
     "F-1210: keep due-post flag writes atomic, but run cache invalidation and Drive-backed snapshot work after releasing ScriptLock")
 
+post_image_start = gs.find('if (data.action === "updatePostImage")')
+post_image_end = gs.find('if (data.action === "addPost")', post_image_start)
+post_image_block = gs[post_image_start:post_image_end] if post_image_start >= 0 and post_image_end > post_image_start else ""
+post_image_release = post_image_block.find("uLock.releaseLock()")
+post_image_after_release = post_image_block[post_image_release:] if post_image_release >= 0 else ""
+check("Post-image cache/snapshot/logging work runs after releasing ScriptLock",
+    post_image_release >= 0
+    and "autoSnapshot_()" not in post_image_block[:post_image_release]
+    and "clearCache(" not in post_image_block[:post_image_release]
+    and "autoSnapshot_()" in post_image_after_release
+    and post_image_after_release.find("autoSnapshot_()") > post_image_after_release.find("uLock.releaseLock()"),
+    "F-1210: keep post-image Drive write and sheet reference update serialized, but move secondary cache/snapshot/log work outside lock")
+
+delete_post_start = gs.find('if (p.action === "deletePost")')
+delete_post_end = gs.find('if (p.action === "editPost")', delete_post_start)
+delete_post_block = gs[delete_post_start:delete_post_end] if delete_post_start >= 0 and delete_post_end > delete_post_start else ""
+delete_post_release = delete_post_block.find("dpLock.releaseLock()")
+delete_post_after_release = delete_post_block[delete_post_release:] if delete_post_release >= 0 else ""
+check("Post deletion snapshot work runs after releasing ScriptLock",
+    delete_post_release >= 0
+    and "autoSnapshot_()" not in delete_post_block[:delete_post_release]
+    and "autoSnapshot_()" in delete_post_after_release
+    and delete_post_after_release.find("autoSnapshot_()") > delete_post_after_release.find("dpLock.releaseLock()"),
+    "F-1210: preserve atomic trash move and row deletion; run snapshot after releasing the lock")
+
 check("Backup folder listing is capped and backup creation actions authenticate",
     'backups: bl.slice(0, 30)' in gs
     and 'if (p.action === "backupNow")' in gs
