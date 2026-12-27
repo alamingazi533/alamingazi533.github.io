@@ -93,8 +93,8 @@ This list is a triage index, not a claim that every listed item is still defecti
 ## Current conclusion
 
 - Named source regression checks: 49.
-- Directly mapped findings after the expanded source-assertion batch: 61 PASS findings, plus the separate F-1183 WARN check.
-- Remaining PASS findings without a direct mapping in this script: 31.
+- Directly mapped findings after the second source-assertion batch: 75 PASS findings, plus the separate F-1183 WARN check.
+- Remaining PASS findings without a direct mapping in this script: 17.
 - Apps Script/Sheets/Drive/MailApp runtime validation: not performed.
 - Disposable browser/admin regression: not performed.
 - PR #226 must remain Draft and unmerged.
@@ -131,3 +131,19 @@ The following finding IDs now have a directly relevant named source assertion in
 The candidate script now contains 70 literal named `check(...)` call sites plus five additional dynamic checks produced by the six-item escaped-HTML loop, for **75 executed checks** when the loop is expanded. The first run of the expanded batch reported 68/75; seven assertions were corrected to match the actual candidate source. The corrected commit still requires a fresh green CI run before these assertions can be called passing.
 
 The crosswalk count is a static source-mapping count, not proof that the mapped behavior works under Apps Script services or in a browser.
+
+## Second source-assertion batch
+
+Additional direct mappings now present in `scripts/security-regression-audit.py`:
+
+| Finding(s) | Assertion name |
+|---|---|
+| F-1149 | Follow-up date rejects normalized invalid calendar dates |
+| F-1138, F-1139 | Google index status reads and writes serialize under one ScriptLock |
+| F-1152, F-1160, F-1161 | Backup folder listing is capped and backup creation actions authenticate |
+| F-1169–F-1172 | Weekly digest limits featured posts, deduplicates valid subscribers, skips pending, and reserves quota |
+| F-1173 | Weekly report is sent to the configured administrator address |
+| F-1174, F-1175 | Application-source analytics endpoint authenticates and caps ranked output |
+| F-1215 | Legacy CAPTCHA accepts only complete decimal operands and exact integer answers |
+
+The candidate now has 77 literal `check(...)` call sites and five additional dynamic checks from the six-item escaped-HTML loop, for 82 expected executions. The latest full CI result is pending; do not treat this count as a passing test result.
