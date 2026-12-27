@@ -158,6 +158,14 @@ check("Link checker rejects obvious local/IP destinations and never follows redi
     and "redirectsFollowed:false" in gs,
     "link checker must reject literal IPs/local hostnames and avoid following redirect chains")
 
+check("Review-request email uses an atomic reservation before MailApp send",
+    'const stateKey = "REVIEW_STATE_" + appId;' in gs
+    and 'reservation = "SENDING:" + Date.now() + ":" + Utilities.getUuid();' in gs
+    and "if (!lock.tryLock(3000)) return;" in gs
+    and "MailApp.sendEmail(applicantEmail, subject, body);" in gs
+    and 'props.setProperty("REVIEW_SENT_" + appId, "1");' in gs,
+    "concurrent completion requests must reserve one review-email event under ScriptLock before sending")
+
 check("Manual and deferred static sync use atomic owner claims",
     "function claimSyncRun_()" in gs
     and "lock.tryLock(3000)" in gs
