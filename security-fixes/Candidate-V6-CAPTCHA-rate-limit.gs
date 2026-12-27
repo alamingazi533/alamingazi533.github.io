@@ -1356,8 +1356,18 @@ function reserveReceiptAttempt_(appId) {
     const bucket = Math.floor(Date.now() / 3600000);
     const globalKey = "receipt_all_" + bucket;
     const idKey = "receipt_id_" + bucket + "_" + String(appId);
-    const globalCount = parseInt(cache.get(globalKey) || "0", 10);
-    const idCount = parseInt(cache.get(idKey) || "0", 10);
+    // Never let malformed or partially numeric cache values weaken receipt throttling.
+    function readCounter_(key) {
+      const raw = cache.get(key);
+      if (raw === null) return 0;
+      if (typeof raw !== "string" || !/^(0|[1-9][0-9]*)$/.test(raw)) return null;
+      const value = Number(raw);
+      return Number.isSafeInteger(value) && value >= 0 ? value : null;
+    }
+    const globalCount = readCounter_(globalKey);
+    const idCount = readCounter_(idKey);
+    // Corrupt state fails closed; do not overwrite it with NaN or a truncated value.
+    if (globalCount === null || idCount === null) return false;
     if (globalCount >= 60 || idCount >= 5) return false;
     cache.put(globalKey, String(globalCount + 1), 3605);
     cache.put(idKey, String(idCount + 1), 3605);
