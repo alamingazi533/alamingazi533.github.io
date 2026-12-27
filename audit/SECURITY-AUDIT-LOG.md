@@ -738,3 +738,152 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1035**.
 - Latest batch: **15 PASS, 5 WARN, 0 FAIL**.
 - Next check: **F-1036**.
+
+
+## F-1036 — Password-reset OTP has a ten-minute validity window
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `resetPassword` rejects a missing OTP or timestamp and rejects when the creation time is more than ten minutes old.
+- **Assessment:** Reset codes are not accepted indefinitely.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1037 — Password-reset OTP is invalidated after five incorrect attempts
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The reset handler checks `RESET_OTP_TRIES`; at five attempts it deletes the OTP, timestamps, and counter before returning expired.
+- **Assessment:** The same reset code cannot be guessed without a bounded number of attempts.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1038 — Password-reset OTP comparison uses exact string equality
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The submitted value is converted to a string and compared directly with the saved OTP using strict inequality; it is not parsed as an integer.
+- **Assessment:** Prefixes, suffixes, or partial numeric matches are not accepted.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1039 — Successful password reset clears the active reset OTP state
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** After `setAdminPassword(newPassword)` succeeds, the handler deletes `RESET_OTP`, both OTP timestamps, and `RESET_OTP_TRIES`.
+- **Assessment:** The same code is not left available for another reset after success.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1040 — Password reset invalidates existing admin session tokens
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The successful reset path calls `setAdminPassword`; that helper deletes `ADMIN_TOKENS` after storing the new password.
+- **Assessment:** Previously issued admin sessions are revoked by the reset flow.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1041 — Password-reset OTP is stored in plaintext Script Properties
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The reset flow stores the generated code directly in `RESET_OTP` and later reads it for direct comparison.
+- **Assessment:** The short-lived reset secret is readable to principals with sufficient project/property access.
+- **Recommendation:** Consider storing a keyed digest of the OTP and compare the submitted value against that digest; retain the existing expiry and attempt limits.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1042 — Password-reset issuance has a project-wide hourly send cap
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Under the reset lock, `sendResetCode` checks the `reset_sends` cache counter and rejects at five sends in the hour; the counter is incremented before sending.
+- **Assessment:** Repeated reset email issuance is bounded by a shared hourly counter.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1043 — Reset-send cache failure does not proceed to issue an OTP
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Cache access and counter update are inside the reset handler's guarded block; an exception returns a temporary-unavailable response before the OTP email step.
+- **Assessment:** A cache read/write error does not intentionally bypass the reset-send limit.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1044 — Password-reset resend reuses the current unexpired code
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** When the current OTP is younger than ten minutes and has fewer than five failed attempts, the resend path reuses it instead of creating a second active code.
+- **Assessment:** Multiple recent emails do not create several simultaneously valid reset codes.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1045 — Password-reset resend does not extend the original OTP expiry
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The reuse branch updates the resend cooldown timestamp but preserves `RESET_OTP_CREATED`; reset validation uses the creation timestamp.
+- **Assessment:** Repeated resends do not keep one reset code alive indefinitely.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1046 — Password-reset email destination is a fixed administrator address
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The send path passes the constant `ADMIN_EMAIL` to `MailApp.sendEmail`; no request-supplied recipient is used.
+- **Assessment:** An anonymous caller cannot redirect the reset code to an arbitrary email address through this action.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1047 — Password-reset code is generated from UUID-derived data, not Math.random
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** New six-digit OTP values are derived from hexadecimal characters of a generated UUID; the source comment explicitly replaces `Math.random`.
+- **Assessment:** The reset-code generation path does not rely on the ordinary non-cryptographic `Math.random` API.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1048 — TOTP verification requires exactly six numeric characters after normalization
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `totpVerify_` strips non-digits and rejects unless the resulting code length is exactly six.
+- **Assessment:** Short or long numeric values are not accepted as TOTP codes.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1049 — TOTP verification allows the adjacent 30-second time steps
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `totpVerify_` tests the current time step and one step before and after it.
+- **Assessment:** The verifier allows the usual small clock-drift window of three 30-second steps.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1050 — TOTP disable requires both an authenticated administrator and a valid TOTP code
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The request passes the common authentication guard; the `totpDisable` action also checks the admin password and verifies the supplied code against the stored TOTP secret before deleting the enabled state.
+- **Assessment:** The disable action is not an unauthenticated toggle.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1051 — TOTP setup and enable require the administrator password
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Both `totpSetup` and `totpEnable` compare the supplied password with `getAdminPassword()` before changing TOTP setup state.
+- **Assessment:** An unauthenticated caller cannot initiate or complete TOTP enrollment through these actions.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1052 — TOTP setup secret is returned to the authenticated setup caller
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** After password verification, `totpSetup` returns the generated pending secret and an `otpauth://` provisioning URI in the response.
+- **Assessment:** The provisioning secret is disclosed as part of the intended authenticated enrollment flow; the response must remain protected as credential material.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1053 — Public form-stage tracking has no visible per-visitor rate limit
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `trackFormStage` accepts a syntactically valid eight-character hexadecimal visit ID and updates the corresponding visit row, but no rate-limit helper is called in this action.
+- **Assessment:** Repeated public requests may cause unnecessary Sheet reads/writes and analytics noise.
+- **Recommendation:** Add a conservative rate limit for this analytics action and reject unexpected stage values rather than silently coercing them.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1054 — Public duration tracking caps a submitted duration at four hours
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `trackDuration` clamps the parsed duration to the inclusive range from zero through four hours and only processes a valid eight-character lowercase hexadecimal visit ID.
+- **Assessment:** A caller cannot inflate a single recorded session duration without bound through this field.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1055 — Admin post-image retrieval has no visible file-size cap
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `getPostImageData` reads the selected Drive blob in full, base64-encodes all bytes, and returns the complete data URL; no maximum blob size is checked before reading or returning it.
+- **Assessment:** An unusually large stored image can create a large response and consume execution memory/time even though the action is admin-authenticated.
+- **Recommendation:** Check the Drive file size before reading and enforce a conservative image-response limit, with a clear error for oversized media.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## Latest audit checkpoint
+- Audited through **F-1055**.
+- Latest batch: **18 PASS, 2 WARN, 0 FAIL**.
+- Next check: **F-1056**.
