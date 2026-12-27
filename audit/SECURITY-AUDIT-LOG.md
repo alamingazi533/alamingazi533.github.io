@@ -233,7 +233,58 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
 - **Duplicate check:** Distinct from earlier sitemap coverage/short-post findings; this check is limited to XML serialization of the generated location values.
 
+
+## F-971 — Post creation and editing have no server-side text-length limits
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The admin `addPost` action trims and checks only that title/content are non-empty; it does not enforce maximum lengths for title, content, or category before writing. The `editPost` action similarly writes supplied title/content/category values through `sanitizeCell` without server-side length bounds.
+- **Assessment:** These are password-protected admin actions, so this is not a public unauthenticated write path. However, an oversized value can exceed Google Sheets cell limits or substantially increase request, sheet, backup, cache, and static-page processing costs. The absence of a server-side limit also means the frontend is not the final validation boundary.
+- **Recommendation:** Enforce documented maximum lengths on the server for title, content, and category in both add/edit actions; reject oversized input before creating Drive files or modifying Sheets. Choose limits compatible with the intended post length and existing content; do not truncate existing posts automatically.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-956, which concerns unbounded admin list responses; this finding concerns unbounded write input size.
+
+## F-972 — Post revision backup errors are silently suppressed
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `savePostRevision_` wraps sheet creation, row append, and history retention cleanup in a catch-all block whose catch body is empty. The `editPost` handler calls this helper before overwriting changed title/content, but the helper does not return a success/failure result and the caller proceeds with the edit.
+- **Assessment:** If PostHistory creation or append fails (for example, a Sheets service/quota/permission error), the edit can still succeed without preserving the previous version. The admin may believe revision history is available when that specific change was not backed up.
+- **Recommendation:** Make the revision helper return an explicit result and surface/log failure. For content edits, consider stopping the write when the required pre-edit snapshot cannot be saved, or clearly require an explicit override. Do not silently claim a revision was captured.
+- **Runtime status:** Static source review only; no induced Sheets failure test performed. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-56 archive partial-failure and F-857 restore cleanup; this is the post-edit revision-history path.
+
+## F-973 — Stored post revisions are truncated at 45,000 characters
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `savePostRevision_` stores `String(content || "").slice(0, 45000)` in the PostHistory Content column, while the current add/edit handlers do not enforce a 45,000-character maximum for post content.
+- **Assessment:** For an existing post longer than 45,000 characters, the saved pre-edit revision omits the tail of the original content. Restoring that revision would therefore not reproduce the complete prior post. The risk is conditional on long posts, but the truncation is explicit in the source.
+- **Recommendation:** Either preserve the full prior content within supported storage limits or reject edits that cannot be fully snapshotted; if chunking is required, store and verify all chunks before changing the live post. Do not silently truncate revision data.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-971's missing input limits and F-972's silent snapshot failure; this check concerns successful-but-incomplete snapshots for long content.
+
+## F-974 — Unrecognized post status values normalize to published
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `normPostStatus_` returns `"draft"` or `"private"` only for those exact normalized values; every other value returns an empty string. In `editPost`, whenever `p.status` is supplied, the result is written directly to the Status column. An empty Status is treated as published by the public post filter.
+- **Assessment:** A typo, stale frontend value, or unexpected status string supplied to the authenticated edit action can convert a draft/private post into a publicly visible post instead of rejecting the invalid status. The endpoint requires the admin password, so this is primarily an accidental-publication/data-integrity risk rather than an unauthenticated privilege escalation.
+- **Recommendation:** Validate supplied status against an explicit allowlist (for example, draft/private/published) and reject unknown values without changing the row. Preserve the current behavior only for an explicitly selected published state or an intentional empty value.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-950/F-915 public post filtering checks; those verify the filter, while this finding concerns invalid status input being normalized into the published state.
+
+## F-975 — Public post visibility helper fails closed for invalid stored schedule dates
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `isPostPublished` treats an empty schedule as immediately publishable, validates Date objects, and returns `false` when a non-empty stored schedule value cannot be parsed. Only a valid timestamp at or before the current time is considered published.
+- **Assessment:** The public visibility helper does not interpret an invalid non-empty stored schedule value as an already-published post. This reduces accidental exposure when a malformed schedule value is already present in the Posts sheet.
+- **Limitation:** This PASS applies only to the helper's handling of stored values. The separate `addPost` input path may still turn an invalid submitted `publishAt` into an empty schedule; the earlier F-914 observation remains relevant to that write path.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-914, which concerns invalid `publishAt` input during post creation; F-975 checks how the public visibility helper treats malformed values already stored in the sheet.
+
 ## Latest audit checkpoint
-- Audited through **F-970**.
-- Latest batch: **5 PASS, 1 WARN, 0 FAIL**.
-- Next check: **F-971**.
+- Audited through **F-975**.
+- Latest batch: **1 PASS, 4 WARN, 0 FAIL**.
+- Next check: **F-976**.
+
+## Latest audit checkpoint
+- Audited through **F-975**.
+- Latest batch: **1 PASS, 4 WARN, 0 FAIL**.
+- Next check: **F-976**.
