@@ -3943,12 +3943,29 @@ function doGet_internal(e) {
     const items = [];
     if (last >= start) {
       const rows = sSheet.getRange(start, 1, end - start + 1, 5).getValues();
-      // আগে রেকর্ড করা ছাপ থাকলে সরাসরি ব্যবহার (fileId -> hash)
+      // আগে রেকর্ড করা ছাপ থাকলে ImageHashes-এর পুরো শিট মেমরিতে না তুলে
+      // প্রতিটি প্রয়োজনীয় fileId-র জন্য শুধু B কলামে exact TextFinder ব্যবহার করি।
       const known = {};
       try {
         const hs = getImageHashSheet_();
         const hn = hs.getLastRow();
-        if (hn > 1) hs.getRange(2, 1, hn - 1, 2).getValues().forEach(function (r) { if (r[1] && /^[0-9a-f]{32}$/.test(String(r[0]))) known[String(r[1])] = String(r[0]); });
+        if (hn > 1) {
+          const fileIdRange = hs.getRange(2, 2, hn - 1, 1);
+          const fileIds = [];
+          rows.forEach(function (r) {
+            const fid = String(r[4] || "").trim();
+            if (r[1] && fid && fileIds.indexOf(fid) < 0) fileIds.push(fid);
+          });
+          fileIds.forEach(function (fid) {
+            const finder = fileIdRange.createTextFinder(fid).matchEntireCell(true);
+            let match = finder.findNext(), latest = match;
+            while (match) { latest = match; match = finder.findNext(); }
+            if (latest) {
+              const hash = String(hs.getRange(latest.getRow(), 1).getValue() || "").toLowerCase();
+              if (/^[0-9a-f]{32}$/.test(hash)) known[fid] = hash;
+            }
+          });
+        }
       } catch (e) {}
       const need = [];
       rows.forEach(function (r) { const f = String(r[4] || "").trim(); if (r[1] && f && !known[f] && need.indexOf(f) < 0) need.push(f); });
