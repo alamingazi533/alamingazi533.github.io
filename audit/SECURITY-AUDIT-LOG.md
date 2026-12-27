@@ -978,3 +978,12 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Expanded the F-1140/F-1150 specification with disposable-project test fixtures, outbox concurrency/quota/retry/crash-window cases, pagination boundary tests through 5,000 rows, duplicate/blank IDs, failed-page atomicity, and operational safeguards.
 - Explicitly prohibits copying live applicant data into the test project and prohibits bulk email testing; only a controlled test inbox may be used.
 - No runtime code, Apps Script project, Google Sheets, trigger, outbound email, production site, default branch, or deployment was changed.
+
+### F-1222 — StatusNotes pagination implemented in isolated candidate
+- **Result:** PASS (static source review, JavaScript parse, and synthetic pagination algorithm tests; Apps Script/Sheets runtime and browser regression pending).
+- **Server:** `getStatusMessages` now validates `offset` and `limit` (1–200), returns newest-first pages with `total`, `nextOffset`, and `hasMore`, and resolves duplicate AppIds in favor of the newest row.
+- **Admin UI:** Fetches pages sequentially into a temporary map; replaces `window.__statusMsgs` only after all pages succeed. Failed pages retain the previous complete map. A monotonically increasing load ID prevents an older concurrent refresh from overwriting a newer result.
+- **Checks:** Apps Script candidate parsed successfully as JavaScript; all 42 inline admin script blocks parsed successfully. Synthetic page algorithm exercised row counts 0, 1, 199, 200, 201, 500, 501, 1,000 and 5,000, including duplicate AppIds; all cases passed.
+- **Compatibility:** Existing no-offset callers receive the first newest-first page and retain `success`/`messages`; response now includes pagination metadata.
+- **Remaining:** F-1140 durable payment-email outbox is not implemented. Apps Script runtime, actual spreadsheet pagination, admin UI behavior, and full CI remain pending. PR stays Draft/unmerged.
+- **Safety:** Only the isolated candidate Apps Script and admin HTML plus audit documentation on this branch changed. No production Apps Script, live Sheets, outbound email, triggers, default branch, or deployment changed.
