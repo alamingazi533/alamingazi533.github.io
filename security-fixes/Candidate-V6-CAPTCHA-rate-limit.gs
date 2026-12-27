@@ -226,13 +226,25 @@ function adminAuthGuard_(pw) {
     // একই সময়ে একাধিক ভুল পাসওয়ার্ড এলে কাউন্টার যেন হারিয়ে না যায়।
     locked = lock.tryLock(3000);
     if (!locked) return jsonOut({success: false, error: "temporarily unavailable"});
-    const fails = parseInt(cache.get("adm_fail") || "0", 10);
     // Always check the real password before applying the failure throttle.
     // A public attacker may fill the shared counter, but must never be able
     // to block the legitimate administrator who supplies the correct password.
     if (pw === getAdminPassword()) {
-      if (fails > 0) cache.remove("adm_fail");
+      cache.remove("adm_fail");
       return null;
+    }
+    // Corrupt or partially numeric cache state must not disable the lockout.
+    const rawFails = cache.get("adm_fail");
+    let fails = 0;
+    if (rawFails !== null) {
+      if (typeof rawFails !== "string" || !/^(0|[1-9][0-9]*)$/.test(rawFails)) {
+        return jsonOut({success: false, error: "temporarily unavailable"});
+      }
+      const parsedFails = Number(rawFails);
+      if (!Number.isSafeInteger(parsedFails) || parsedFails < 0) {
+        return jsonOut({success: false, error: "temporarily unavailable"});
+      }
+      fails = parsedFails;
     }
     if (fails >= 10) return jsonOut({success: false, error: "locked"});
     cache.put("adm_fail", String(fails + 1), 900);
