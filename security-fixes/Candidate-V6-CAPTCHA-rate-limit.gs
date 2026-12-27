@@ -4594,26 +4594,34 @@ function doGet_internal(e) {
   if (p.action === "trackVisit") {
     // ভিজিট ফ্লাড ঠেকাতে সর্বোচ্চ ১৫০ প্রতি মিনিট
     const visitLimited = globalRateLimited_("visit", 150, 60);
-    let visitLock = null;
-    let visitLockAcquired = false;
-    try {
-      if (visitLimited) throw new Error("rate limited");
-      // কাউন্টার read-modify-write কেবল lock পাওয়ার পরেই হবে।
-      visitLock = LockService.getScriptLock();
-      visitLockAcquired = visitLock.tryLock(3000);
-      if (!visitLockAcquired) throw new Error("visit counter lock busy");
-      const props = PropertiesService.getScriptProperties();
-      const current = parseInt(props.getProperty("VISITOR_COUNT") || "0", 10);
-      props.setProperty("VISITOR_COUNT", String(current + 1));
-    } catch (err) {
-      // Lock/Properties ব্যর্থ হলে sheet visit log আলাদাভাবে চেষ্টা করা হবে।
-    } finally {
-      if (visitLockAcquired) { try { visitLock.releaseLock(); } catch (relErr) {} }
+    if (visitLimited) {
+      return jsonOut({success: false, rateLimited: true, counterUpdated: false, logged: false, error: "visit rate limited"});
     }
 
+    let counterUpdated = false;
+    let logSaved = false;
     let newVisitId = "";
     try {
-      if (visitLimited) throw new Error("rate limited");
+      // কাউন্টার read-modify-write কেবল lock পাওয়ার পরেই হবে।
+      const visitLock = LockService.getScriptLock();
+      let visitLockAcquired = false;
+      try {
+        visitLockAcquired = visitLock.tryLock(3000);
+        if (!visitLockAcquired) throw new Error("visit counter lock busy");
+        const props = PropertiesService.getScriptProperties();
+        const rawCount = props.getProperty("VISITOR_COUNT") || "0";
+        const current = Number(rawCount);
+        if (!Number.isSafeInteger(current) || current < 0) throw new Error("invalid visitor counter");
+        props.setProperty("VISITOR_COUNT", String(current + 1));
+        counterUpdated = true;
+      } finally {
+        if (visitLockAcquired) { try { visitLock.releaseLock(); } catch (relErr) {} }
+      }
+    } catch (counterErr) {
+      // কাউন্টার ব্যর্থ হলেও আলাদা sheet log চেষ্টা করা হবে; ফলাফলে ব্যর্থতা জানানো হবে।
+    }
+
+    try {
       const rawDeviceType = stripMarkup_(p.device || "", 30);
       const deviceType = ["মোবাইল", "ট্যাবলেট", "ডেস্কটপ"].indexOf(rawDeviceType) >= 0 ? rawDeviceType : "অজানা";
       const location = stripMarkup_(p.location, 60);
@@ -4626,11 +4634,19 @@ function doGet_internal(e) {
       newVisitId = Utilities.getUuid().replace(/-/g, "").slice(0, 8);
       visitSheet.appendRow([new Date(), deviceType, location, newVisitId, "", srcVal, retVal, ""]);
       trimVisitSheetIfNeeded(visitSheet);
-    } catch (err) {
-      // শিটে row যোগ করা ব্যর্থ হলেও উপরের প্রপার্টি কাউন্ট ঠিকই বেড়েছে
+      logSaved = true;
+    } catch (logErr) {
+      // শিটে সংরক্ষণ ব্যর্থ হলে success হিসেবে দেখানো হবে না।
     }
 
-    return jsonOut({success: true, id: newVisitId});
+    return jsonOut({
+      success: counterUpdated || logSaved,
+      id: newVisitId,
+      counterUpdated: counterUpdated,
+      logged: logSaved,
+      partial: counterUpdated !== logSaved,
+      error: counterUpdated || logSaved ? undefined : "visit persistence failed"
+    });
   }
 
   // ============ পাবলিক: ভিজিটর কত সময় সক্রিয় ছিলেন তা রেকর্ড করা ============
