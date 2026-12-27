@@ -62,7 +62,7 @@ check("Search report metrics are normalized before HTML rendering",
     and "days.map(x =>" in admin,
     "API-provided search report counts and positions must be normalized to finite numbers before HTML interpolation")
 check("Reader question moderation uses bounded local indexes and stable fingerprints",
-    "data-r=\\\"' + qi + '\\\"" in admin
+    "data-r=\"' + qi + '\"" in admin
     and "const byRow = {}; qs.forEach((q, qi) => { byRow[String(qi)] = q; });" in admin
     and "const r = el.getAttribute('data-r'), q = byRow[r];" in admin
     and "qtime:q.time || ''" in admin
