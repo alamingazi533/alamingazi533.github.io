@@ -15,9 +15,10 @@ Validation stages are separate: (1) candidate source review, (2) automated regre
 - Original findings in scope: 96
 - Substantive open WARNs excluded: 4
 - PASS findings tracked here: 92
-- Current candidate has 95 expected executed named source checks (90 literal `check(...)` call sites plus five additional checks from the six-item escaped-HTML loop); these are static checks, not a substitute for Apps Script runtime tests.
-- Expanded conservative crosswalk: 88 of the 92 PASS findings now have directly relevant named-assertion mappings; 4 remain without a direct source assertion, with 5 additional items requiring CI/runtime evidence rather than a source assertion in that script. See `audit/92-PASS-ASSERTION-CROSSWALK.md`.
-- The first expanded run reported 68/75 because seven assertions did not match the candidate source; those patterns were corrected. Subsequent batches expanded source checks to 90 literal calls; the latest head still needs a fresh green CI run.
+- Current candidate has 95 expected executed named source checks (90 literal `check(...)` call sites plus five additional checks from the six-item escaped-HTML loop); the current-head Site Safety workflow passed, including the regression audit, on commit `9cf6ec320a35fc8bcd2ad145640de0d3bb770b12` (run `52086325332`). These are static checks, not a substitute for Apps Script runtime tests.
+- Expanded conservative crosswalk: 88 of the 92 PASS findings have directly relevant named-assertion mappings; 4 still need a direct source assertion or explicit alternate-evidence mapping, with 5 additional evidence-only items requiring CI/runtime evidence rather than a source assertion in that script. See `audit/92-PASS-ASSERTION-CROSSWALK.md`.
+- The earlier 68/75 run and intermediate 75/82 counts are historical batch snapshots; they are not the current-head result.
+- Current-head Workflow Security passed (run `52086325381`) and Lighthouse passed (run `52086325273`); Lighthouse reports were uploaded as artifact `lighthouse-performance-reports`.
 - Earlier-head workflow results must not be reused as current-head green checks.
 - Runtime/Browser evidence is not presumed from the original PASS label. Each finding must be explicitly verified before closure.
 
@@ -137,8 +138,9 @@ Validation stages are separate: (1) candidate source review, (2) automated regre
 
 ## Latest execution snapshot — 2026-12-27
 
-- Crosswalk commit: `84550210f06db1127f60bf6287b0083904fbef16`.
-- The prior head's Site Safety and Workflow Security checks completed successfully; those results are tied to the prior head and are not evidence for this new commit.
-- The prior head's Lighthouse workflow remained in progress at last inspection (four monitored post LCP comparison active; mobile/desktop audits and report steps pending).
-- No workflow runs were returned for the crosswalk commit at the latest check.
-- No disposable Apps Script/Sheets/Drive/MailApp runtime test or disposable browser/admin regression has been performed.
+- Current validated commit: `9cf6ec320a35fc8bcd2ad145640de0d3bb770b12`.
+- Site Safety: SUCCESS, run `52086325332`.
+- Workflow Security: SUCCESS, run `52086325381`.
+- Lighthouse: SUCCESS, run `52086325273`; mobile and desktop audits, summary, optional PageSpeed data, and report upload completed. Artifact: `lighthouse-performance-reports` (artifact ID `17967302347`).
+- These results apply to the stated commit only. Any subsequent documentation or code commit must receive its own required current-head checks.
+- No disposable Apps Script/Sheets/Drive/MailApp runtime test or complete disposable browser/admin regression has been performed.
