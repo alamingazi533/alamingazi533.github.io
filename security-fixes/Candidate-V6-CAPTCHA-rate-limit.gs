@@ -3957,7 +3957,7 @@ function doGet_internal(e) {
             if (r[1] && fid && fileIds.indexOf(fid) < 0) fileIds.push(fid);
           });
           fileIds.forEach(function (fid) {
-            const finder = fileIdRange.createTextFinder(fid).matchEntireCell(true);
+            const finder = fileIdRange.createTextFinder(fid).matchCase(true).matchEntireCell(true);
             let match = finder.findNext(), latest = match;
             while (match) { latest = match; match = finder.findNext(); }
             if (latest) {
