@@ -491,7 +491,7 @@ check("Google index status reads and writes serialize under one ScriptLock",
 google_check_start = gs.find('if (p.action === "checkGoogleIndex")')
 google_check_end = gs.find('// ============ গুগল সার্চ রিপোর্ট', google_check_start)
 google_check_block = gs[google_check_start:google_check_end] if google_check_start >= 0 and google_check_end > google_check_start else ""
-google_lock_start = google_check_block.find("try {\\n      // Re-read the latest map only after locking")
+google_lock_start = google_check_block.find("try {\n      // Re-read the latest map only after locking")
 google_lock_end = google_check_block.find("cLock.releaseLock()", google_lock_start)
 google_critical_section = google_check_block[google_lock_start:google_lock_end] if google_lock_start >= 0 and google_lock_end > google_lock_start else ""
 check("Google index checker retries external calls before acquiring the project-wide ScriptLock",
@@ -500,7 +500,7 @@ check("Google index checker retries external calls before acquiring the project-
     and google_lock_start >= 0 and google_lock_end > google_lock_start
     and "UrlFetchApp.fetch(" not in google_critical_section
     and "Utilities.sleep(" not in google_critical_section
-    and "cProps.setProperty(\\"GOOGLE_STATUS\\"") in google_critical_section,
+    and 'cProps.setProperty("GOOGLE_STATUS"' in google_critical_section,
     "F-1210: checker network calls and retry sleeps must stay outside ScriptLock; re-read/merge/persist the latest map only inside the lock")
 check("Backup folder listing is capped and backup creation actions authenticate",
     'backups: bl.slice(0, 30)' in gs
