@@ -430,7 +430,22 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Assessment:** For manifest-backed backups, the selected CSV is integrity-checked before its contents are parsed or staged.
 - **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
 
+
+### F-1167 — Manual full-sync action suppresses snapshot publication failure
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In `adminSyncAll`, `publishSnapshotToGithub_()` is wrapped in an empty catch; execution then continues into `syncStaticPages_()`, and the final response can be `success:true` if that later sync reports no error.
+- **Assessment:** The action can report a successful full sync even when the snapshot publication step failed. Preserve and report the publication error separately from page-sync status.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1168 — Skipped duplicate backup refreshes the last-backup timestamp without creating a backup
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** When `createSiteBackup_({skipIfSame:true})` finds the stored `BACKUP_FP` unchanged, it sets `BACKUP_LAST` to the current time and returns `{skipped:true, folderName:"", files:[]}` without creating a Drive backup folder.
+- **Assessment:** A health display using `BACKUP_LAST` can show a recent backup time even though no new backup artifact was created at that time. Distinguish “last checked/unchanged” from “last backup actually created.”
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
 ## Latest audit checkpoint
-- Audited through **F-1166**.
-- Latest batch: **2 PASS, 3 WARN, 0 FAIL**.
-- Next check: **F-1167**.
+- Audited through **F-1168**.
+- Latest batch: **0 PASS, 2 WARN, 0 FAIL**.
+- Next check: **F-1169**.
