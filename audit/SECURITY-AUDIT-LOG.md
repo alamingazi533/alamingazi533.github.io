@@ -70,3 +70,25 @@ The following are previously recorded concerns. Re-check the source before imple
 ## Next audit position
 
 Resume at **F-954**. Add the two latest batch check titles and evidence when recovered, then continue with fresh, non-duplicate checks.
+
+
+## F-954 — Review moderation cache invalidation
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The admin `reviewAction` handler clears both `cache_getReviews` and `cache_getHomeData` after changing a review status or deleting a review. Public `getReviews` uses the corresponding `cache_getReviews` key.
+- **Assessment:** The public review list and homepage review aggregate are invalidated after moderation changes, avoiding stale approved-review content until TTL expiry.
+- **Runtime status:** Static source review only; not runtime-tested.
+- **Duplicate check:** No exact prior finding recorded for this specific cache invalidation behavior.
+
+## F-955 — Post-list cache invalidation on content changes
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The reviewed handlers clear `cache_getPosts` after add/edit/delete, image update, Trash restore, and scheduled publication; these paths also clear `cache_approvedCommentCounts` where relevant. The public `getPosts` endpoint uses `cache_getPosts`.
+- **Assessment:** The reviewed post mutation paths invalidate the public post-list cache rather than leaving old post content/status visible for the full cache TTL.
+- **Runtime status:** Static source review only; not runtime-tested.
+- **Duplicate check:** Distinct check from prior findings about public post filtering and unbounded result size.
+
+## Latest audit checkpoint
+- Audited through **F-955**.
+- Latest batch: **2 PASS, 0 WARN, 0 FAIL**.
+- Next check: **F-956**.
