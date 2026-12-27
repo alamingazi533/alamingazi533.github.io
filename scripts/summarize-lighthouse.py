@@ -7,6 +7,15 @@ def metric(report, audit_id, field="numericValue"):
     audit = report.get("audits", {}).get(audit_id, {})
     return audit.get(field)
 
+
+def observed_metric(report, key):
+    """Return Chrome trace observations separately from simulated Lighthouse metrics."""
+    items = report.get("audits", {}).get("metrics", {}).get("details", {}).get("items", [])
+    if not items or not isinstance(items[0], dict):
+        return None
+    value = items[0].get(key)
+    return value if isinstance(value, (int, float)) else None
+
 rows = []
 for path in sorted(Path("artifacts/lighthouse").glob("*.report.json")):
     try:
@@ -24,12 +33,15 @@ for path in sorted(Path("artifacts/lighthouse").glob("*.report.json")):
             for key, value in categories.items()
         },
         "lab_metrics": {
-            "lcp_ms": metric(report, "largest-contentful-paint"),
+            "lcp_simulated_ms": metric(report, "largest-contentful-paint"),
+            "lcp_observed_ms": observed_metric(report, "observedLargestContentfulPaint"),
+            "fcp_simulated_ms": metric(report, "first-contentful-paint"),
+            "fcp_observed_ms": observed_metric(report, "observedFirstContentfulPaint"),
             "cls": metric(report, "cumulative-layout-shift"),
             "tbt_ms": metric(report, "total-blocking-time"),
-            "fcp_ms": metric(report, "first-contentful-paint"),
             "speed_index_ms": metric(report, "speed-index"),
         },
+        "lcp_interpretation": "Performance scoring uses simulated LCP; observed LCP is a separate Chrome trace measurement.",
         "data_type": "Lighthouse lab data (not CrUX field data)",
     })
 
