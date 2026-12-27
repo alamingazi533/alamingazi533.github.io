@@ -89,9 +89,9 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Duplicate check:** Distinct check from prior findings about public post filtering and unbounded result size.
 
 ## Latest audit checkpoint
-- Audited through **F-956**.
+- Audited through **F-957**.
 - Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
-- Next check: **F-957**.
+- Next check: **F-958**.
 
 
 ## F-956 — Admin post-list response has no pagination or result cap
@@ -102,3 +102,13 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Recommendation:** Add bounded server-side pagination (stable ID/cursor preferred over mutable row offsets) and load full post content only when opening an individual post for editing. Preserve current authorization and existing post data.
 - **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
 - **Duplicate check:** Distinct endpoint from F-945 public `getPosts`, F-947 `listTrash`, and F-949 `listSubscribers`; same general performance pattern, but separately scoped admin post-list response.
+
+
+## F-957 — Comment submission does not verify that the target post exists and is publicly published
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `addComment` handler trims `data.postId`, checks only that it is non-empty, then proceeds through spam/rate/CAPTCHA checks and appends the comment with that supplied ID. The handler does not look up the ID in the Posts sheet or verify that the target post exists, is published, and is not draft/private/scheduled.
+- **Assessment:** A caller can submit comments against arbitrary, nonexistent, draft, private, or not-yet-published post IDs. With the default setting, qualifying comments are stored as approved. This can create orphaned or misleading moderation records and trigger administrator email/Telegram notifications for comments that cannot correspond to a publicly available post. Existing CAPTCHA and rate controls reduce automated abuse but do not establish the target post's eligibility.
+- **Recommendation:** Before appending, resolve the supplied post ID against the Posts sheet using the canonical post-ID helper and require the post to be currently public/published (not draft/private/future scheduled). Reject invalid targets without writing or notifying. Keep current spam, CAPTCHA, and rate-limit protections.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-937 public comment-list pagination and F-929/F-939 comment moderation row-boundary checks; this finding concerns comment creation target authorization.
