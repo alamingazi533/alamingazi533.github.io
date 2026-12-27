@@ -279,7 +279,171 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
 - **Duplicate check:** Distinct from F-914, which concerns invalid `publishAt` input during post creation; F-975 checks how the public visibility helper treats malformed values already stored in the sheet.
 
+
+## F-976 — Blocklist normalization accepts only supported identifier types
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `blockNorm_` handles only `phone`, `email`, and `txn`; unsupported type values return an empty normalized value and are ignored by matching.
+- **Assessment:** Unknown blocklist types do not silently become a valid match.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** No earlier audit entry found for this helper's type allowlist.
+
+## F-977 — Blocklist phone normalization strips formatting consistently
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Phone normalization removes non-digits, requires at least eight digits, and compares the last ten digits.
+- **Assessment:** Formatting differences such as spaces and punctuation do not prevent a match. The last-ten-digit convention is a normalization rule, not proof that a phone number is verified.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from registration phone input-length validation; this checks the blocklist comparison normalizer.
+
+## F-978 — Blocklist email normalization is case-insensitive
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Email values are lowercased and accepted only when they match the helper's basic non-whitespace address pattern.
+- **Assessment:** Uppercase/lowercase differences do not bypass an email block entry; malformed values normalize to empty and are not treated as matches.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** No earlier audit entry found for blocklist email normalization.
+
+## F-979 — Blocklist transaction IDs normalize case and whitespace
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Transaction IDs are uppercased, internal whitespace is removed, and values shorter than four characters are rejected.
+- **Assessment:** Case and whitespace formatting differences do not bypass a corresponding transaction-ID block entry.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from application duplicate-transaction detection; this checks the blocklist normalizer.
+
+## F-980 — Blocklist checks both applicant and sender phone fields
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `blockedMatch_` normalizes both `data.phone` and `data.senderNumber` and compares either against phone-type block entries.
+- **Assessment:** A matching blocked sender number is not overlooked merely because the applicant phone is different.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** No earlier audit entry found for this specific blocklist field coverage.
+
+## F-981 — Blocklist email entries compare against normalized applicant email
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The helper normalizes the submitted email and compares it for exact equality only with entries whose type is `email`.
+- **Assessment:** Email blocks are type-scoped and do not use partial substring matching.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Separate from F-978, which checks normalization; this checks the matching branch.
+
+## F-982 — Blocklist transaction entries compare against normalized transaction ID
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The helper compares normalized submitted transaction ID only against `txn` entries.
+- **Assessment:** Transaction blocks use exact normalized equality rather than broad substring matching.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Separate from F-979, which checks normalization; this checks the matching branch.
+
+## F-983 — Single application status update uses an explicit allowed-status list
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `updateStatus` calls `isAllowedApplicationStatus_` and rejects a status not in the allowed set before changing the row.
+- **Assessment:** Arbitrary caller-supplied status text is not directly written through this endpoint.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from post status normalization in F-974; this is the application workflow status endpoint.
+
+## F-984 — Single application status update resolves a unique application ID under lock
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `updateStatus` obtains the script lock, resolves the application using `findUniqueMainApplicationRowById_`, and writes only after successful resolution.
+- **Assessment:** The action does not rely on a client-supplied mutable row number, and duplicate/missing IDs are not treated as a successful target.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Separate from the status allowlist in F-983; this checks record targeting and serialization.
+
+## F-985 — Payment status update uses an explicit allowed-status list
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `updatePaymentStatus` accepts only the six enumerated payment states and rejects other values before writing.
+- **Assessment:** Arbitrary payment-state strings cannot be inserted through this action.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** No earlier audit entry found for this payment-status allowlist.
+
+## F-986 — Payment status update uses a lock and unique application-ID lookup
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The action acquires a script lock and resolves the target through `findUniqueMainApplicationRowById_` before changing the payment-status cell.
+- **Assessment:** The update is not targeted by a client-provided row number and concurrent payment-status updates are serialized within this project.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Separate from F-985's value allowlist; this checks record selection and concurrency.
+
+## F-987 — Bulk application status update validates the status allowlist
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `bulkUpdateStatus` rejects any status outside its explicit four-state allowlist before processing IDs.
+- **Assessment:** The bulk endpoint does not accept arbitrary status strings.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-983; this verifies the separate bulk endpoint.
+
+## F-988 — Bulk application update caps the requested ID list at 100
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `bulkUpdateStatus` rejects an empty list and any list containing more than 100 IDs.
+- **Assessment:** The request has an explicit upper bound on the number of applications it can attempt to update at once.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** No earlier audit entry found for this bulk request-size boundary.
+
+## F-989 — Bulk application update validates each ID's type and basic shape
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Each item must be a non-empty string, cannot be `N/A`, and cannot exceed 100 characters.
+- **Assessment:** Non-string, blank, placeholder, and excessively long ID values are rejected before lookup.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Separate from F-988's list-count cap; this checks each element.
+
+## F-990 — Bulk application update rejects duplicate IDs in one request
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The endpoint compares the normalized ID array length with the size of a `Set` and rejects duplicates.
+- **Assessment:** A repeated ID cannot be processed multiple times in one bulk request.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** No earlier audit entry found for duplicate IDs within a bulk request.
+
+## F-991 — Bulk application update resolves every requested ID before the first write
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Under the script lock, the endpoint builds a complete `resolved` list and returns on any failed lookup before entering the subsequent write loop.
+- **Assessment:** A missing or ambiguous ID discovered during preflight does not leave earlier IDs updated in that request. This does not provide rollback if a later write itself fails; the separate partial-write concern remains tracked under F-876.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-876, which concerns failures during the write phase; this checks preflight validation.
+
+## F-992 — Private application note input has a server-side length cap
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `updateNote` converts the supplied note to a string and limits it to 2,000 characters before writing through `sanitizeCell`.
+- **Assessment:** The server enforces a bound independently of frontend validation.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from public status-note messaging; this checks the private application-note action.
+
+## F-993 — Private application note update uses authorization, lock, and unique ID resolution
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `updateNote` checks the admin password, obtains the script lock, and resolves the target using `findUniqueMainApplicationRowById_` before writing.
+- **Assessment:** The private note endpoint does not accept an arbitrary row number as its target.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Separate from F-992's input-length cap; this checks access control and target selection.
+
+## F-994 — Public statistics response contains aggregate metrics rather than applicant records
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `getStats` returns only solved count, total application count, average response minutes, and visitor count.
+- **Assessment:** The public statistics endpoint does not return applicant names, phone numbers, emails, application IDs, or row data in its response object.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from receipt/status privacy checks; this verifies the separate public statistics response.
+
+## F-995 — Public site-settings endpoint returns a fixed display-field allowlist
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `getPublicSiteSettings` constructs a fixed object containing site title, public contact/social links, channel link, and contact email; it does not serialize all Script Properties.
+- **Assessment:** Script secrets and unrelated internal properties are not exposed by this endpoint. The listed contact/social fields are intentionally public-facing settings.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Separate from F-906 security-secret exposure checks; this verifies the public settings response's explicit field boundary.
+
 ## Latest audit checkpoint
-- Audited through **F-975**.
+- Audited through **F-995**.
+- Latest batch: **20 PASS, 0 WARN, 0 FAIL**.
+- Next check: **F-996**.
+
 - Latest batch: **1 PASS, 4 WARN, 0 FAIL**.
 - Next check: **F-976**.
