@@ -1044,3 +1044,12 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Synthetic checks:** All-success, partial file failure, all-file failure, empty folder set, and folder enumeration/listing failure result classifications checked. Invalid/missing file and insufficient-permission cases are represented as per-file exceptions; actual Drive behavior is not simulated.
 - **Remaining:** Run the test matrix in a disposable Apps Script project with synthetic files and controlled permissions. Confirm folder enumeration behavior, permission-change failures, and retry/idempotency against Drive. No live applicant files were accessed or changed.
 - **Safety:** Candidate source, admin UI, and audit documentation only on `audit/final-remediation-batch-2026-12-27`. No production Drive permissions, Apps Script project, Google Sheets, default branch, public site, or deployment changed.
+
+ 
+### F-1229 — F-1193 closure cross-reference
+- **Result:** PASS (static source/UI review and synthetic matching checks; Apps Script/Sheets concurrency runtime tests pending).
+- **Original finding:** F-1193 identified row-index-based reader-question moderation without a ScriptLock.
+- **Resolution:** The candidate implementation recorded in F-1227 supersedes the old row-index mutation. The backend validates a bounded fingerprint (timestamp, post ID/title, question, contact and current status), acquires ScriptLock, re-reads the Questions sheet, and mutates only a single unique match. Stale/missing and duplicate matches are refused. The admin UI sends these record fields through the authenticated POST shim and no longer sends a sheet row number.
+- **Verification:** Re-inspected the current candidate around `questionAction` and the admin request. Confirmed lock acquisition precedes sheet re-read/mutation, and lock release is in `finally`. F-1227 synthetic cases cover unique, stale/missing, duplicate and stale-status matches.
+- **Remaining:** Real Sheets row-reorder and concurrent delete/status-change tests remain pending in a disposable Apps Script project. Exact duplicate records intentionally require manual review.
+- **Safety:** No production Questions sheet, Apps Script, default branch or deployment changed.
