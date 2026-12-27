@@ -118,6 +118,17 @@ check("Scheduled post image URLs are protocol-validated",
     and "scheduledImage?'<img src=\"'+esc(scheduledImage)" in admin
     and "esc(thumbSmall(p.imageUrl,180))" not in admin,
     "scheduled post thumbnails from backend data must pass the HTTP(S)-only validator before img src insertion")
+check("Scheduled-post listing is paginated and excludes full post bodies",
+    'const offsetText = String(p.offset == null ? "0" : p.offset).trim();' in gs
+    and 'const limitText = String(p.limit == null ? "50" : p.limit).trim();' in gs
+    and 'limit > 100' in gs
+    and 'postSheet.getRange(2, 1, lastRow - 1, 13).getValues()' in gs
+    and 'content: r[2]' not in gs[gs.find('if (p.action === "listScheduledPosts")'):gs.find('if (p.action === "getRevenue")')]
+    and 'posts:page,total:total,offset:offset,limit:limit,nextOffset:' in gs
+    and "apiGet('listScheduledPosts',{offset:requestedOffset,limit:pageSize})" in admin
+    and "data-scheduled-page" in admin,
+    "scheduled-post responses must be bounded, paged, and omit full content while the admin UI supports page navigation")
+
 check("Admin post image URLs are protocol-validated",
     "const safeImageUrl = safeHttpUrl(p.imageUrl)" in admin
     and "function safeHttpUrl(u)" in admin
