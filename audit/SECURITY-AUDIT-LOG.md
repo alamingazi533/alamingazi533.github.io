@@ -175,7 +175,16 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
 - **Duplicate check:** Distinct from F-151/F-646/F-680/F-701/F-797 static-page slug collision checks; this finding concerns the source post identifier itself for legacy rows.
 
+## F-964 — JSON-LD metadata is embedded in an HTML script context without script-safe escaping
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `renderPostSEOPage` builds `articleSchema` with `JSON.stringify(...)`, then concatenates it directly between the opening `<script type="application/ld+json">` and closing script tag. The serialized JSON is not escaped for the HTML script-data context; standard JSON serialization does not neutralize a literal `</script>` sequence in a stored title, description, or category value.
+- **Assessment:** If a post field contains a crafted closing-script sequence, the browser can terminate the JSON-LD script element early and parse following injected markup/script as HTML. The affected fields are sourced from stored post data, so practical exploitability depends on who can write or modify posts; this static finding does not establish that an untrusted public user can author posts. It can also corrupt structured metadata.
+- **Recommendation:** Serialize JSON-LD using an HTML-script-safe encoding that escapes at least `<` (for example, replace literal less-than signs with the JSON escape sequence `\\u003c` after JSON serialization). Apply the same context-aware handling to every value inserted into script elements; do not rely on HTML-attribute escaping for script data.
+- **Runtime status:** Static source review only; no browser exploit test performed. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** No exact prior finding recorded for JSON-LD script-context escaping; distinct from ordinary HTML attribute escaping in the surrounding meta tags and from comment/post authorization findings.
+
 ## Latest audit checkpoint
-- Audited through **F-963**.
+- Audited through **F-964**.
 - Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
-- Next check: **F-964**.
+- Next check: **F-965**.
