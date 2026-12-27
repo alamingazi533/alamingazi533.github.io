@@ -499,7 +499,7 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw2FzjW0j1KP9rGUtiRO
           const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
           // Do not transmit a credential-bearing URL as either GET or POST.
           if(method !== 'GET') return Promise.reject(new Error('Sensitive query parameters are not allowed.'));
-          if(!/[?&]action=[a-zA-Z_]+(&|$)/i.test(query)) return Promise.reject(new Error('Sensitive query parameters are not allowed.'));
+          if(!/(?:^|&)action=[a-zA-Z_]+(?:&|$)/i.test(query)) return Promise.reject(new Error('Sensitive query parameters are not allowed.'));
           const params = {};
           parsed.forEach(function(v, k){ params[k] = v; });
           const postInit = Object.assign({}, init || {}, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ __get: true, params: params }) });
