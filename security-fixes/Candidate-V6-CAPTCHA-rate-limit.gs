@@ -1305,8 +1305,122 @@ function reserveReceiptAttempt_(appId) {
 }
 // দৈনিক মেইল কোটা প্রায় শেষ হলে অপ্রয়োজনীয় মেইল বন্ধ রাখা হয়, যাতে পাসওয়ার্ড-রিসেট কোডের জন্য কোটা বাকি থাকে
 function mailQuotaOk_(reserve) {
-  try { return MailApp.getRemainingDailyQuota() > (reserve || 20); } catch (err) { return true; }
+  try { return MailApp.getRemainingDailyQuota() > (reserve || 20); } catch (err) { return false; }
 }
+// ============ পেমেন্ট যাচাই ইমেইল: durable outbox ============
+const PAYMENT_EMAIL_OUTBOX_HEADERS_ = ["EventKey","AppId","Recipient","ApplicantName","CreatedAt","State","Attempts","NextAttemptAt","LastError","SentAt"];
+function getPaymentEmailOutboxSheet_() {
+  const ss=SpreadsheetApp.getActiveSpreadsheet();
+  let sh=ss.getSheetByName("PaymentEmailOutbox");
+  if(!sh){
+    sh=ss.insertSheet("PaymentEmailOutbox");
+    sh.getRange(1,1,1,PAYMENT_EMAIL_OUTBOX_HEADERS_.length).setValues([PAYMENT_EMAIL_OUTBOX_HEADERS_]);
+    sh.setFrozenRows(1);
+  } else {
+    const h=sh.getRange(1,1,1,PAYMENT_EMAIL_OUTBOX_HEADERS_.length).getDisplayValues()[0];
+    if(PAYMENT_EMAIL_OUTBOX_HEADERS_.some(function(v,i){return String(h[i]||"")!==v;})) throw new Error("PaymentEmailOutbox header mismatch");
+  }
+  return sh;
+}
+function ensurePaymentEmailOutboxTrigger_() {
+  const ts=ScriptApp.getProjectTriggers();
+  for(let i=0;i<ts.length;i++) if(ts[i].getHandlerFunction()==="processPaymentEmailOutbox_") return true;
+  ScriptApp.newTrigger("processPaymentEmailOutbox_").timeBased().everyMinutes(15).create();
+  return true;
+}
+function enqueuePaymentVerifiedEmail_(appId) {
+  const id=String(appId||"").trim();
+  if(!id) return {queued:false,error:"missing_app_id"};
+  const lock=LockService.getScriptLock(); let held=false;
+  try {
+    lock.waitLock(15000); held=true;
+    const main=getMainSheet(), found=findUniqueMainApplicationRowById_(main,id);
+    if(!found.success) return {queued:false,error:"application_not_found"};
+    const data=main.getRange(found.row,1,1,22).getValues()[0];
+    if(String(data[21]||"").trim()!=="ভেরিফাইড") return {queued:false,error:"payment_not_verified"};
+    const recipient=String(data[5]||"").trim();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return {queued:false,error:"invalid_recipient"};
+    const sh=getPaymentEmailOutboxSheet_(), last=sh.getLastRow(), key="payment-verified:"+id;
+    if(last>1){
+      const rows=sh.getRange(2,1,last-1,6).getValues();
+      for(let i=0;i<rows.length;i++) if(String(rows[i][0])===key){
+        const state=String(rows[i][5]||"");
+        if(state==="SENT"||state==="PENDING"||state==="SENDING"){ensurePaymentEmailOutboxTrigger_();return {queued:true,existing:true,state:state};}
+        return {queued:false,error:"notification_dead"};
+      }
+    }
+    sh.appendRow([key,id,recipient,String(data[1]||""),new Date(),"PENDING",0,new Date(),"",""]);
+    ensurePaymentEmailOutboxTrigger_();
+    return {queued:true,existing:false,state:"PENDING"};
+  } catch(err) {
+    try{logAdminActivity_("payment_email_enqueue_error",String(err&&err.message||err).slice(0,180));}catch(_){}
+    return {queued:false,error:"queue_unavailable"};
+  } finally {if(held)try{lock.releaseLock();}catch(_){}}
+}
+function processPaymentEmailOutbox_() {
+  let claim=null;
+  const lock=LockService.getScriptLock(); let held=false;
+  try {
+    lock.waitLock(15000); held=true;
+    const sh=getPaymentEmailOutboxSheet_(), last=sh.getLastRow(), now=Date.now();
+    if(last<2)return;
+    const rows=sh.getRange(2,1,last-1,10).getValues();
+    for(let i=0;i<rows.length;i++){
+      const state=String(rows[i][5]||"");
+      const stamp=rows[i][7] instanceof Date?rows[i][7].getTime():new Date(rows[i][7]).getTime();
+      if(state==="SENDING"&&isFinite(stamp)&&now-stamp>15*60*1000){
+        sh.getRange(i+2,6).setValue("PENDING");
+        sh.getRange(i+2,8).setValue(new Date(now));
+      }
+    }
+    for(let i=0;i<rows.length;i++){
+      const r=rows[i], state=String(r[5]||"");
+      const due=r[7] instanceof Date?r[7].getTime():new Date(r[7]).getTime();
+      if(state!=="PENDING"||(isFinite(due)&&due>now))continue;
+      if(!mailQuotaOk_(30))return;
+      const attempts=Math.max(0,Number(r[6])||0)+1;
+      sh.getRange(i+2,6,1,3).setValues([["SENDING",attempts,new Date(now)]]);
+      claim={eventKey:String(r[0]),appId:String(r[1]),recipient:String(r[2]),name:String(r[3]),attempts:attempts};
+      break;
+    }
+  } catch(err) {
+    try{logAdminActivity_("payment_email_claim_error",String(err&&err.message||err).slice(0,180));}catch(_){}
+    return;
+  } finally {if(held)try{lock.releaseLock();}catch(_){}}
+  if(!claim)return;
+  let outcome="sent", errorText="";
+  try {
+    const main=getMainSheet(), found=findUniqueMainApplicationRowById_(main,claim.appId);
+    if(!found.success||String(main.getRange(found.row,22).getValue()||"").trim()!=="ভেরিফাইড")outcome="cancelled";
+    else MailApp.sendEmail(claim.recipient,
+      "আপনার আবেদনের পেমেন্ট যাচাই হয়েছে — "+claim.appId,
+      "প্রিয় "+claim.name+",\n\nআপনার আবেদনের পেমেন্ট যাচাই হয়েছে। আবেদনটি এখন আমাদের কাজের তালিকায় আছে।\n\n"+
+      "আবেদন নম্বর: "+claim.appId+"\n\nআবেদনের অবস্থা যেকোনো সময় দেখতে: "+SITE_URL+"\n"+
+      "দ্রুত যোগাযোগের জন্য হোয়াটসঅ্যাপ: 01764324313\n\nধন্যবাদ,\nমোঃ আলামিন ইসলাম");
+  } catch(err){outcome="failed";errorText=String(err&&err.message||err).slice(0,300);}
+  const finish=LockService.getScriptLock();let finishHeld=false;
+  try {
+    finish.waitLock(15000);finishHeld=true;
+    const sh=getPaymentEmailOutboxSheet_(),last=sh.getLastRow();
+    if(last<2)return;
+    const keys=sh.getRange(2,1,last-1,1).getDisplayValues();
+    let row=0;for(let i=0;i<keys.length;i++)if(String(keys[i][0])===claim.eventKey){row=i+2;break;}
+    if(!row)return;
+    if(outcome==="sent"){
+      sh.getRange(row,6).setValue("SENT");sh.getRange(row,9).clearContent();sh.getRange(row,10).setValue(new Date());
+    }else if(outcome==="cancelled"){
+      sh.getRange(row,6).setValue("DEAD");sh.getRange(row,9).setValue("payment no longer verified");
+    }else{
+      const dead=claim.attempts>=5;
+      const delay=Math.min(6*60*60*1000,Math.pow(2,claim.attempts-1)*5*60*1000);
+      sh.getRange(row,6,1,4).setValues([[dead?"DEAD":"PENDING",claim.attempts,new Date(Date.now()+delay),errorText]]);
+    }
+  }catch(err){
+    // A crash after MailApp accepts the message but before SENT is saved can cause a duplicate after lease recovery.
+    try{logAdminActivity_("payment_email_finish_error",String(err&&err.message||err).slice(0,180));}catch(_){}
+  }finally{if(finishHeld)try{finish.releaseLock();}catch(_){}}
+}
+
 // আবেদন স্ট্যাটাসে পুরো নাম না দেখিয়ে আংশিক ঢাকা (প্রথম শব্দ পুরো, বাকি শব্দের শুধু প্রথম অক্ষর)
 function maskName_(v) {
   const s = String(v == null ? "" : v).trim();
@@ -2243,20 +2357,13 @@ function doPost_internal(e) {
       logApplicationHistory_(rowNum,"পেমেন্ট স্ট্যাটাস","পেমেন্ট: "+String(data.paymentStatus));
     } catch(err) { return jsonOut({success:false,error:"update busy or failed"}); }
     finally { try { payLock.releaseLock(); } catch (_) {} }
-    let payMailed=false;
+    let payQueued=false, queueError="";
     if(String(data.paymentStatus)==="ভেরিফাইড" && prevPay!=="ভেরিফাইড") {
-      try {
-        const em=String((appData&&appData[5])||"").trim();
-        if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)&&mailQuotaOk_(30)) {
-          MailApp.sendEmail(em,"আপনার আবেদনের পেমেন্ট যাচাই হয়েছে — "+appData[14],
-            "প্রিয় "+appData[1]+",\n\nআপনার আবেদনের পেমেন্ট যাচাই হয়েছে। আবেদনটি এখন আমাদের কাজের তালিকায় আছে।\n\n"+
-            "আবেদন নম্বর: "+appData[14]+"\n\nআবেদনের অবস্থা যেকোনো সময় দেখতে: "+SITE_URL+"\n"+
-            "দ্রুত যোগাযোগের জন্য হোয়াটসঅ্যাপ: 01764324313\n\nধন্যবাদ,\nমোঃ আলামিন ইসলাম");
-          payMailed=true;
-        }
-      } catch(mailErr) { logAdminActivity_("payment_verified_email_error",String(mailErr)); }
+      const queueResult=enqueuePaymentVerifiedEmail_(String(appData&&appData[14]||data.id));
+      payQueued=!!queueResult.queued;
+      queueError=queueResult.error||"";
     }
-    return jsonOut({success:true,paymentStatus:String(data.paymentStatus),emailed:payMailed});
+    return jsonOut({success:true,paymentStatus:String(data.paymentStatus),emailed:false,emailQueued:payQueued,emailQueueError:queueError});
   }
 
   if (data.action === "updateFollowup") {
