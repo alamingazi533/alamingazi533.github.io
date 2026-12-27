@@ -1,14 +1,14 @@
-# 92 PASS Findings — Assertion Crosswalk (Initial Evidence Map)
+# 92 PASS Findings — Assertion Crosswalk (Current Status)
 
 Repository: `alamingazi533/alamingazi533.github.io`
 Branch: `audit/final-remediation-batch-2026-12-27`
 PR: #226 (Draft; unmerged)
 
-## Purpose and rule
+## Current authoritative status — 2026-12-27
 
-This file maps only **directly relevant** named checks in `scripts/security-regression-audit.py` to the original finding they actually test. Similar wording is not enough to claim coverage. A static source assertion does not prove Apps Script runtime, Sheets/Drive/MailApp behavior, concurrency, or browser behavior.
+This section supersedes the historical count snapshots retained in the batch notes below. The current candidate contains **95 expected executed named source checks** (90 literal `check(...)` call sites plus five expanded escaped-HTML checks). The current-head Site Safety workflow completed successfully, so the regression audit and its 95 checks passed on commit `9cf6ec320a35fc8bcd2ad145640de0d3bb770b12` (run `52086325332`). The current conservative finding crosswalk maps **88 of 92 PASS findings** to directly relevant named assertions; **4 findings still need a direct source assertion or a documented alternate-evidence mapping**, and **5 evidence-only items need CI/runtime evidence rather than a source assertion in this script**. Do not add these categories together as unique findings: the five evidence-only items are separately tracked validation requirements.
 
-The script contains 49 named check calls when its six dynamic-HTML requirement checks are counted individually. The crosswalk below is intentionally conservative. Findings not listed under a direct mapping remain **unmapped** until a dedicated assertion or other clearly identified test is added.
+A mapping proves only that a relevant source assertion exists. It does not prove Apps Script runtime, Sheets/Drive/MailApp behavior, concurrency, or browser behavior. Site Safety, Workflow Security, and Lighthouse all completed successfully on the same current commit; Lighthouse run `52086325273` uploaded artifact `lighthouse-performance-reports`. PR #226 remains Draft and unmerged.
 
 ## Direct mappings identified
 
@@ -67,7 +67,7 @@ The following checks exist, but the current 92-finding ledger does not establish
 - No dynamic code execution sinks in admin/public scripts.
 - Print receipt escapes dynamic fields before document.write.
 
-## Explicit coverage gaps in this pass
+## Historical initial coverage-gap triage (superseded by the current aggregate above)
 
 The named assertions above do not currently establish direct coverage for these original PASS findings, among others:
 
@@ -92,11 +92,13 @@ This list is a triage index, not a claim that every listed item is still defecti
 
 ## Current conclusion
 
-- Named source regression checks: 49.
-- Directly mapped findings after the second source-assertion batch: 75 PASS findings, plus the separate F-1183 WARN check.
-- Remaining PASS findings without a direct mapping in this script: 17.
+- Current-head named source regression checks: 95 expected executions; current-head Site Safety CI passed.
+- Directly mapped PASS findings: 88 of 92.
+- Remaining source-mapping gaps: 4; they require a direct assertion or explicit alternate-evidence mapping.
+- Additional evidence-only items: 5; source assertions alone cannot close them.
 - Apps Script/Sheets/Drive/MailApp runtime validation: not performed.
 - Disposable browser/admin regression: not performed.
+- The four open substantive WARNs remain F-1183, F-1195, F-1209, and F-1210.
 - PR #226 must remain Draft and unmerged.
 
 
@@ -128,7 +130,7 @@ The following finding IDs now have a directly relevant named source assertion in
 | F-1203 | Registration evidence upload validates MIME type and byte size |
 | F-1204, F-1208 | CAPTCHA issuance uses a lock-protected rolling-window reservation |
 
-The candidate script now contains 70 literal named `check(...)` call sites plus five additional dynamic checks produced by the six-item escaped-HTML loop, for **75 executed checks** when the loop is expanded. The first run of the expanded batch reported 68/75; seven assertions were corrected to match the actual candidate source. The corrected commit still requires a fresh green CI run before these assertions can be called passing.
+The candidate script now contains 70 literal named `check(...)` call sites plus five additional dynamic checks produced by the six-item escaped-HTML loop, for **75 executed checks** when the loop is expanded. The first run of the expanded batch reported 68/75; seven assertions were corrected to match the actual candidate source. This is a historical batch snapshot; the current 95-check candidate subsequently passed the current-head Site Safety workflow (run `52086325332`).
 
 The crosswalk count is a static source-mapping count, not proof that the mapped behavior works under Apps Script services or in a browser.
 
@@ -176,4 +178,4 @@ Additional direct mappings now present in `scripts/security-regression-audit.py`
 | F-1174, F-1175 | Application-source analytics endpoint authenticates and caps ranked output |
 | F-1215 | Legacy CAPTCHA accepts only complete decimal operands and exact integer answers |
 
-The candidate now has 77 literal `check(...)` call sites and five additional dynamic checks from the six-item escaped-HTML loop, for 82 expected executions. The latest full CI result is pending; do not treat this count as a passing test result.
+The candidate now has 77 literal `check(...)` call sites and five additional dynamic checks from the six-item escaped-HTML loop, for 82 expected executions. This is a historical batch snapshot; use the current authoritative status at the top of this document for the current-head result.
