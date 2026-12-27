@@ -3405,7 +3405,7 @@ function doGet_internal(e) {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     const rawOffset = p.offset == null || p.offset === "" ? "0" : String(p.offset);
     const rawLimit = p.limit == null || p.limit === "" ? "200" : String(p.limit);
-    if (!/^\\d{1,9}$/.test(rawOffset) || !/^\\d{1,3}$/.test(rawLimit)) return jsonOut({success:false,error:"invalid pagination"});
+    if (!/^\d{1,9}$/.test(rawOffset) || !/^\d{1,3}$/.test(rawLimit)) return jsonOut({success:false,error:"invalid pagination"});
     const offset = Number(rawOffset), limit = Number(rawLimit);
     if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(limit) || limit < 1 || limit > 200) return jsonOut({success:false,error:"invalid pagination"});
     const sh = getStatusNotesSheet_(), last = sh.getLastRow(), total = Math.max(0, last - 1), map = {};
