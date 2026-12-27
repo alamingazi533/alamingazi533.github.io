@@ -134,6 +134,27 @@ check("Post-image duplicate scan does not load the full ImageHashes index",
     and "hs.getRange(2, 1, hn - 1, 2).getValues()" not in gs,
     "each scan batch must look up only its required file IDs without transferring the complete ImageHashes index into memory")
 
+check("Question listing scans reverse batches with an explicit partial-result flag",
+    "const maxScanRows = 2000, batchSize = 200;" in gs
+    and "lq.getRange(startRow, 1, take, 6).getValues()" in gs
+    and "partial:cursor>1, hasMore:cursor>1" in gs
+    and "સাম্প্রতিক ২,০০০টি রেকর্ড দেখা হয়েছে" in admin,
+    "question listing must bound each request's sheet reads and disclose that older questions may remain")
+
+check("Question listing credentials use authenticated POST transport",
+    "JSON.stringify({__get:true,params:{action:'listQuestions',password:pwd()}})" in admin
+    and "?action=listQuestions&password=" not in admin,
+    "question listing must not expose the admin password in the request URL")
+
+check("Link checker rejects obvious local/IP destinations and never follows redirects",
+    "const isIpLiteral = /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host) || host.indexOf(\":\") >= 0;" in gs
+    and 'host.endsWith(".localhost")' in gs
+    and 'host.endsWith(".local")' in gs
+    and 'host.endsWith(".internal")' in gs
+    and "followRedirects: false" in gs
+    and "redirectsFollowed:false" in gs,
+    "link checker must reject literal IPs/local hostnames and avoid following redirect chains")
+
 check("Activity and application history append/trim operations use a dedicated user lock",
     gs.count("const logLock = LockService.getUserLock();") == 2
     and gs.count("held = logLock.tryLock(5000);") == 2
