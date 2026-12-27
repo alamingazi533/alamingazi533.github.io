@@ -9,10 +9,10 @@ This file contains only unfinished work. When an item is fully completed and its
 ## Remaining tasks
 
 1. **Complete the 92-finding assertion crosswalk.**
-   - Expanded crosswalk committed: 77 PASS findings directly mapped; 15 remain without a direct named assertion in `scripts/security-regression-audit.py`.
-   - Added 30 targeted source checks across three batches covering subscription confirmation, application history, blocklist, archive safety, index checking, search-report bounds, restore collision handling, backup preview/integrity/staging, status notes, link-check limits, Drive privacy outcomes, visit tracking/analytics/duration, upload validation, CAPTCHA reservation, follow-up date validation, weekly digest/report, and application-source analytics.
-   - First expanded CI attempt found seven assertion-pattern mismatches (68/75); corrected those patterns. Await a fresh green run before treating the corrected checks as passing.
-   - Keep this task open until the remaining 15 PASS findings are mapped or explicitly documented as requiring a different test type; static assertions are not runtime evidence.
+   - Expanded crosswalk committed: 88 PASS findings directly mapped; 4 require a direct source assertion or an explicit alternate-evidence record in `scripts/security-regression-audit.py`.
+   - Added 40 targeted source checks across four batches covering subscription confirmation, application history, blocklist, archive safety, index checking, search-report bounds, restore collision handling, backup preview/integrity/staging, status notes, link-check limits, Drive privacy outcomes, visit tracking/analytics/duration, upload validation, CAPTCHA reservation, follow-up date validation, weekly digest/report, and application-source analytics.
+   - First expanded CI attempt found seven assertion-pattern mismatches (68/75); corrected those patterns. The latest added assertions have not yet been executed by a current-head green CI run.
+   - Keep this task open until the remaining 4 source-mapping gaps and 5 evidence-only items are explicitly reconciled against the 92-row matrix; static assertions are not runtime evidence.
 
 2. **Run isolated Apps Script runtime tests.**
    - Use a disposable Apps Script project and synthetic spreadsheet only.
