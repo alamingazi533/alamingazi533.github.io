@@ -394,7 +394,43 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Assessment:** A caller cannot enable or replace the daily-backup trigger through this action without administrator authentication.
 - **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
 
+
+### F-1162 — Manual static-sync start guard is not an atomic lock
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `adminSyncAll` reads `SYNC_RUNNING`, checks whether it is recent, and then separately writes a timestamp; the check-and-set sequence is not protected by ScriptLock or another atomic lock.
+- **Assessment:** Two near-simultaneous authenticated requests can both pass the check and start overlapping sync runs. Use an atomic lock or a compare-and-set style guard.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1163 — Snapshot publication reports success when the follow-up static sync throws
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** After `publishSnapshotToGithub_` succeeds, the `publishSnapshot` action wraps `syncStaticPages_` in a catch that ignores the exception; `pend` remains zero and the endpoint returns `success:true`.
+- **Assessment:** The caller can receive a successful result even though the static-page sync threw an error. Return a partial-success or warning state when the follow-up sync fails.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1164 — Deferred sync suppresses publication and page-sync exceptions
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `runDeferredSync_` catches and ignores exceptions from both `publishSnapshotToGithub_` and `syncStaticPages_`; if sync throws, `pending` remains zero and the later retry-chain condition does not schedule another attempt.
+- **Assessment:** A transient failure can end the deferred chain without a visible retry or recorded failure state. Preserve error status and schedule a bounded retry.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1165 — Backup verification checks file size and SHA-256 for every manifest entry
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `verifyBackupFolder_` iterates over `manifest.files`, finds each named file, reads its bytes, computes SHA-256, and marks the entry mismatched if either its size or digest differs from the manifest.
+- **Assessment:** The verifier checks integrity of listed payload files, including non-CSV backup artifacts, rather than checking only that CSV files exist.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1166 — Restore verifies the selected CSV against its manifest before parsing
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `restoreBackupSheet_` finds the manifest record for the selected CSV and compares both recorded size and SHA-256 with the actual file before calling `csvParse_`; mismatch stops the restore.
+- **Assessment:** For manifest-backed backups, the selected CSV is integrity-checked before its contents are parsed or staged.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
 ## Latest audit checkpoint
-- Audited through **F-1161**.
-- Latest batch: **10 PASS, 0 WARN, 0 FAIL**.
-- Next check: **F-1162**.
+- Audited through **F-1166**.
+- Latest batch: **2 PASS, 3 WARN, 0 FAIL**.
+- Next check: **F-1167**.
