@@ -1216,3 +1216,11 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Result:** PASS (candidate static implementation; CacheService/LockService runtime tests pending).
 - The public `getCaptcha` route now calls `reserveCaptchaIssue_` before challenge issuance. The helper uses a ScriptLock-protected rolling 60-second timestamp list and rejects requests after 120 reservations; lock/cache/parse errors fail closed for CAPTCHA issuance. F-1206 frontend handling is already PASS: the public form and receipt lookup display retry guidance and do not treat a throttled response as a valid challenge.
 - **Residual limitation:** CacheService may evict state early and project-wide ScriptLock contention can reject legitimate issuance. These are tracked under F-1207/F-1209/F-1210; this is a bounded mitigation, not a durable quota. Apps Script concurrency tests remain pending.
+
+
+### F-1255 — F-1178 review-request email reservation
+- **Result:** PASS (candidate static implementation and CI assertion; Apps Script/MailApp concurrency runtime pending).
+- Replaced the non-atomic check-send-set sequence with a short ScriptLock-protected reservation. One concurrent execution writes a unique `SENDING:<timestamp>:<token>` state; other executions return while the reservation is fresh. After MailApp accepts the email, the owner marks the state `SENT` and preserves the legacy `REVIEW_SENT_<AppId>` marker. Send exceptions record a retryable `FAILED` state without blocking the application status update.
+- **Delivery limitation:** MailApp send and ScriptProperties update are not transactional. If an execution crashes after MailApp accepts the message but before the SENT marker is saved, a stale SENDING reservation may be retried after 15 minutes and a duplicate email is possible. This is at-least-once behavior, not exactly-once. The concurrency race is mitigated; this crash-window caveat remains documented.
+- Added CI assertion for reservation-before-send and legacy sent marker compatibility. Runtime tests must exercise concurrent completion updates, lock timeout, MailApp exception, and stale reservation recovery in a disposable project.
+- **Safety:** Candidate branch only. No production ScriptProperties, applicant email, live Sheets, default branch, or deployment changed.
