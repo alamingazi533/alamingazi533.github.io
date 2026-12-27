@@ -3,16 +3,21 @@
 Last reconciled: 2026-12-27
 Branch: `audit/final-remediation-batch-2026-12-27`
 PR: #226 (Draft; keep unmerged)
-Exact head: `b9aadd2dd8c45289ddadeeadcbe132c610495f92`
+Exact head: `95f1314d5d5425089d14551262f1137e5db082d0`
 
-This file lists unfinished work only. Completed source-mapping and isolated sequential CAPTCHA harness are not listed as pending.
+This file lists unfinished work only. Completed CI, desktop/mobile browser audits, whole-sitemap reader checks, and Lighthouse lab reports are recorded below and removed from pending tasks.
 
-## Latest verification on current head
+## Latest verification on exact current head
 
-- Workflow security policy #274: completed SUCCESS.
-- Site safety checks #571: in progress. Steps 1–24 completed successfully, including static/security/SEO/receipt checks, Playwright Chromium setup, third-party privacy/network evidence, desktop homepage/category/post/search/interaction regression, and redirect/429 handling. Batch live URL/image/redirect audit is in progress; mobile and report-upload steps remain.
-- Lighthouse performance audit #356: in progress. Homepage comparison and category-page comparison completed successfully; four monitored post LCP comparison is in progress; mobile/desktop audit and report upload remain.
-- These results do not establish Apps Script runtime correctness, production safety, or field-user Core Web Vitals.
+- Workflow security policy #275: completed SUCCESS.
+- Site safety checks #572: completed SUCCESS. Desktop browser regression, redirect/429 classification, live URL/image/redirect audit, mobile multi-viewport regression, sitemap mobile reader-layout audit, and SEO/security/link-reader report uploads all completed successfully.
+- Lighthouse performance audit #357: completed SUCCESS. Homepage, category and four monitored post comparisons completed; 16 mobile/desktop lab reports uploaded as artifact `lighthouse-performance-reports` (artifact ID `17986577859`, expires 2027-01-26).
+- Site audit artifacts: `site-link-reader-audit` (ID `17986217412`) and `seo-security-audit-reports` (ID `17986054418`), expire 2027-01-10.
+- Homepage main→PR lab comparison: mobile Performance 77→99, TBT 965.5→59.0 ms, LCP 1762.1→1654.6 ms, CLS 0.000→0.000; desktop Performance 100→100, LCP 364.8→373.1 ms, TBT 0→0.
+- Category pages: mobile Performance 98–99 remained stable; desktop 100 remained stable. LCP and TBT changes were small mixed variations.
+- Four monitored post comparisons: two mobile pages regressed in lab LCP (015e8dc1: 4853→5385 ms, score 81→79; 53cca926: 4240→5140 ms, score 85→80); the other two were effectively stable or slightly improved. Desktop scores stayed 97–100.
+- The 16 reports are Lighthouse lab data, not field-user CrUX data. No production field Core Web Vitals conclusion is claimed.
+- These successful CI/browser/lab results do not establish Apps Script runtime correctness or production safety.
 
 ## Remaining tasks
 
@@ -29,16 +34,16 @@ This file lists unfinished work only. Completed source-mapping and isolated sequ
    - F-1209: ScriptCache counters and CAPTCHA one-time-use markers may silently reset on early eviction. Durable atomic storage and isolated quota/load/eviction tests are required; WARN remains.
    - F-1210: safe secondary work was moved outside ScriptLock; atomic writes remain serialized. Isolated Apps Script runtime and true overlapping concurrency evidence are still required; WARN remains.
 
-3. **Finish disposable browser/admin regression.**
-   - Desktop browser regression and redirect/429 classification: completed on current Site safety run.
-   - Live internal/external URL, image and redirect batch audit: in progress.
-   - Mobile multi-viewport and sitemap reader-layout checks, then report uploads: pending.
-   - Separate disposable admin/test-deployment checks still required for pagination, stale responses, moderation, backup preview/restore safeguards, receipt privacy, and error/retry states.
+3. **Performance follow-up for two monitored mobile posts.**
+   - Investigate the LCP regressions on post IDs `015e8dc1` and `53cca926` using the saved Lighthouse traces/reports.
+   - Do not change content or images blindly; identify the actual LCP element and render-blocking cause first. Any optimization must preserve post content and be re-audited on a new head.
 
-4. **Final evidence reconciliation after further changes.**
+4. **Disposable Apps Script/admin integration regression.**
+   - Still required: pagination, stale-response handling, moderation fingerprint behavior, backup preview/restore safeguards, receipt privacy, Drive permissions, and error/retry states using synthetic records in a separate test project/deployment.
+   - No production spreadsheet, Drive folder, applicant uploads, live trigger, or real email recipient may be used.
+
+5. **Final evidence reconciliation and production-readiness review.**
    - Re-run all required workflows after any subsequent commit.
    - Reconcile each finding against actual test evidence; source assertions and harness preparation are not runtime evidence.
-   - Keep PR #226 Draft until all required validation is complete.
-
-5. **Production-readiness review.**
+   - Keep PR #226 Draft until runtime tests, security WARN decisions, and the separate backup/integration plan are complete.
    - Any production merge/deployment requires a separate final safety review; preserve live applications, posts, and backups.
