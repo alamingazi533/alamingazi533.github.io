@@ -8,10 +8,10 @@ This file contains only unfinished work. When an item is fully completed and its
 
 ## Remaining tasks
 
-1. **Map all 92 tracked PASS findings to actual regression assertions.**
-   - Identify uncovered findings; add targeted assertions where feasible.
-   - Record assertion names and evidence in `audit/92-PASS-VALIDATION-MATRIX.md`.
-   - Do not count a static PASS label as runtime evidence.
+1. **Complete the 92-finding assertion crosswalk.**
+   - Initial crosswalk committed: 16 PASS findings directly mapped; 76 remain without a direct named assertion in `scripts/security-regression-audit.py`.
+   - Add targeted assertions for uncovered findings where feasible and record exact assertion names/evidence in `audit/92-PASS-VALIDATION-MATRIX.md` and `audit/92-PASS-ASSERTION-CROSSWALK.md`.
+   - Keep this task open until the remaining 76 are mapped or explicitly documented as requiring a different test type; static assertions are not runtime evidence.
 
 2. **Run isolated Apps Script runtime tests.**
    - Use a disposable Apps Script project and synthetic spreadsheet only.
