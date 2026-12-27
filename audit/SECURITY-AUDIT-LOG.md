@@ -1306,3 +1306,18 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Interim controls remain defense-in-depth only:** honeypot, input bounds, spam checks, duplicate suppression, browser-side convenience limit, and project-wide server limit. The project-wide CacheService counter is temporary and non-atomic under concurrency; it is not a durable per-reader quota.
 - **Decision:** F-1195 remains WARN pending a trusted identity/quota architecture or an explicitly documented accepted-risk decision by the site owner. No new third-party service, paid service, login requirement, or production behavior change was introduced.
 - No production Apps Script, live Sheets, applicant data, admin panel, deployment, or default branch was changed. PR #226 remains Draft/unmerged.
+
+
+## F-1209 — CacheService eviction and rate-limit durability review (2026-12-27)
+
+- **Result:** WARN retained; no claim that CacheService provides durable abuse prevention.
+- Reviewed candidate implementations:
+  - `globalRateLimited_` stores fixed-window counters in ScriptCache. Cache misses (including early eviction) are treated as a fresh bucket count of zero. The read/modify/write is not atomic, so concurrent requests can also race.
+  - `reserveRegistrationIdentityAttempt_`, `reserveReceiptAttempt_`, and `reserveCaptchaIssue_` serialize updates with ScriptLock and fail closed when lock/cache operations throw or lock acquisition fails. Their state still lives only in CacheService; an early eviction or missing key can reset the limit.
+  - CAPTCHA one-time-use markers are also cache-backed; an evicted marker may permit a still-valid token to be presented again within its validity period unless another independent control prevents it.
+- **Security consequence:** fail-closed handling protects against explicit cache/lock errors, but cannot distinguish a legitimate expired/missing key from an evicted key. Therefore it does not fail closed on silent eviction. A cache-backed counter is a temporary throttle, not a durable quota or one-time-use ledger.
+- **No code-only patch applied:** switching these counters to Spreadsheet/PropertiesService without design and runtime testing could introduce write contention, quota exhaustion, partial writes, latency, or a new global outage. PropertiesService is not a transactional counter store. A Sheet-backed ledger would require carefully designed locking, bounded retention, cleanup, quotas, and load tests; it may not be suitable for high-volume public traffic.
+- **Safe durable options:** use a trusted external atomic rate-limit store/edge proxy with durable TTL counters, or use a carefully bounded persistent ledger for only the security-critical low-volume actions after isolated Apps Script quota/concurrency tests. For CAPTCHA single-use, use a durable atomic consume operation or shorten token validity and add independent server-side controls; do not treat CacheService as replay-proof under eviction.
+- **Operational fallback:** document all CacheService limits as best-effort and retain other independent checks. Do not raise the current limits or claim stronger protection because of this review.
+- **Decision:** F-1209 remains WARN pending durable-store design and real isolated runtime/load/eviction evidence. No production code, data, deployment, or feature behavior changed.
+- No production Apps Script, live Sheets, applicant data, admin panel, deployment, or default branch was changed. PR #226 remains Draft/unmerged.
