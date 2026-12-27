@@ -15,6 +15,7 @@ This file contains only unfinished work. When an item is fully completed and its
    - Keep this task open until the remaining 4 source-mapping gaps and 5 evidence-only items are explicitly reconciled against the 92-row matrix; static assertions are not runtime evidence.
 
 2. **Run isolated Apps Script runtime tests.**
+   - Prepared the execution matrix and isolation safeguards in `security-fixes/ISOLATED-APPS-SCRIPT-RUNTIME-TEST-PLAN.md`; this is preparation only, not runtime evidence.
    - Use a disposable Apps Script project and synthetic spreadsheet only.
    - Cover CAPTCHA issuance/verification, CacheService behavior, ScriptLock contention, pagination, moderation, backup/restore, Drive privacy outcomes, and MailApp retry/deduplication.
    - No production project, production spreadsheet, applicant data, live triggers, or real recipients.
