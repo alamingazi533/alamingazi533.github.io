@@ -89,9 +89,9 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Duplicate check:** Distinct check from prior findings about public post filtering and unbounded result size.
 
 ## Latest audit checkpoint
-- Audited through **F-957**.
+- Audited through **F-958**.
 - Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
-- Next check: **F-958**.
+- Next check: **F-959**.
 
 
 ## F-956 — Admin post-list response has no pagination or result cap
@@ -112,3 +112,13 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Recommendation:** Before appending, resolve the supplied post ID against the Posts sheet using the canonical post-ID helper and require the post to be currently public/published (not draft/private/future scheduled). Reject invalid targets without writing or notifying. Keep current spam, CAPTCHA, and rate-limit protections.
 - **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
 - **Duplicate check:** Distinct from F-937 public comment-list pagination and F-929/F-939 comment moderation row-boundary checks; this finding concerns comment creation target authorization.
+
+
+## F-958 — Public comment retrieval does not verify target post visibility
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `getComments` action accepts `p.postId`, scans the Comments sheet, and returns every matching row whose comment status is `approved`. The handler does not resolve the post ID against the Posts sheet or verify that the post is currently published and public (not draft/private/future scheduled).
+- **Assessment:** If an unpublished or private post ID is known or discovered, its approved comments can be retrieved directly through the public endpoint even though the post itself is excluded from public post listings. This bypasses the intended post visibility boundary for comment content.
+- **Recommendation:** Validate the requested post ID against the Posts sheet before returning comments; require an existing, currently published, public post. Return an empty/not-found response for draft, private, invalid, or future-scheduled posts. Preserve the approved-comment filter.
+- **Runtime status:** Static source review only; not runtime-tested. Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-957, which concerns creating comments against invalid/unpublished posts. F-958 concerns reading already-approved comments from a non-public post; also distinct from F-937 pagination/result-limit concerns.
