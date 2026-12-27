@@ -1,0 +1,805 @@
+# Security & Reliability Audit Log
+
+Repository: `alamingazi533/alamingazi533.github.io`  
+Project: GitHub Pages + Google Apps Script + Google Sheets  
+Audit record initialized: 2026-12-27  
+Working branch: `audit/security-review-log-2026-12-27`
+
+## Purpose
+
+Keep an editable, version-controlled record of audit findings so later work can resume from the same point. This file is an audit record only; it does not change application code or production data.
+
+## Audit baseline
+
+- Previous audit sequence recorded through **F-953**.
+- Current review source is the candidate V6 Apps Script source and/or the identified PR branch, depending on the individual check.
+- Candidate V6 is a review artifact and is **not confirmed as the currently deployed Apps Script source**.
+- PR #223 is open/draft and has not been merged, based on the last recorded project state.
+- No merge, deployment, Apps Script version creation, or live data mutation is authorized by this log.
+
+## Latest batch summary
+
+| Item | Result |
+|---|---:|
+| Checks in batch | 2 |
+| WARN | 1 |
+| PASS | 1 |
+| FAIL | 0 reported |
+
+**Detail limitation:** The check names, individual descriptions, and source evidence for this two-check batch were not present in the audit handoff. They must be added when the exact check records are available; no finding IDs or details are inferred here.
+
+## Outstanding findings carried forward
+
+The following are previously recorded concerns. Re-check the source before implementing fixes; repeated observations should not be counted as new unique findings.
+
+### High-priority privacy/security
+- OneSignal identity binding uses a public application ID as an external identity; a server-issued, secret-derived push identity was proposed but not implemented.
+- Blog image/video uploads rely on caller-supplied MIME information without confirmed file-signature validation; media sharing is public-link based.
+- Registration notifications send excessive applicant personal information through Telegram/email.
+- Admin activity logging includes full blocklist identifiers.
+- Historical application seeding retry may append duplicate placeholder rows after partial failure.
+
+### Reliability and data integrity
+- Static/background sync has possible guard, retry, and partial-failure visibility weaknesses.
+- Application archive and restore workflows may leave partial state after failures.
+- Daily backup trigger replacement can lose the previous trigger if creating the replacement fails.
+- Scheduled-post notification state may be marked before successful delivery.
+- Telegram/OneSignal response validation has known gaps.
+- GitHub snapshot/update flow has SHA validation and concurrent-update concerns.
+- Duplicate Drive folder/file names may cause ambiguous selection.
+- Restore schema, limits, staging collisions, and cleanup require further verification.
+- Visitor counter trimming and cache-based rate limits have concurrency concerns.
+
+### Performance and public API observations
+- Public post listing has no confirmed maximum result count.
+- Review aggregation scans the full Reviews sheet despite returning a limited number of reviews.
+- Trash and subscriber admin listings have no confirmed pagination/result cap.
+- Public post GET may run schema helpers that can write/migrate sheet columns.
+- Post upload failure may leave orphaned Drive media.
+
+## Audit rules for future entries
+
+1. Continue numbering from **F-954**.
+2. Record each check with: ID, title, result (PASS/WARN/FAIL), evidence/source location, impact, confidence, and whether it duplicates an earlier finding.
+3. Do not count repeated observations as new unique vulnerabilities.
+4. Distinguish static source review from runtime testing.
+5. Do not claim candidate V6 is deployed unless deployment is independently verified.
+6. Do not modify code, merge PRs, deploy, create Apps Script versions, or change live data unless separately and explicitly requested.
+7. Preserve existing posts, applications, and user data.
+
+## Next audit position
+
+Resume at **F-954**. Add the two latest batch check titles and evidence when recovered, then continue with fresh, non-duplicate checks.
+
+
+## F-954 — Review moderation cache invalidation
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The admin `reviewAction` handler clears both `cache_getReviews` and `cache_getHomeData` after changing a review status or deleting a review. Public `getReviews` uses the corresponding `cache_getReviews` key.
+- **Assessment:** The public review list and homepage review aggregate are invalidated after moderation changes, avoiding stale approved-review content until TTL expiry.
+- **Runtime status:** Static source review only; not runtime-tested.
+- **Duplicate check:** No exact prior finding recorded for this specific cache invalidation behavior.
+
+## F-955 — Post-list cache invalidation on content changes
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The reviewed handlers clear `cache_getPosts` after add/edit/delete, image update, Trash restore, and scheduled publication; these paths also clear `cache_approvedCommentCounts` where relevant. The public `getPosts` endpoint uses `cache_getPosts`.
+- **Assessment:** The reviewed post mutation paths invalidate the public post-list cache rather than leaving old post content/status visible for the full cache TTL.
+- **Runtime status:** Static source review only; not runtime-tested.
+- **Duplicate check:** Distinct check from prior findings about public post filtering and unbounded result size.
+
+
+### F-1119 — Subscription email input has no explicit maximum length
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `subscribeToBlog` trims and lowercases the supplied email and applies a syntax regex, but the branch contains no maximum-length check before scanning the Subscribers sheet and appending the value.
+- **Assessment:** Oversized input can be accepted as a pending subscriber value despite not being a practically usable email address; add a standards-aligned length bound before storage.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1120 — Subscription confirmation requests have no visible rate limit
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `confirmSubscription` branch validates the token and then reads the complete Subscribers sheet to locate the email; no rate-limit call appears in this branch.
+- **Assessment:** Repeated confirmation requests can repeatedly trigger a full-sheet scan. The token check prevents arbitrary confirmation, but does not bound request volume or scan cost.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1121 — Subscription confirmation normalizes the email before token verification
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `confirmSubscription` converts the supplied email to a trimmed, lowercase string before passing it to `subToken_` and comparing it with the stored subscriber email.
+- **Assessment:** Case and surrounding whitespace differences do not create inconsistent token or subscriber lookups.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1122 — Subscription confirmation changes only pending records to confirmed
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The confirmation branch writes `confirmed` only when the matched row's current status equals `pending`; already-confirmed rows are not rewritten or re-notified.
+- **Assessment:** Reopening a valid confirmation URL does not repeat the status transition or Telegram notification.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1123 — Subscription confirmation response does not interpolate the supplied email into HTML
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The HTML response uses a fixed success/failure message and applies `escapeForHtmlAttr` to the configured `SITE_URL` link; the caller-supplied email and token are not inserted into the response markup.
+- **Assessment:** These request parameters cannot directly inject markup into this confirmation response.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1124 — Application-history retrieval requires the administrator password
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `getApplicationHistory` action compares `p.password` with `getAdminPassword()` and returns a wrong-password response before reading application or history rows.
+- **Assessment:** The history endpoint is not exposed as an unauthenticated public lookup.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1125 — Application-history response caps the returned event list
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** After deduplication and sorting, `getApplicationHistory` returns `unique.slice(0,100)`.
+- **Assessment:** A single response is limited to at most 100 history events, although the source still scans the underlying history sheets.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1126 — Admin-activity listing requires administrator authentication and caps output
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `listAdminActivity` checks the administrator password and iterates backward only while `rows.length < 100`.
+- **Assessment:** The endpoint does not expose the activity log publicly and returns no more than 100 rows per request.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1127 — Blocklist listing requires administrator authentication and caps output
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `listBlocked` checks the administrator password and collects rows only while `rows.length < 300`.
+- **Assessment:** The blocklist is not publicly readable through this action, and the response is capped at 300 records.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1128 — Blocklist creation allowlists record types and bounds the note field
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `addBlocked` accepts only `phone`, `email`, or `txn`, rejects an empty normalized value, and truncates the note to 200 characters before appending.
+- **Assessment:** Arbitrary blocklist record types and unbounded note text are rejected before storage.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1129 — Blocklist add/remove operations have no visible shared lock
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `addBlocked` performs duplicate scan then append, while `removeBlocked` validates and deletes a row; neither branch acquires a ScriptLock around its read-modify-write sequence.
+- **Assessment:** Concurrent administrator actions can race: duplicate additions may both pass the scan, and row-index deletion can target a shifted row if another removal occurs first.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1130 — Blocklist removal validates the requested row against current sheet bounds
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `removeBlocked` parses the requested row and rejects falsy values, rows before 2, and rows greater than `getLastRow()` before reading or deleting.
+- **Assessment:** Header and out-of-range row numbers are rejected by this action.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+
+### F-1131 — Old-application archiving targets only completed or cancelled applications
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `archiveOldApps_` skips records unless the application status is exactly `সম্পন্ন` or `বাতিল`.
+- **Assessment:** Pending and in-progress applications are excluded from this archive operation.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1132 — Old-application archiving excludes payments still under verification or refund processing
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The archive selector skips rows whose payment status is `যাচাই হচ্ছে` or `ফেরত প্রক্রিয়াধীন`.
+- **Assessment:** Applications with those two active payment states are not selected for personal-data archiving.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1133 — Each old-application archive run is capped at 80 records
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Apply mode processes only `targets.slice(0, 80)` and returns the remaining count.
+- **Assessment:** One execution cannot archive more than 80 selected records; further work requires another run.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1134 — Archive operation copies the original application row to Trash before clearing fields
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** For each selected row, `moveToTrash_("application_archive", row, rv)` is called before the Main-sheet fields are cleared.
+- **Assessment:** The full original row is first copied into the Trash archive path, providing a recovery copy before the visible personal fields are removed.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1135 — Archive operation retains the Main-sheet row while clearing selected personal-data columns
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The operation labels the existing row `আর্কাইভ করা আবেদন`, clears columns 3–14, 17–18, and 25, and does not call `deleteRow`.
+- **Assessment:** The row remains in place for record continuity while selected personal fields are cleared; this does not establish that every possible personal-data field is erased.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1136 — Old-application archive action requires admin password and a ScriptLock
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `archiveOldApps` action checks `p.password` against `getAdminPassword()`, obtains the project ScriptLock, waits up to 20 seconds, and releases it in `finally`.
+- **Assessment:** The archive operation is authenticated and serialized against other code paths using the same project lock.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1137 — Google-index checker accepts only normalized short slugs and caps each request at 25
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `checkGoogleIndex` lowercases each supplied comma-separated slug, removes non-alphanumeric characters, truncates each to eight characters, filters empty values, and slices the list to 25.
+- **Assessment:** Arbitrary caller-supplied URLs are not forwarded; the checker receives URLs constructed under the fixed site path, with at most 25 normalized slug entries.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1138 — Google-index checker proceeds with shared status update even when lock acquisition fails
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `checkGoogleIndex` branch catches and ignores an error from `cLock.waitLock(20000)`, then continues reading and writing the shared `GOOGLE_STATUS` property and later attempts to release the lock.
+- **Assessment:** If lock acquisition fails, concurrent executions can perform overlapping read-modify-write updates and overwrite one another's status changes. The operation should stop or fail closed when the lock is not acquired.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+
+### F-1139 — Manual Google-index status updates are not serialized with concurrent writers
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The authenticated `setGoogleStatus` branch reads the complete `GOOGLE_STATUS` property, changes one slug, and writes the whole map without acquiring a ScriptLock.
+- **Assessment:** Concurrent manual updates, or a manual update racing with `checkGoogleIndex`, can overwrite another execution's changes. Use a shared lock around the complete read-modify-write sequence.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1140 — Failed payment-verification email has no automatic retry path
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `updatePaymentStatus` sends the applicant email only when the new status is `ভেরিফাইড` and the previous status was not `ভেরিফাইড`. Email errors are logged, but the payment status remains verified; repeating the same status skips the email branch.
+- **Assessment:** A quota failure, invalid/missing email, or transient send error can leave the applicant without the verification email, with no retry through the same action. A separate retry mechanism or delivery-state flag is needed.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1141 — Search-report refresh can bypass the six-hour cache without a visible refresh limit
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Authenticated `getSearchReport` skips the cached result whenever `fresh=1`; no action-specific rate limit or cooldown is visible before the external checker request.
+- **Assessment:** Repeated forced refreshes can generate repeated outbound checker/Search Console requests and consume execution or external API quota. Consider a bounded refresh interval even for authenticated requests.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1142 — Search-report payload has no visible upper bound before caching and returning
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `getSearchReport` checks only that `sr.queries` is an array, then serializes and caches the entire `sr` object and returns it without a visible item-count or payload-size cap.
+- **Assessment:** An unexpectedly large checker response can exceed cache item limits or increase Apps Script response size and execution cost. Validate and cap the report fields before caching/returning.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1143 — Unrecognized Google-index verdict can erase a previously indexed marker
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In `checkGoogleIndex`, every result without an `error` increments the success count; only verdict `PASS` sets `indexed`, while any other verdict removes an existing `indexed` entry.
+- **Assessment:** A malformed or newly introduced verdict value is treated like a confirmed non-indexed result and can erase a valid saved marker. Explicitly allowlist recognized verdicts and preserve state for unknown values.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1144 — Google-index checker reports overall success even when individual URL checks fail
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `checkGoogleIndex` loop records per-URL errors in `cErr`, but the final response always sets `success:true` after a successful top-level checker response, even when some URL results contain errors or are missing.
+- **Assessment:** The admin UI may interpret a partial or empty check as a fully successful run. Return an explicit partial/failure state and distinguish checked, failed, and missing results.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+
+### F-1145 — Invalid Google-index state silently deletes an existing marker
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In `setGoogleStatus`, only `indexed` and `submitted` are stored; every other nonempty state falls through to `delete gMap[gSlug]` and the endpoint still returns success.
+- **Assessment:** A malformed or unexpected state value can silently erase a valid indexed/submitted marker instead of rejecting the request. Reject unknown states explicitly and reserve deletion for a distinct intentional action.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1146 — Empty Google-index batch still calls the external checker
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `checkGoogleIndex` converts the supplied slug string to `cSlugs` and caps it, but does not reject an empty result before building an empty URL list and calling `CHECKER_URL`.
+- **Assessment:** Empty or fully-invalid input can still consume an external request and Apps Script execution without checking any page. Reject empty batches before the fetch.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1147 — Trash restoration of an app does not check for an existing app ID
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In `restoreTrash`, the application branch validates its ID and checks for an existing Main-sheet ID, but the `type === "app"` branch directly appends `sanitizeRow(payload)` to the Apps sheet without checking whether the app ID in column 1 already exists.
+- **Assessment:** Restoring an app after another record with the same ID has been created can introduce duplicate IDs; lookup and share-preview code may then resolve the first matching row unpredictably. Validate the app ID and reject duplicates under the existing lock.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1148 — Backup CSV preview reads and parses the entire file without a size or row cap
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `inspectBackupSheet_` calls `getBlob().getDataAsString("UTF-8")`, then `csvParse_` and computes the maximum column count across every row; no file-size, row-count, or preview limit is applied before loading and parsing.
+- **Assessment:** A very large or unexpectedly expanded backup CSV can consume substantial memory and execution time during an admin preview. Apply a safe size bound or stream/limit preview processing.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1149 — Follow-up date validation accepts calendar dates that JavaScript normalizes
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `updateFollowup` constructs `new Date(raw)` and checks only for an invalid timestamp and year range; it does not round-trip-check the supplied calendar components.
+- **Assessment:** Inputs such as an impossible day-of-month may be normalized by the Date parser into a different valid date and then stored, rather than rejected. Parse the expected date format strictly and compare the resulting components.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1150 — Admin status-message listing has no result cap or pagination
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Authenticated `getStatusMessages` reads all rows from the Status Notes sheet and builds a complete in-memory map of every ID/message pair; no maximum or pagination is visible.
+- **Assessment:** As status notes accumulate, each admin load can return an increasingly large payload and scan the entire sheet. Add pagination or a bounded recent-record view.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1151 — Restoring an app does not invalidate the public-app cache
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `restoreTrash` app branch appends the restored row and logs the action, then removes the Trash row; unlike app create/edit/visibility handlers, it does not clear `cache_getPublicApps`.
+- **Assessment:** The restored app may remain absent from the public app list until the existing cache expires, creating inconsistent results immediately after a successful restore. Clear the public-app cache after the append.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+
+### F-1152 — Backup folder listing caps the returned folder names
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The authenticated `listBackups` action sorts the Drive folder names and returns only `bl.slice(0, 30)`.
+- **Assessment:** The admin response is bounded to at most 30 backup names even if the Drive folder contains more.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1153 — Backup preview restricts sheet selection to a fixed allowlist
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `backupSheetFile_` accepts only Main, Posts, Reviews, Comments, Subscribers, Visits, AdminActivity, and Trash before looking up the CSV.
+- **Assessment:** The preview helper does not accept arbitrary caller-supplied sheet names or use them as unrestricted Drive file selectors.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1154 — Backup preview endpoint requires administrator authentication
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `previewBackupSheet` action compares the supplied password with `getAdminPassword()` before calling `inspectBackupSheet_`.
+- **Assessment:** Backup CSV contents and metadata are not returned through this action to an unauthenticated caller.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1155 — Backup preview helper performs read-only file inspection
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `inspectBackupSheet_` locates the allowlisted CSV, reads its blob as UTF-8, parses it, and returns row/column/header metadata; the helper contains no Drive write, sheet write, or file mutation call.
+- **Assessment:** The preview operation itself does not alter the backup file or the live spreadsheet.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1156 — Backup restore endpoint authenticates and allowlists the destination dataset
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `restoreBackupSheet` checks the administrator password, validates the backup folder name against a fixed pattern, and accepts only the eight known sheet names before calling the restore helper.
+- **Assessment:** Arbitrary folder names and arbitrary sheet names are rejected at the action boundary.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1157 — Backup restore writes into a new staging tab with text formatting
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `restoreBackupSheet_` creates a new `Restore_<sheet>_<timestamp>` tab and sets the destination range number format to `@` before writing CSV values.
+- **Assessment:** This path stages restored data in a separate tab rather than overwriting the source sheet, and text formatting reduces the chance that imported strings are interpreted as spreadsheet formulas. This does not validate the CSV schema.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1158 — Backup restore writes staged rows in bounded 500-row chunks
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The restore helper iterates through the parsed rows in increments of 500 and writes each chunk with `setValues`.
+- **Assessment:** The write operation is divided into bounded batches rather than issuing one spreadsheet write for the entire dataset. This does not impose an overall file or row-count limit.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1159 — Daily backup pruning occurs only after the new backup verifies successfully
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `dailySiteBackup` calls `verifyBackupFolder_` after creating a new backup and invokes `pruneOldBackups_(4)` only when `check.verified === true`; otherwise it logs a verification error and retains old backups.
+- **Assessment:** A newly created but unverified backup does not trigger deletion of older backup folders through this daily path.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1160 — Manual backup creation action requires administrator authentication
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `backupNow` action compares the supplied password with `getAdminPassword()` before calling `createSiteBackup_()`.
+- **Assessment:** The manual backup-creation action is not available through this endpoint without administrator authentication.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1161 — Daily-backup trigger setup action requires administrator authentication
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `setupDailyBackup` action checks the administrator password before calling `setupDailyBackupTrigger_()` and recording the setup activity.
+- **Assessment:** A caller cannot enable or replace the daily-backup trigger through this action without administrator authentication.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+
+### F-1162 — Manual static-sync start guard is not an atomic lock
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `adminSyncAll` reads `SYNC_RUNNING`, checks whether it is recent, and then separately writes a timestamp; the check-and-set sequence is not protected by ScriptLock or another atomic lock.
+- **Assessment:** Two near-simultaneous authenticated requests can both pass the check and start overlapping sync runs. Use an atomic lock or a compare-and-set style guard.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1163 — Snapshot publication reports success when the follow-up static sync throws
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** After `publishSnapshotToGithub_` succeeds, the `publishSnapshot` action wraps `syncStaticPages_` in a catch that ignores the exception; `pend` remains zero and the endpoint returns `success:true`.
+- **Assessment:** The caller can receive a successful result even though the static-page sync threw an error. Return a partial-success or warning state when the follow-up sync fails.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1164 — Deferred sync suppresses publication and page-sync exceptions
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `runDeferredSync_` catches and ignores exceptions from both `publishSnapshotToGithub_` and `syncStaticPages_`; if sync throws, `pending` remains zero and the later retry-chain condition does not schedule another attempt.
+- **Assessment:** A transient failure can end the deferred chain without a visible retry or recorded failure state. Preserve error status and schedule a bounded retry.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1165 — Backup verification checks file size and SHA-256 for every manifest entry
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `verifyBackupFolder_` iterates over `manifest.files`, finds each named file, reads its bytes, computes SHA-256, and marks the entry mismatched if either its size or digest differs from the manifest.
+- **Assessment:** The verifier checks integrity of listed payload files, including non-CSV backup artifacts, rather than checking only that CSV files exist.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1166 — Restore verifies the selected CSV against its manifest before parsing
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `restoreBackupSheet_` finds the manifest record for the selected CSV and compares both recorded size and SHA-256 with the actual file before calling `csvParse_`; mismatch stops the restore.
+- **Assessment:** For manifest-backed backups, the selected CSV is integrity-checked before its contents are parsed or staged.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+
+### F-1167 — Manual full-sync action suppresses snapshot publication failure
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In `adminSyncAll`, `publishSnapshotToGithub_()` is wrapped in an empty catch; execution then continues into `syncStaticPages_()`, and the final response can be `success:true` if that later sync reports no error.
+- **Assessment:** The action can report a successful full sync even when the snapshot publication step failed. Preserve and report the publication error separately from page-sync status.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1168 — Skipped duplicate backup refreshes the last-backup timestamp without creating a backup
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** When `createSiteBackup_({skipIfSame:true})` finds the stored `BACKUP_FP` unchanged, it sets `BACKUP_LAST` to the current time and returns `{skipped:true, folderName:"", files:[]}` without creating a Drive backup folder.
+- **Assessment:** A health display using `BACKUP_LAST` can show a recent backup time even though no new backup artifact was created at that time. Distinguish “last checked/unchanged” from “last backup actually created.”
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+
+### F-1169 — Weekly digest limits the number of newly featured posts
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `sendWeeklyDigest` filters eligible posts to those dated within seven days and applies `.slice(0, 10)` before building the email.
+- **Assessment:** One digest email cannot include an unbounded number of post entries through this selection path.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1170 — Weekly digest deduplicates subscriber email addresses
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `sendWeeklyDigest` normalizes each address to lowercase and trimmed text, checks a per-run `seen` map, and marks an address seen before attempting delivery.
+- **Assessment:** Duplicate rows with the same normalized address are not intentionally sent duplicate copies during one digest run.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1171 — Weekly digest excludes explicitly pending subscribers
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The digest loop skips a subscriber row when its status column equals `pending`.
+- **Assessment:** Explicitly pending subscription records are excluded from this weekly email path.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1172 — Weekly digest reserves a margin from the reported daily email quota
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `sendWeeklyDigest` sets its send-loop ceiling to `MailApp.getRemainingDailyQuota() - 5`; if quota lookup throws, it uses a fallback ceiling of 50.
+- **Assessment:** When quota lookup succeeds, the digest intentionally stops five messages below the reported remaining quota. This does not guarantee delivery or account for other concurrent mail senders.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1173 — Weekly report is addressed to the configured administrator email
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `sendWeeklyReport` calls `MailApp.sendEmail(ADMIN_EMAIL, ...)`; it does not derive the recipient from request parameters or subscriber rows.
+- **Assessment:** The report recipient is fixed by the server-side administrator email configuration in this function.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1174 — Application-source analytics endpoint requires administrator authentication
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `appSources` action compares `p.password` with `getAdminPassword()` and returns a wrong-password response before reading the Main or Posts sheets.
+- **Assessment:** The analytics aggregation is not exposed through this action without the administrator password.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1175 — Application-source analytics response caps its ranked list at 30 entries
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** After aggregating source counts and sorting them descending, `appSources` applies `.slice(0, 30)` to the returned list.
+- **Assessment:** The response list is capped at 30 source entries, although the aggregation still scans the source column and Posts sheet.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1176 — Alert checker silently skips static-page backlog detection when its hash map is unavailable
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `checkAlerts` catches JSON parsing errors for `SG_HASHES` and sets `hashes` to null; the pending-page calculation and `PENDING_SINCE` handling run only inside `if (hashes)`.
+- **Assessment:** If the property is absent or malformed, this check produces no backlog alert and does not report that the comparison data is unavailable. Emit a separate diagnostic when the hash map cannot be loaded.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+
+### F-1177 — Failed GitHub ZIP export can be suppressed by the unchanged-backup fingerprint
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In `createSiteBackup_`, the GitHub `/zipball` export is attempted inside a catch that ignores failures; a ZIP is added only when the response code is 200. The function then proceeds to write the manifest and saves `BACKUP_FP` regardless of whether the ZIP was created. On a later daily run, an unchanged fingerprint returns early with `skipped:true`, so the failed ZIP export is not retried until the fingerprint changes.
+- **Assessment:** A backup may be treated as current even though its GitHub site-files ZIP is absent, and the missing export may persist across unchanged daily runs. Track optional export failures separately or include export success in the fingerprint/skip decision.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+
+### F-1178 — Review-request email deduplication is not atomic with sending
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `maybeSendReviewRequest` reads `REVIEW_SENT_<appId>`, returns only when that property already exists, sends the email, and writes the property afterward. The caller invokes this helper after releasing the application-status ScriptLock.
+- **Assessment:** Two concurrent status-update requests for the same application can both observe the flag as absent before either writes it, then both send a review-request email. The flag reduces ordinary repeat sends but does not provide atomic exactly-once behavior. Protect the check/send reservation with a lock or use an atomic reservation state with a recoverable send result.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+
+### F-1179 — Reapplying an unchanged application status still sends another push notification
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `updateStatus` path writes the requested status without comparing it to the existing status, then unconditionally calls `sendStatusPushNotification` after releasing the lock. The `bulkUpdateStatus` path likewise writes the selected status for every requested application and subsequently calls the push helper for every collected row.
+- **Assessment:** Repeating an update with the status already stored can send another status-change push even though no state transition occurred. This can create confusing or duplicate notifications for applicants. Compare old and new status and notify only when a real transition occurs.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+
+### F-1180 — Payment-verification email is gated on a real transition and validated recipient
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The payment-status handler reads the prior payment status while holding the ScriptLock, writes the new allowlisted status, and releases the lock. It attempts the verification email only when the new status is `ভেরিফাইড` and the prior status was not already `ভেরিফাইড`. The destination is read from the application's email field and checked against a basic email pattern; sending is additionally gated by `mailQuotaOk_(30)`. Concurrent repeated updates are serialized around the prior-status read/write, so only the request that first transitions the row into `ভেরিফাইড` enters the email branch.
+- **Assessment:** This is a useful duplicate-notification safeguard for payment verification. It does not guarantee email delivery; the handler returns `emailed:false` when the quota/validation gate is not met or sending fails.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+
+### F-1181 — Activity/history log retention trimming is not serialized within the logger helpers
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `logAdminActivity_` appends a record, reads `getLastRow()`, and deletes excess rows above 1,001 without acquiring its own lock. `logApplicationHistory_` performs the same append/count/delete sequence with a 5,001-row ceiling and also has no internal lock. These helpers are invoked from multiple handlers, not all of which hold a common ScriptLock for the full logging operation.
+- **Assessment:** Concurrent log writes can interleave with the retention row-count and delete operations. A stale row count can make a trim delete a row range calculated before another execution appended or trimmed, risking removal of newer log entries or inconsistent retention. The helpers also swallow exceptions, so a failed append/trim is not reported to the caller. Consider one shared lock around each append-and-trim sequence and observable failure handling.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+
+### F-1182 — Revision listing reads the entire PostHistory sheet to return at most ten matching revisions
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The admin-only `listRevisions` handler reads rows 2 through `PostHistory.getLastRow()` across five columns into memory, then scans backward and stops collecting after ten entries whose post ID matches the requested ID. There is no visible upper bound on rows read or paging/cursor parameter in this handler.
+- **Assessment:** The response is capped at ten revisions, but the read cost is not. As revision history grows, even a request for one post can read and transfer the entire history range internally, increasing Apps Script execution time and memory use and potentially causing the revision panel to fail under quota/runtime limits. Use bounded reverse-range batches or an indexed per-post revision lookup.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## Latest audit checkpoint
+- Audited through **F-1182**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1183**.
+
+
+### F-1183 — Link checker accepts arbitrary HTTP(S) destinations from its request payload
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The admin-only `checkLinks` action parses caller-supplied `p.urls`, takes the first eight values, and accepts any value beginning with `http://` or `https://`. It then makes server-side `UrlFetchApp.fetch` requests with redirects enabled; there is no visible host, IP-range, or destination allowlist.
+- **Assessment:** If an administrator is induced to run the checker on attacker-controlled post links, the Apps Script server may be used to probe destinations beyond ordinary public websites, subject to Google UrlFetch network restrictions. Restrict checks to public destinations and reject loopback, private, link-local, and metadata-service addresses after resolving redirects where feasible.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+### F-1184 — Post-image duplicate scan limits the number of post rows processed per request
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `scanPostImages` clamps the requested `limit` to a minimum of 1 and maximum of 60, then computes the end row from that bounded value before reading post rows.
+- **Assessment:** A single request cannot process an unbounded number of post records; the client must continue with subsequent batches.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+### F-1185 — Post-image duplicate scan rereads the complete image-hash index on every batch
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** For each `scanPostImages` request, after limiting post rows to at most 60, the handler reads all rows from row 2 through `ImageHash` sheet `getLastRow()` into memory to rebuild the `known` map. No row cap or paging is applied to this index read.
+- **Assessment:** The post scan is batched, but the supporting hash-index read grows without bound and is repeated for every batch. As the index grows, repeated full reads can dominate execution time and memory. Use a bounded/indexed lookup or cache the index with a safe invalidation strategy.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+### F-1186 — Question listing caps the response at 100 records
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The authenticated `listQuestions` handler scans backward and stops adding entries when `qs.length` reaches 100.
+- **Assessment:** The response payload is limited to at most 100 question records, although the handler still reads the full source range before applying the output cap.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+### F-1187 — Revenue calculation accepts a negative configured per-application fee
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Both `getRevenue` and `getMonthlySummary` parse `FEE_PER_APPLICATION` as an integer and use 20 only when the parsed value is falsy. A negative integer remains truthy and is used directly in the revenue multiplication.
+- **Assessment:** An accidental negative Script Property value can produce negative revenue totals and misleading monthly summaries. Validate the configured fee as a non-negative value within an explicit reasonable range before using it.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+### F-1188 — Status-message listing reads and returns every stored status note without a result cap
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The admin-authenticated `getStatusMessages` action reads columns 1–2 from row 2 through the complete `StatusNotes` sheet and copies every nonempty ID/message pair into the response map. No pagination, row ceiling, or output cap is visible.
+- **Assessment:** As status notes accumulate, one admin request can read and return the entire collection, increasing execution time and response size. Add bounded pagination or a capped result set.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+### F-1189 — Status-message updates require administrator authentication and bound message length
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `setStatusMessage` checks the administrator password before mutation and trims/truncates the supplied message to 500 characters before writing. Its read-modify-write sequence is protected by a ScriptLock released in `finally`.
+- **Assessment:** Unauthenticated callers cannot use this action to change status notes, and a single message value is bounded before storage.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+### F-1190 — Link-check requests are capped at eight outbound URL attempts
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `checkLinks` handler applies `urls.slice(0, 8)` before mapping values to outbound fetch attempts.
+- **Assessment:** One request cannot trigger more than eight URL fetch attempts, although the accepted destinations themselves are not restricted to a trusted host list (see F-1183).
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1190**.
+- Latest batch: **3 PASS, 5 WARN, 0 FAIL**.
+- Next check: **F-1191**.
+
+
+### F-1191 — Scheduled-post listing returns every future post with full content and no response cap
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The admin-authenticated `listScheduledPosts` action reads the complete Posts data range, filters future-dated non-draft entries, and adds each matching post's full content to the response. No maximum result count, paging parameter, or content truncation is visible.
+- **Assessment:** A large scheduled-post queue can produce a large Apps Script read and response payload, potentially causing slow admin loading or execution/response limits. Return a bounded page and avoid sending full post bodies when the listing only needs titles and scheduling metadata.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+### F-1192 — Bulk privacy-lock operation suppresses per-file permission failures and reports success
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The admin-authenticated `lockOldUploads` action iterates files in both designated upload-folder names, but each `setSharing(Access.PRIVATE, Permission.NONE)` failure is caught and ignored. The response still returns `success:true` and only the count of successful changes; it does not report how many files failed or whether every file was processed.
+- **Assessment:** The admin UI can report a successful operation even when some applicant images remain shared because permission changes failed. Track attempted, changed, and failed counts and return a partial-failure status so the remaining files can be reviewed and retried.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1192**.
+- Latest batch: **0 PASS, 2 WARN, 0 FAIL**.
+- Next check: **F-1193**.
+
+
+### F-1193 — Question moderation mutates row indexes without a ScriptLock
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The admin-authenticated `questionAction` handler parses a caller-supplied sheet row, checks that it is within the current `Questions` sheet bounds, and then calls `deleteRow` or writes the status cell directly. No ScriptLock surrounds the bounds check and mutation.
+- **Assessment:** Concurrent question deletions or other row insertions/deletions can shift row positions between validation and mutation, so an action may affect a different question than the administrator selected. Use a shared lock and preferably a stable question ID rather than a mutable row number.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1193**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1194**.
+
+
+### F-1194 — Public reader-question submission has a server-side hourly cap and recent duplicate suppression
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `askQuestion` handler applies `globalRateLimited_("askq", 15, 3600)` before reading/writing the Questions sheet, limiting the project-wide bucket to 15 accepted attempts per 60-minute window (subject to the documented best-effort cache counter behavior). It also compares the submitted question against up to the latest 30 stored question texts and returns success without appending an exact trimmed duplicate.
+- **Assessment:** The endpoint has server-side throttling and recent duplicate suppression; the browser's localStorage limit is not the sole control. The global cap is shared across visitors, not per visitor.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1194**.
+- Latest batch: **1 PASS, 0 WARN, 0 FAIL**.
+- Next check: **F-1195**.
+
+
+### F-1195 — Public question-submission quota is shared by every visitor
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `askQuestion` handler calls `globalRateLimited_("askq", 15, 3600)`. The helper uses ScriptCache and constructs its key only from the action name and time bucket; it does not include a visitor, session, or post identifier.
+- **Assessment:** The 15-per-hour allowance is project-wide. A single visitor or automated source can consume the shared allowance and prevent unrelated readers from submitting questions until the next bucket. Consider a per-visitor limit plus a separate higher global abuse ceiling. The existing cache counter is best-effort and can race, as separately documented in earlier audit findings.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1195**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1196**.
+
+
+### F-1196 — Visit tracking reports success even when throttled or persistence fails
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In the public `trackVisit` handler, a rate-limited request throws inside each of two separate `try` blocks; both errors are swallowed. Failures while incrementing `VISITOR_COUNT` or appending/trimming the Visits sheet are also swallowed. Regardless of those outcomes, the handler ends with `jsonOut({success: true, id: newVisitId})`; when logging is skipped or fails, the ID remains an empty string.
+- **Assessment:** The caller receives a success response even when the visit was not counted or logged (including rate-limited requests). This can make client-side status and monitoring misleading and hides persistent tracking failures. Return an explicit throttled/partial-failure result and distinguish property count from sheet-log outcome.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1196**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1197**.
+
+
+### F-1197 — Visit counter proceeds after failing to acquire its ScriptLock
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In the public `trackVisit` handler, `visitLock` is assigned the ScriptLock object and `visitLock.tryLock(3000)` is called, but its boolean return value is ignored. The code then reads and increments `VISITOR_COUNT` even when the lock was not acquired; the later cleanup attempts to release the lock regardless.
+- **Assessment:** Under contention, an execution that times out waiting for the lock can still perform the read-modify-write counter update concurrently with another execution. This can lose increments and defeats the intended serialization. Check the `tryLock` result and skip or retry the property update when acquisition fails.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1197**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1198**.
+
+
+### F-1198 — A malformed visit timestamp can abort the entire analytics response
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In the admin `getVisitStats` aggregation loop, each nonempty timestamp cell is converted with `r[0] instanceof Date ? r[0] : new Date(r[0])`. The resulting `ts` is immediately passed to `Utilities.formatDate(ts, tz, "yyyy-MM-dd")` and later used for time arithmetic; no validity check (such as `isNaN(ts.getTime())`) appears before these operations. The recent-visits loop similarly formats the parsed timestamp without validation.
+- **Assessment:** A malformed nonempty timestamp in the Visits sheet can cause date formatting/aggregation to throw and prevent the complete cached analytics response, rather than skipping or reporting the bad row. Validate timestamps and isolate invalid records so one damaged row cannot disable the dashboard.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1198**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1199**.
+
+
+### F-1199 — Future-dated visits inflate live and hourly analytics
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In the admin `getVisitStats` loop, the hourly chart includes a record whenever `now.getTime() - ts.getTime() <= 30 * 24 * 60 * 60 * 1000`, without requiring the difference to be nonnegative. The `liveNowCount` similarly increments whenever the difference is at most five minutes, also without a lower bound. A timestamp later than the current time therefore satisfies both conditions.
+- **Assessment:** A future-dated Visits row can be counted as a current live visitor and included in the last-30-days hourly distribution. This distorts dashboard metrics if a timestamp is accidentally or maliciously set ahead. Require timestamps to be no later than now (with a small documented clock-skew tolerance) and within the intended lower time bound.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1199**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1200**.
+
+### F-1200 — Unvalidated client device labels are counted as desktop visits
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `trackVisit` handler accepts `p.device`, applies markup stripping and a 30-character length cap, but does not restrict the value to a known device enum. In admin `getVisitStats`, only exact values `মোবাইল` and `ট্যাবলেট` increment their respective counters; every other value falls through to `desktopCount`.
+- **Assessment:** A caller can submit arbitrary device labels (including empty/unknown values) and have them counted as desktop traffic. This can distort device analytics without requiring access to the admin endpoint. Validate against a small server-side allowlist and classify unknown values separately or reject them.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1200**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1201**.
+
+### F-1201 — Concurrent duration updates can overwrite a larger visit duration
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `trackDuration` handler finds a visit row, reads its current DurationSec cell, and writes the submitted value only when it is larger. This read-compare-write sequence has no ScriptLock or other atomic update around the cell. Two concurrent requests can both read the same previous value and then write in reverse order, allowing the smaller submitted duration to overwrite the larger one.
+- **Assessment:** Visit duration can be underreported under concurrent page-exit/background requests. Serialize the read-compare-write operation (or use a monotonic update mechanism) and keep the existing 4-hour input cap.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1201**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1202**.
+
+### F-1202 — Public visit duration updates have no endpoint-specific rate limit
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `trackDuration` handler accepts a syntactically valid eight-character hexadecimal visit ID, clamps the submitted duration to four hours, searches the latest 400 Visits rows, and may write the DurationSec cell. Unlike `trackVisit`, the handler contains no call to `globalRateLimited_` or another visible request limiter.
+- **Assessment:** Repeated requests can make the endpoint repeatedly read the Visits ID range and perform writes for a known visit ID, creating avoidable Apps Script/Sheets workload. Add a modest per-visit or per-client limit while preserving legitimate final duration updates.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1202**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1203**.
+
+### F-1203 — Registration evidence uploads validate file content and size
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `validateUpload_` checks the supplied MIME type against the endpoint allowlist, strips the optional data-URL prefix, validates the Base64 character set, decodes the payload, enforces the decoded-byte limit, and calls `sniffImageType_` to confirm the actual file signature is an allowed image type before returning the upload bytes. Registration screenshot and applicant-photo paths use this helper with 5 MiB limits and explicit image allowlists.
+- **Assessment:** This registration upload path does not rely on the client MIME label alone and applies both content-type and decoded-size checks before Drive file creation. This PASS applies only to these registration evidence uploads; separate post-media upload paths require their own review.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1203**.
+- Latest batch: **1 PASS, 0 WARN, 0 FAIL**.
+- Next check: **F-1204**.
+
+
+### F-1204 — Public CAPTCHA challenge issuance has no endpoint-specific rate limit
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `doGet_internal` route returns `issueCaptcha_()` for `action=getCaptcha`. `issueCaptcha_` generates two digits, a UUID nonce, a timestamp, and an HMAC-signed token, but neither the route nor the helper calls `globalRateLimited_` or another request limiter. Later CAPTCHA verification/consumption protects protected submissions, but does not limit challenge-generation requests.
+- **Assessment:** An unauthenticated caller can repeatedly request fresh challenges and consume Apps Script executions/HMAC work without needing to submit a form. The per-request work is small and this does not bypass CAPTCHA validation, so this is a resource-abuse/availability concern rather than an authentication bypass. Consider a modest issuance throttle that does not block normal visitors.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1204**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1205**.
+
+
+### F-1205 — Candidate V6 whole-file JavaScript syntax validation
+- **Result:** PASS
+- **Scope:** Final whole-file static validation of the supplied Candidate V6 Apps Script source; this is a source-integrity check, not a security guarantee.
+- **Evidence:** The complete 5,209-line source file was copied unchanged to a temporary `.js` path and parsed with Node.js `--check`. The parser completed successfully with no syntax errors. The source inventory contains 197 top-level function declarations.
+- **Assessment:** The supplied source is syntactically parseable as JavaScript. Apps Script service availability, deployment configuration, permissions, live Google Sheets/Drive behavior, and runtime security were not exercised by this check.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Candidate V6 static-audit completion
+- Whole-file static review checkpoint: **F-1205**.
+- Latest closing batch (F-1204–F-1205): **1 PASS, 1 WARN, 0 FAIL**.
+- Open item: **F-1204** — public CAPTCHA challenge issuance has no endpoint-specific rate limit.
+- Next check: **None — this whole-file static-review pass is closed.**
+- This closure does not mean every possible runtime or deployment issue is ruled out; live testing remains separate.

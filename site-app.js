@@ -6,8 +6,32 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw2FzjW0j1KP9rGUtiRO
 
 // Level 3: heavy receipt/PDF libraries load only when the visitor requests a receipt.
 const __lazyScriptCache={};
-function loadExternalScriptOnce(src,id){if(window[id])return Promise.resolve();if(__lazyScriptCache[src])return __lazyScriptCache[src];__lazyScriptCache[src]=new Promise((resolve,reject)=>{const x=document.createElement('script');if(id)x.id=id;x.src=src;x.async=true;x.onload=()=>resolve();x.onerror=reject;document.head.appendChild(x);});return __lazyScriptCache[src];}
-async function ensureReceiptLibraries(){await loadExternalScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','html2canvas-sdk');await loadExternalScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','jspdf-sdk');try{await loadExternalScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js','qrcode-sdk');}catch(_){}}
+function loadExternalScriptOnce(src,id,integrity){
+  if(window[id])return Promise.resolve();
+  if(__lazyScriptCache[src])return __lazyScriptCache[src];
+  __lazyScriptCache[src]=new Promise((resolve,reject)=>{
+    const x=document.createElement('script');
+    if(id)x.id=id;
+    x.src=src;
+    x.async=true;
+    if(integrity){
+      x.integrity=integrity;
+      x.crossOrigin='anonymous';
+      x.referrerPolicy='no-referrer';
+    }
+    x.onload=()=>resolve();
+    x.onerror=()=>{delete __lazyScriptCache[src];reject(new Error('External script failed integrity or network validation: '+src));};
+    document.head.appendChild(x);
+  });
+  return __lazyScriptCache[src];
+}
+async function ensureReceiptLibraries(){
+  await loadExternalScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','html2canvas-sdk','sha512-BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA==');
+  await loadExternalScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','jspdf-sdk','sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==');
+  try{
+    await loadExternalScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js','qrcode-sdk','sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==');
+  }catch(_){}
+}
 // First-paint performance: আগে HTML/মূল UI paint হবে, তারপর non-critical network কাজ শুরু হবে।
 function afterFirstPaint(fn, timeout){
   const run=()=>{

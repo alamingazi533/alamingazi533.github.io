@@ -37,7 +37,9 @@ It is not safe to attach a guessed or periodically refreshed hash to vendor-cont
 - Improve only the report-only inventory script so it includes JS/MJS runtime loader references that the previous HTML-only scan missed.
 - Keep the existing Site safety workflow invocation; no duplicate workflow is added.
 - Add this audit decision record.
-- Do not add SRI attributes or modify the site runtime in this inventory PR. A later narrowly scoped change can add verified SRI to the fixed cdnjs libraries after exact digest and browser regression validation.
+- Add SRI to the three immutable, versioned cdnjs assets (html2canvas 1.4.1, jsPDF 2.5.1, QRCode.js 1.0.0). The shared lazy loader sets integrity, crossOrigin, and referrerPolicy before appending the script; the standalone QR page pins the same QRCode.js asset.
+- Add a CI regression that downloads the exact CDN URLs and recomputes SHA-512, so a mismatch fails the PR before merge. This is source/CI validation, not a live browser test.
+- Keep AdSense, Analytics, OneSignal, Tawk.to, countries-browser, Apps Script, Google Sheets, posts, applications, and user data unchanged.
 - Do not disable or alter AdSense, Analytics, OneSignal, Tawk.to, Apps Script, Google Sheets, posts, applications, or user data.
 
 ## Validation

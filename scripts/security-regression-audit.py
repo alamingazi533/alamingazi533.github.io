@@ -20,12 +20,15 @@ check("Bulk SEO editor validates post row indexes before opening the editor",
     "bulk SEO editor must only open an existing post editor for a positive safe-integer row index")
 
 check("Admin secret-bearing requests are rewritten to POST",
-    "new URLSearchParams(input.slice(SCRIPT_URL.length + 1))" in admin
-    and "method: 'POST'" in admin
+    "new URLSearchParams(query)" in admin
+    and "String(k).trim().toLowerCase()" in admin
+    and "['password','newpassword','otp']" in admin
+    and "method !== 'GET'" in admin
+    and "nativeFetch(SCRIPT_URL, postInit)" in admin
     and "body: JSON.stringify({ __get: true, params: params })" in admin
-    and "password|newPassword|otp" in admin
-    and "POST ব্যর্থ হলে কখনোই পাসওয়ার্ড/টোকেনসহ GET-এ ফিরে যাওয়া হয় না" in admin,
-    "password/newPassword/otp query parameters must be converted to a POST body")
+    and "POST ব্যর্থ হলে কখনোই পাসওয়ার্ড/টোকেনসহ GET-এ ফিরে যাওয়া হয় না" in admin
+    and "input.url || input.href" in admin,
+    "case-insensitive password/newPassword/otp query keys must be moved from GET to POST body; credential-bearing non-GET URLs must be rejected without GET fallback")
 check("Admin API requests disable browser caching and referrers",
     "cache: 'no-store', referrerPolicy: 'no-referrer'" in admin,
     "admin fetch wrapper must apply no-store and no-referrer")
