@@ -1015,3 +1015,11 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Added `security-fixes/F-1209-F-1210-Cache-Lock-Review.md` with confirmed limitations, required runtime/load tests, and safer future design direction.
 - Remaining: CacheService eviction and global counter races are inherent limitations of this best-effort design; project-wide lock contention requires isolated concurrent Apps Script load testing and measured redesign. No durable hard quota is claimed.
 - Safety: only isolated candidate source and audit documentation on this branch changed. No live Apps Script project, production Sheet/cache, trigger, default branch, or deployment changed.
+
+### F-1226 — Blocklist stable-key removal and stale-row safety review
+- **Result:** PASS (static source review and isolated normalization/matching logic checks; Apps Script/Sheets concurrency runtime tests pending).
+- Confirmed the admin UI submits the block type and displayed canonical value, not the stale row number. The backend normalizes and validates the supplied key, acquires ScriptLock, re-reads the current Blocklist rows while holding the lock, and deletes only when exactly one matching Type/Value pair exists.
+- If no match exists, the request returns not found; if duplicate normalized matches exist, it refuses deletion and asks for a refresh. The lock is released in a finally block. Add operations use the same project lock and reject duplicate normalized keys.
+- Checked the phone/email/transaction normalization cases and duplicate-key refusal logic with isolated synthetic examples. This does not substitute for actual Google Sheets/LockService concurrency tests.
+- **Remaining:** Verify row reorder/stale UI behavior, concurrent add/remove, duplicate legacy rows, and lock contention in a disposable Apps Script project. A production Sheet was not used.
+- **Safety:** No source code change was required in this batch because the current candidate already implements stable-key matching under lock. No live Apps Script, Google Sheets, production site, default branch, trigger, email, or deployment was changed.
