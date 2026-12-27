@@ -902,3 +902,17 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 
 ## Historical note
 - Earlier entries that describe PR #224 as open/draft are historical snapshots and are superseded by the verified merge on 2026-12-27 (merge commit `6dcb5df4cd47c53ed693d1c3f815f843b446cfbc`). GitHub Actions completed the associated Pages deployment; no separate manual deployment was performed by this audit.
+
+### F-1215 — Conditional legacy CAPTCHA path accepts partially numeric answers
+- **Result:** WARN
+- **Scope:** Candidate V6 Apps Script static source review; conditional compatibility path in `checkCaptcha_`.
+- **Evidence:** When the Script Property `CAPTCHA_LEGACY` equals `on` and no signed `captchaToken` is supplied, the helper computes the expected answer from `captchaA` and `captchaB`, then compares it with `parseInt(data.captchaAns, 10)`. Unlike the signed-token path immediately below it, this branch does not require the answer string to contain only decimal digits; values such as a valid answer followed by nonnumeric characters are parsed as the valid integer. The legacy branch also has no signed nonce or one-time-use marker.
+- **Assessment:** If the compatibility property is enabled, callers can use the legacy client-supplied challenge fields instead of the signed, one-time token flow, and permissive integer parsing accepts malformed answer strings. This weakens CAPTCHA integrity for routes that rely on this helper.
+- **Runtime/configuration status:** Static source review only. The live Apps Script property value was not independently inspected in this audit, and Candidate V6 is not confirmed as the deployed source. This concern is conditional on `CAPTCHA_LEGACY=on`; it is not evidence of an active production bypass.
+- **Recommendation:** Remove the legacy branch after confirming all supported clients send signed tokens, or at minimum validate the complete answer with `/^\\d{1,2}$/` and numeric equality; keep legacy mode disabled.
+- **Duplicate check:** No matching prior finding was present in the version-controlled audit log searched for `CAPTCHA_LEGACY` or this permissive parsing pattern.
+
+## Latest audit checkpoint
+- Audited through **F-1215**.
+- Latest batch: **1 PASS, 1 WARN, 0 FAIL** (F-1214–F-1215).
+- Next check: **F-1216**.
