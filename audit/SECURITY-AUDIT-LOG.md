@@ -542,7 +542,15 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Assessment:** Concurrent log writes can interleave with the retention row-count and delete operations. A stale row count can make a trim delete a row range calculated before another execution appended or trimmed, risking removal of newer log entries or inconsistent retention. The helpers also swallow exceptions, so a failed append/trim is not reported to the caller. Consider one shared lock around each append-and-trim sequence and observable failure handling.
 - **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
 
+
+### F-1182 — Revision listing reads the entire PostHistory sheet to return at most ten matching revisions
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The admin-only `listRevisions` handler reads rows 2 through `PostHistory.getLastRow()` across five columns into memory, then scans backward and stops collecting after ten entries whose post ID matches the requested ID. There is no visible upper bound on rows read or paging/cursor parameter in this handler.
+- **Assessment:** The response is capped at ten revisions, but the read cost is not. As revision history grows, even a request for one post can read and transfer the entire history range internally, increasing Apps Script execution time and memory use and potentially causing the revision panel to fail under quota/runtime limits. Use bounded reverse-range batches or an indexed per-post revision lookup.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
 ## Latest audit checkpoint
-- Audited through **F-1181**.
+- Audited through **F-1182**.
 - Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
-- Next check: **F-1182**.
+- Next check: **F-1183**.
