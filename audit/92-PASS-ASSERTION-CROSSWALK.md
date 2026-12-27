@@ -6,7 +6,7 @@ PR: #226 (Draft; unmerged)
 
 ## Current authoritative status — 2026-12-27
 
-This section supersedes the historical count snapshots retained in the batch notes below. The current candidate contains **95 expected executed named source checks** (90 literal `check(...)` call sites plus five expanded escaped-HTML checks). The current-head Site Safety workflow completed successfully, so the regression audit and its 95 checks passed on commit `9cf6ec320a35fc8bcd2ad145640de0d3bb770b12` (run `52086325332`). The current conservative finding crosswalk maps **88 of 92 PASS findings** to directly relevant named assertions; **4 findings still need a direct source assertion or a documented alternate-evidence mapping**, and **5 evidence-only items need CI/runtime evidence rather than a source assertion in this script**. Do not add these categories together as unique findings: the five evidence-only items are separately tracked validation requirements.
+This section supersedes the historical count snapshots retained in the batch notes below. The current candidate contains **95 expected executed named source checks** (90 literal `check(...)` call sites plus five expanded escaped-HTML checks). The current-head Site Safety workflow completed successfully, so the regression audit and its 95 checks passed on commit `9cf6ec320a35fc8bcd2ad145640de0d3bb770b12` (run `52086325332`). The current conservative finding crosswalk now maps **92 of 92 PASS findings** to directly relevant named assertions after adding targeted coverage for F-1140, F-1151, F-1180, F-1184, and F-1194. **5 evidence-only items still require CI/runtime evidence rather than a source assertion in this script**. Do not add these categories together as unique findings: the five evidence-only items are separately tracked validation requirements.
 
 A mapping proves only that a relevant source assertion exists. It does not prove Apps Script runtime, Sheets/Drive/MailApp behavior, concurrency, or browser behavior. Site Safety, Workflow Security, and Lighthouse all completed successfully on the same current commit; Lighthouse run `52086325273` uploaded artifact `lighthouse-performance-reports`. PR #226 remains Draft and unmerged.
 
@@ -83,12 +83,23 @@ The named assertions above do not currently establish direct coverage for these 
 
 This list is a triage index, not a claim that every listed item is still defective. Candidate source changes may exist; they simply lack a directly mapped named assertion in this script.
 
+## Newly mapped source assertions
+
+| Finding | Assertion name | Coverage boundary |
+|---|---|---|
+| F-1140 | Payment-verification email outbox retries failed sends with bounded attempts | Checks retry/backoff and terminal attempt source logic; does not send email or execute the trigger. |
+| F-1151 | Restoring an application invalidates the public-app cache | Checks the restore branch contains cache invalidation; does not test CacheService behavior. |
+| F-1180 | Payment-verification email requires verified status and a validated recipient | Checks verified-state gate, recipient validation, and event-key deduplication; does not test concurrent queue claims or delivery. |
+| F-1184 | Post-image scan enforces a bounded row batch | Checks the per-request row cap; does not benchmark Drive/Sheets performance. |
+| F-1194 | Reader-question submission applies an hourly cap and recent duplicate suppression | Checks rate-limit and recent-question duplicate guards; does not test cache eviction or concurrent requests. |
+
+These mappings close the five remaining source-mapping gaps; they do not close the separately tracked evidence-only requirements or the four substantive WARNs.
+
 ## Required next work
 
-1. Add targeted source assertions for uncovered findings where a stable source invariant can be tested.
-2. Add pure synthetic tests for boundary/state behavior that is not adequately expressed by source assertions.
-3. Run the isolated Apps Script/Sheets/Drive/MailApp tests and disposable browser tests separately.
-4. Update each finding row with the exact assertion/test name and evidence; do not label all 92 as validated based on the aggregate count.
+1. Add pure synthetic tests for boundary/state behavior that is not adequately expressed by source assertions.
+2. Run the isolated Apps Script/Sheets/Drive/MailApp tests and disposable browser tests separately.
+3. Update each finding row with the exact assertion/test name and evidence; do not label all 92 as runtime-validated based on source assertions.
 
 ## Current conclusion
 
