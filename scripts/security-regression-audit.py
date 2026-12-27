@@ -119,6 +119,12 @@ check("Scheduled post image URLs are protocol-validated",
     and "scheduledImage?'<img src=\"'+esc(scheduledImage)" in admin
     and "esc(thumbSmall(p.imageUrl,180))" not in admin,
     "scheduled post thumbnails from backend data must pass the HTTP(S)-only validator before img src insertion")
+check("Post-image duplicate scan does not load the full ImageHashes index",
+    "fileIdRange.createTextFinder(fid).matchEntireCell(true)" in gs
+    and "let match = finder.findNext(), latest = match;" in gs
+    and "hs.getRange(2, 1, hn - 1, 2).getValues()" not in gs,
+    "each scan batch must look up only its required file IDs without transferring the complete ImageHashes index into memory")
+
 check("Activity and application history append/trim operations use a dedicated user lock",
     gs.count("const logLock = LockService.getUserLock();") == 2
     and gs.count("held = logLock.tryLock(5000);") == 2
