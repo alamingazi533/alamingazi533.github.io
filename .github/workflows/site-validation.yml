@@ -2,7 +2,7 @@ name: Site safety checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, security/f01-f03-hardening-20261226]
   workflow_dispatch:
 
 permissions:
