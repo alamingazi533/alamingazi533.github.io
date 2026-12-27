@@ -1003,7 +1003,7 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Duplicate check:** Distinct from F-1050, which reviews the web action for authenticated TOTP disable; this checks the separate editor-level emergency recovery helper.
 
 ## Latest audit checkpoint
-- Audited through **F-1072**.
+- Audited through **F-1078**.
 - Latest batch: **4 PASS, 1 WARN, 0 FAIL**.
 - Next check: **F-1069**.
 
@@ -1046,3 +1046,60 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1072**.
 - Latest batch: **3 PASS, 1 WARN, 0 FAIL**.
 - Next check: **F-1073**.
+
+
+## F-1073 — Public review submission has no visible CAPTCHA or honeypot check
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `submitReview` handler validates rating/text/name and applies a shared hourly rate limit of ten submissions, then appends the review. No CAPTCHA token verification or honeypot check appears in this handler.
+- **Assessment:** The hourly limit reduces volume but does not establish that a submission came from a human; automated clients may still submit low-rate review spam, creating moderation work and triggering notifications.
+- **Recommendation:** Add signed CAPTCHA verification/one-time consumption or a server-validated honeypot to review submission, while retaining the current rate limit and pending moderation.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** No prior finding specifically records the public review-submission anti-automation boundary; distinct from comment/question spam controls.
+
+## F-1074 — Reader question endpoint includes a server-side honeypot and input/rate controls
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `askQuestion` handler silently accepts-and-drops requests when the honeypot field is populated, requires question text between 10 and 600 characters, applies a 15-per-hour rate limit, filters likely spam, and suppresses duplicate recent questions.
+- **Assessment:** The server does not rely solely on the browser's local daily limit; it independently applies multiple checks before storing reader questions.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-1053/F-1061 analytics rate-limit findings and F-957 comment-target validation; this checks the question-submission anti-spam controls.
+
+## F-1075 — Public post-view tracking has a server-side request-rate limit
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `trackPostView` handler rejects empty post IDs and applies `globalRateLimited_("postview", 200, 60)` before acquiring the script lock or scanning/updating the Posts sheet.
+- **Assessment:** The view counter endpoint has a server-side per-minute request ceiling before its sheet read/write path; the browser's own tracking behavior is not the only limit.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-945 public post-list result-size concerns and F-1061 visitor-duration rate limiting; this is the separate post-view counter endpoint.
+
+## F-1076 — Review rating parsing accepts numeric prefixes instead of requiring a whole integer
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `submitReview` handler uses `parseInt(data.rating, 10)` and then checks only whether the parsed value is between 1 and 5. Values such as `"5junk"` or `"3.8"` therefore parse to an accepted integer.
+- **Assessment:** Malformed client input can be accepted as a valid rating, weakening data integrity and making the stored rating differ from the exact submitted value.
+- **Recommendation:** Require a complete integer representation (for example, a strict one-digit 1–5 match) before storing the rating.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from general review length and rating-range checks; this concerns permissive numeric parsing at the public submission boundary.
+
+## F-1077 — Newly submitted reviews are stored as pending moderation items
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** After input and rate-limit checks, `submitReview` appends each new review with the literal status `"pending"`, rather than marking it approved.
+- **Assessment:** A newly submitted public review does not automatically enter the approved public review set; it must pass the existing moderation workflow.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-952, which checks the public retrieval cap for approved reviews; this verifies the initial status assigned at submission.
+
+## F-1078 — Public review text and display name have explicit server-side length bounds
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `submitReview` handler rejects empty review text, text longer than 2,000 characters, and names longer than 100 characters before appending the row.
+- **Assessment:** The public review endpoint applies bounded text lengths on the server rather than relying only on frontend input attributes.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-1076's permissive rating parsing; this checks the separate review text/name size boundaries.
+
+
+## Latest audit checkpoint
+- Audited through **F-1078**.
+- Latest batch: **4 PASS, 2 WARN, 0 FAIL**.
+- Next check: **F-1079**.
