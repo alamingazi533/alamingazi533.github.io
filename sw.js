@@ -82,7 +82,7 @@ self.addEventListener("fetch", event => {
 
   // Query-string variants are not persisted; public share URLs still use the
   // normal network-first path and fall back to the public app shell offline.
-  const cacheRequest = new Request(event.request, { cache: "no-store" });
+  const cacheRequest = event.request;
   event.respondWith(
     fetch(event.request)
       .then(async response => {
