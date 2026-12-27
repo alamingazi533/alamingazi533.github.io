@@ -1165,3 +1165,44 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Result:** PASS (static implementation and regression assertion; runtime URL-fetch behavior pending).
 - Expanded the link-checker destination guard to reject numeric-only and hexadecimal/dotted numeric host forms commonly interpreted as alternate IPv4 representations, not just four-part dotted-decimal addresses. The regression suite now requires this guard.
 - **Residual:** Hostnames that resolve to private/metadata IPs remain outside the guarantees of this Apps Script-only control. F-1183 remains WARN.
+
+
+### F-1245 — F-1162 atomic sync ownership claim
+- **Result:** PASS (isolated candidate static implementation and CI assertions; runtime validation pending).
+- Added a short ScriptLock-protected claim helper with a unique owner token. Manual full sync and deferred sync now atomically check/claim the run; only the owner can refresh/release it. This closes the check-then-set race for these two entry points. Runtime contention/expiry tests remain pending.
+- **Safety:** Candidate branch only. No production Apps Script, live Sheets/Drive, default branch, or deployment changed.
+
+### F-1246 — F-1163 snapshot action reports partial failure
+- **Result:** PASS (isolated candidate static implementation and CI assertions; runtime validation pending).
+- The publishSnapshot action now returns partial failure if snapshot publication succeeds but static-page sync throws or returns !ok; it no longer silently reports success. Runtime endpoint tests remain pending.
+- **Safety:** Candidate branch only. No production Apps Script, live Sheets/Drive, default branch, or deployment changed.
+
+### F-1247 — F-1164 deferred sync exposes failures and retries
+- **Result:** PASS (isolated candidate static implementation and CI assertions; runtime validation pending).
+- Deferred sync now checks both snapshot and page-sync results, records SYNC_LAST_ERROR, clears it after success, and schedules at most three bounded retries with a counter. Trigger scheduling/runtime behavior remains pending.
+- **Safety:** Candidate branch only. No production Apps Script, live Sheets/Drive, default branch, or deployment changed.
+
+### F-1248 — F-1167 manual full sync reports snapshot failure
+- **Result:** PASS (isolated candidate static implementation and CI assertions; runtime validation pending).
+- adminSyncAll now checks the snapshot result and fails the full-sync operation if snapshot publication fails; it no longer swallows the error and continues to report success. Runtime endpoint tests remain pending.
+- **Safety:** Candidate branch only. No production Apps Script, live Sheets/Drive, default branch, or deployment changed.
+
+### F-1249 — F-1168 backup timestamp represents a created artifact
+- **Result:** PASS (isolated candidate static implementation and CI assertions; runtime validation pending).
+- An unchanged backup check now updates BACKUP_CHECK_LAST only; BACKUP_LAST is updated only after a backup folder and manifest are created. Existing health alert continues to use the actual backup timestamp. Drive runtime verification remains pending.
+- **Safety:** Candidate branch only. No production Apps Script, live Sheets/Drive, default branch, or deployment changed.
+
+### F-1250 — F-1176 missing static hash map produces an alert
+- **Result:** PASS (isolated candidate static implementation and CI assertions; runtime validation pending).
+- checkAlerts now emits a throttled diagnostic when SG_HASHES is absent, malformed, or not an object, rather than silently skipping static backlog detection. Runtime alert delivery remains pending.
+- **Safety:** Candidate branch only. No production Apps Script, live Sheets/Drive, default branch, or deployment changed.
+
+### F-1251 — F-1177 failed GitHub ZIP export is retried
+- **Result:** PASS (isolated candidate static implementation and CI assertions; runtime validation pending).
+- Backup skip now requires a successful previous GitHub ZIP whenever a GitHub token is configured. A failed ZIP export removes the backup fingerprint so an unchanged subsequent run will retry the ZIP; backup metadata records ZIP inclusion/error. Drive/GitHub API runtime tests remain pending.
+- **Safety:** Candidate branch only. No production Apps Script, live Sheets/Drive, default branch, or deployment changed.
+
+### F-1252 — F-1179 unchanged status saves do not notify again
+- **Result:** PASS (isolated candidate static implementation and CI assertions; runtime validation pending).
+- Both POST and GET single-status handlers compare the stored status before mutation; bulk updates now collect notification rows only for actual transitions. Reapplying the same status no longer emits another review email or push notification. Browser and Apps Script runtime tests remain pending.
+- **Safety:** Candidate branch only. No production Apps Script, live Sheets/Drive, default branch, or deployment changed.
