@@ -1135,3 +1135,20 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Result:** PASS (static review and regression assertion updated; runtime tests pending).
 - Tightened the F-1185 TextFinder lookup to use both `matchCase(true)` and `matchEntireCell(true)`. Drive file IDs are case-sensitive, so this preserves the prior JavaScript map's exact-key semantics and prevents case-only ID collisions from reusing another file's hash.
 - Updated the CI assertion to require case-sensitive matching. No other behavior changed.
+
+
+### F-1241 — F-1186 question-list full-range read bounded
+- **Result:** PASS (isolated candidate static implementation and CI assertions; Apps Script/Sheets and browser runtime pending).
+- Replaced the full Questions-sheet read with reverse batches of at most 200 rows, capped at 2,000 scanned rows per request, stopping after 100 newest questions. Response includes `scannedRows`, `partial`, and `hasMore`; the admin UI warns when the 2,000-row scan cap is reached before the end of the sheet.
+- Changed question-list retrieval from a credential-bearing GET query to the existing authenticated POST compatibility shim. The question-action fingerprint and ScriptLock mutation behavior are unchanged.
+- Added CI assertions for bounded reads, partial-result disclosure, and POST credential transport.
+- **Remaining:** Verify 0/1/99/100/101/2,000/2,001+ question rows, ordering, partial state, and actions against refreshed rows in a disposable Apps Script project/browser. No live Questions sheet was read or changed.
+- **Safety:** Candidate branch only. No production Apps Script, live Sheets, default branch, or deployment changed.
+
+### F-1242 — F-1183 link-checker destination and redirect hardening (partial)
+- **Result:** WARN (meaningful mitigations added; DNS-resolution boundary remains unresolved).
+- Link checker now parses URLs with the V8 `URL` parser; accepts only HTTP(S), rejects embedded credentials, nonstandard ports, literal IPv4/IPv6 addresses, localhost names, and `.local`/`.internal` hostnames. Redirect following is disabled, so a public URL cannot automatically redirect the server-side fetch to another destination. Redirect responses are identified rather than followed. Request count remains capped at eight.
+- Added CI assertions for the obvious local/IP rejection and disabled redirects.
+- **Residual risk:** A public-looking hostname may resolve to a private or metadata IP, and DNS rebinding/answer changes cannot be reliably prevented with this Apps Script-only implementation. Therefore this does not establish complete SSRF protection and F-1183 remains WARN. Do not treat this as a full SSRF fix. A complete boundary requires a trusted external checker/proxy that resolves and enforces public destination IP policy at connection time, or disabling server-side fetching altogether.
+- **Remaining:** Verify V8 URL support and URL edge cases, literal IPv4/IPv6 forms, redirects, and allowed public hosts in a disposable Apps Script project. No outbound fetch was executed during this patch and no live site links were checked.
+- **Safety:** Candidate branch only. No production Apps Script, external service, default branch, or deployment changed.
