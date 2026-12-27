@@ -127,9 +127,13 @@ function publishScheduledPosts() {
       postSheet.getRange(i + 1, 12).setValue("yes");
       due.push({id: getPostId(r, i + 1), title: r[1], content: r[2], silent: silentSched});
     }
-    if (due.length) { clearCache(["cache_getPosts", "cache_approvedCommentCounts"]); autoSnapshot_(); }
   } finally {
     lock.releaseLock();
+  }
+  // Snapshot/Drive work is deliberately outside the project-wide ScriptLock.
+  if (due.length) {
+    clearCache(["cache_getPosts", "cache_approvedCommentCounts"]);
+    autoSnapshot_();
   }
   due.forEach(function(d) {
     if (d.silent) return;
