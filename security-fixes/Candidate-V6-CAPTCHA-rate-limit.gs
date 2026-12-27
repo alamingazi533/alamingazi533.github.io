@@ -1227,10 +1227,40 @@ function verifyAndConsumeCaptcha_(data) {
   }
 }
 // সাধারণ/public ট্রাফিকের best-effort rate limit। এখানে ScriptLock ব্যবহার করা হয় না,
-// কারণ ScriptLock পুরো Apps Script project-এর সব execution-এ shared; প্রতিটি page view,
-// click বা visit-এ lock নিলে স্বাভাবিক ট্রাফিকও আটকে যেতে পারে। Cache counter-এ একই
-// মুহূর্তের অনুরোধে সামান্য race হতে পারে—তাই এটি একমাত্র security control নয়।
-// সংবেদনশীল receipt endpoint-এর জন্য আলাদা atomic reserveReceiptAttempt_ রাখা হয়েছে।
+ // কারণ ScriptLock পুরো Apps Script project-এর সব execution-এ shared; প্রতিটি page view,
+ // click বা visit-এ lock নিলে স্বাভাবিক ট্রাফিকও আটকে যেতে পারে। Cache counter-এ একই
+ // মুহূর্তের অনুরোধে সামান্য race হতে পারে—তাই এটি একমাত্র security control নয়।
+ // CAPTCHA challenge-এর জন্য আলাদা lock-protected rolling-window reservation ব্যবহৃত হয়।
+function reserveCaptchaIssue_() {
+  const lock = LockService.getScriptLock();
+  let locked = false;
+  try {
+    locked = lock.tryLock(3000);
+    if (!locked) return false;
+    const cache = CacheService.getScriptCache();
+    const key = "captcha_issue_recent_v1";
+    const now = Date.now();
+    const cutoff = now - 60000;
+    const raw = cache.get(key);
+    let times = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(times)) throw new Error("Invalid CAPTCHA rate-limit state");
+    times = times.filter(function(t) {
+      return typeof t === "number" && isFinite(t) && t > cutoff && t <= now;
+    });
+    if (times.length >= 120) {
+      cache.put(key, JSON.stringify(times), 65);
+      return false;
+    }
+    times.push(now);
+    cache.put(key, JSON.stringify(times), 65);
+    return true;
+  } catch (err) {
+    // Lock/Cache/JSON failure fails closed for CAPTCHA issuance only.
+    return false;
+  } finally {
+    if (locked) { try { lock.releaseLock(); } catch (releaseErr) {} }
+  }
+}
 function globalRateLimited_(name, max, windowSec, failClosed) {
   try {
     const cache = CacheService.getScriptCache();
@@ -2770,10 +2800,9 @@ function doGet_internal(e) {
 
   // ============ পাবলিক: সই-করা ক্যাপচা প্রশ্ন ============
   if (p.action === "getCaptcha") {
-    // Public endpoint: cap challenge issuance to reduce unauthenticated execution/HMAC abuse.
-    // A shared deployment-wide bucket is used because Apps Script does not expose a
-    // dependable client IP here. Cache failure is fail-closed for this endpoint only.
-    if (globalRateLimited_("captcha_issue", 120, 60, true)) {
+    // Shared rolling 60-second issuance limit; no dependable client IP is exposed here.
+    // Lock/cache failures fail closed for CAPTCHA issuance only.
+    if (!reserveCaptchaIssue_()) {
       return jsonOut({success:false, error:"captcha_rate_limited", rateLimited:true});
     }
     return jsonOut(issueCaptcha_());
