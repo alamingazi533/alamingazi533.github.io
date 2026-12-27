@@ -751,3 +751,15 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1201**.
 - Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
 - Next check: **F-1202**.
+
+### F-1202 — Public visit duration updates have no endpoint-specific rate limit
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `trackDuration` handler accepts a syntactically valid eight-character hexadecimal visit ID, clamps the submitted duration to four hours, searches the latest 400 Visits rows, and may write the DurationSec cell. Unlike `trackVisit`, the handler contains no call to `globalRateLimited_` or another visible request limiter.
+- **Assessment:** Repeated requests can make the endpoint repeatedly read the Visits ID range and perform writes for a known visit ID, creating avoidable Apps Script/Sheets workload. Add a modest per-visit or per-client limit while preserving legitimate final duration updates.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1202**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1203**.
