@@ -468,6 +468,13 @@ check("CAPTCHA issuance uses a lock-protected rolling-window reservation",
     and 'const cutoff = now - 60000' in gs
     and 'if (!reserveCaptchaIssue_())' in gs,
     "F-1204/F-1208: CAPTCHA issuance reservation must serialize the rolling window and fail closed on reservation failure")
+check("Receipt recovery counters reject malformed, partial, and unsafe cache values",
+    'function reserveReceiptAttempt_(appId)' in gs
+    and 'function readCounter_(key)' in gs
+    and '!/^(0|[1-9][0-9]*)$/.test(raw)' in gs
+    and 'globalCount === null || idCount === null' in gs
+    and 'Number.isSafeInteger(value)' in gs,
+    "Receipt recovery throttling must fail closed on corrupt cache state rather than parseInt-truncating or persisting NaN")
 check("Registration evidence upload validates MIME type and byte size",
     'function validateUpload_(base64Value,fileName,mimeType,maxBytes,allowedTypes)' in gs
     and 'decoded.length>maxBytes' in gs
