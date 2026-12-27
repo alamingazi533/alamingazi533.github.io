@@ -942,3 +942,13 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Scope/safety:** Only the isolated candidate source and this audit log on the audit branch were changed. No production Apps Script, Google Sheets, default branch, or live deployment was changed.
 - **Verification:** Static diff review only at this checkpoint. GitHub CI and Node syntax validation are pending. Apps Script runtime, lock contention, CacheService behavior, and UI regression are not yet tested.
 - **Remaining items:** F-1140 payment-verification email retry remains unresolved. F-1129 stable-key removal and F-1150 full pagination remain follow-up work. Earlier F-1209/F-1210 ScriptCache eviction and project-wide lock contention caveats remain open.
+
+
+### F-1218 — Blocklist removal now targets a stable type/value key
+- **Result:** PASS (static patch review; CI/runtime verification pending)
+- **Branch:** `audit/final-remediation-batch-2026-12-27`
+- **Finding addressed:** F-1129 stale row-index removal risk.
+- **Change:** The admin blocklist now submits the selected entry's type and normalized value instead of its displayed sheet row number. The Apps Script candidate re-finds the matching entry while holding ScriptLock, requires exactly one match, and only then deletes that current row. Missing or ambiguous matches fail safely and leave the sheet unchanged.
+- **Compatibility:** The UI still displays the same blocklist fields; add/list behavior and the Blocklist sheet schema are unchanged. The old row-number-only removal request is intentionally rejected by the new handler.
+- **Verification:** Static review of the matched server/UI call contract. GitHub CI and browser/admin regression are pending; Apps Script runtime and concurrent Sheets behavior are not tested.
+- **Safety:** Candidate Apps Script and admin HTML changes are confined to this audit branch. No default-branch, production Apps Script, Google Sheets, or deployment changes were made.
