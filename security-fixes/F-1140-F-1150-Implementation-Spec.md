@@ -56,3 +56,32 @@ Use a deterministic newest-first page order. Duplicate AppId rows must resolve c
 
 ## Safety boundary
 This spec is stored on the isolated audit branch only. It does not create a sheet, install a trigger, send email, modify production Apps Script/Sheets, or deploy the website. Runtime tests must run in a separate blank Apps Script project with synthetic data before the candidate is eligible for integration.
+
+
+## F-1221 — Test matrix and operational runbook
+
+### Synthetic test fixture
+Use a disposable spreadsheet and synthetic applicant records only. Never copy live applicant names, phone numbers, emails, payment references, or uploaded evidence into the test project.
+
+### Outbox test cases
+| Case | Setup | Expected |
+|---|---|---|
+| Duplicate enqueue | Same AppId verified twice concurrently | One EventKey row |
+| Already sent | Existing SENT event | No new event |
+| Low quota | Remaining quota at/below reserve | PENDING; Attempts unchanged |
+| Send exception | MailApp throws | PENDING with NextAttemptAt |
+| Retry exhaustion | Five failed attempts | DEAD |
+| Stale claim | SENDING older than lease | Eligible for recovery |
+| Changed payment | App no longer verified | Suppress send |
+| Crash window | Simulate send accepted, state update fails | Document possible duplicate; no exactly-once claim |
+
+### Pagination test cases
+Test row counts 0, 1, 199, 200, 201, 500, 501, 1,000 and 5,000. Include duplicate AppIds with different UpdatedAt values, blank IDs, blank messages, malformed offsets, maximum limits, and a simulated failed middle page. Verify that the client retains its previous complete map until the replacement map is fully loaded.
+
+### Operational safeguards
+- Test worker execution manually before installing a time trigger.
+- Verify trigger count is exactly one after repeated setup.
+- Ensure worker logs never include email address or message body.
+- Ensure pagination endpoints require the existing admin authentication check.
+- Record execution duration and sheet row counts; stop safely before Apps Script execution limits.
+- No bulk email test: send only to a controlled test inbox explicitly configured in the disposable project.
