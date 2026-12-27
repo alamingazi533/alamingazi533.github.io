@@ -17,7 +17,7 @@ This file lists unfinished work only. Completed source-mapping and isolated sequ
 2. **Resolve the four open security WARNs or obtain an explicit, safe risk decision.**
    - F-1183: reviewed and documented in F-1264. Current Apps Script fetch cannot guarantee connection-time DNS/IP enforcement. A trusted IP-enforcing proxy is the complete mitigation; disabling arbitrary URL fetching is the safe fallback. No proxy is configured, and the existing feature was not silently disabled. WARN remains.
    - F-1195: reviewed and documented. The current endpoint has a project-wide, non-atomic CacheService hourly counter; the browser's three-per-day localStorage limit is bypassable and not security enforcement. No trustworthy visitor identity exists in this request path. A trusted edge/proxy or authenticated identity system is required for a true per-reader quota; WARN remains.
-   - F-1209: CacheService eviction can reset temporary rate-limit state.
+   - F-1209: reviewed and documented. ScriptCache counters and CAPTCHA one-time-use markers may silently reset on early eviction; lock/fail-closed code cannot detect a missing key caused by eviction. Durable atomic storage and isolated quota/load/eviction tests are required. WARN remains.
    - F-1210: project-wide ScriptLock contention requires real isolated concurrency/load measurement.
 
 3. **Run disposable browser/admin regression.**
