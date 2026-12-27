@@ -440,7 +440,189 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
 - **Duplicate check:** Separate from F-906 security-secret exposure checks; this verifies the public settings response's explicit field boundary.
 
+
+## F-996 — CAPTCHA challenge token is HMAC-signed by a Script Properties secret
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `captchaSign_` computes an HMAC-SHA256 signature using `captchaSecret_`; the secret is generated and stored in Script Properties when absent.
+- **Assessment:** The challenge payload cannot be altered without invalidating its signature, assuming the Script Properties secret remains private.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-997 — CAPTCHA tokens enforce a bounded timestamp window
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `checkCaptcha_` rejects tokens older than six hours and tokens timestamped more than one minute in the future.
+- **Assessment:** Signed challenges are not accepted indefinitely.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-998 — CAPTCHA answers require a complete decimal value
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `checkCaptcha_` requires one or two decimal digits and exact numeric equality to the signed challenge sum; it does not rely on permissive `parseInt` parsing for signed-token answers.
+- **Assessment:** Values with trailing characters or decimal suffixes are rejected.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-999 — CAPTCHA nonce is marked used for the challenge lifetime
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `consumeCaptcha_` writes a `capused_` marker keyed by the signed token nonce for 21,600 seconds, matching the six-hour token validity window.
+- **Assessment:** A successfully consumed signed challenge cannot be reused while its marker remains in Cache.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1000 — CAPTCHA verification and consumption execute in one locked section
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `verifyAndConsumeCaptcha_` acquires the script lock, checks the challenge, consumes its nonce before releasing the lock, and returns false on lock/cache errors.
+- **Assessment:** Concurrent requests cannot both pass the check-before-consume sequence for the same token; failure is closed.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1001 — Legacy CAPTCHA fallback accepts unsigned reusable arithmetic answers when enabled
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** When no signed token is supplied and Script Properties contains `CAPTCHA_LEGACY=on`, `checkCaptcha_` accepts the sum of caller-supplied `captchaA` and `captchaB` using permissive `parseInt`, without a signed nonce or one-time consumption.
+- **Assessment:** This compatibility mode weakens the signed, one-time CAPTCHA protection if enabled. The source only documents it as a legacy fallback; deployment property state was not verified in this audit.
+- **Recommendation:** Keep `CAPTCHA_LEGACY` absent/off and remove the fallback after legacy clients are retired.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1002 — Public CAPTCHA issuance endpoint has no visible issuance rate limit
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `getCaptcha` action directly calls `issueCaptcha_()` and returns a challenge; no rate-limit check is present in that action.
+- **Assessment:** Repeated public requests can trigger repeated Apps Script executions and challenge generation, creating avoidable quota/availability exposure.
+- **Recommendation:** Add a conservative issuance limit with abuse-resistant bucketing, while ensuring shared users are not blocked by a single global counter.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1003 — Public application-status lookup applies a per-ID rate limit and fails closed on limiter errors
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `status` action uses a bucket derived from the normalized application ID, allows at most ten attempts per 60-second window, and requests fail-closed behavior from `globalRateLimited_`.
+- **Assessment:** Repeated requests for one application ID are throttled, and cache failure does not silently disable this endpoint's limiter.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1004 — Public application-status response masks the applicant name
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The status response uses `maskName_(...)` rather than returning the full stored applicant name.
+- **Assessment:** The public status endpoint applies a name-masking step before returning the result.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1005 — Public application-status response does not serialize the full application row
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The response object is explicitly constructed from masked name, date, status, and the associated public status note fields.
+- **Assessment:** Phone, email, address, payment identifiers, and the raw Main-sheet row are not included in this response object.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1006 — Receipt recovery requires a signed one-time CAPTCHA
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `getReceipt` action rejects requests without `captchaToken` or when `verifyAndConsumeCaptcha_` fails, before reading and returning receipt data.
+- **Assessment:** The receipt recovery path does not rely solely on application ID and phone input.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1007 — Receipt recovery reserves rate-limit capacity atomically before lookup
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `getReceipt` action calls `reserveReceiptAttempt_(rid)` and stops when reservation fails; the helper uses a script lock and documents per-ID and overall hourly limits with fail-closed behavior.
+- **Assessment:** Concurrent receipt requests cannot simply bypass the intended reservation sequence through a check-then-write race.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1008 — Admin session tokens are generated from UUID material rather than predictable counters
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `issueAdminToken_` builds the token from two UUID calls, with the `tk_` prefix.
+- **Assessment:** The token value is not derived from a sequential identifier or timestamp alone.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1009 — Admin session tokens have a fixed 14-day expiry
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `issueAdminToken_` stores the token expiry as the current time plus 14 days; `isValidAdminToken_` requires the stored expiry to be later than the current time.
+- **Assessment:** Session tokens are time-bounded.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1010 — Expired admin tokens are pruned when a new token is issued
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `issueAdminToken_` iterates through the token map and deletes entries whose expiry is earlier than the current time before adding a new token.
+- **Assessment:** Expired entries are not intentionally retained indefinitely during normal token issuance.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1011 — Admin token storage has a bounded active-token count
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Before storing a new token, `issueAdminToken_` removes oldest entries while the existing key count is at least 40.
+- **Assessment:** The token map is capped rather than allowed to grow without limit through repeated logins.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1012 — Admin logout revokes the presented session token
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `logout` action calls `revokeAdminToken_(String(rawAuth || ""))`; the helper removes the token from the stored `ADMIN_TOKENS` map.
+- **Assessment:** Logout invalidates the presented token in the stored session registry.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1013 — Changing the admin password invalidates all previously issued tokens
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `setAdminPassword` updates `ADMIN_PASSWORD` and deletes the `ADMIN_TOKENS` Script Property.
+- **Assessment:** Previously issued session tokens are not retained after password rotation.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1014 — Invalid session-token strings are separated from password brute-force counting
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `authCheckValue_` recognizes the `tk_` prefix and returns a session-expired response for invalid tokens instead of passing them to the password brute-force guard.
+- **Assessment:** Expired or malformed session tokens do not increment the wrong-password counter; password attempts continue through the separate guard.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1015 — Backup inspection restricts sheet names to a fixed allowlist
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `backupSheetFile_` permits only Main, Posts, Reviews, Comments, Subscribers, Visits, AdminActivity, and Trash.
+- **Assessment:** Arbitrary caller-supplied sheet names are rejected before Drive file lookup.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1016 — Backup inspection validates the backup folder-name format
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `backupSheetFile_` and `verifyBackupFolder_` require names matching the `Backup_[0-9_-]{10,25}` pattern.
+- **Assessment:** Unexpected folder-name input is rejected before selecting a Drive backup folder.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1017 — Backup manifest structure and backup identity are validated
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `verifyBackupFolder_` requires manifest version 1, a backup name matching the requested folder, and array-valued `files` and `requiredCsv` fields.
+- **Assessment:** Malformed manifests or manifests belonging to a different backup are rejected.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1018 — Backup verification compares file size and SHA-256 digest
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `verifyBackupFolder_` computes SHA-256 for manifest-listed files and compares both digest and byte size; required CSV entries are also checked before setting `verified`.
+- **Assessment:** The verification path detects missing or altered content for files represented in the manifest.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1019 — Legacy backup restore can proceed without a checksum manifest
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `restoreBackupSheet_` continues to parse and stage a backup when `backup-manifest.json` is absent, merely logging a legacy-restore activity; the source explicitly notes that this path is not checksum-verified.
+- **Assessment:** An older backup without a manifest can still be staged even though its integrity is not established by this flow.
+- **Recommendation:** Require a verified manifest for routine restore, or make legacy restore an explicit separately confirmed recovery path with a prominent unverified warning.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## F-1020 — Backup CSV parser rejects unterminated quoted fields before staging
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `csvParse_` throws an error when parsing ends while still inside a quoted field; `restoreBackupSheet_` calls this parser before creating the staging sheet.
+- **Assessment:** A truncated or malformed CSV with an unclosed quote is rejected before any restore staging tab is created.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
 ## Latest audit checkpoint
-- Audited through **F-995**.
+- Audited through **F-1020**.
+- Latest batch: **17 PASS, 3 WARN, 0 FAIL**.
+- Next check: **F-1021**.
+
 - Latest batch: **20 PASS, 0 WARN, 0 FAIL**.
 - Next check: **F-996**.
