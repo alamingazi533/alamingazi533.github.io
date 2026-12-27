@@ -119,6 +119,28 @@ check("Scheduled post image URLs are protocol-validated",
     and "scheduledImage?'<img src=\"'+esc(scheduledImage)" in admin
     and "esc(thumbSmall(p.imageUrl,180))" not in admin,
     "scheduled post thumbnails from backend data must pass the HTTP(S)-only validator before img src insertion")
+check("Activity and application history append/trim operations use a dedicated user lock",
+    gs.count("const logLock = LockService.getUserLock();") == 2
+    and gs.count("held = logLock.tryLock(5000);") == 2
+    and gs.count("logLock.releaseLock()") == 2
+    and "AdminActivity log skipped: user lock unavailable" in gs
+    and "ApplicationHistory log skipped: user lock unavailable" in gs,
+    "both append-and-retention sequences must serialize under a dedicated user lock, report lock failure, and release in finally")
+
+check("Revision history scans bounded reverse batches and reports incomplete scans",
+    "const maxScanRows = 3000, batchSize = 500;" in gs
+    and "Math.min(batchSize, cursor - 1, maxScanRows - scannedRows)" in gs
+    and "hs.getRange(startRow, 1, take, 5).getValues()" in gs
+    and "partial:partial,hasMore:cursor>1" in gs
+    and "সাম্প্রতিক ৩,০০০টি রেকর্ড পরীক্ষা করা হয়েছে" in admin,
+    "revision listing must avoid a full-sheet read and clearly report when its bounded scan may omit older revisions")
+
+check("Revision history credentials are sent through authenticated POST",
+    "fetch(SCRIPT_URL, {method:'POST'" in admin
+    and "JSON.stringify({__get:true,params:{action:'listRevisions',password:pw,id:p.id}})" in admin
+    and "'?action=listRevisions&password='" not in admin,
+    "revision history requests must not put the admin token in the URL")
+
 check("Scheduled-post listing is paginated and excludes full post bodies",
     'const offsetText = String(p.offset == null ? "0" : p.offset).trim();' in gs
     and 'const limitText = String(p.limit == null ? "50" : p.limit).trim();' in gs
