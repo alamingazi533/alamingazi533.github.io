@@ -4076,15 +4076,27 @@ function doGet_internal(e) {
     if (p.password !== getAdminPassword()) return jsonOut({success: false, error: "wrong password"});
     let urls = [];
     try { urls = JSON.parse(p.urls || "[]"); } catch (e) {}
+    if (!Array.isArray(urls)) return jsonOut({success:false,error:"invalid URL list"});
     const results = urls.slice(0, 8).map(function (u) {
-      u = String(u || "");
-      if (!/^https?:\/\//i.test(u)) return {url: u, code: 0, error: "bad url"};
+      u = String(u || "").trim();
+      let parsed;
+      try { parsed = new URL(u); } catch (e) { return {url:u,code:0,error:"bad url"}; }
+      const protocol = String(parsed.protocol || "").toLowerCase();
+      const host = String(parsed.hostname || "").toLowerCase().replace(/\.$/, "");
+      const isIpLiteral = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.indexOf(":") >= 0;
+      const localHost = !host || host === "localhost" || host.endsWith(".localhost") ||
+        host.endsWith(".local") || host.endsWith(".internal") ||
+        host === "metadata.google.internal" || host === "metadata";
+      if ((protocol !== "http:" && protocol !== "https:") || parsed.username || parsed.password ||
+          parsed.port && !["80","443"].includes(parsed.port) || isIpLiteral || localHost) {
+        return {url:u,code:0,error:"destination not allowed"};
+      }
       try {
-        const r = UrlFetchApp.fetch(u, {muteHttpExceptions: true, followRedirects: true, method: "get", headers: {"User-Agent": "Mozilla/5.0 (compatible; LinkCheck)"}});
-        return {url: u, code: r.getResponseCode()};
-      } catch (e) { return {url: u, code: 0, error: String(e).slice(0, 80)}; }
+        const r = UrlFetchApp.fetch(parsed.href, {muteHttpExceptions: true, followRedirects: false, method: "get", headers: {"User-Agent": "Mozilla/5.0 (compatible; LinkCheck)"}});
+        return {url:u, code:r.getResponseCode(), redirectNotFollowed:[301,302,303,307,308].includes(r.getResponseCode())};
+      } catch (e) { return {url:u,code:0,error:String(e).slice(0,80)}; }
     });
-    return jsonOut({success: true, results: results});
+    return jsonOut({success: true, results: results, redirectsFollowed:false});
   }
 
   if (p.action === "listScheduledPosts") {
