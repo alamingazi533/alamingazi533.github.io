@@ -2885,10 +2885,30 @@ function loadEntries(){
         }
         window.__lastEntriesSig = sig;
         allRows = data.rows;
-        fetch(SCRIPT_URL + '?action=getStatusMessages&password=' + encodeURIComponent(pw))
-          .then(r => r.json()).then(m => { if(m && m.success) window.__statusMsgs = m.messages || {}; })
+        const statusLoadId = (window.__statusMsgLoadId || 0) + 1;
+        window.__statusMsgLoadId = statusLoadId;
+        (async function(){
+          const merged = {};
+          let offset = 0, total = null, pages = 0;
+          while(pages < 10000){
+            const url = SCRIPT_URL + '?action=getStatusMessages&password=' + encodeURIComponent(pw) + '&offset=' + offset + '&limit=200';
+            const response = await fetch(url);
+            const page = await response.json();
+            if(!page || !page.success || !page.messages || typeof page.messages !== 'object') throw new Error('status page failed');
+            Object.keys(page.messages).forEach(id => { if(!Object.prototype.hasOwnProperty.call(merged,id)) merged[id] = page.messages[id]; });
+            if(total === null) total = Number(page.total);
+            if(!Number.isSafeInteger(total) || total < 0) throw new Error('invalid status total');
+            if(!page.hasMore) break;
+            const next = Number(page.nextOffset);
+            if(!Number.isSafeInteger(next) || next <= offset || next > total) throw new Error('invalid status cursor');
+            offset = next;
+            pages++;
+          }
+          if(pages >= 10000) throw new Error('status page limit exceeded');
+          if(window.__statusMsgLoadId === statusLoadId) window.__statusMsgs = merged;
+        })()
           .catch(()=>{})
-          .then(() => { applyCurrentFilter(); });
+          .finally(() => { if(window.__statusMsgLoadId === statusLoadId) applyCurrentFilter(); });
         fetchPersistentStats();
         const now = new Date();
         document.getElementById('lastUpdated').textContent = 'সবশেষ আপডেট: ' + now.toLocaleTimeString('bn-BD');
