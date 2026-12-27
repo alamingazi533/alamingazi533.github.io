@@ -1238,3 +1238,10 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 ### F-1258 — F-1212 current-head CI attachment restored
 - **Result:** PASS for run attachment (workflow outcomes pending).
 - GitHub Actions runs are now associated with the current PR head `7126e538934a38e34e98d20af29f0d6b8d5b1594`: Workflow security policy run `52073578382` is queued. Earlier latest-head runs for the immediately preceding commit also included Site Safety and Lighthouse. This resolves the specific “no checks attached to current head” condition; it does not mean the queued workflows have passed. Verify completed conclusions against the final head before considering CI green.
+
+
+### F-1260 — Explicit CAPTCHA runtime-risk and CI status reconciliation
+- **Result:** PASS for static status reconciliation; runtime validation still pending.
+- F-1208 remains PASS: the rolling-window reservation is protected by ScriptLock while the cache state is retained. F-1211 remains PASS for the safety/completeness of the isolated harness; the harness has not yet been executed. F-1212's missing-current-head attachment issue is resolved: current PR head is `312b2becac19d3e2d7cd31ae5d009f8468fb4801`, and Site Safety, Workflow Security and Lighthouse runs are attached and queued.
+- **Open WARNs retained:** F-1209 (CacheService eviction can reset temporary quota state), F-1210 (project-wide ScriptLock contention needs isolated load/runtime measurement), F-1183 (DNS/private-IP SSRF boundary), and F-1195 (no trustworthy per-visitor identity for question quota). These four are not marked PASS by the general review entry F-1225.
+- Queued CI is not green. CAPTCHA harness execution, full Apps Script/Sheets/Drive runtime suite, and browser regression remain separate outstanding validation tasks.
