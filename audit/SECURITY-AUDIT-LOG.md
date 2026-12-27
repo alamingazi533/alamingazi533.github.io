@@ -803,3 +803,24 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Open item: **F-1204** — public CAPTCHA challenge issuance has no endpoint-specific rate limit.
 - Next check: **None — this whole-file static-review pass is closed.**
 - This closure does not mean every possible runtime or deployment issue is ruled out; live testing remains separate.
+
+
+### F-1206 — Frontend explicitly handles CAPTCHA issuance throttling
+- **Result:** PASS
+- **Scope:** Isolated security-fix branch; static review of the public application form and receipt-lookup CAPTCHA flows.
+- **Evidence:** The updated `requestServerCaptcha` handler recognizes `captcha_rate_limited` and displays a retry-later message without invoking the browser-generated fallback. The receipt-lookup CAPTCHA refresh path recognizes the same response and displays a clear retry message. Existing successful signed-token handling remains in place.
+- **Assessment:** The new backend throttle response is surfaced to both reviewed frontend flows; a throttled response is not mistaken for a valid signed challenge.
+- **Runtime status:** Static source review and JavaScript parse check only; browser interaction not runtime-tested.
+
+### F-1207 — CAPTCHA issuance throttle inherits a best-effort, non-atomic counter
+- **Result:** WARN
+- **Scope:** Isolated security-fix branch; static review of `globalRateLimited_` reused by the new `getCaptcha` guard.
+- **Evidence:** The helper performs CacheService `get` followed by `put` without a lock or atomic increment. Its own comment documents that simultaneous requests can race. Two or more concurrent requests may read the same count and overwrite one another, so the configured 120-per-bucket threshold is a best-effort ceiling rather than a strict hard limit. The helper also uses fixed time buckets, so requests around a bucket boundary can be split between adjacent counters.
+- **Assessment:** The change materially reduces ordinary repeated challenge issuance, but it should not be described as a strict concurrency-safe quota. A stricter limiter would need a separately assessed atomic reservation design and its lock-contention trade-offs.
+- **Runtime status:** Static source review only; CacheService concurrency behavior not runtime-tested.
+
+## Latest remediation checkpoint
+- Reviewed remediation branch: `security/f-1204-captcha-rate-limit-2026-12-27`.
+- F-1204 mitigation implemented in isolated candidate; F-1206 PASS; F-1207 WARN remains open.
+- Production Apps Script, Google Sheets, GitHub Pages default branch, and deployment remain unchanged.
+- Next check: evaluate a concurrency-safe CAPTCHA reservation design without changing production.
