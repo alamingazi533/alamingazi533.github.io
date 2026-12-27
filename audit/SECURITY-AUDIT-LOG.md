@@ -554,3 +554,65 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1182**.
 - Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
 - Next check: **F-1183**.
+
+
+### F-1183 — Link checker accepts arbitrary HTTP(S) destinations from its request payload
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The admin-only `checkLinks` action parses caller-supplied `p.urls`, takes the first eight values, and accepts any value beginning with `http://` or `https://`. It then makes server-side `UrlFetchApp.fetch` requests with redirects enabled; there is no visible host, IP-range, or destination allowlist.
+- **Assessment:** If an administrator is induced to run the checker on attacker-controlled post links, the Apps Script server may be used to probe destinations beyond ordinary public websites, subject to Google UrlFetch network restrictions. Restrict checks to public destinations and reject loopback, private, link-local, and metadata-service addresses after resolving redirects where feasible.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+### F-1184 — Post-image duplicate scan limits the number of post rows processed per request
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `scanPostImages` clamps the requested `limit` to a minimum of 1 and maximum of 60, then computes the end row from that bounded value before reading post rows.
+- **Assessment:** A single request cannot process an unbounded number of post records; the client must continue with subsequent batches.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+### F-1185 — Post-image duplicate scan rereads the complete image-hash index on every batch
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** For each `scanPostImages` request, after limiting post rows to at most 60, the handler reads all rows from row 2 through `ImageHash` sheet `getLastRow()` into memory to rebuild the `known` map. No row cap or paging is applied to this index read.
+- **Assessment:** The post scan is batched, but the supporting hash-index read grows without bound and is repeated for every batch. As the index grows, repeated full reads can dominate execution time and memory. Use a bounded/indexed lookup or cache the index with a safe invalidation strategy.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+### F-1186 — Question listing caps the response at 100 records
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The authenticated `listQuestions` handler scans backward and stops adding entries when `qs.length` reaches 100.
+- **Assessment:** The response payload is limited to at most 100 question records, although the handler still reads the full source range before applying the output cap.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+### F-1187 — Revenue calculation accepts a negative configured per-application fee
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Both `getRevenue` and `getMonthlySummary` parse `FEE_PER_APPLICATION` as an integer and use 20 only when the parsed value is falsy. A negative integer remains truthy and is used directly in the revenue multiplication.
+- **Assessment:** An accidental negative Script Property value can produce negative revenue totals and misleading monthly summaries. Validate the configured fee as a non-negative value within an explicit reasonable range before using it.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+### F-1188 — Status-message listing reads and returns every stored status note without a result cap
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The admin-authenticated `getStatusMessages` action reads columns 1–2 from row 2 through the complete `StatusNotes` sheet and copies every nonempty ID/message pair into the response map. No pagination, row ceiling, or output cap is visible.
+- **Assessment:** As status notes accumulate, one admin request can read and return the entire collection, increasing execution time and response size. Add bounded pagination or a capped result set.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+### F-1189 — Status-message updates require administrator authentication and bound message length
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `setStatusMessage` checks the administrator password before mutation and trims/truncates the supplied message to 500 characters before writing. Its read-modify-write sequence is protected by a ScriptLock released in `finally`.
+- **Assessment:** Unauthenticated callers cannot use this action to change status notes, and a single message value is bounded before storage.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+### F-1190 — Link-check requests are capped at eight outbound URL attempts
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `checkLinks` handler applies `urls.slice(0, 8)` before mapping values to outbound fetch attempts.
+- **Assessment:** One request cannot trigger more than eight URL fetch attempts, although the accepted destinations themselves are not restricted to a trusted host list (see F-1183).
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1190**.
+- Latest batch: **3 PASS, 5 WARN, 0 FAIL**.
+- Next check: **F-1191**.
