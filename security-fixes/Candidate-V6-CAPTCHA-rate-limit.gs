@@ -3999,13 +3999,25 @@ function doGet_internal(e) {
   }
   if (p.action === "removeBlocked") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
+    const bt = String(p.type || "");
+    const bval = blockNorm_(bt, String(p.value || "").replace(/^'/, ""));
+    if (["phone","email","txn"].indexOf(bt) === -1 || !bval) return jsonOut({success:false,error:"ব্লক তালিকার মান ঠিক নয়"});
     const bRemoveLock = LockService.getScriptLock();
     try {
       bRemoveLock.waitLock(15000);
-      const bs3 = getBlocklistSheet_(), br = parseInt(p.row, 10);
-      if (!br || br < 2 || br > bs3.getLastRow()) return jsonOut({success:false,error:"not found"});
-      logAdminActivity_("block_remove", String(bs3.getRange(br, 1).getValue()) + ": " + String(bs3.getRange(br, 2).getValue()));
-      bs3.deleteRow(br);
+      const bs3 = getBlocklistSheet_(), last = bs3.getLastRow();
+      if (last < 2) return jsonOut({success:false,error:"not found"});
+      const rows = bs3.getRange(2, 1, last - 1, 2).getValues();
+      const matches = [];
+      for (let i = 0; i < rows.length; i++) {
+        const rowType = String(rows[i][0] || "");
+        const rowValue = blockNorm_(rowType, String(rows[i][1] || "").replace(/^'/, ""));
+        if (rowType === bt && rowValue === bval) matches.push(i + 2);
+      }
+      if (matches.length !== 1) return jsonOut({success:false,error:matches.length ? "একাধিক মিল পাওয়া গেছে; তালিকা রিফ্রেশ করুন" : "not found"});
+      const targetRow = matches[0];
+      logAdminActivity_("block_remove", bt + ": " + bval);
+      bs3.deleteRow(targetRow);
       return jsonOut({success:true});
     } catch (err) { return jsonOut({success:false,error:"block list busy or failed"}); }
     finally { try { bRemoveLock.releaseLock(); } catch (_) {} }
