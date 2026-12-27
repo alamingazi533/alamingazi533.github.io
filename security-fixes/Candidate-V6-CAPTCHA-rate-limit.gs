@@ -4062,7 +4062,7 @@ function doGet_internal(e) {
   }
   if (p.action === "previewBackupSheet") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
-    try { return jsonOut(inspectBackupSheet_(String(p.backup||""), String(p.sheet||""))); }
+    try { return jsonOut(inspectBackupSheet_(String(p.backup||""), String(p.sheet||""), true)); }
     catch (eP) { return jsonOut({success:false,error:String(eP && eP.message || eP).slice(0,150)}); }
   }
   if (p.action === "verifyBackup") {
@@ -5062,10 +5062,10 @@ function backupSheetFile_(bname, sname) {
   return files.next();
 }
 
-function inspectBackupSheet_(bname, sname) {
+function inspectBackupSheet_(bname, sname, previewOnly) {
   const file = backupSheetFile_(bname, sname);
   const fileSize = file.getSize();
-  if (!isFinite(fileSize) || fileSize > 3 * 1024 * 1024) throw new Error("CSV ফাইল ৩ MB-এর বেশি; Preview সীমার কারণে পড়া বন্ধ করা হয়েছে।");
+  if (previewOnly && (!isFinite(fileSize) || fileSize > 3 * 1024 * 1024)) throw new Error("CSV ফাইল ৩ MB-এর বেশি; Preview সীমার কারণে পড়া বন্ধ করা হয়েছে।");
   const csvText = file.getBlob().getDataAsString("UTF-8");
   if (!String(csvText || "").trim()) throw new Error("CSV ফাইল খালি");
   const rows = csvParse_(csvText);
