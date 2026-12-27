@@ -40,7 +40,9 @@ if "x.integrity=integrity" not in site_js or "x.crossOrigin='anonymous'" not in 
     raise SystemExit("Shared lazy loader does not set integrity and anonymous CORS before append.")
 qr_url = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
 qr_hash = ASSETS[qr_url]
-qr_tag = re.search(r'<script\\b(?=[^>]*qrcodejs/1\\.0\\.0/qrcode\\.min\\.js)([^>]*)>', qr_html, re.I)
-if not qr_tag or qr_hash not in qr_tag.group(1) or not re.search(r'crossorigin=["\\']anonymous["\\']', qr_tag.group(1), re.I):
+qr_start = qr_html.find('<script src="' + qr_url + '"')
+qr_end = qr_html.find(">", qr_start)
+qr_tag = qr_html[qr_start:qr_end + 1] if qr_start >= 0 and qr_end >= 0 else ""
+if not qr_tag or qr_hash not in qr_tag or 'crossorigin="anonymous"' not in qr_tag.lower():
     raise SystemExit("Standalone QR page is missing matching SRI/CORS attributes.")
 print("PASS source SRI wiring and CORS attributes.")
