@@ -1,27 +1,29 @@
 # Remaining Work — PR #226
 
-Last reconciled: 2026-12-27
+Last reconciled: 2026-12-28
 Branch: audit/final-remediation-batch-2026-12-27
 PR: #226 (Draft; keep unmerged)
-Exact head reviewed: b6592aa6216f06c4a86ed324d0b2c520e0b2efd5
+Exact head reviewed: 8a38a88bcdeb6f467f09f103751b309d96b4caae
 
-This file lists unfinished work only. Completed CI/browser audits, current-head Lighthouse lab audit, and targeted LCP investigation are not listed as pending.
+This file lists unfinished work only. The current-head security policy, site safety, and Lighthouse workflows have completed successfully. No production deployment, Apps Script deployment, or live data mutation was performed.
 
 ## Latest completed evidence
 
-- On prior exact head 95f1314d5d5425089d14551262f1137e5db082d0: Workflow security policy #275, Site safety checks #572, and Lighthouse audit #357 all completed SUCCESS.
-- On exact current head b6592aa6216f06c4a86ed324d0b2c520e0b2efd5:
-  - Workflow security policy run 52137778037: SUCCESS.
-  - Site safety checks run 52137777851: SUCCESS.
-  - Lighthouse performance audit run 52137777958: SUCCESS.
-- Current-head Site Safety artifact (17987314112): 439 sitemap URLs checked for mobile layout; horizontal overflow 0, missing H1 0. 855 internal links: broken/unreachable 0, rate-limited 0, redirected 0. 1,534 images: broken/unreachable 0, rate-limited 0, redirects 0. External links: 427 checked, one 429 response (not confirmed broken), redirects 421, loops 0, HTTPS downgrades 0. Reader audit: 414 generated posts/article pages, 341 TOC pages, 2,965 TOC anchors, 414 sharebars, 833 images with alt, 0 without alt. Privacy runtime audit reported 0 failures; five Apps Script calls were blocked before dispatch, so no production Sheets/Apps Script writes occurred. This local audit is not a complete privacy assurance.
-- Current-head Lighthouse artifact (17987739019; expires 2027-01-26) contains 16 mobile/desktop lab reports. Homepage main→PR: mobile Performance 72→99, TBT 1400.5→62.5 ms, LCP 1958.9→1652.0 ms, CLS 0.000→0.000; desktop Performance 100→100, LCP 372.6→362.5 ms. Category pages: mobile Performance 99→100 for alerts and monetization, 99→99 for recovery; desktop 100 throughout. Four monitored posts: 015e8dc1 mobile LCP 5392→5391 ms (score 79→79); 09196ce8 849→851 ms (100→99); 26161bc3 816→822 ms (100→100); 53cca926 5583→4239 ms (79→85). These are lab measurements and vary between runs; they are not CrUX field-user data.
-- Targeted LCP investigation completed using saved Lighthouse JSON/trace evidence and exact generated HTML:
-  - Both previously flagged pages already have the article hero image preloaded in the document head, fetchpriority=high, eager loading (no lazy loading), responsive srcset, intrinsic width/height, and preconnect to lh3.googleusercontent.com.
-  - Post 015e8dc1 image delivery audit estimated about 106 KiB savings through stronger compression/responsive sizing. The current selected 720px variant is only modestly wider than its rendered CSS width at the tested device scale; changing to a smaller source could reduce high-DPI sharpness. No automatic recompression/replacement was made.
-  - Post 53cca926 uses a tall 720×1600 hero image rendered about 380×844 CSS pixels on mobile; Lighthouse did not report an image-delivery savings opportunity.
-  - The comparison traces show the same LCP image and discovery hints on main and PR. No safe deterministic code-only fix was identified. No blind content/image edits were made.
-- Earlier prior-head Site Safety and Lighthouse artifacts are retained in the GitHub Actions run history. All Lighthouse results are lab data, not field-user CrUX data; they do not establish Apps Script runtime correctness or production safety.
+- Exact current head `8a38a88bcdeb6f467f09f103751b309d96b4caae`:
+  - Workflow security policy run 52150760319: SUCCESS.
+  - Site safety checks run 52150760433: SUCCESS.
+  - Lighthouse performance audit run 52150760322: SUCCESS.
+- Current-head Site Safety artifact:
+  - Artifact `site-link-reader-audit` (17992916225; expires 2027-01-10): 439 sitemap URLs and 448 HTML files scanned. Mobile layout: 439 checked, horizontal overflow 0, missing H1 0. Reader audit: 414 generated posts/article pages, 341 TOC pages, 2,965 TOC anchors checked, 414 sharebar pages, 833 images with alt, 0 without alt; failures list empty.
+  - Link audit: 855 internal links checked, broken/unreachable 0, rate-limited 0, redirected 0. 1,534 images checked, broken/unreachable 0, rate-limited 0, redirected 0. 427 external links checked: broken/unreachable 0, one rate-limited response (429; not confirmed broken), 421 redirects, redirect loops 0, HTTPS downgrades 0.
+  - Privacy runtime audit was a local Chromium/Playwright preview. Apps Script calls were blocked before dispatch to avoid production writes. This is not a complete privacy assurance or Apps Script integration test.
+- Current-head Lighthouse artifact `lighthouse-performance-reports` (17992928515; expires 2027-01-26): 16 standalone mobile/desktop reports. Home: mobile Performance 98, Accessibility 100, SEO 100; desktop Performance 100, Accessibility 100, SEO 100. Three category pages: mobile and desktop Performance 100, Accessibility 98, SEO 100. Four monitored posts: desktop Performance 97–100; mobile Performance 80 for posts 015e8dc1 and 53cca926, and 100 for 09196ce8 and 26161bc3. All four posts' standalone reports show Accessibility 98 and SEO 100. CLS was 0 on all category and post reports; home mobile CLS was 0.008.
+  - Important metric distinction: the two lower-scoring mobile post reports show simulated LCP 5,421 ms and 5,040 ms, while separate Chrome trace observed LCP is 349 ms and 271 ms. The report explicitly separates simulated scoring LCP from observed trace LCP; do not treat the observed metric as the Lighthouse scoring input.
+  - A separate main-vs-PR post comparison in the same artifact reports PR LCP 807–838 ms and Performance score 100 for all four posts, with changes of +2 to +29 ms versus main. These comparison figures use a different comparison profile from the standalone reports above; retain both datasets distinctly and do not merge them into a single claim.
+  - Homepage main-vs-PR comparison: mobile Performance 95→99, TBT 217.2→23.0 ms, LCP 1652.0→1651.6 ms, CLS 0; desktop Performance 100→100, TBT 0, LCP 362.4→611.3 ms, CLS 0. Category comparison: all six main/PR device-page runs Performance 100; post comparison scores 100 throughout. Lab data only, not CrUX field-user data.
+- The latest summary script now emits separate `lcp_simulated_ms` and `lcp_observed_ms` fields, plus an interpretation string. Its artificial-data unit check passed; the current-head Lighthouse workflow also completed SUCCESS and uploaded the report artifact.
+- Earlier targeted LCP investigation found the monitored hero images already preloaded, fetchpriority=high, eager-loaded, responsive, dimensioned, and preconnected. No safe deterministic code-only fix was identified; no blind content/image edits were made.
+- Prior-head evidence and artifacts remain in GitHub Actions history; do not present them as current-head evidence.
 
 ## Remaining tasks
 
