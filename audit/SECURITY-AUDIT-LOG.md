@@ -1343,3 +1343,13 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Added a source-regression assertion that checks the retry/sleep precedes lock acquisition and that the protected merge/persist section contains no `UrlFetchApp.fetch` or `Utilities.sleep`.
 - **Verification boundary:** source was inspected after the edit, but the Python regression script has not been executed in this environment and no Apps Script runtime/concurrent test has run against this candidate change. The prior 40-attempt single-execution smoke test is not concurrency evidence.
 - **Status:** targeted candidate remediation implemented; F-1210 remains WARN pending executed static regression checks, isolated Apps Script syntax/runtime tests, true overlapping concurrent executions, and review of any other long-running ScriptLock critical sections. No production deployment or live data changed.
+
+
+### F-1210 additional remediation candidate — scheduled-post snapshot moved outside ScriptLock (2026-12-27)
+
+- Reviewed another long-running critical section in `publishScheduledPosts`.
+- The handler marked due posts as notified while holding the project-wide ScriptLock, then called `clearCache` and `autoSnapshot_` before releasing it. Snapshot work may involve Drive/file operations and does not need to be part of the atomic notification-flag update.
+- Moved cache invalidation and `autoSnapshot_` to immediately after the `finally` block releases ScriptLock. The due-post flags remain written under the lock; push/email notifications remain after the snapshot and outside the lock as before.
+- Added a source-regression assertion requiring snapshot work to occur after lock release.
+- **Verification boundary:** candidate source inspected; regression script not executed here; no Apps Script syntax/runtime/concurrency test has been run. F-1210 remains WARN.
+- No production Apps Script, live Sheets, Drive files, triggers, applicant data, or deployment changed. PR #226 remains Draft/unmerged.
