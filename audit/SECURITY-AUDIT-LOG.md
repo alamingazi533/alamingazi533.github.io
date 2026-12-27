@@ -1122,3 +1122,10 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Added CI assertions for the strict bound, both response flags, and visible admin warning.
 - **Remaining:** Verify configured values 0, 20, 1,000,000, negative, decimal, non-numeric, blank, and above maximum in a disposable Apps Script project. No live Script Properties were read or changed.
 - **Safety:** Candidate branch only. No production Apps Script, live Script Properties, Sheets, default branch, or deployment changed.
+
+
+### F-1239 — F-1188 closure cross-reference
+- **Result:** PASS (candidate static implementation review; runtime pagination tests remain pending).
+- F-1188's unbounded StatusNotes response is addressed by F-1222: the backend validates offset/limit (1–200), returns newest-first pages with total/nextOffset/hasMore, and resolves duplicate AppIds to the newest row. The admin UI accumulates pages into a temporary map and replaces the active map only after every page succeeds; failed pages retain the prior complete map and stale overlapping requests cannot overwrite a newer refresh.
+- The pagination regression suite covered synthetic sizes 0, 1, 199, 200, 201, 500, 501, 1,000 and 5,000 with duplicate AppIds. Real Apps Script/Sheets and browser tests remain pending.
+- **Safety:** No live StatusNotes sheet, production Apps Script, default branch, or deployment changed.
