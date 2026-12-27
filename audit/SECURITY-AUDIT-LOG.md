@@ -1263,3 +1263,14 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Current `scripts/security-regression-audit.py` contains 48 named source-level assertions; `scripts/backup-recovery-safety-audit.py` contains 12 source-level safety checks. These are not substitutes for Apps Script runtime tests.
 - PR #226 remains Draft and unmerged. Latest head after adding the matrix: `1275ede30a47b54ca3785efe0aba2630c235d967`. At last check, validate, workflow-security, lighthouse, and three CodeQL analyses were attached but queued; no green CI result is claimed.
 - **Remaining:** Map all 92 findings to regression coverage; resolve any uncovered cases; obtain green CI; execute disposable runtime and browser tests; record evidence row by row. No production Apps Script, Sheets, Drive, live data, triggers, emails, default branch, or deployment changed.
+
+
+## F-1263 — 92-PASS validation execution snapshot (2026-12-27)
+
+- Reconciled the validation matrix's assertion inventory: `scripts/security-regression-audit.py` contains 49 named checks (the dynamic HTML family is generated in a loop); `scripts/backup-recovery-safety-audit.py` contains 12 source-level checks.
+- Confirmed the current PR head has six attached GitHub Actions checks: site validation, workflow security, Lighthouse, and CodeQL for Python, JavaScript/TypeScript, and Actions.
+- At the latest poll all six checks remained queued. No CI pass is claimed and no result is inferred from workflow configuration alone.
+- Confirmed the site-validation workflow invokes the broader SEO, performance, service-worker, image, redirect, privacy, accessibility, internal-link, desktop, mobile, and reader-experience scripts.
+- The 92-row matrix remains a tracker, not closure evidence. Per-finding test-to-assertion mapping and actual run results are still required.
+- Apps Script/Sheets/Drive/MailApp disposable runtime tests and browser runtime validation remain outstanding. The isolated CAPTCHA harness is a procedure/source artifact, not an executed test.
+- PR #226 remains Draft and unmerged. No production Apps Script, live Sheets/Drive data, admin panel, default branch, or deployment was changed.
