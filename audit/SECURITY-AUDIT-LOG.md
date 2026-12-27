@@ -846,3 +846,18 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Updated candidate whole-file JavaScript parse check: PASS.
 - Production Apps Script, Google Sheets, GitHub Pages default branch, and deployment remain unchanged.
 - Next check: review remaining ScriptLock interactions and prepare a non-production runtime test plan.
+
+
+### F-1210 — Project-wide ScriptLock contention requires isolated runtime validation
+- **Result:** WARN
+- **Scope:** Static review of all ScriptLock acquisition sites in the isolated candidate and preparation of a non-production runtime test plan.
+- **Evidence:** The candidate contains 35 `LockService.getScriptLock()` acquisition sites: 27 use `waitLock` (including waits up to 20 seconds in the inspected source), and 8 use `tryLock`. CAPTCHA issuance now adds another 3-second `tryLock` on this same project-wide lock. Concurrent admin mutations, scheduled publishing, registration, receipt checks, CAPTCHA verification, and other lock-using routes may delay or reject CAPTCHA issuance.
+- **Assessment:** Do not claim production readiness based on static checks. A separate test project and deployment are required to measure concurrent issuance, lock timeouts, CAPTCHA success/replay rejection, and impact on unrelated lock-using actions. A detailed test plan was added at `security-fixes/CAPTCHA-rate-limit-runtime-test-plan.md`.
+- **Runtime status:** Not performed. No test project or deployment was created; production remains untouched.
+
+## Latest remediation checkpoint
+- F-1208 PASS: lock-protected rolling-window reservation by static inspection.
+- F-1209 WARN: ScriptCache eviction can reset limiter state early.
+- F-1210 WARN: shared ScriptLock contention needs isolated runtime testing.
+- Added a reproducible non-production runtime test plan; no live tests were claimed.
+- No production Apps Script, Google Sheets, GitHub Pages default branch, or deployment was changed.
