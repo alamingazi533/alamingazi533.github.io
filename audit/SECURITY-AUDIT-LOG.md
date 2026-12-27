@@ -952,3 +952,13 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Compatibility:** The UI still displays the same blocklist fields; add/list behavior and the Blocklist sheet schema are unchanged. The old row-number-only removal request is intentionally rejected by the new handler.
 - **Verification:** Static review of the matched server/UI call contract. GitHub CI and browser/admin regression are pending; Apps Script runtime and concurrent Sheets behavior are not tested.
 - **Safety:** Candidate Apps Script and admin HTML changes are confined to this audit branch. No default-branch, production Apps Script, Google Sheets, or deployment changes were made.
+
+
+
+### F-1219 — Payment-verification email retry and status-note pagination design review
+- **Result:** WARN (investigation complete; no code change made)
+- **Branch:** `audit/final-remediation-batch-2026-12-27`
+- **F-1140 payment email finding:** The current `updatePaymentStatus` path commits the verified payment status before attempting `MailApp.sendEmail`. A mail quota skip or send exception is caught and logged, while the response returns `emailed:false`; a repeated request to set the same status does not retry because the previous status is already `ভেরিফাইড`. A safe retry needs a durable per-application queue/outbox with a stable idempotency key, bounded attempts, quota-aware scheduled processing, and a visible delivery state. Simply retrying on every admin save could send duplicate emails and is not acceptable.
+- **F-1150 pagination finding:** The current `getStatusMessages` endpoint returns only the latest 500 rows as an ID-to-message map. The admin UI currently makes one request and replaces `window.__statusMsgs` with that map; it has no page loop or completion metadata. Full coverage requires a stable page contract (offset/cursor, bounded page size, total/hasMore) and client-side accumulation before rendering, while preserving existing edits and handling duplicate IDs deterministically.
+- **Decision:** Do not patch either path in this batch without first defining and reviewing the queue sheet/schema and page contract. The retry change affects customer notifications and could create duplicates; pagination changes the admin data-loading contract. No Apps Script candidate, admin UI, production source, Google Sheets, default branch, or deployment was changed during this review.
+- **Next safe implementation:** Build the durable email outbox and pagination contract together in an isolated candidate, add tests for duplicate verification requests, quota exhaustion, retry caps, concurrent workers, page boundaries, duplicate IDs, and large sheets, then run CI and admin regression checks before integration.
