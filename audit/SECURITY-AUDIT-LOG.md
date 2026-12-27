@@ -1245,3 +1245,12 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - F-1208 remains PASS: the rolling-window reservation is protected by ScriptLock while the cache state is retained. F-1211 remains PASS for the safety/completeness of the isolated harness; the harness has not yet been executed. F-1212's missing-current-head attachment issue is resolved: current PR head is `312b2becac19d3e2d7cd31ae5d009f8468fb4801`, and Site Safety, Workflow Security and Lighthouse runs are attached and queued.
 - **Open WARNs retained:** F-1209 (CacheService eviction can reset temporary quota state), F-1210 (project-wide ScriptLock contention needs isolated load/runtime measurement), F-1183 (DNS/private-IP SSRF boundary), and F-1195 (no trustworthy per-visitor identity for question quota). These four are not marked PASS by the general review entry F-1225.
 - Queued CI is not green. CAPTCHA harness execution, full Apps Script/Sheets/Drive runtime suite, and browser regression remain separate outstanding validation tasks.
+
+
+### F-1261 — Open WARN ledger (explicit current state)
+- **Result:** WARN (four remaining substantive findings; not closed by static review batches).
+- **F-1183:** Link Checker still cannot guarantee connection-time DNS/IP enforcement against private or metadata destinations.
+- **F-1195:** Reader-question quota remains project-wide because the current Apps Script request path has no trustworthy per-visitor identity. Client-generated IDs are not a safe substitute.
+- **F-1209:** CAPTCHA rolling-window state remains in evictable ScriptCache; early eviction can reset the temporary count.
+- **F-1210:** CAPTCHA reservation shares the project-wide ScriptLock with other endpoints; contention can delay or reject legitimate requests. Isolated concurrency/load testing is still required.
+- These four are the current open WARNs. F-1208 and F-1211 are PASS for static implementation/harness preparation; runtime execution is separately pending. F-1212 is PASS for current-head CI attachment, but current workflow outcomes remain queued.
