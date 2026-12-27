@@ -403,12 +403,13 @@ check("Google index checker normalizes and caps slugs and rejects empty batches"
     "F-1137/F-1144/F-1146: index checker must sanitize/cap inputs, reject empty batches, and propagate checker failure")
 check("Search report force refresh is throttled and payload is bounded before caching",
     'globalRateLimited_("search_report_force_refresh", 1, 600, true)' in gs
-    and 'sr.queries = (sr.queries || []).slice(0, 100)' in gs
-    and 'sr.pages = (sr.pages || []).slice(0, 100)' in gs,
+    and 'sr.queries.length > 100' in gs
+    and 'sr.queries = sr.queries.slice(0, 100)' in gs
+    and 'srText.length > 90000' in gs,
     "F-1141/F-1142: forced report refresh must be rate-limited and response arrays bounded")
 check("Trash app restore rejects duplicate application IDs",
     'if(matches.length!==1)return jsonOut({success:false,error:matches.length>1?"duplicate trashed application id"' in gs
-    and 'row>tr.getLastRow()' in gs,
+    and 'row > tr.getLastRow()' in gs,
     "F-1147: application restore must require exactly one matching trashed ID and a valid row")
 check("Backup preview is size-bounded and restricted to known sheets",
     'fileSize > 3 * 1024 * 1024' in gs
@@ -419,9 +420,9 @@ check("Backup preview is size-bounded and restricted to known sheets",
 check("Backup restore verifies manifest integrity and uses bounded staging writes",
     'record.sha256 !== backupSha256Hex_(backupFile.getBlob().getBytes())' in gs
     and 'backupFile.getSize()' in gs
-    and 'getSheetByName(stagingName)' in gs
-    and 'setNumberFormat("@")' in gs
-    and 'const chunkSize = 500' in gs,
+    and 'const tab = "Restore_" + sname + "_"' in gs
+    and 'sh.getRange(1, 1, data.length, w).setNumberFormat("@")' in gs
+    and 'for (let st = 0; st < data.length; st += 500)' in gs,
     "F-1156–F-1158/F-1165/F-1166: restore must verify selected CSV integrity and stage text-formatted writes in bounded chunks")
 check("Backup pruning follows successful verification only",
     'if (check && check.verified === true) pruneOldBackups_(4)' in gs
@@ -447,14 +448,18 @@ check("Visit tracking returns explicit rate-limit and persistence outcomes",
     and 'visitLock.tryLock(3000)' in gs
     and 'counterUpdated = true' in gs
     and 'logSaved = true' in gs
-    and 'counterUpdated:counterUpdated' in gs,
+    and 'counterUpdated: counterUpdated' in gs
+    and 'logged: logSaved' in gs
+    and 'partial: counterUpdated !== logSaved' in gs,
     "F-1196/F-1197: visit tracking must not claim persistence when throttled or lock/counter writes fail")
 check("Visit analytics rejects future timestamps and normalizes device categories",
-    'visitDate.getTime() > Date.now()' in gs
-    and '["মোবাইল","ডেস্কটপ","ট্যাবলেট"].indexOf(deviceType)' in gs,
+    'const ts = r[0] instanceof Date ? r[0] : new Date(r[0]);' in gs
+    and 'tsMs > now.getTime() + 60000' in gs
+    and 'if (device === "মোবাইল") mobileCount++' in gs
+    and 'else if (device === "ডেস্কটপ") desktopCount++' in gs,
     "F-1198–F-1200: malformed/future timestamps and unrecognized device labels must not corrupt analytics")
 check("Visit duration updates use a bounded rate limiter and lock",
-    'globalRateLimited_("visit_duration", 60, 60, true)' in gs
+    'globalRateLimited_("visit_duration_" + vid, 8, 60, true)' in gs
     and 'durationLock.tryLock(3000)' in gs,
     "F-1201/F-1202: duration writes must serialize and be endpoint-rate-limited")
 check("CAPTCHA issuance uses a lock-protected rolling-window reservation",
@@ -464,9 +469,9 @@ check("CAPTCHA issuance uses a lock-protected rolling-window reservation",
     and 'if (!reserveCaptchaIssue_())' in gs,
     "F-1204/F-1208: CAPTCHA issuance reservation must serialize the rolling window and fail closed on reservation failure")
 check("Registration evidence upload validates MIME type and byte size",
-    'function validateRegistrationUpload_' in gs
-    and 'getBytes().length' in gs
-    and 'MAX_REGISTRATION_UPLOAD_BYTES' in gs,
+    'function validateUpload_(base64Value,fileName,mimeType,maxBytes,allowedTypes)' in gs
+    and 'decoded.length>maxBytes' in gs
+    and 'sniffImageType_(decoded)' in gs,
     "F-1203: uploaded evidence must be checked against allowed content types and a byte-size ceiling")
 
 failed = [item for item in checks if not item[1]]
