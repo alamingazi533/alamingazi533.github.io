@@ -1353,3 +1353,14 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Added a source-regression assertion requiring snapshot work to occur after lock release.
 - **Verification boundary:** candidate source inspected; regression script not executed here; no Apps Script syntax/runtime/concurrency test has been run. F-1210 remains WARN.
 - No production Apps Script, live Sheets, Drive files, triggers, applicant data, or deployment changed. PR #226 remains Draft/unmerged.
+
+
+### F-1210 additional remediation candidate — post image and post deletion secondary work (2026-12-27)
+
+- Reviewed `updatePostImage` and `deletePost` critical sections.
+- In `updatePostImage`, the Drive file creation/sharing and the corresponding post-row reference plus image-hash record remain serialized. Moved cache invalidation, Drive-backed `autoSnapshot_`, and activity logging after lock release.
+- In `deletePost`, the Trash record move and sheet row deletion remain serialized to prevent partial mutation. Moved cache invalidation, snapshot creation, and activity logging after lock release.
+- Added source-regression assertions for both lock boundaries.
+- **Remaining limitation:** post-image Drive create/share still occurs while holding ScriptLock; moving it safely requires a stable post identity and a staged-upload/cleanup design. Registration Drive uploads remain under lock to preserve duplicate recheck + upload + row append consistency. No unsafe lock removal was attempted.
+- **Verification boundary:** source-level boundary checks inspected after the edit; Python regression suite not executed; no Apps Script syntax/runtime/concurrency test performed. F-1210 remains WARN.
+- No production Apps Script, live Sheets, Drive files, triggers, applicant data, or deployment changed. PR #226 remains Draft/unmerged.
