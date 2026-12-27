@@ -7,7 +7,7 @@ checks = {
     "versioned cache uses strict prefix": 'const CACHE_NAME = CACHE_PREFIX + "v7";' in source,
     "old-cache cleanup uses exact namespace": '.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)' in source,
     "admin and sensitive endpoint paths are excluded": "/admin" in source and "api|private|backup|trash|receipt|application|payment|customer|user" in source,
-    "generated post cache path is constrained": "PUBLIC_POST_PAGE" in source and "/p/" in source and "{8}" in source,
+    "generated post cache path is constrained": "PUBLIC_POST_PAGE" in source and "[a-f0-9]{8}" in source,
     "JSON caching is limited to manifest": 'filename.toLowerCase() === "manifest.json"' in source,
     "JavaScript caching is explicit allowlist": "PUBLIC_ROOT_ASSETS.test(filename)" in source,
     "private and no-store responses are rejected": "private|no-store" in source and "response.status !== 200" in source,
