@@ -727,3 +727,15 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1199**.
 - Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
 - Next check: **F-1200**.
+
+### F-1200 — Unvalidated client device labels are counted as desktop visits
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `trackVisit` handler accepts `p.device`, applies markup stripping and a 30-character length cap, but does not restrict the value to a known device enum. In admin `getVisitStats`, only exact values `মোবাইল` and `ট্যাবলেট` increment their respective counters; every other value falls through to `desktopCount`.
+- **Assessment:** A caller can submit arbitrary device labels (including empty/unknown values) and have them counted as desktop traffic. This can distort device analytics without requiring access to the admin endpoint. Validate against a small server-side allowlist and classify unknown values separately or reject them.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1200**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1201**.
