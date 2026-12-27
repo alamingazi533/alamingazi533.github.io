@@ -688,3 +688,16 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1196**.
 - Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
 - Next check: **F-1197**.
+
+
+### F-1197 — Visit counter proceeds after failing to acquire its ScriptLock
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In the public `trackVisit` handler, `visitLock` is assigned the ScriptLock object and `visitLock.tryLock(3000)` is called, but its boolean return value is ignored. The code then reads and increments `VISITOR_COUNT` even when the lock was not acquired; the later cleanup attempts to release the lock regardless.
+- **Assessment:** Under contention, an execution that times out waiting for the lock can still perform the read-modify-write counter update concurrently with another execution. This can lose increments and defeats the intended serialization. Check the `tryLock` result and skip or retry the property update when acquisition fails.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1197**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1198**.
