@@ -788,3 +788,18 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1204**.
 - Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
 - Next check: **F-1205**.
+
+
+### F-1205 — Candidate V6 whole-file JavaScript syntax validation
+- **Result:** PASS
+- **Scope:** Final whole-file static validation of the supplied Candidate V6 Apps Script source; this is a source-integrity check, not a security guarantee.
+- **Evidence:** The complete 5,209-line source file was copied unchanged to a temporary `.js` path and parsed with Node.js `--check`. The parser completed successfully with no syntax errors. The source inventory contains 197 top-level function declarations.
+- **Assessment:** The supplied source is syntactically parseable as JavaScript. Apps Script service availability, deployment configuration, permissions, live Google Sheets/Drive behavior, and runtime security were not exercised by this check.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Candidate V6 static-audit completion
+- Whole-file static review checkpoint: **F-1205**.
+- Latest closing batch (F-1204–F-1205): **1 PASS, 1 WARN, 0 FAIL**.
+- Open item: **F-1204** — public CAPTCHA challenge issuance has no endpoint-specific rate limit.
+- Next check: **None — this whole-file static-review pass is closed.**
+- This closure does not mean every possible runtime or deployment issue is ruled out; live testing remains separate.
