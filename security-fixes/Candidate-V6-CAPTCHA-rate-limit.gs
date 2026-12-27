@@ -1180,8 +1180,12 @@ function checkCaptcha_(data) {
   if (!token) {
     // পুরনো ফ্রন্টএন্ডের জন্য জরুরি অস্থায়ী ছাড়: Script Properties-এ CAPTCHA_LEGACY = on দিলে আগের নিয়ম চলবে
     if (PropertiesService.getScriptProperties().getProperty("CAPTCHA_LEGACY") === "on") {
-      const exp = (parseInt(data.captchaA, 10) || 0) + (parseInt(data.captchaB, 10) || 0);
-      return !!data.captchaAns && parseInt(data.captchaAns, 10) === exp;
+      const aText = String(data.captchaA == null ? "" : data.captchaA).trim();
+      const bText = String(data.captchaB == null ? "" : data.captchaB).trim();
+      const answerText = String(data.captchaAns == null ? "" : data.captchaAns).trim();
+      if (!/^\d{1,2}$/.test(aText) || !/^\d{1,2}$/.test(bText) || !/^\d{1,2}$/.test(answerText)) return false;
+      const a = Number(aText), b = Number(bText);
+      return a > 0 && b > 0 && Number(answerText) === a + b;
     }
     return false;
   }
@@ -4320,23 +4324,27 @@ function doGet_internal(e) {
     // ভিজিট ফ্লাড ঠেকাতে সর্বোচ্চ ১৫০ প্রতি মিনিট
     const visitLimited = globalRateLimited_("visit", 150, 60);
     let visitLock = null;
+    let visitLockAcquired = false;
     try {
       if (visitLimited) throw new Error("rate limited");
-      // একসাথে অনেক ভিজিটে কাউন্ট বাদ না পড়ার জন্য লক (না পেলেও গণনা চলবে)
-      try { visitLock = LockService.getScriptLock(); visitLock.tryLock(3000); } catch (lockErr) { visitLock = null; }
+      // কাউন্টার read-modify-write কেবল lock পাওয়ার পরেই হবে।
+      visitLock = LockService.getScriptLock();
+      visitLockAcquired = visitLock.tryLock(3000);
+      if (!visitLockAcquired) throw new Error("visit counter lock busy");
       const props = PropertiesService.getScriptProperties();
       const current = parseInt(props.getProperty("VISITOR_COUNT") || "0", 10);
       props.setProperty("VISITOR_COUNT", String(current + 1));
     } catch (err) {
-      // প্রপার্টি বৃদ্ধি ব্যর্থ হলেও ভিজিট লগ করা চলবে
+      // Lock/Properties ব্যর্থ হলে sheet visit log আলাদাভাবে চেষ্টা করা হবে।
+    } finally {
+      if (visitLockAcquired) { try { visitLock.releaseLock(); } catch (relErr) {} }
     }
-
-    try { if (visitLock) visitLock.releaseLock(); } catch (relErr) {}
 
     let newVisitId = "";
     try {
       if (visitLimited) throw new Error("rate limited");
-      const deviceType = stripMarkup_(p.device || "অজানা", 30) || "অজানা";
+      const rawDeviceType = stripMarkup_(p.device || "", 30);
+      const deviceType = ["মোবাইল", "ট্যাবলেট", "ডেস্কটপ"].indexOf(rawDeviceType) >= 0 ? rawDeviceType : "অজানা";
       const location = stripMarkup_(p.location, 60);
       // ভিজিটর কোথা থেকে এল (Google/Facebook...) এবং আগে এসেছে কি না; শিটে সূত্র (formula) ঢোকা ঠেকাতে শুরুর =,+,-,@ বাদ
       const srcVal = stripMarkup_(p.src, 80).replace(/^[=+\-@\s]+/, "").slice(0, 40);
@@ -4358,29 +4366,41 @@ function doGet_internal(e) {
   // সাইট থেকে বের হওয়ার সময় (বা ব্যাকগ্রাউন্ডে গেলে) ব্রাউজার এই রিকোয়েস্ট পাঠায়।
   // শুধু সর্বশেষ ৪০০টা ভিজিটের মধ্যে আইডি খোঁজা হয় এবং বড় মানটাই রাখা হয়।
   if (p.action === "trackDuration") {
+    const vid = String(p.id || "");
+    const secText = String(p.sec == null ? "" : p.sec).trim();
+    if (!/^[a-f0-9]{8}$/.test(vid) || !/^\d{1,5}$/.test(secText)) {
+      return jsonOut({success:false,error:"invalid visit duration"});
+    }
+    const sec = Math.min(Number(secText), 4 * 60 * 60);
+    if (sec <= 0) return jsonOut({success:false,error:"invalid visit duration"});
+    if (globalRateLimited_("visit_duration_" + vid, 8, 60, true)) {
+      return jsonOut({success:false,rateLimited:true});
+    }
+    const durationLock = LockService.getScriptLock();
+    let durationLocked = false;
     try {
-      const vid = String(p.id || "");
-      const sec = Math.min(Math.max(parseInt(p.sec, 10) || 0, 0), 4 * 60 * 60);
-      if (/^[a-f0-9]{8}$/.test(vid) && sec > 0) {
-        const vSheet = getVisitSheet();
-        const lastRow = vSheet.getLastRow();
-        if (lastRow >= 2) {
-          const startRow = Math.max(2, lastRow - 400);
-          const ids = vSheet.getRange(startRow, 4, lastRow - startRow + 1, 1).getValues();
-          for (let n = ids.length - 1; n >= 0; n--) {
-            if (String(ids[n][0]) === vid) {
-              const cell = vSheet.getRange(startRow + n, 5);
-              const prev = parseInt(cell.getValue(), 10) || 0;
-              if (sec > prev) cell.setValue(sec);
-              break;
-            }
+      durationLocked = durationLock.tryLock(3000);
+      if (!durationLocked) return jsonOut({success:false,error:"temporarily unavailable"});
+      const vSheet = getVisitSheet();
+      const lastRow = vSheet.getLastRow();
+      if (lastRow >= 2) {
+        const startRow = Math.max(2, lastRow - 400);
+        const ids = vSheet.getRange(startRow, 4, lastRow - startRow + 1, 1).getValues();
+        for (let n = ids.length - 1; n >= 0; n--) {
+          if (String(ids[n][0]) === vid) {
+            const cell = vSheet.getRange(startRow + n, 5);
+            const prev = parseInt(cell.getValue(), 10) || 0;
+            if (sec > prev) cell.setValue(sec);
+            return jsonOut({success:true,updated:sec > prev});
           }
         }
       }
+      return jsonOut({success:false,error:"visit not found"});
     } catch (err) {
-      // সময় রেকর্ড করতে ব্যর্থ হলে চুপচাপ থাকা হবে
+      return jsonOut({success:false,error:"duration update failed"});
+    } finally {
+      if (durationLocked) { try { durationLock.releaseLock(); } catch (relErr) {} }
     }
-    return jsonOut({success: true});
   }
   // ============ পাবলিক: ফর্ম ফানেল (১ = ফর্ম খুলেছে, ২ = লেখা শুরু, ৩ = জমা দিয়েছে) ============
   if (p.action === "trackFormStage") {
@@ -4452,13 +4472,15 @@ function doGet_internal(e) {
       const r = values[i];
       if (!r[0]) continue;
       const ts = r[0] instanceof Date ? r[0] : new Date(r[0]);
+      const tsMs = ts.getTime();
+      if (!isFinite(tsMs) || tsMs > now.getTime() + 60000) continue;
       const device = String(r[1] || "অজানা");
       const location = String(r[2] || "").trim();
       total++;
 
       if (device === "মোবাইল") mobileCount++;
       else if (device === "ট্যাবলেট") tabletCount++;
-      else desktopCount++;
+      else if (device === "ডেস্কটপ") desktopCount++;
 
       if (location) {
         locationCounts[location] = (locationCounts[location] || 0) + 1;
@@ -4478,7 +4500,7 @@ function doGet_internal(e) {
       if (retCell === "1") returningVisitors++;
       else if (retCell === "0") newVisitors++;
       // গত ৩০ দিনের ভিজিট ঘণ্টা অনুযায়ী (বাংলাদেশ সময়, UTC+6)
-      if ((now.getTime() - ts.getTime()) <= 30 * 24 * 60 * 60 * 1000) {
+      if (tsMs <= now.getTime() && (now.getTime() - tsMs) <= 30 * 24 * 60 * 60 * 1000) {
         hourly[(ts.getUTCHours() + 6) % 24]++;
       }
       if (String(r[3] || "").trim()) {
@@ -4491,7 +4513,7 @@ function doGet_internal(e) {
       if (Object.prototype.hasOwnProperty.call(dailyCounts, dayKey)) {
         dailyCounts[dayKey]++;
       }
-      if ((now.getTime() - ts.getTime()) <= 5 * 60 * 1000) liveNowCount++;
+      if (tsMs <= now.getTime() && (now.getTime() - tsMs) <= 5 * 60 * 1000) liveNowCount++;
     }
 
     const dailyTrend = trendDays.map(function(key) {
