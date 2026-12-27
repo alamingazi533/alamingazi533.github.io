@@ -33,6 +33,6 @@ Record the synthetic row count, outbox state transitions, attempt values, trigge
 ## Known behavior
 - The worker processes one due message per 15-minute trigger invocation.
 - Quota at/below the reserve pauses without consuming an attempt.
-- Retry delays use bounded exponential backoff (5, 10, 20, 40 minutes, capped at 6 hours); the 15-minute trigger cadence means actual retry time may be later.
+- Retry delays use bounded exponential backoff (5, 10, 20, 40, 80 minutes, capped at 6 hours); the 15-minute trigger cadence means actual retry time may be later.
 - Five send failures lead to `DEAD`.
 - MailApp send and spreadsheet state update are not transactional. A crash between them can produce a duplicate on lease recovery.
