@@ -323,7 +323,78 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Assessment:** The restored app may remain absent from the public app list until the existing cache expires, creating inconsistent results immediately after a successful restore. Clear the public-app cache after the append.
 - **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
 
+
+### F-1152 — Backup folder listing caps the returned folder names
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The authenticated `listBackups` action sorts the Drive folder names and returns only `bl.slice(0, 30)`.
+- **Assessment:** The admin response is bounded to at most 30 backup names even if the Drive folder contains more.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1153 — Backup preview restricts sheet selection to a fixed allowlist
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `backupSheetFile_` accepts only Main, Posts, Reviews, Comments, Subscribers, Visits, AdminActivity, and Trash before looking up the CSV.
+- **Assessment:** The preview helper does not accept arbitrary caller-supplied sheet names or use them as unrestricted Drive file selectors.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1154 — Backup preview endpoint requires administrator authentication
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `previewBackupSheet` action compares the supplied password with `getAdminPassword()` before calling `inspectBackupSheet_`.
+- **Assessment:** Backup CSV contents and metadata are not returned through this action to an unauthenticated caller.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1155 — Backup preview helper performs read-only file inspection
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `inspectBackupSheet_` locates the allowlisted CSV, reads its blob as UTF-8, parses it, and returns row/column/header metadata; the helper contains no Drive write, sheet write, or file mutation call.
+- **Assessment:** The preview operation itself does not alter the backup file or the live spreadsheet.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1156 — Backup restore endpoint authenticates and allowlists the destination dataset
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `restoreBackupSheet` checks the administrator password, validates the backup folder name against a fixed pattern, and accepts only the eight known sheet names before calling the restore helper.
+- **Assessment:** Arbitrary folder names and arbitrary sheet names are rejected at the action boundary.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1157 — Backup restore writes into a new staging tab with text formatting
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `restoreBackupSheet_` creates a new `Restore_<sheet>_<timestamp>` tab and sets the destination range number format to `@` before writing CSV values.
+- **Assessment:** This path stages restored data in a separate tab rather than overwriting the source sheet, and text formatting reduces the chance that imported strings are interpreted as spreadsheet formulas. This does not validate the CSV schema.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1158 — Backup restore writes staged rows in bounded 500-row chunks
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The restore helper iterates through the parsed rows in increments of 500 and writes each chunk with `setValues`.
+- **Assessment:** The write operation is divided into bounded batches rather than issuing one spreadsheet write for the entire dataset. This does not impose an overall file or row-count limit.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1159 — Daily backup pruning occurs only after the new backup verifies successfully
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `dailySiteBackup` calls `verifyBackupFolder_` after creating a new backup and invokes `pruneOldBackups_(4)` only when `check.verified === true`; otherwise it logs a verification error and retains old backups.
+- **Assessment:** A newly created but unverified backup does not trigger deletion of older backup folders through this daily path.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1160 — Manual backup creation action requires administrator authentication
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `backupNow` action compares the supplied password with `getAdminPassword()` before calling `createSiteBackup_()`.
+- **Assessment:** The manual backup-creation action is not available through this endpoint without administrator authentication.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1161 — Daily-backup trigger setup action requires administrator authentication
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `setupDailyBackup` action checks the administrator password before calling `setupDailyBackupTrigger_()` and recording the setup activity.
+- **Assessment:** A caller cannot enable or replace the daily-backup trigger through this action without administrator authentication.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
 ## Latest audit checkpoint
-- Audited through **F-1151**.
-- Latest batch: **0 PASS, 7 WARN, 0 FAIL**.
-- Next check: **F-1152**.
+- Audited through **F-1161**.
+- Latest batch: **10 PASS, 0 WARN, 0 FAIL**.
+- Next check: **F-1162**.
