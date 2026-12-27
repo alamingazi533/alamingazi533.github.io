@@ -15,8 +15,9 @@ Validation stages are separate: (1) candidate source review, (2) automated regre
 - Original findings in scope: 96
 - Substantive open WARNs excluded: 4
 - PASS findings tracked here: 92
-- Current candidate has 49 named assertions in `scripts/security-regression-audit.py`; these are source-level regression assertions, not a substitute for Apps Script runtime tests.
-- Latest PR head CI checks were attached but still queued at last inspection; no green CI result is claimed.
+- Current candidate has 49 named checks in `scripts/security-regression-audit.py` (the six dynamic-HTML requirement checks are counted individually); these are source-level checks, not a substitute for Apps Script runtime tests.
+- Initial conservative crosswalk: 16 of the 92 PASS findings have direct named-assertion mappings; 76 remain without a direct mapping in that script. See `audit/92-PASS-ASSERTION-CROSSWALK.md`.
+- A new crosswalk commit was just pushed. No workflow runs were returned for that new head at the time of reconciliation; earlier-head workflow results must not be reused as current-head green checks.
 - Runtime/Browser evidence is not presumed from the original PASS label. Each finding must be explicitly verified before closure.
 
 ## Finding-by-finding tracker
@@ -135,9 +136,8 @@ Validation stages are separate: (1) candidate source review, (2) automated regre
 
 ## Latest execution snapshot — 2026-12-27
 
-- Candidate head: `8c494a05589570ff66dbe769b742d4dcdc8da2c8`.
-- GitHub Actions check-runs attached to this exact head: `validate`, `workflow-security`, `lighthouse`, and CodeQL analyses for Python, JavaScript/TypeScript, and Actions.
-- At the latest poll, all six checks were still `queued`; none is counted as passed.
-- The security regression source currently contains 49 named assertions (including the dynamic-HTML assertion family); the backup/recovery source audit contains 12 source-level checks.
-- The site-validation workflow also invokes the existing SEO, performance, service-worker, image, redirect, privacy, accessibility, internal-link, desktop, mobile, and reader-experience regression scripts.
-- This is execution inventory only. A script being present in the workflow is not evidence of a successful run. No Apps Script/Sheets/Drive/MailApp disposable runtime test has been performed.
+- Crosswalk commit: `84550210f06db1127f60bf6287b0083904fbef16`.
+- The prior head's Site Safety and Workflow Security checks completed successfully; those results are tied to the prior head and are not evidence for this new commit.
+- The prior head's Lighthouse workflow remained in progress at last inspection (four monitored post LCP comparison active; mobile/desktop audits and report steps pending).
+- No workflow runs were returned for the crosswalk commit at the latest check.
+- No disposable Apps Script/Sheets/Drive/MailApp runtime test or disposable browser/admin regression has been performed.
