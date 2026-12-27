@@ -173,7 +173,64 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Assessment:** Header and out-of-range row numbers are rejected by this action.
 - **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
 
+
+### F-1131 — Old-application archiving targets only completed or cancelled applications
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `archiveOldApps_` skips records unless the application status is exactly `সম্পন্ন` or `বাতিল`.
+- **Assessment:** Pending and in-progress applications are excluded from this archive operation.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1132 — Old-application archiving excludes payments still under verification or refund processing
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The archive selector skips rows whose payment status is `যাচাই হচ্ছে` or `ফেরত প্রক্রিয়াধীন`.
+- **Assessment:** Applications with those two active payment states are not selected for personal-data archiving.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1133 — Each old-application archive run is capped at 80 records
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Apply mode processes only `targets.slice(0, 80)` and returns the remaining count.
+- **Assessment:** One execution cannot archive more than 80 selected records; further work requires another run.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1134 — Archive operation copies the original application row to Trash before clearing fields
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** For each selected row, `moveToTrash_("application_archive", row, rv)` is called before the Main-sheet fields are cleared.
+- **Assessment:** The full original row is first copied into the Trash archive path, providing a recovery copy before the visible personal fields are removed.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1135 — Archive operation retains the Main-sheet row while clearing selected personal-data columns
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The operation labels the existing row `আর্কাইভ করা আবেদন`, clears columns 3–14, 17–18, and 25, and does not call `deleteRow`.
+- **Assessment:** The row remains in place for record continuity while selected personal fields are cleared; this does not establish that every possible personal-data field is erased.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1136 — Old-application archive action requires admin password and a ScriptLock
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `archiveOldApps` action checks `p.password` against `getAdminPassword()`, obtains the project ScriptLock, waits up to 20 seconds, and releases it in `finally`.
+- **Assessment:** The archive operation is authenticated and serialized against other code paths using the same project lock.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1137 — Google-index checker accepts only normalized short slugs and caps each request at 25
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `checkGoogleIndex` lowercases each supplied comma-separated slug, removes non-alphanumeric characters, truncates each to eight characters, filters empty values, and slices the list to 25.
+- **Assessment:** Arbitrary caller-supplied URLs are not forwarded; the checker receives URLs constructed under the fixed site path, with at most 25 normalized slug entries.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1138 — Google-index checker proceeds with shared status update even when lock acquisition fails
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `checkGoogleIndex` branch catches and ignores an error from `cLock.waitLock(20000)`, then continues reading and writing the shared `GOOGLE_STATUS` property and later attempts to release the lock.
+- **Assessment:** If lock acquisition fails, concurrent executions can perform overlapping read-modify-write updates and overwrite one another's status changes. The operation should stop or fail closed when the lock is not acquired.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
 ## Latest audit checkpoint
-- Audited through **F-1130**.
-- Latest batch: **9 PASS, 3 WARN, 0 FAIL**.
-- Next check: **F-1131**.
+- Audited through **F-1138**.
+- Latest batch: **7 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1139**.
