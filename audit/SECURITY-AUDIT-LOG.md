@@ -649,3 +649,16 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1193**.
 - Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
 - Next check: **F-1194**.
+
+
+### F-1194 — Public reader-question submission has a server-side hourly cap and recent duplicate suppression
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `askQuestion` handler applies `globalRateLimited_("askq", 15, 3600)` before reading/writing the Questions sheet, limiting the project-wide bucket to 15 accepted attempts per 60-minute window (subject to the documented best-effort cache counter behavior). It also compares the submitted question against up to the latest 30 stored question texts and returns success without appending an exact trimmed duplicate.
+- **Assessment:** The endpoint has server-side throttling and recent duplicate suppression; the browser's localStorage limit is not the sole control. The global cap is shared across visitors, not per visitor.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1194**.
+- Latest batch: **1 PASS, 0 WARN, 0 FAIL**.
+- Next check: **F-1195**.
