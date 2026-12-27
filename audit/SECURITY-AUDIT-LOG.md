@@ -445,7 +445,64 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Assessment:** A health display using `BACKUP_LAST` can show a recent backup time even though no new backup artifact was created at that time. Distinguish “last checked/unchanged” from “last backup actually created.”
 - **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
 
+
+### F-1169 — Weekly digest limits the number of newly featured posts
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `sendWeeklyDigest` filters eligible posts to those dated within seven days and applies `.slice(0, 10)` before building the email.
+- **Assessment:** One digest email cannot include an unbounded number of post entries through this selection path.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1170 — Weekly digest deduplicates subscriber email addresses
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `sendWeeklyDigest` normalizes each address to lowercase and trimmed text, checks a per-run `seen` map, and marks an address seen before attempting delivery.
+- **Assessment:** Duplicate rows with the same normalized address are not intentionally sent duplicate copies during one digest run.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1171 — Weekly digest excludes explicitly pending subscribers
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The digest loop skips a subscriber row when its status column equals `pending`.
+- **Assessment:** Explicitly pending subscription records are excluded from this weekly email path.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1172 — Weekly digest reserves a margin from the reported daily email quota
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `sendWeeklyDigest` sets its send-loop ceiling to `MailApp.getRemainingDailyQuota() - 5`; if quota lookup throws, it uses a fallback ceiling of 50.
+- **Assessment:** When quota lookup succeeds, the digest intentionally stops five messages below the reported remaining quota. This does not guarantee delivery or account for other concurrent mail senders.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1173 — Weekly report is addressed to the configured administrator email
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `sendWeeklyReport` calls `MailApp.sendEmail(ADMIN_EMAIL, ...)`; it does not derive the recipient from request parameters or subscriber rows.
+- **Assessment:** The report recipient is fixed by the server-side administrator email configuration in this function.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1174 — Application-source analytics endpoint requires administrator authentication
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `appSources` action compares `p.password` with `getAdminPassword()` and returns a wrong-password response before reading the Main or Posts sheets.
+- **Assessment:** The analytics aggregation is not exposed through this action without the administrator password.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1175 — Application-source analytics response caps its ranked list at 30 entries
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** After aggregating source counts and sorting them descending, `appSources` applies `.slice(0, 30)` to the returned list.
+- **Assessment:** The response list is capped at 30 source entries, although the aggregation still scans the source column and Posts sheet.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1176 — Alert checker silently skips static-page backlog detection when its hash map is unavailable
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `checkAlerts` catches JSON parsing errors for `SG_HASHES` and sets `hashes` to null; the pending-page calculation and `PENDING_SINCE` handling run only inside `if (hashes)`.
+- **Assessment:** If the property is absent or malformed, this check produces no backlog alert and does not report that the comparison data is unavailable. Emit a separate diagnostic when the hash map cannot be loaded.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
 ## Latest audit checkpoint
-- Audited through **F-1168**.
-- Latest batch: **0 PASS, 2 WARN, 0 FAIL**.
-- Next check: **F-1169**.
+- Audited through **F-1176**.
+- Latest batch: **7 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1177**.
