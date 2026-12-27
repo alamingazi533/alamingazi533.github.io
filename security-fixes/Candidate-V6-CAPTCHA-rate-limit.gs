@@ -4079,20 +4079,24 @@ function doGet_internal(e) {
     if (!Array.isArray(urls)) return jsonOut({success:false,error:"invalid URL list"});
     const results = urls.slice(0, 8).map(function (u) {
       u = String(u || "").trim();
-      let parsed;
-      try { parsed = new URL(u); } catch (e) { return {url:u,code:0,error:"bad url"}; }
-      const protocol = String(parsed.protocol || "").toLowerCase();
-      const host = String(parsed.hostname || "").toLowerCase().replace(/\.$/, "");
-      const isIpLiteral = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.indexOf(":") >= 0;
+      const authorityMatch = u.match(/^(https?):\/\/([^\/?#]+)(?:[\/?#]|$)/i);
+      if (!authorityMatch || /[\\\\\s\x00-\x1f]/.test(u)) return {url:u,code:0,error:"bad url"};
+      const protocol = authorityMatch[1].toLowerCase();
+      const authority = authorityMatch[2];
+      if (authority.indexOf("@") >= 0 || authority.charAt(0) === "[") return {url:u,code:0,error:"destination not allowed"};
+      const colonAt = authority.lastIndexOf(":");
+      const host = (colonAt >= 0 ? authority.slice(0, colonAt) : authority).toLowerCase().replace(/\.$/, "");
+      const port = colonAt >= 0 ? authority.slice(colonAt + 1) : "";
+      const isIpLiteral = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || authority.indexOf(":") >= 0;
       const localHost = !host || host === "localhost" || host.endsWith(".localhost") ||
         host.endsWith(".local") || host.endsWith(".internal") ||
         host === "metadata.google.internal" || host === "metadata";
-      if ((protocol !== "http:" && protocol !== "https:") || parsed.username || parsed.password ||
-          parsed.port && !["80","443"].includes(parsed.port) || isIpLiteral || localHost) {
+      if (!/^[a-z0-9.-]+$/.test(host) || (port && !["80","443"].includes(port)) ||
+          (protocol !== "http" && protocol !== "https") || isIpLiteral || localHost) {
         return {url:u,code:0,error:"destination not allowed"};
       }
       try {
-        const r = UrlFetchApp.fetch(parsed.href, {muteHttpExceptions: true, followRedirects: false, method: "get", headers: {"User-Agent": "Mozilla/5.0 (compatible; LinkCheck)"}});
+        const r = UrlFetchApp.fetch(u, {muteHttpExceptions: true, followRedirects: false, method: "get", headers: {"User-Agent": "Mozilla/5.0 (compatible; LinkCheck)"}});
         return {url:u, code:r.getResponseCode(), redirectNotFollowed:[301,302,303,307,308].includes(r.getResponseCode())};
       } catch (e) { return {url:u,code:0,error:String(e).slice(0,80)}; }
     });
