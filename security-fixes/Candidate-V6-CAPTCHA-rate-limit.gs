@@ -4031,29 +4031,38 @@ function doGet_internal(e) {
 
   if (p.action === "listScheduledPosts") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
+    const offsetText = String(p.offset == null ? "0" : p.offset).trim();
+    const limitText = String(p.limit == null ? "50" : p.limit).trim();
+    if (!/^\d{1,7}$/.test(offsetText) || !/^\d{1,3}$/.test(limitText)) {
+      return jsonOut({success:false,error:"invalid pagination"});
+    }
+    const offset = Number(offsetText), limit = Number(limitText);
+    if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      return jsonOut({success:false,error:"invalid pagination"});
+    }
     const postSheet = getPostSheet();
     ensurePostExtraColumns(postSheet);
-    const values = postSheet.getDataRange().getValues();
+    const lastRow = postSheet.getLastRow();
+    const values = lastRow >= 2 ? postSheet.getRange(2, 1, lastRow - 1, 13).getValues() : [];
     const posts = [];
-    for (let i = 1; i < values.length; i++) {
+    for (let i = 0; i < values.length; i++) {
       const r = values[i];
-      if (!r[1]) continue;
-      if (isPostDraft(r[12])) continue;
+      if (!r[1] || isPostDraft(r[12])) continue;
       const pa = r[8];
-      if (!(pa instanceof Date)) continue;
-      if (pa.getTime() <= Date.now()) continue;
+      if (!(pa instanceof Date) || !Number.isFinite(pa.getTime()) || pa.getTime() <= Date.now()) continue;
       posts.push({
-        rowIndex: i + 1,
-        id: getPostId(r, i + 1),
-        title: r[1],
-        content: r[2],
-        category: r[7] || "সাধারণ আপডেট",
+        rowIndex: i + 2,
+        id: getPostId(r, i + 2),
+        title: String(r[1] || "").slice(0, 180),
+        category: String(r[7] || "সাধারণ আপডেট").slice(0, 80),
         imageUrl: blogImageUrl(r[4]),
         publishAt: pa.toISOString()
       });
     }
     posts.sort(function(a, b) { return new Date(a.publishAt).getTime() - new Date(b.publishAt).getTime(); });
-    return jsonOut({success: true, posts: posts});
+    const total = posts.length;
+    const page = posts.slice(offset, offset + limit);
+    return jsonOut({success:true,posts:page,total:total,offset:offset,limit:limit,nextOffset:offset + page.length,hasMore:offset + page.length < total});
   }
 
   // ============ অ্যাডমিন: ভেরিফাইড পেমেন্ট ভিত্তিক আয় (ফি Script Property FEE_PER_APPLICATION, ডিফল্ট ২০ টাকা) ============
