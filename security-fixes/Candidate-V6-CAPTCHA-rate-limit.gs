@@ -4024,15 +4024,28 @@ function doGet_internal(e) {
   }
   if (p.action === "listRevisions") {
     if (p.password !== getAdminPassword()) return jsonOut({success: false, error: "wrong password"});
+    const postId = String(p.id || "").trim();
+    if (!postId || postId.length > 100) return jsonOut({success:false,error:"invalid post id"});
     const hs = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("PostHistory");
     const revs = [];
-    if (hs && hs.getLastRow() > 1) {
-      const hv = hs.getRange(2, 1, hs.getLastRow() - 1, 5).getValues();
-      for (let i = hv.length - 1; i >= 0 && revs.length < 10; i--) {
-        if (String(hv[i][1]) === String(p.id || "")) revs.push({ts: hv[i][0] instanceof Date ? hv[i][0].toISOString() : String(hv[i][0]), title: hv[i][2], content: hv[i][3], category: hv[i][4]});
+    let cursor = hs ? hs.getLastRow() : 1;
+    let scannedRows = 0;
+    const maxScanRows = 3000, batchSize = 500;
+    while (cursor > 1 && revs.length < 10 && scannedRows < maxScanRows) {
+      const take = Math.min(batchSize, cursor - 1, maxScanRows - scannedRows);
+      const startRow = cursor - take + 1;
+      const batch = hs.getRange(startRow, 1, take, 5).getValues();
+      for (let i = batch.length - 1; i >= 0 && revs.length < 10; i--) {
+        const row = batch[i];
+        if (String(row[1] || "") !== postId) continue;
+        const ts = row[0] instanceof Date && !isNaN(row[0].getTime()) ? row[0].toISOString() : String(row[0] || "");
+        revs.push({ts:ts,title:row[2],content:row[3],category:row[4]});
       }
+      scannedRows += take;
+      cursor = startRow - 1;
     }
-    return jsonOut({success: true, revisions: revs});
+    const partial = cursor > 1 && revs.length < 10;
+    return jsonOut({success:true,revisions:revs,scannedRows:scannedRows,partial:partial,hasMore:cursor>1});
   }
 
   // ============ অ্যাডমিন: পোস্টের ভেতরের বাইরের লিংক কাজ করছে কিনা দেখা (একবারে সর্বোচ্চ ৮টা) ============
