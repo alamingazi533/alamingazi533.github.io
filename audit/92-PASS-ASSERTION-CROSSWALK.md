@@ -93,8 +93,41 @@ This list is a triage index, not a claim that every listed item is still defecti
 ## Current conclusion
 
 - Named source regression checks: 49.
-- Directly mapped findings identified in this initial pass: 16 PASS findings, plus the separate F-1183 WARN check.
-- Remaining PASS findings without a direct mapping in this script: 76.
+- Directly mapped findings after the expanded source-assertion batch: 61 PASS findings, plus the separate F-1183 WARN check.
+- Remaining PASS findings without a direct mapping in this script: 31.
 - Apps Script/Sheets/Drive/MailApp runtime validation: not performed.
 - Disposable browser/admin regression: not performed.
 - PR #226 must remain Draft and unmerged.
+
+
+## Expanded direct mappings added in the next source-assertion batch
+
+The following finding IDs now have a directly relevant named source assertion in the current candidate script:
+
+| Finding(s) | Assertion name |
+|---|---|
+| F-1121, F-1123 | Subscription confirmation validates and normalizes bounded email and rate-limits attempts |
+| F-1122 | Subscription confirmation only transitions pending records |
+| F-1124, F-1125 | Application history endpoint authenticates and caps returned events |
+| F-1126 | Admin activity endpoint authenticates and caps rows |
+| F-1127 | Blocklist listing authenticates and caps records |
+| F-1128–F-1130 | Blocklist writes validate types, normalize values, and serialize mutations |
+| F-1131–F-1136 | Old-application archive excludes active payment states and is bounded and reversible |
+| F-1137, F-1144, F-1146 | Google index checker normalizes and caps slugs and rejects empty batches |
+| F-1141, F-1142 | Search report force refresh is throttled and payload is bounded before caching |
+| F-1147 | Trash app restore rejects duplicate application IDs |
+| F-1148, F-1153, F-1154 | Backup preview is size-bounded and restricted to known sheets |
+| F-1156–F-1158, F-1165, F-1166 | Backup restore verifies manifest integrity and uses bounded staging writes |
+| F-1159 | Backup pruning follows successful verification only |
+| F-1188, F-1189 | Status-note listing requires admin auth and enforces bounded pagination |
+| F-1190 | Link-check endpoint limits outbound attempts and disables redirects |
+| F-1192 | Bulk applicant-image privacy operation reports partial failures |
+| F-1196, F-1197 | Visit tracking returns explicit rate-limit and persistence outcomes |
+| F-1198–F-1200 | Visit analytics rejects future timestamps and normalizes device categories |
+| F-1201, F-1202 | Visit duration updates use a bounded rate limiter and lock |
+| F-1203 | Registration evidence upload validates MIME type and byte size |
+| F-1204, F-1208 | CAPTCHA issuance uses a lock-protected rolling-window reservation |
+
+The candidate script now contains 70 literal named `check(...)` call sites plus five additional dynamic checks produced by the six-item escaped-HTML loop, for **75 executed checks** when the loop is expanded. The first run of the expanded batch reported 68/75; seven assertions were corrected to match the actual candidate source. The corrected commit still requires a fresh green CI run before these assertions can be called passing.
+
+The crosswalk count is a static source-mapping count, not proof that the mapped behavior works under Apps Script services or in a browser.
