@@ -4,28 +4,28 @@ Last reconciled: 2026-12-27
 Branch: `audit/final-remediation-batch-2026-12-27`
 PR: #226 (Draft; keep unmerged)
 
-This file contains only unfinished work. Completed source-mapping work has been removed from this active list.
+This file lists unfinished work only. Completed source-mapping and isolated sequential CAPTCHA harness tasks are not listed as pending.
 
 ## Remaining tasks
 
-1. **Run isolated Apps Script runtime tests.**
-   - Prepared the execution matrix and isolation safeguards in `security-fixes/ISOLATED-APPS-SCRIPT-RUNTIME-TEST-PLAN.md`; this is preparation only, not runtime evidence.
-   - Use a disposable Apps Script project and synthetic spreadsheet only.
-   - Cover CAPTCHA issuance/verification, CacheService behavior, ScriptLock contention, pagination, moderation, backup/restore, Drive privacy outcomes, and MailApp retry/deduplication.
-   - No production project, production spreadsheet, applicant data, live triggers, or real recipients.
+1. **Complete isolated Apps Script runtime tests.**
+   - CAPTCHA isolated reset and sequential rolling-window harness: PASS (user-reported Apps Script execution logs recorded in `audit/runtime-evidence/CAPTCHA-LIMITER-SEQUENTIAL-RUNTIME-2026-12-27.md`).
+   - One 40-attempt concurrent-batch smoke run was observed, but true overlapping multi-execution contention was NOT tested.
+   - Still required: concurrent ScriptLock behavior, CacheService early-eviction characterization, CAPTCHA issue/verify integration, pagination, moderation, backup/restore, Drive privacy, and MailApp outbox tests.
+   - Use only a disposable Apps Script project and synthetic spreadsheet/files. No production project, applicant data, live triggers, or real recipients.
 
-2. **Complete the four open security findings or document a safe accepted-risk decision.**
-   - F-1183: DNS/private-IP SSRF boundary in the link checker.
-   - F-1195: reader-question quota has no trustworthy per-visitor identity.
+2. **Resolve the four open security WARNs or obtain an explicit, safe risk decision.**
+   - F-1183: reviewed and documented in F-1264. Current Apps Script fetch cannot guarantee connection-time DNS/IP enforcement. A trusted IP-enforcing proxy is the complete mitigation; disabling arbitrary URL fetching is the safe fallback. No proxy is configured, and the existing feature was not silently disabled. WARN remains.
+   - F-1195: reader-question quota has no trustworthy per-visitor identity in the current request path.
    - F-1209: CacheService eviction can reset temporary rate-limit state.
-   - F-1210: project-wide ScriptLock contention and missing load/runtime evidence.
+   - F-1210: project-wide ScriptLock contention requires real isolated concurrency/load measurement.
 
 3. **Run disposable browser/admin regression.**
    - Verify pagination, stale-response handling, moderation, backup preview/restore safeguards, receipt privacy, and error/retry states against a test deployment.
 
 4. **Fresh CI and final evidence reconciliation.**
-   - Run and verify all required workflows on the latest PR head after the five new source assertions.
-   - Reconcile every finding against actual test evidence; source assertions are not runtime evidence.
+   - Verify all required workflows on the latest PR head after every audit/documentation/code commit.
+   - Reconcile each finding against actual test evidence; source assertions and harness preparation are not runtime evidence.
    - Keep PR #226 Draft until all required validation is complete.
 
 5. **Production-readiness review.**
