@@ -480,7 +480,7 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw2FzjW0j1KP9rGUtiRO
   window.fetch = function(input, init){
     let requestUrl = '';
     try{
-      requestUrl = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+      requestUrl = typeof input === 'string' ? input : (input && (input.url || input.href) ? (input.url || input.href) : '');
       if(requestUrl.indexOf(SCRIPT_URL) === 0){
         init = Object.assign({}, init || {}, { cache: 'no-store', referrerPolicy: 'no-referrer' });
       }
