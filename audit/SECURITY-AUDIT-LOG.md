@@ -1147,7 +1147,7 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 
 ### F-1242 — F-1183 link-checker destination and redirect hardening (partial)
 - **Result:** WARN (meaningful mitigations added; DNS-resolution boundary remains unresolved).
-- Link checker now parses URLs with the V8 `URL` parser; accepts only HTTP(S), rejects embedded credentials, nonstandard ports, literal IPv4/IPv6 addresses, localhost names, and `.local`/`.internal` hostnames. Redirect following is disabled, so a public URL cannot automatically redirect the server-side fetch to another destination. Redirect responses are identified rather than followed. Request count remains capped at eight.
+- Link checker uses Apps Script-compatible regular-expression authority parsing; accepts only HTTP(S), rejects embedded credentials, nonstandard ports, literal IPv4/IPv6 addresses (including common numeric shorthand/hex forms), localhost names, and `.local`/`.internal` hostnames. Redirect following is disabled, so a public URL cannot automatically redirect the server-side fetch to another destination. Redirect responses are identified rather than followed. Request count remains capped at eight.
 - Added CI assertions for the obvious local/IP rejection and disabled redirects.
 - **Residual risk:** A public-looking hostname may resolve to a private or metadata IP, and DNS rebinding/answer changes cannot be reliably prevented with this Apps Script-only implementation. Therefore this does not establish complete SSRF protection and F-1183 remains WARN. Do not treat this as a full SSRF fix. A complete boundary requires a trusted external checker/proxy that resolves and enforces public destination IP policy at connection time, or disabling server-side fetching altogether.
 - **Remaining:** Verify V8 URL support and URL edge cases, literal IPv4/IPv6 forms, redirects, and allowed public hosts in a disposable Apps Script project. No outbound fetch was executed during this patch and no live site links were checked.
@@ -1159,3 +1159,9 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Replaced the WHATWG `URL` constructor with bounded authority parsing using standard JavaScript regular expressions. Apps Script V8 does not provide a browser DOM environment, so relying on a browser-style URL global would be unsafe without a runtime guarantee. The checker now parses the HTTP(S) scheme and authority itself, rejects userinfo, bracketed IPv6/IP literals, malformed host characters, backslashes/control/whitespace, and nonstandard ports, while continuing to disable redirects.
 - Updated the regression assertion to require the Apps Script-compatible parser and prohibit `new URL(u)`.
 - **Residual:** Hostname DNS resolution to private/metadata IPs remains unenforceable here; F-1183 remains WARN.
+
+
+### F-1244 — F-1242 alternate numeric IP notation rejection
+- **Result:** PASS (static implementation and regression assertion; runtime URL-fetch behavior pending).
+- Expanded the link-checker destination guard to reject numeric-only and hexadecimal/dotted numeric host forms commonly interpreted as alternate IPv4 representations, not just four-part dotted-decimal addresses. The regression suite now requires this guard.
+- **Residual:** Hostnames that resolve to private/metadata IPs remain outside the guarantees of this Apps Script-only control. F-1183 remains WARN.
