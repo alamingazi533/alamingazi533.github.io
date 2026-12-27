@@ -1034,3 +1034,13 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 
 - **F-1227 follow-up:** The first candidate request transport was corrected before completion: question moderation now uses the existing authenticated POST compatibility shim (`{__get:true, params}`), not a credential-bearing GET URL. This matches the backend rule that rejects sensitive credentials in query strings and also avoids long fingerprint query URLs.
 - **Post-patch syntax checks:** Candidate Apps Script parse PASS; all 42 inline admin scripts parse PASS. Synthetic fingerprint checks: unique match, stale/missing match, duplicate match refusal, and stale-status refusal all PASS.
+
+ 
+### F-1228 — Old applicant-image privacy operation reports partial failures
+- **Result:** PASS (static implementation review and synthetic result-state checks; Apps Script/Drive runtime tests pending).
+- **Finding addressed:** F-1192. The previous `lockOldUploads` action swallowed each Drive permission exception and always returned `success:true`, so the admin UI could claim completion while files remained shared.
+- **Change:** The isolated candidate now reports `attempted`, `changed`, `alreadyPrivate`, `failed`, and `failedFolders`. It catches folder lookup/enumeration and per-file permission errors separately, verifies the sharing access after each attempted permission change, and returns `complete`, `partial`, or `failed`. No file IDs, names, or applicant details are included in the response.
+- **Admin UI:** Displays complete/partial/failed distinctly with counts and advises retry after partial failure. A retry is safe: already-private files are counted and skipped; files still shared are attempted again.
+- **Synthetic checks:** All-success, partial file failure, all-file failure, empty folder set, and folder enumeration/listing failure result classifications checked. Invalid/missing file and insufficient-permission cases are represented as per-file exceptions; actual Drive behavior is not simulated.
+- **Remaining:** Run the test matrix in a disposable Apps Script project with synthetic files and controlled permissions. Confirm folder enumeration behavior, permission-change failures, and retry/idempotency against Drive. No live applicant files were accessed or changed.
+- **Safety:** Candidate source, admin UI, and audit documentation only on `audit/final-remediation-batch-2026-12-27`. No production Drive permissions, Apps Script project, Google Sheets, default branch, public site, or deployment changed.
