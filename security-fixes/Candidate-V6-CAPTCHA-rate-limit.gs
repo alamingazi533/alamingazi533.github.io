@@ -2149,6 +2149,40 @@ function syncStaticPages_() {
 // পোস্ট বদলালে চুপচাপ চেষ্টা করে; ব্যর্থ হলে মূল কাজ আটকায় না
 // সেভ/এডিটের সময় GitHub-এ অনেক ফাইল লেখা সেভ ধীর করছিল।
 // এখন সেভ সঙ্গে সঙ্গে শেষ হয়; GitHub আপডেট ~১ মিনিট পরে ব্যাকগ্রাউন্ডে হয়।
+function claimSyncRun_() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(3000)) return {ok:false,error:"sync guard busy"};
+  try {
+    const pr = PropertiesService.getScriptProperties();
+    const running = Number(pr.getProperty("SYNC_RUNNING") || 0);
+    if (running && Date.now() - running < 5 * 60 * 1000) return {ok:false,error:"sync already running"};
+    const owner = Utilities.getUuid();
+    pr.setProperty("SYNC_OWNER", owner);
+    pr.setProperty("SYNC_RUNNING", String(Date.now()));
+    return {ok:true,owner:owner};
+  } finally { lock.releaseLock(); }
+}
+function refreshSyncRun_(owner) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(3000)) return false;
+  try {
+    const pr = PropertiesService.getScriptProperties();
+    if (pr.getProperty("SYNC_OWNER") !== owner) return false;
+    pr.setProperty("SYNC_RUNNING", String(Date.now()));
+    return true;
+  } finally { lock.releaseLock(); }
+}
+function releaseSyncRun_(owner) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(3000)) return false;
+  try {
+    const pr = PropertiesService.getScriptProperties();
+    if (pr.getProperty("SYNC_OWNER") !== owner) return false;
+    pr.deleteProperty("SYNC_OWNER");
+    pr.deleteProperty("SYNC_RUNNING");
+    return true;
+  } finally { lock.releaseLock(); }
+}
 function scheduleSync_(ms) {
   try {
     const trs = ScriptApp.getProjectTriggers();
@@ -2175,15 +2209,28 @@ function runDeferredSync_() {
       if (t.getHandlerFunction() === "runDeferredSync_") ScriptApp.deleteTrigger(t);
     });
   } catch (e0) {}
-  const running = Number(pr.getProperty("SYNC_RUNNING") || 0);
-  if (running && Date.now() - running < 5 * 60 * 1000) { scheduleSync_(60000); return; }
-  pr.setProperty("SYNC_RUNNING", String(Date.now()));
-  let pending = 0;
+  const claim = claimSyncRun_();
+  if (!claim.ok) { scheduleSync_(60000); return; }
+  const owner = claim.owner;
+  let pending = 0, failure = "";
   try {
-    try { publishSnapshotToGithub_(); } catch (e1) {}
-    try { const r = syncStaticPages_(); pending = (r && r.pending) || 0; } catch (e2) {}
-  } finally {
-    pr.deleteProperty("SYNC_RUNNING");
+    const snap = publishSnapshotToGithub_();
+    if (!snap || !snap.ok) throw new Error("snapshot: " + ((snap && snap.error) || "unknown"));
+    const r = syncStaticPages_();
+    if (!r || !r.ok) throw new Error("static sync: " + ((r && r.error) || "unknown"));
+    pending = r.pending || 0;
+    pr.deleteProperty("SYNC_LAST_ERROR");
+    pr.deleteProperty("SYNC_RETRY_COUNT");
+  } catch (err) {
+    failure = String(err).slice(0,180);
+    pr.setProperty("SYNC_LAST_ERROR", failure);
+  } finally { releaseSyncRun_(owner); }
+  if (failure) {
+    const retry = Number(pr.getProperty("SYNC_RETRY_COUNT") || 0) + 1;
+    pr.setProperty("SYNC_RETRY_COUNT", String(retry));
+    if (retry <= 3) scheduleSync_(Math.min(5 * 60000 * retry, 30 * 60000));
+    else logAdminActivity_("deferred_sync_failed", "retry limit reached: " + failure);
+    return;
   }
   const chain = Number(pr.getProperty("SYNC_CHAIN") || 0);
   if (pending > 0 && chain < 12) { pr.setProperty("SYNC_CHAIN", String(chain + 1)); scheduleSync_(60000); }
@@ -4456,21 +4503,22 @@ function configuredApplicationFee_() {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     const pr = PropertiesService.getScriptProperties();
     if (!pr.getProperty("GITHUB_TOKEN")) return jsonOut({success:false,error:"আগে GitHub টোকেন সেভ করুন।"});
-    const run = Number(pr.getProperty("SYNC_RUNNING") || 0);
-    if (run && Date.now() - run < 5 * 60 * 1000) return jsonOut({success:false,error:"সিঙ্ক আগে থেকেই চলছে, কিছুক্ষণ পরে দেখুন।"});
-    pr.setProperty("SYNC_RUNNING", String(Date.now()));
+    const claim = claimSyncRun_();
+    if (!claim.ok) return jsonOut({success:false,error:"সিঙ্ক আগে থেকেই চলছে বা guard ব্যস্ত, কিছুক্ষণ পরে দেখুন।"});
+    const owner = claim.owner;
     let pending = 0, rounds = 0, err = "";
     const t0 = Date.now();
     try {
-      try { publishSnapshotToGithub_(); } catch (e1) {}
+      const snapshotResult = publishSnapshotToGithub_();
+      if (!snapshotResult || !snapshotResult.ok) throw new Error("snapshot publish failed: " + ((snapshotResult && snapshotResult.error) || "unknown"));
       do {
         const r = syncStaticPages_(); rounds++;
         if (!r || !r.ok) { err = (r && r.error) || "failed"; pending = 0; break; }
         pending = r.pending || 0;
-        pr.setProperty("SYNC_RUNNING", String(Date.now()));
+        if (!refreshSyncRun_(owner)) throw new Error("sync ownership lost or guard busy");
       } while (pending > 0 && Date.now() - t0 < 100000);
     } catch (e2) { err = String(e2).slice(0, 120); }
-    finally { pr.deleteProperty("SYNC_RUNNING"); }
+    finally { releaseSyncRun_(owner); }
     if (pending > 0) { try { scheduleSync_(30000); } catch (e3) {} }
     logAdminActivity_("admin_sync_all", "pending=" + pending + " rounds=" + rounds + (err ? " err=" + err : ""));
     if (err) return jsonOut({success:false, error:"সিঙ্ক ব্যর্থ: " + err, pending: pending});
@@ -4482,9 +4530,11 @@ function configuredApplicationFee_() {
     try {
       const r = publishSnapshotToGithub_();
       if (!r.ok) return jsonOut({success:false, error: r.error === "no token" ? "আগে GitHub টোকেন সেভ করুন।" : ("আপডেট হয়নি: " + r.error)});
-      let pend = 0;
-      try { const sr = syncStaticPages_(); pend = (sr && sr.pending) || 0; } catch (e3) {}
-      return jsonOut({success:true, pending: pend});
+      let sr;
+      try { sr = syncStaticPages_(); }
+      catch (e3) { return jsonOut({success:false,partial:true,snapshotPublished:true,error:"snapshot published but static sync failed: "+String(e3).slice(0,120)}); }
+      if (!sr || !sr.ok) return jsonOut({success:false,partial:true,snapshotPublished:true,error:"snapshot published but static sync failed: "+((sr&&sr.error)||"unknown")});
+      return jsonOut({success:true, pending: sr.pending||0, snapshotPublished:true});
     } catch (err) {
       return jsonOut({success:false, error:"আপডেট হয়নি: " + String(err).slice(0, 120)});
     }
