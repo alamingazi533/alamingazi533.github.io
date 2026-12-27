@@ -474,6 +474,46 @@ check("Registration evidence upload validates MIME type and byte size",
     and 'sniffImageType_(decoded)' in gs,
     "F-1203: uploaded evidence must be checked against allowed content types and a byte-size ceiling")
 
+
+check("Follow-up date rejects normalized invalid calendar dates",
+    'const dm = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(raw);' in gs
+    and 'dateValue.getFullYear()!==yy' in gs
+    and 'dateValue.getMonth()!==mm-1' in gs
+    and 'dateValue.getDate()!==dd' in gs,
+    "F-1149: follow-up dates must round-trip year/month/day and reject JavaScript-normalized invalid dates")
+check("Google index status reads and writes serialize under one ScriptLock",
+    'if (p.action === "getGoogleStatus" || p.action === "setGoogleStatus")' in gs
+    and 'gLock.tryLock(15000)' in gs
+    and 'if (!gLocked) return jsonOut({success:false,error:"Google status is busy; try again"});' in gs
+    and 'gLock.releaseLock()' in gs,
+    "F-1138/F-1139: shared Google index status updates must fail closed when the common writer lock is unavailable")
+check("Backup folder listing is capped and backup creation actions authenticate",
+    'backups: bl.slice(0, 30)' in gs
+    and 'if (p.action === "backupNow")' in gs
+    and 'if (p.password !== getAdminPassword())' in gs
+    and 'if (p.action === "setupDailyBackup")' in gs,
+    "F-1152/F-1160/F-1161: backup listing must be bounded and manual/daily-trigger setup endpoints authenticated")
+check("Weekly digest limits featured posts, deduplicates valid subscribers, skips pending, and reserves quota",
+    'sgEligible(weeklyPosts_())' in gs
+    and '.slice(0, 10)' in gs
+    and 'const values = getSubscribeSheet().getDataRange().getValues(), seen = {};' in gs
+    and 'if (String(values[i][2] || "") === "pending") continue;' in gs
+    and '|| seen[em]' in gs
+    and 'MailApp.getRemainingDailyQuota() - 5' in gs,
+    "F-1169–F-1172: weekly digest must bound featured posts, deduplicate valid recipients, skip pending subscribers, and retain quota margin")
+check("Weekly report is sent to the configured administrator address",
+    'MailApp.sendEmail(ADMIN_EMAIL' in gs,
+    "F-1173: weekly report must use the configured administrator recipient, not a caller-supplied address")
+check("Application-source analytics endpoint authenticates and caps ranked output",
+    'if (p.action === "appSources")' in gs
+    and 'p.password !== getAdminPassword()' in gs
+    and '.slice(0, 30)' in gs,
+    "F-1174/F-1175: application-source analytics must require admin authentication and cap the ranked response")
+check("Legacy CAPTCHA accepts only complete decimal operands and exact integer answers",
+    'if (!/^\\d{1,2}$/.test(aText) || !/^\\d{1,2}$/.test(bText) || !/^\\d{1,2}$/.test(answerText)) return false;' in gs
+    and 'Number(answerText) !== a + b' in gs,
+    "F-1215: legacy CAPTCHA must reject partially numeric and non-integer answer strings")
+
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
     print(f"{'PASS' if ok else 'FAIL'}: {name}")
