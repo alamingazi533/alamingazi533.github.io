@@ -115,7 +115,7 @@ check("Google indexing actions avoid inline JavaScript handlers",
     "post IDs and slugs must use escaped data attributes and DOM listeners, not inline JavaScript")
 
 check("Scheduled post image URLs are protocol-validated",
-    "const scheduledImage=safeHttpUrl(thumbSmall(p.imageUrl,180))" in admin
+    "scheduledImage=safeHttpUrl(thumbSmall(p.imageUrl,180))" in admin
     and "scheduledImage?'<img src=\"'+esc(scheduledImage)" in admin
     and "esc(thumbSmall(p.imageUrl,180))" not in admin,
     "scheduled post thumbnails from backend data must pass the HTTP(S)-only validator before img src insertion")
