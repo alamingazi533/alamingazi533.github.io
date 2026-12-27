@@ -1103,3 +1103,151 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1078**.
 - Latest batch: **4 PASS, 2 WARN, 0 FAIL**.
 - Next check: **F-1079**.
+
+
+## Batch F-1079–F-1098 — Public app links and review moderation
+
+### F-1079 — Public app click/share tracking has no visible request-rate limit
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `trackAppClick` branch accepts an app ID and updates a counter without calling `globalRateLimited_` or another visible per-client/request ceiling.
+- **Assessment:** A caller can inflate click/share statistics and cause repeated Sheet writes. Add a modest server-side rate limit while keeping the counter non-authoritative.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1080 — Public app click tracking does not exclude hidden apps
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `trackAppClick` resolves the supplied ID with `findAppRowById_` and updates its click/share column; unlike `getPublicApps` and `renderAppSEOPage_`, this branch does not check `isAppHidden_`.
+- **Assessment:** A hidden app's analytics row can still be changed through the public endpoint if its ID is known. Consider refusing tracking for hidden entries.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1081 — App click/share counter updates are protected by a script lock
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `trackAppClick` obtains `LockService.getScriptLock()`, requires `tryLock(3000)`, performs the counter read-modify-write while holding it, and releases it in `finally`.
+- **Assessment:** Concurrent requests do not freely race the same counter update; lock acquisition failure returns an unsuccessful response.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1082 — Public app tracking restricts the counter type to click or share
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The endpoint maps only the exact `t === "share"` value to the share column; all other values select the click column. The client cannot supply an arbitrary sheet column index.
+- **Assessment:** The request parameter does not become a dynamic column selector.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1083 — App creation and editing require administrator authentication
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `saveApp` action checks `p.password` against `getAdminPassword()` before reading or changing the Apps sheet.
+- **Assessment:** Unauthenticated callers cannot use this action to add or modify download-link records.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1084 — App title has a server-side length cap
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `saveApp` trims the title, limits it to 120 characters, and rejects an empty title.
+- **Assessment:** The server enforces a bounded title independently of frontend input attributes.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1085 — App version has a server-side length cap
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `saveApp` trims the version and slices it to 40 characters before storage.
+- **Assessment:** Version text is bounded before it reaches the sheet.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1086 — App description has a server-side length cap
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `saveApp` trims the description and slices it to 1,000 characters before storage.
+- **Assessment:** Description size is bounded on the server.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1087 — App destination URL is restricted to HTTP(S) and 2,000 characters
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `saveApp` rejects URLs that do not begin with `http://` or `https://` and rejects values longer than 2,000 characters.
+- **Assessment:** The stored destination cannot use script or other non-HTTP URL schemes through this action.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1088 — App icon URL is restricted to HTTP(S) and 2,000 characters
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** When an icon URL is supplied, `saveApp` applies the same HTTP(S)-scheme and 2,000-character checks.
+- **Assessment:** The icon field is not accepted as an arbitrary non-HTTP URL.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1089 — New app IDs are generated server-side
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** When `saveApp` creates a new record, it writes `Utilities.getUuid()` as the ID rather than accepting a client-provided ID.
+- **Assessment:** A caller cannot choose or trivially collide with another app's ID through the create action.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1090 — Editing an app preserves its ID, creation date, and click/share counters
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The edit path updates only columns 2–6 and the updated-at column 8; it does not overwrite ID, created-at, click, hidden, or share columns.
+- **Assessment:** Normal metadata edits preserve the record identity and accumulated counters.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1091 — App create/edit operations are serialized with a script lock
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `saveApp` acquires `waitLock(15000)` before looking up the row and performing either the update or append, then releases it in `finally`.
+- **Assessment:** Concurrent admin saves are serialized across the Apps sheet mutation.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1092 — Saving an app invalidates the public app-list cache
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** After a successful create or edit, `saveApp` calls `clearCache(["cache_getPublicApps"])`.
+- **Assessment:** The public listing is not left relying solely on a stale cached app list after a successful save.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1093 — App visibility changes require administrator authentication
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `setAppHidden` action checks the administrator password before changing the hidden flag.
+- **Assessment:** Anonymous requests cannot hide or reveal app entries through this action.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1094 — App visibility changes are protected by a script lock
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `setAppHidden` acquires the script lock before resolving the app row and writing its hidden flag, and releases it in `finally`.
+- **Assessment:** Concurrent visibility changes are serialized.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1095 — Changing app visibility invalidates the public app-list cache
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** After writing the hidden flag, `setAppHidden` clears `cache_getPublicApps`.
+- **Assessment:** The public list cache is refreshed after hide/show operations.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1096 — Deleting an app moves its record to Trash before deleting the source row
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `deleteApp` requires admin authentication, holds a script lock, reads the record, calls `moveToTrash_("app", ...)`, and only then deletes the Apps sheet row.
+- **Assessment:** The action has a recovery copy in Trash before removing the active row; it also clears the public app-list cache.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1097 — Public app listing filters hidden entries, invalid destination schemes, and result count
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `getPublicApps` skips rows marked hidden, skips destinations not beginning with HTTP(S), and stops after 20 returned apps.
+- **Assessment:** The public endpoint does not expose hidden app rows through the normal list and has a bounded response count.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1098 — Review moderation action does not validate row bounds or moderation status
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `reviewAction` parses `p.row` with `parseInt` and checks only that it is truthy; it does not require a row of at least 2 and no greater than `reviewSheet.getLastRow()`. For non-delete actions it writes `p.status` directly without an allowlist.
+- **Assessment:** A malformed or stale row value could target an unintended row (including the header), and arbitrary status text can be stored. Validate the integer row range and allow only explicit moderation states such as pending/approved/rejected.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+## Latest audit checkpoint
+- Audited through **F-1098**.
+- Latest batch: **17 PASS, 3 WARN, 0 FAIL**.
+- Next check: **F-1099**.
