@@ -502,6 +502,18 @@ check("Google index checker retries external calls before acquiring the project-
     and "Utilities.sleep(" not in google_critical_section
     and 'cProps.setProperty("GOOGLE_STATUS"' in google_critical_section,
     "F-1210: checker network calls and retry sleeps must stay outside ScriptLock; re-read/merge/persist the latest map only inside the lock")
+publish_start = gs.find("function publishScheduledPosts()")
+publish_end = gs.find("// এটা Apps Script এডিটরে", publish_start)
+publish_block = gs[publish_start:publish_end] if publish_start >= 0 and publish_end > publish_start else ""
+publish_lock_end = publish_block.find("lock.releaseLock()")
+publish_after_release = publish_block[publish_lock_end:] if publish_lock_end >= 0 else ""
+check("Scheduled-post snapshot work runs after releasing the project-wide ScriptLock",
+    publish_start >= 0 and publish_lock_end >= 0
+    and "autoSnapshot_()" not in publish_block[:publish_lock_end]
+    and "autoSnapshot_()" in publish_after_release
+    and publish_after_release.find("autoSnapshot_()") > publish_after_release.find("lock.releaseLock()"),
+    "F-1210: keep due-post flag writes atomic, but run cache invalidation and Drive-backed snapshot work after releasing ScriptLock")
+
 check("Backup folder listing is capped and backup creation actions authenticate",
     'backups: bl.slice(0, 30)' in gs
     and 'if (p.action === "backupNow")' in gs
