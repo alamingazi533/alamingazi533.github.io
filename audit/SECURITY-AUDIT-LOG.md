@@ -885,3 +885,27 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Limitation:** No Lighthouse check was attached to that head at the time of verification; do not report Lighthouse as passed.
 - **Safety:** PR #224 remains open, Draft, and unmerged. No production deployment, default-branch change, Apps Script deployment, or Google Sheets mutation was performed.
 - **Next:** Confirm the latest head's check set after any further audit-log update; separately investigate why Lighthouse did not attach.
+
+### F-1216 — Final remediation batch 1: CAPTCHA input and visit analytics integrity
+- **Result:** PASS (static patch review; CI/runtime verification pending)
+- **Branch:** `audit/final-remediation-batch-2026-12-27`
+- **Commit:** `d52e1660d43020a50f6990abfb52238ef9ddc5e1`
+- **Changes in isolated candidate source only:**
+  - F-1215: Legacy CAPTCHA compatibility path now validates the complete challenge operands and answer as decimal digits before numeric comparison; malformed suffixes are rejected.
+  - F-1197: Visitor property-counter read/modify/write now proceeds only after successful ScriptLock acquisition.
+  - F-1200: Device labels are allowlisted; unknown values are stored as `অজানা` and no longer counted as desktop.
+  - F-1201: Visit-duration read/compare/write is serialized with ScriptLock.
+  - F-1202: Visit-duration updates receive a per-visit rolling bucket guard (8 requests per 60 seconds).
+  - F-1198: Malformed timestamps are skipped in analytics aggregation and recent-visit formatting.
+  - F-1199: Future-dated visits (beyond 60 seconds clock-skew tolerance) are skipped and excluded from hourly/live counts.
+- **Scope/safety:** Only `security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs` on the isolated branch was changed. No production Apps Script, Google Sheets, default branch, or deployment was changed.
+- **Verification:** Source-diff review only at this checkpoint. GitHub CI has not yet been run against this commit; Apps Script runtime, CacheService, LockService, and Sheets concurrency remain untested. These findings are marked mitigated in the candidate, not certified as production-fixed.
+- **Remaining caveats:** ScriptCache eviction and project-wide lock contention (F-1209/F-1210) remain operational trade-offs. The public visit counter may not increment when lock acquisition fails, while the visit row is still attempted separately.
+- **Next:** Run the isolated PR validation checks, inspect the final diff, then prepare a consolidated closure report listing unresolved WARNs and runtime-only items.
+
+## Finalization checkpoint
+- Reviewed audit entries available in this log: **F-1119 through F-1215 (97 entries)**.
+- Historical entry counts: **48 PASS, 49 WARN, 0 FAIL** (before this remediation batch; statuses are not a count of currently open issues).
+- Candidate remediation batch: **7 finding areas addressed in source; CI/runtime verification pending**.
+- Production changes: **none**.
+- Final closure is pending CI and remaining WARN triage.
