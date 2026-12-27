@@ -2423,25 +2423,29 @@ function doPost_internal(e) {
     if (data.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     if (!isAllowedApplicationStatus_(data.status)) return jsonOut({success:false,error:"invalid status"});
     const uLock = LockService.getScriptLock();
-    let notificationRow = null;
+    let notificationRow = null, statusChanged = false;
     try {
       uLock.waitLock(15000);
       const resolved = findUniqueMainApplicationRowById_(sheet, data.id);
       if (!resolved.success) return jsonOut(resolved);
       const rowNum = resolved.row;
-      sheet.getRange(rowNum,16).setValue(String(data.status));
-      markCompletedAt(sheet,rowNum,String(data.status));
-      notificationRow = sheet.getRange(rowNum,1,1,18).getValues()[0];
-      clearCache(["cache_getStats","cache_getHomeData"]);
-      logAdminActivity_("update_status","appId="+resolved.id+", status="+String(data.status));
-      logApplicationHistory_(rowNum,"স্ট্যাটাস পরিবর্তন","স্ট্যাটাস: "+String(data.status));
+      const previousStatus = String(sheet.getRange(rowNum,16).getValue() || "");
+      statusChanged = previousStatus !== String(data.status);
+      if (statusChanged) {
+        sheet.getRange(rowNum,16).setValue(String(data.status));
+        markCompletedAt(sheet,rowNum,String(data.status));
+        notificationRow = sheet.getRange(rowNum,1,1,18).getValues()[0];
+        clearCache(["cache_getStats","cache_getHomeData"]);
+        logAdminActivity_("update_status","appId="+resolved.id+", status="+String(data.status));
+        logApplicationHistory_(rowNum,"স্ট্যাটাস পরিবর্তন","স্ট্যাটাস: "+String(data.status));
+      }
     } catch (err) { return jsonOut({success:false,error:"update busy or failed"}); }
     finally { try { uLock.releaseLock(); } catch (_) {} }
     if (notificationRow) {
       maybeSendReviewRequest(sheet,0,String(data.status),notificationRow);
       sendStatusPushNotification(sheet,0,String(data.status),notificationRow);
     }
-    return jsonOut({success:true});
+    return jsonOut({success:true,changed:statusChanged});
   }
 
   if (data.action === "updatePaymentStatus") {
@@ -4709,27 +4713,30 @@ function configuredApplicationFee_() {
     if(new Set(ids).size!==ids.length)return jsonOut({success:false,error:"duplicate application id in request"});
     const bLock=LockService.getScriptLock();
     let notificationRows=[];
-    let updatedCount=0;
+    let updatedCount=0, changedCount=0;
     try {
       bLock.waitLock(15000);
       const resolved=[];
       for(const id of ids){const r=findUniqueMainApplicationRowById_(sheet,id);if(!r.success)return jsonOut(r);resolved.push({id:id,row:r.row});}
       resolved.forEach(item=>{
+        const previousStatus=String(sheet.getRange(item.row,16).getValue()||"");
+        if(previousStatus===String(p.status)) return;
         sheet.getRange(item.row,16).setValue(String(p.status));
         markCompletedAt(sheet,item.row,p.status);
         notificationRows.push(sheet.getRange(item.row,1,1,18).getValues()[0]);
         logAdminActivity_("update_status","appId="+item.id+", status="+String(p.status));
         logApplicationHistory_(item.row,"স্ট্যাটাস পরিবর্তন","স্ট্যাটাস: "+String(p.status));
+        changedCount++;
       });
       updatedCount=resolved.length;
-      clearCache(["cache_getStats","cache_getHomeData"]);
+      if(changedCount) clearCache(["cache_getStats","cache_getHomeData"]);
     }catch(err){return jsonOut({success:false,error:"bulk update busy or failed"});}
     finally{try{bLock.releaseLock();}catch(_){}}
     notificationRows.forEach(function(row){
       maybeSendReviewRequest(sheet,0,String(p.status),row);
       sendStatusPushNotification(sheet,0,String(p.status),row);
     });
-    return jsonOut({success:true,updated:updatedCount});
+    return jsonOut({success:true,updated:updatedCount,changed:changedCount});
   }
 
   // ============ অ্যাডমিন: প্রাইভেট নোট সেভ ============
@@ -5021,24 +5028,28 @@ function configuredApplicationFee_() {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     if (!isAllowedApplicationStatus_(p.status)) return jsonOut({success:false,error:"invalid status"});
     const uLock=LockService.getScriptLock();
-    let notificationRow=null;
+    let notificationRow=null, statusChanged=false;
     try {
       uLock.waitLock(15000);
       const resolved=findUniqueMainApplicationRowById_(sheet,p.id);
       if(!resolved.success)return jsonOut(resolved);
-      sheet.getRange(resolved.row,16).setValue(String(p.status));
-      markCompletedAt(sheet,resolved.row,String(p.status));
-      notificationRow=sheet.getRange(resolved.row,1,1,18).getValues()[0];
-      clearCache(["cache_getStats","cache_getHomeData"]);
-      logAdminActivity_("update_status","appId="+resolved.id+", status="+String(p.status));
-      logApplicationHistory_(resolved.row,"স্ট্যাটাস পরিবর্তন","স্ট্যাটাস: "+String(p.status));
+      const previousStatus=String(sheet.getRange(resolved.row,16).getValue()||"");
+      statusChanged=previousStatus!==String(p.status);
+      if(statusChanged){
+        sheet.getRange(resolved.row,16).setValue(String(p.status));
+        markCompletedAt(sheet,resolved.row,String(p.status));
+        notificationRow=sheet.getRange(resolved.row,1,1,18).getValues()[0];
+        clearCache(["cache_getStats","cache_getHomeData"]);
+        logAdminActivity_("update_status","appId="+resolved.id+", status="+String(p.status));
+        logApplicationHistory_(resolved.row,"স্ট্যাটাস পরিবর্তন","স্ট্যাটাস: "+String(p.status));
+      }
     }catch(err){return jsonOut({success:false,error:"update busy or failed"});}
     finally{try{uLock.releaseLock();}catch(_){}}
     if(notificationRow){
       maybeSendReviewRequest(sheet,0,String(p.status),notificationRow);
       sendStatusPushNotification(sheet,0,String(p.status),notificationRow);
     }
-    return jsonOut({success:true});
+    return jsonOut({success:true,changed:statusChanged});
   }
 
   if (p.action === "deleteRow") {
