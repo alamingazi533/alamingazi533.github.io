@@ -887,3 +887,75 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1055**.
 - Latest batch: **18 PASS, 2 WARN, 0 FAIL**.
 - Next check: **F-1056**.
+
+
+## F-1056 — Failed reset-email delivery leaves the issued OTP and send quota state active
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `sendResetCode` consumes the signed CAPTCHA, increments the hourly send counter, and stores or reuses the OTP before calling `MailApp.sendEmail`. If email delivery throws, the handler returns `email failed` but does not roll back the send counter or clear the stored OTP. A later retry is subject to the cooldown and hourly cap and may reuse the same still-valid OTP.
+- **Assessment:** A transient mail failure can report failure to the administrator while leaving a valid reset code and consumed request capacity behind. This is primarily reset-flow reliability and supportability risk; it does not by itself disclose the OTP.
+- **Recommendation:** Keep the single active OTP policy, but explicitly record delivery state and provide a controlled retry path; do not silently leave a code usable after a confirmed send failure unless that behavior is intentional and clearly communicated.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-1041–F-1047, which cover OTP storage, rate limits, resend behavior, destination, and generation. This check concerns state consistency after the outbound email operation fails.
+
+## F-1057 — Email-based password reset is blocked while TOTP is enabled
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Both `sendResetCode` and `resetPassword` call `resetBlockedByTwoFactor_()` before issuing or accepting an email OTP; both return a recovery-required response when the helper reports TOTP is active.
+- **Assessment:** An already-issued or newly requested email OTP cannot be used as a fallback to bypass enabled two-factor authentication through these reset actions.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-1050–F-1052, which cover TOTP disable and setup/enable authorization; this checks the password-reset bypass boundary.
+
+## F-1058 — Legacy visitor-count read requires the administrator password
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `getVisitorCount` action compares `p.password` with `getAdminPassword()` and returns a wrong-password response before reading the visit total.
+- **Assessment:** The legacy visitor-count endpoint does not expose the aggregate count through an unauthenticated request.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** No exact prior record found for this specific legacy visitor-count action.
+
+## F-1059 — Detailed visitor analytics read requires the administrator password
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `getVisitStats` action checks `p.password` against `getAdminPassword()` and returns before entering the cached analytics calculation when the check fails.
+- **Assessment:** The detailed visit/device analytics response is protected by the administrator password check at the action boundary.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-1058: this is the detailed analytics action rather than the legacy aggregate counter.
+
+## F-1060 — Applicant-image retrieval restricts Drive files to designated upload folders
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `adminImage` action requires the administrator password, reads the Drive file's parent folders, and only proceeds when a parent folder is named `Registration Screenshots` or `Applicant Photos`. Its direct-blob fallback is accepted only below 1,500,000 bytes.
+- **Assessment:** The endpoint does not act as a general-purpose reader for arbitrary Drive file IDs; it applies a folder allowlist before returning image data.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-1055, which concerns the separate blog-post image retrieval action and its missing size cap.
+
+## F-1061 — Public duration tracking has no visible action-specific rate limit
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `trackDuration` accepts a syntactically valid eight-character lowercase hexadecimal visit ID, caps the submitted duration at four hours, and scans up to the latest 400 visit rows for a match. No rate-limit helper is called in this action.
+- **Assessment:** Repeated public calls can cause repeated Sheet reads even when they do not change the stored duration; the per-value cap limits the data range but does not bound request frequency for this endpoint.
+- **Recommendation:** Add a conservative action-specific rate limit or inexpensive duplicate-update suppression while preserving the current four-hour cap and visitor-ID validation.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Related to F-1053's missing rate limit on `trackFormStage`, but this is a separate public action with a different row-search and update path. Track both as separate endpoints, while considering one shared analytics rate-limit design.
+
+## F-1062 — Duration tracking only raises the stored duration value
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** After locating the matching visit ID, `trackDuration` writes the submitted duration only when it is greater than the previously stored value.
+- **Assessment:** A later smaller or zero duration submission cannot reduce the previously recorded maximum for that visit.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-1054's four-hour upper bound; this check covers monotonic update behavior.
+
+## F-1063 — Form-stage tracking prevents a lower stage from replacing a higher stage
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `trackFormStage` reads the stored stage and writes the submitted stage only when the new value is greater than the previous value.
+- **Assessment:** Out-of-order lower-stage events do not roll the recorded funnel progress backward.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+- **Duplicate check:** Distinct from F-1053's missing rate limit and permissive stage parsing; this checks the monotonic update condition only.
+
+## Latest audit checkpoint
+- Audited through **F-1063**.
+- Latest batch: **6 PASS, 2 WARN, 0 FAIL**.
+- Next check: **F-1064**.
