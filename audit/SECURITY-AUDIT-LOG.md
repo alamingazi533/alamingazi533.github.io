@@ -836,7 +836,7 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 ### F-1209 — CAPTCHA rolling-window state depends on evictable ScriptCache and a project-wide lock
 - **Result:** WARN
 - **Scope:** Isolated remediation candidate; operational trade-off review of `reserveCaptchaIssue_`.
-- **Evidence:** The timestamp list is stored in ScriptCache with a 65-second TTL. Apps Script cache entries may be evicted before their requested expiration, which can reset the rolling count early. `LockService.getScriptLock()` is shared across the Apps Script project, so unrelated code using the same script lock can contend with CAPTCHA issuance; a 3-second lock timeout fails closed and temporarily rejects a legitimate CAPTCHA request.
+- **Evidence:** The timestamp list is stored in ScriptCache with a 65-second TTL. Apps Script cache entries may be evicted before their requested expiration, which can reset the rolling count early. `LockService.getScriptLock()` is shared across the Apps Script project; static inspection found 35 ScriptLock acquisition sites in this candidate, including long-running admin mutations and existing CAPTCHA/receipt operations. These can contend with CAPTCHA issuance; its 3-second lock timeout fails closed and temporarily rejects a legitimate CAPTCHA request.
 - **Assessment:** The reservation is concurrency-safe while the cache entry remains available, but it is not a durable, absolute quota. Monitor lock contention and user-facing throttle errors before production use. A durable property/sheet-backed counter would add write quotas/latency and should be evaluated separately rather than assumed safer.
 - **Runtime status:** Static source review only; cache eviction, lock contention, and live traffic behavior not tested.
 
