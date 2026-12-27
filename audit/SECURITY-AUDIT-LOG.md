@@ -876,3 +876,12 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Evidence:** Latest PR head at review time is `8b6b73da0938a32a5583b644cbf5a5959e912dc1`. The Actions runs visible for this branch were created against earlier head `cdcda60104bd1c22ad2b6cac8c84f7f9025763db`: Site safety checks = SUCCESS, Workflow security policy = SUCCESS, PR #224 workflow = SUCCESS, Lighthouse performance audit = IN PROGRESS. A query for workflow runs attached directly to the latest head returned none.
 - **Assessment:** These earlier checks cannot be represented as validation of the latest commit, which includes the F-1211 harness/audit updates. Wait for or trigger CI on the current head and verify the resulting run SHA before treating PR checks as current. The latest PR metadata reports open, Draft, unmerged, and mergeable.
 - **Runtime status:** No production changes; no deployment.
+
+
+### F-1213 — CI workflow trigger correction verified on PR #224
+- **Result:** PASS
+- **Scope:** Added the audit PR base branch to the pull_request branch filters for `.github/workflows/site-validation.yml`, `.github/workflows/workflow-security.yml`, and `.github/workflows/lighthouse-performance.yml`.
+- **Evidence:** On PR head `01df6325684180daaefd87f35115c229fc3f5421`, GitHub created two pull-request checks: `workflow-security` and `validate`. Both completed with conclusion `success`. Their associated workflow runs were also confirmed completed successfully.
+- **Limitation:** No Lighthouse check was attached to that head at the time of verification; do not report Lighthouse as passed.
+- **Safety:** PR #224 remains open, Draft, and unmerged. No production deployment, default-branch change, Apps Script deployment, or Google Sheets mutation was performed.
+- **Next:** Confirm the latest head's check set after any further audit-log update; separately investigate why Lighthouse did not attach.
