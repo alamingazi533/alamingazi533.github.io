@@ -15,13 +15,14 @@ before issuing a signed challenge. If the shared 60-second bucket reaches 120 re
 
 ## Why this design
 - This Apps Script route does not have a dependable client IP available for a safe per-IP key.
-- The existing `globalRateLimited_` helper is reused; no new service, property, trigger, sheet, or paid dependency is added.
-- Important limitation: this helper uses a non-atomic CacheService get/put counter and fixed time buckets. Concurrent requests can race and requests near a bucket boundary can straddle adjacent buckets; 120/minute is therefore a best-effort ceiling, not a strict hard quota.
+- The CAPTCHA guard uses `reserveCaptchaIssue_()`: a ScriptLock-protected rolling 60-second timestamp list, capped at 120 requests. This removes the non-atomic counter race and fixed-bucket boundary burst while cache state remains available.
+- No new service, property, trigger, sheet, or paid dependency is added.
+- Remaining limitation: ScriptCache may evict the timestamp list early, and the project-wide ScriptLock may contend with unrelated lock users. Lock/cache failures fail closed. See F-1209.
 - Cache/rate-limit errors fail closed for CAPTCHA issuance only.
 - CAPTCHA signing, validation, one-time consumption, registration, and status lookup logic are otherwise unchanged.
 
 ## Trade-off
-The bucket is deployment-wide, not per visitor. During an unusually high burst, legitimate visitors may also receive a temporary rate-limit response until the next 60-second bucket. The 120/minute threshold is a conservative starting point and should be adjusted only after observing real traffic.
+The rolling window is deployment-wide, not per visitor. ScriptCache may evict the timestamp list early, which can reset the count; the project-wide ScriptLock may contend with unrelated lock users. A 3-second lock timeout fails closed for CAPTCHA issuance. These behaviors require Apps Script runtime testing before production use.
 
 ## Verification
 - Static route inspection: PASS.
