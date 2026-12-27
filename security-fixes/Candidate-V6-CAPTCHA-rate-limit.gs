@@ -3570,35 +3570,42 @@ function doGet_internal(e) {
     }
     if (!cResp) return jsonOut({success:false,error:"checker unreachable: " + cLastEx});
     if (!cResp || !cResp.success) return jsonOut({success:false,error:(cResp && cResp.error) || "checker failed"});
-    const cProps = PropertiesService.getScriptProperties();
-    let cMap = {};
-    // একসাথে কয়েকটা অনুরোধ চললে ফলাফল যাতে একে অন্যকে মুছে না দেয়, তাই লক
-    const cLock = LockService.getScriptLock();
-    let cLocked = false;
-    try { cLocked = cLock.tryLock(20000); } catch (eLock) { cLocked = false; }
-    if (!cLocked) return jsonOut({success:false,error:"index status is busy; try again"});
-    try { cMap = JSON.parse(cProps.getProperty("GOOGLE_STATUS") || "{}") || {}; } catch (e) { cMap = {}; }
-    let cErr = "", cOk = 0;
-    // Google API মাঝে মাঝে "Internal error" দেয় — ব্যর্থ লিংকগুলো একবার আবার চেষ্টা করা হয়
+    // Network retry and wait happen BEFORE acquiring the project-wide lock.
+    // This keeps unrelated admin/public operations responsive while the checker is slow.
     try {
       const cBad = cUrls.filter(function (u) { const r0 = (cResp.results || {})[u]; return r0 && r0.error; });
       if (cBad.length) {
         Utilities.sleep(2500);
         const cR2 = JSON.parse(UrlFetchApp.fetch(CHECKER_URL + "?key=" + encodeURIComponent(CHECKER_KEY) + "&urls=" + encodeURIComponent(cBad.join("\n")), {muteHttpExceptions: true, followRedirects: true}).getContentText());
-        if (cR2 && cR2.success && cR2.results) { cBad.forEach(function (u) { if (cR2.results[u] && !cR2.results[u].error) cResp.results[u] = cR2.results[u]; }); }
+        if (cR2 && cR2.success && cR2.results) {
+          cBad.forEach(function (u) { if (cR2.results[u] && !cR2.results[u].error) cResp.results[u] = cR2.results[u]; });
+        }
       }
     } catch (e) {}
-    let cFailed = 0, cMissing = 0;
-    cSlugs.forEach(function (s, i) {
-      const r = (cResp.results || {})[cUrls[i]];
-      if (!r) { cMissing++; return; }
-      if (r.error) { cErr = String(r.error).slice(0, 160); cFailed++; return; }
-      if (r.verdict === "PASS") { cMap[s] = "indexed"; cOk++; }
-      else if (r.verdict === "FAIL") { if (cMap[s] === "indexed") delete cMap[s]; cOk++; }
-      else { cFailed++; cErr = "unknown checker verdict"; }
-    });
-    cProps.setProperty("GOOGLE_STATUS", JSON.stringify(cMap));
-    try { cLock.releaseLock(); } catch (eRel) {}
+    const cProps = PropertiesService.getScriptProperties();
+    const cLock = LockService.getScriptLock();
+    let cLocked = false, cMap = {}, cErr = "", cOk = 0, cFailed = 0, cMissing = 0;
+    try { cLocked = cLock.tryLock(20000); } catch (eLock) { cLocked = false; }
+    if (!cLocked) return jsonOut({success:false,error:"index status is busy; try again"});
+    try {
+      // Re-read the latest map only after locking, then merge this request's results.
+      try {
+        const rawMap = cProps.getProperty("GOOGLE_STATUS");
+        cMap = rawMap ? (JSON.parse(rawMap) || {}) : {};
+        if (!cMap || typeof cMap !== "object" || Array.isArray(cMap)) cMap = {};
+      } catch (eMap) { cMap = {}; }
+      cSlugs.forEach(function (s, i) {
+        const r = (cResp.results || {})[cUrls[i]];
+        if (!r) { cMissing++; return; }
+        if (r.error) { cErr = String(r.error).slice(0, 160); cFailed++; return; }
+        if (r.verdict === "PASS") { cMap[s] = "indexed"; cOk++; }
+        else if (r.verdict === "FAIL") { if (cMap[s] === "indexed") delete cMap[s]; cOk++; }
+        else { cFailed++; cErr = "unknown checker verdict"; }
+      });
+      cProps.setProperty("GOOGLE_STATUS", JSON.stringify(cMap));
+    } finally {
+      try { cLock.releaseLock(); } catch (eRel) {}
+    }
     return jsonOut({success:cFailed === 0 && cMissing === 0,status:cMap,checked:cOk,failed:cFailed,missing:cMissing,partial:cFailed > 0 || cMissing > 0,error:cErr});
   }
   // ============ গুগল সার্চ রিপোর্ট (Search Console, গত ২৮ দিন) — ৬ ঘণ্টা ক্যাশ ============
