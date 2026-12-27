@@ -61,12 +61,16 @@ check("Search report metrics are normalized before HTML rendering",
     and "const tr = days.length ?" in admin
     and "days.map(x =>" in admin,
     "API-provided search report counts and positions must be normalized to finite numbers before HTML interpolation")
-check("Reader question row identifiers are validated before HTML rendering",
-    "Number.isSafeInteger(q._safeRow) && q._safeRow > 0" in admin
-    and "data-r=\"' + q._safeRow + '\"" in admin
-    and "data-r=\"' + q.row + '\"" not in admin
-    and "byRow[q._safeRow] = q" in admin,
-    "question row identifiers must be positive safe integers before use in data attributes and actions")
+check("Reader question moderation uses bounded local indexes and stable fingerprints",
+    "data-r=\\\"' + qi + '\\\"" in admin
+    and "const byRow = {}; qs.forEach((q, qi) => { byRow[String(qi)] = q; });" in admin
+    and "const r = el.getAttribute('data-r'), q = byRow[r];" in admin
+    and "qtime:q.time || ''" in admin
+    and "qtext:String(q.question || '')" in admin
+    and "qstatus:String(q.status || '')" in admin
+    and "method:'POST'" in admin
+    and "Number.isSafeInteger(q._safeRow)" not in admin,
+    "moderation actions must use a local array index only for UI lookup and submit a bounded record fingerprint, never a sheet row number")
 
 render_requirements = {
     "subscriber email/date": ["esc(s&&s.email)", "esc(s&&s.date || '')"],
