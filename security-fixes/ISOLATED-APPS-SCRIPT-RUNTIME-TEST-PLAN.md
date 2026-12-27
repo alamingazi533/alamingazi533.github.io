@@ -74,6 +74,17 @@ Status: preparation only. No runtime test has been executed by this document.
 - Simulate acceptance followed by failure to persist SENT. Record the at-least-once duplicate window; do not claim exactly-once delivery.
 - Verify logs omit recipient addresses and message bodies.
 
+
+### B2. Automated isolated ScriptLock contention wave (after first-pass review)
+- Harness: `security-fixes/ISOLATED-SCRIPTLOCK-CONTENTION-HARNESS.gs`.
+- Use only a brand-new disposable Apps Script project with no production libraries, spreadsheet IDs, credentials, or triggers.
+- Review the harness, then paste it as one new `.gs` file in that disposable project. It uses only ScriptProperties, ScriptLock, Utilities.sleep and twelve one-shot time triggers; it does not call Sheets, Drive, MailApp, UrlFetchApp or production endpoints.
+- Run `isolatedLockTestStartWave()` once and note the returned run ID. Wait 15 seconds, then run `isolatedLockTestCollect()`. If status is `INCOMPLETE_WAIT_AND_COLLECT_AGAIN`, wait 10 seconds and collect again. If status is `NO_CONTENTION_OBSERVED_RETRY`, repeat the wave once; do not label that as a pass. `CONTENTION_OBSERVED` is evidence only that executions waited on the same disposable ScriptLock; record completed workers, timeouts, total/max/average wait, and candidate SHA.
+- Run `isolatedLockTestCleanup()` after collecting evidence. It deletes only triggers whose handler is `isolatedLockTestWorker_` and Script Properties with this harness's two prefixes.
+- This harness measures lock contention in the disposable project; it does not test the production application's endpoint-level correctness, CacheService eviction, or live user impact. Those remain separate cases.
+- Trigger scheduling is platform-controlled. A completed wave with no measured wait is inconclusive, not a pass. Any timeout/error must be investigated and rerun after correction.
+- The assistant cannot execute Apps Script inside the user's Google account from the GitHub connector. The harness is prepared in the PR branch; actual execution logs must be supplied from the disposable Apps Script project before the finding can be marked runtime-verified.
+
 ## Evidence and exit criteria
 - Publish a sanitized table of PASS / FAIL / BLOCKED per case, including candidate SHA and test environment description.
 - A test is PASS only when the expected result is observed in the isolated Apps Script runtime. Static parsing and Node-based mocks are separate evidence categories.
