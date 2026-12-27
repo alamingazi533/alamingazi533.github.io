@@ -134,6 +134,8 @@ check("Post-image duplicate scan does not load the full ImageHashes index",
     and "hs.getRange(2, 1, hn - 1, 2).getValues()" not in gs,
     "each scan batch must look up only its required file IDs without transferring the complete ImageHashes index into memory")
 
+print("DEBUG question-list checks:", {"bounded_scan": "const maxScanRows = 2000, batchSize = 200;" in gs, "bounded_read": "lq.getRange(startRow, 1, take, 6).getValues()" in gs, "partial_flag": "partial:cursor>1, hasMore:cursor>1" in gs, "admin_notice": "সাম্প্রতিক ২,০০০টি রেকর্ড দেখা হয়েছে" in admin})
+
 check("Question listing scans reverse batches with an explicit partial-result flag",
     "const maxScanRows = 2000, batchSize = 200;" in gs
     and "lq.getRange(startRow, 1, take, 6).getValues()" in gs
