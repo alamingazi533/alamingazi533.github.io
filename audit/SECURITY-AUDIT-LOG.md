@@ -273,7 +273,57 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Assessment:** The admin UI may interpret a partial or empty check as a fully successful run. Return an explicit partial/failure state and distinguish checked, failed, and missing results.
 - **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
 
+
+### F-1145 — Invalid Google-index state silently deletes an existing marker
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In `setGoogleStatus`, only `indexed` and `submitted` are stored; every other nonempty state falls through to `delete gMap[gSlug]` and the endpoint still returns success.
+- **Assessment:** A malformed or unexpected state value can silently erase a valid indexed/submitted marker instead of rejecting the request. Reject unknown states explicitly and reserve deletion for a distinct intentional action.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1146 — Empty Google-index batch still calls the external checker
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `checkGoogleIndex` converts the supplied slug string to `cSlugs` and caps it, but does not reject an empty result before building an empty URL list and calling `CHECKER_URL`.
+- **Assessment:** Empty or fully-invalid input can still consume an external request and Apps Script execution without checking any page. Reject empty batches before the fetch.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1147 — Trash restoration of an app does not check for an existing app ID
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In `restoreTrash`, the application branch validates its ID and checks for an existing Main-sheet ID, but the `type === "app"` branch directly appends `sanitizeRow(payload)` to the Apps sheet without checking whether the app ID in column 1 already exists.
+- **Assessment:** Restoring an app after another record with the same ID has been created can introduce duplicate IDs; lookup and share-preview code may then resolve the first matching row unpredictably. Validate the app ID and reject duplicates under the existing lock.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1148 — Backup CSV preview reads and parses the entire file without a size or row cap
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `inspectBackupSheet_` calls `getBlob().getDataAsString("UTF-8")`, then `csvParse_` and computes the maximum column count across every row; no file-size, row-count, or preview limit is applied before loading and parsing.
+- **Assessment:** A very large or unexpectedly expanded backup CSV can consume substantial memory and execution time during an admin preview. Apply a safe size bound or stream/limit preview processing.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1149 — Follow-up date validation accepts calendar dates that JavaScript normalizes
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `updateFollowup` constructs `new Date(raw)` and checks only for an invalid timestamp and year range; it does not round-trip-check the supplied calendar components.
+- **Assessment:** Inputs such as an impossible day-of-month may be normalized by the Date parser into a different valid date and then stored, rather than rejected. Parse the expected date format strictly and compare the resulting components.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1150 — Admin status-message listing has no result cap or pagination
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Authenticated `getStatusMessages` reads all rows from the Status Notes sheet and builds a complete in-memory map of every ID/message pair; no maximum or pagination is visible.
+- **Assessment:** As status notes accumulate, each admin load can return an increasingly large payload and scan the entire sheet. Add pagination or a bounded recent-record view.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1151 — Restoring an app does not invalidate the public-app cache
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `restoreTrash` app branch appends the restored row and logs the action, then removes the Trash row; unlike app create/edit/visibility handlers, it does not clear `cache_getPublicApps`.
+- **Assessment:** The restored app may remain absent from the public app list until the existing cache expires, creating inconsistent results immediately after a successful restore. Clear the public-app cache after the append.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
 ## Latest audit checkpoint
-- Audited through **F-1144**.
-- Latest batch: **0 PASS, 6 WARN, 0 FAIL**.
-- Next check: **F-1145**.
+- Audited through **F-1151**.
+- Latest batch: **0 PASS, 7 WARN, 0 FAIL**.
+- Next check: **F-1152**.
