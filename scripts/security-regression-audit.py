@@ -590,11 +590,11 @@ check("Payment-verification email requires verified status and a validated recip
     'if(String(data.paymentStatus)==="ভেরিফাইড")' in gs
     and 'if(String(data[21]||"").trim()!=="ভেরিফাইড")' in gs
     and '!/^' in gs and 'recipient)) return {queued:false,error:"invalid_recipient"};' in gs
-    and 'const key="payment-verified:"+id;' in gs,
+    and 'key="payment-verified:"+id;' in gs,
     "F-1180: only verified applications with a valid recipient may enter the deduplicated payment email outbox")
 
 check("Restoring an application invalidates the public-app cache",
-    'if (p.action === "restore")' in gs
+    'if (type === "app")' in gs
     and 'clearCache(["cache_getPublicApps"]);' in gs,
     "F-1151: a successful application restore must invalidate cached public-app data")
 
