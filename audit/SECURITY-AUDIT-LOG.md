@@ -1274,3 +1274,18 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - The 92-row matrix remains a tracker, not closure evidence. Per-finding test-to-assertion mapping and actual run results are still required.
 - Apps Script/Sheets/Drive/MailApp disposable runtime tests and browser runtime validation remain outstanding. The isolated CAPTCHA harness is a procedure/source artifact, not an executed test.
 - PR #226 remains Draft and unmerged. No production Apps Script, live Sheets/Drive data, admin panel, default branch, or deployment was changed.
+
+
+## F-1264 — F-1183 Link Checker SSRF remediation review (2026-12-27)
+
+- **Result:** WARN retained; no unsafe code-only claim or speculative DNS workaround applied.
+- Re-read the candidate handler in `security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs` (the `checkLinks` action, approximately lines 4130–4173).
+- Existing controls confirmed in source: admin password check; maximum eight URLs per request; HTTP/HTTPS scheme parsing; rejects userinfo, bracketed IPv6, IP-literal/legacy numeric host forms, localhost and common local suffixes; allows only ports 80/443; `followRedirects:false`.
+- **Unresolved security boundary:** Apps Script `UrlFetchApp.fetch` does not expose a reliable pre-connect DNS resolution / resolved-IP pinning control to this handler. A hostname that passes string checks may still resolve or re-resolve to a private, loopback, link-local, or cloud-metadata address. Disabling redirects prevents redirect-following but does not solve DNS rebinding or connection-time destination validation.
+- **Do not** treat additional hostname regexes, public-DNS lookups performed separately from the fetch, or redirect disabling as a complete SSRF mitigation.
+- Safe complete options:
+  1. Route checks through a trusted proxy/service that resolves the hostname, rejects all non-global destination IP ranges, pins the validated address for the connection, revalidates every redirect (or disables redirects), and has strict egress controls; or
+  2. Disable server-side fetching of arbitrary user-supplied URLs until such a proxy exists.
+- A proxy URL/key must be a fixed, administrator-controlled configuration, not supplied by the request. Proxy authentication, quotas, response-size/time limits, and redirect policy also require review.
+- No proxy is configured or verified in this task. The link-checker endpoint was **not** disabled because doing so would remove an existing admin feature without an agreed replacement. Therefore F-1183 remains an explicit WARN and is not eligible for PASS or production-readiness closure.
+- No production Apps Script, live data, admin feature, deployment, or default branch was changed. PR #226 remains Draft/unmerged.
