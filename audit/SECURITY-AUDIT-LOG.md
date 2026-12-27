@@ -775,3 +775,16 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1203**.
 - Latest batch: **1 PASS, 0 WARN, 0 FAIL**.
 - Next check: **F-1204**.
+
+
+### F-1204 — Public CAPTCHA challenge issuance has no endpoint-specific rate limit
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The public `doGet_internal` route returns `issueCaptcha_()` for `action=getCaptcha`. `issueCaptcha_` generates two digits, a UUID nonce, a timestamp, and an HMAC-signed token, but neither the route nor the helper calls `globalRateLimited_` or another request limiter. Later CAPTCHA verification/consumption protects protected submissions, but does not limit challenge-generation requests.
+- **Assessment:** An unauthenticated caller can repeatedly request fresh challenges and consume Apps Script executions/HMAC work without needing to submit a form. The per-request work is small and this does not bypass CAPTCHA validation, so this is a resource-abuse/availability concern rather than an authentication bypass. Consider a modest issuance throttle that does not block normal visitors.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1204**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1205**.
