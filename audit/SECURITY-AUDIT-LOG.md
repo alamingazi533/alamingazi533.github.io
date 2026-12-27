@@ -1063,3 +1063,13 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Regression checks still required:** Apps Script/Properties/Sheets runtime tests for rate-limit, lock timeout, property failure, append failure, each partial-success combination, and both-failed behavior. The static change does not establish that the live deployment contains this candidate.
 - **F-1197/F-1198/F-1199 cross-reference:** Candidate mitigations were already recorded under F-1216 (lock acquisition enforced; invalid timestamps skipped; future timestamps beyond 60-second skew excluded). Apps Script runtime and concurrency checks remain pending.
 - **Safety:** Candidate branch only. No production Apps Script, live Google Sheets, default branch, public site, or deployment was changed.
+
+### F-1231 — F-1191 scheduled-post listing bounded and paginated
+- **Result:** PASS (isolated candidate static implementation; Apps Script/Sheets runtime and browser regression pending).
+- The authenticated listScheduledPosts action now validates offset and limit, defaults to 50 records per page, caps limit at 100, and returns total/nextOffset/hasMore metadata.
+- The sheet read is narrowed to the first 13 required columns instead of the entire data range. The response no longer includes post body/content; title and category are length-bounded. Future scheduled entries are sorted chronologically before slicing the requested page.
+- Admin UI requests one page at a time, renders previous/next navigation, ignores stale overlapping responses, and validates row indexes before enabling edit/publish/trash actions. Existing row-based post action compatibility is retained; those actions remain subject to their own backend validation.
+- Added CI regression coverage for pagination bounds, response metadata, omission of full content, and UI page navigation. Existing scheduled-thumbnail HTTP(S) validation remains in place.
+- **Limitations:** The handler still scans the scheduled-post metadata rows to calculate the total and chronological ordering; this bounds response size and reduces transferred columns but does not make the sheet scan constant-time. A future indexed schedule store would be needed if post volume grows substantially.
+- **Remaining tests:** Apps Script runtime with empty/invalid/large offset and limit, 0/1/50/51/100/101+ scheduled records, ordering and page boundaries; browser tests for next/previous, stale fetches, and edit/publish/trash actions. No runtime result is claimed.
+- **Safety:** Candidate branch only. No production Apps Script, live Sheets, default branch, public site, or deployment was changed.
