@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 admin = (ROOT / "admin.html").read_text(encoding="utf-8")
 site = (ROOT / "site-app.js").read_text(encoding="utf-8")
 seo_tools = (ROOT / "seo-admin-tools.js").read_text(encoding="utf-8")
+gs = (ROOT / "security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs").read_text(encoding="utf-8")
 checks = []
 
 def check(name, condition, detail):
