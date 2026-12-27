@@ -230,7 +230,50 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Assessment:** If lock acquisition fails, concurrent executions can perform overlapping read-modify-write updates and overwrite one another's status changes. The operation should stop or fail closed when the lock is not acquired.
 - **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
 
+
+### F-1139 — Manual Google-index status updates are not serialized with concurrent writers
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The authenticated `setGoogleStatus` branch reads the complete `GOOGLE_STATUS` property, changes one slug, and writes the whole map without acquiring a ScriptLock.
+- **Assessment:** Concurrent manual updates, or a manual update racing with `checkGoogleIndex`, can overwrite another execution's changes. Use a shared lock around the complete read-modify-write sequence.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1140 — Failed payment-verification email has no automatic retry path
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `updatePaymentStatus` sends the applicant email only when the new status is `ভেরিফাইড` and the previous status was not `ভেরিফাইড`. Email errors are logged, but the payment status remains verified; repeating the same status skips the email branch.
+- **Assessment:** A quota failure, invalid/missing email, or transient send error can leave the applicant without the verification email, with no retry through the same action. A separate retry mechanism or delivery-state flag is needed.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1141 — Search-report refresh can bypass the six-hour cache without a visible refresh limit
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** Authenticated `getSearchReport` skips the cached result whenever `fresh=1`; no action-specific rate limit or cooldown is visible before the external checker request.
+- **Assessment:** Repeated forced refreshes can generate repeated outbound checker/Search Console requests and consume execution or external API quota. Consider a bounded refresh interval even for authenticated requests.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1142 — Search-report payload has no visible upper bound before caching and returning
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** `getSearchReport` checks only that `sr.queries` is an array, then serializes and caches the entire `sr` object and returns it without a visible item-count or payload-size cap.
+- **Assessment:** An unexpectedly large checker response can exceed cache item limits or increase Apps Script response size and execution cost. Validate and cap the report fields before caching/returning.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1143 — Unrecognized Google-index verdict can erase a previously indexed marker
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In `checkGoogleIndex`, every result without an `error` increments the success count; only verdict `PASS` sets `indexed`, while any other verdict removes an existing `indexed` entry.
+- **Assessment:** A malformed or newly introduced verdict value is treated like a confirmed non-indexed result and can erase a valid saved marker. Explicitly allowlist recognized verdicts and preserve state for unknown values.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
+### F-1144 — Google-index checker reports overall success even when individual URL checks fail
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The `checkGoogleIndex` loop records per-URL errors in `cErr`, but the final response always sets `success:true` after a successful top-level checker response, even when some URL results contain errors or are missing.
+- **Assessment:** The admin UI may interpret a partial or empty check as a fully successful run. Return an explicit partial/failure state and distinguish checked, failed, and missing results.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
 ## Latest audit checkpoint
-- Audited through **F-1138**.
-- Latest batch: **7 PASS, 1 WARN, 0 FAIL**.
-- Next check: **F-1139**.
+- Audited through **F-1144**.
+- Latest batch: **0 PASS, 6 WARN, 0 FAIL**.
+- Next check: **F-1145**.
