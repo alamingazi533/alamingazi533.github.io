@@ -526,7 +526,15 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - **Assessment:** Repeating an update with the status already stored can send another status-change push even though no state transition occurred. This can create confusing or duplicate notifications for applicants. Compare old and new status and notify only when a real transition occurs.
 - **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
 
+
+### F-1180 — Payment-verification email is gated on a real transition and validated recipient
+- **Result:** PASS
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** The payment-status handler reads the prior payment status while holding the ScriptLock, writes the new allowlisted status, and releases the lock. It attempts the verification email only when the new status is `ভেরিফাইড` and the prior status was not already `ভেরিফাইড`. The destination is read from the application's email field and checked against a basic email pattern; sending is additionally gated by `mailQuotaOk_(30)`. Concurrent repeated updates are serialized around the prior-status read/write, so only the request that first transitions the row into `ভেরিফাইড` enters the email branch.
+- **Assessment:** This is a useful duplicate-notification safeguard for payment verification. It does not guarantee email delivery; the handler returns `emailed:false` when the quota/validation gate is not met or sending fails.
+- **Runtime status:** Static source review only; Candidate V6 is not confirmed as deployed.
+
 ## Latest audit checkpoint
-- Audited through **F-1179**.
-- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
-- Next check: **F-1180**.
+- Audited through **F-1180**.
+- Latest batch: **1 PASS, 0 WARN, 0 FAIL**.
+- Next check: **F-1181**.
