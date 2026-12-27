@@ -714,3 +714,16 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Audited through **F-1198**.
 - Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
 - Next check: **F-1199**.
+
+
+### F-1199 — Future-dated visits inflate live and hourly analytics
+- **Result:** WARN
+- **Scope:** Candidate V6 static source review.
+- **Evidence:** In the admin `getVisitStats` loop, the hourly chart includes a record whenever `now.getTime() - ts.getTime() <= 30 * 24 * 60 * 60 * 1000`, without requiring the difference to be nonnegative. The `liveNowCount` similarly increments whenever the difference is at most five minutes, also without a lower bound. A timestamp later than the current time therefore satisfies both conditions.
+- **Assessment:** A future-dated Visits row can be counted as a current live visitor and included in the last-30-days hourly distribution. This distorts dashboard metrics if a timestamp is accidentally or maliciously set ahead. Require timestamps to be no later than now (with a small documented clock-skew tolerance) and within the intended lower time bound.
+- **Runtime status:** Static source review only; not runtime-tested.
+
+## Latest audit checkpoint
+- Audited through **F-1199**.
+- Latest batch: **0 PASS, 1 WARN, 0 FAIL**.
+- Next check: **F-1200**.
