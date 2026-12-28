@@ -144,3 +144,16 @@ Validation stages are separate: (1) candidate source review, (2) automated regre
 - Lighthouse: SUCCESS, run `52086325273`; mobile and desktop audits, summary, optional PageSpeed data, and report upload completed. Artifact: `lighthouse-performance-reports` (artifact ID `17967302347`).
 - These results apply to the stated commit only. Any subsequent documentation or code commit must receive its own required current-head checks.
 - No disposable Apps Script/Sheets/Drive/MailApp runtime test or complete disposable browser/admin regression has been performed.
+
+
+## Authoritative reconciliation — 2026-12-28
+
+This section supersedes older head/status statements above for the present PR state.
+
+- Current PR head: `163ca67abf38ae024b24c9c919ce7a5553e1a2a3` (documentation-only reconciliation commit).
+- Immediately preceding source/code head: `d8e11c1b5ae535ad75c059ecf0ab13c8fd379855`.
+- On that source/code head, Workflow Security Policy run `52200017731`, Site Safety Checks run `52200017776`, and Lighthouse Performance Audit run `52200017696` all completed SUCCESS.
+- The current documentation-only head has its own checks: Workflow Security Policy run `52209759224` completed SUCCESS; Site Safety Checks run `52209759206` and Lighthouse run `52209759288` were still IN_PROGRESS at the time of this reconciliation. Do not infer their conclusions from the prior code head.
+- Static source assertions and GitHub CI are not Apps Script/Sheets/Drive/MailApp runtime or production-browser integration evidence. All runtime/browser stages remain outstanding as described in the remaining-work register.
+- Four substantive WARNs remain open: F-1183, F-1195, F-1209 and F-1210. PR #226 remains Draft and unmerged.
+- Historical counts and run IDs in earlier sections are retained as historical snapshots; use this section for the latest state until a newer dated reconciliation is added.
