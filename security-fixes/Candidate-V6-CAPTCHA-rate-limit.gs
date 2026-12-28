@@ -1252,7 +1252,8 @@ function checkCaptcha_(data) {
   // such as "7.9" or "7junk" as the valid answer 7.
   const answerText = String(data.captchaAns == null ? "" : data.captchaAns).trim();
   if (!/^\d{1,2}$/.test(answerText) || Number(answerText) !== a + b) return false;
-  // ScriptCache can evict this replay marker before its six-hour TTL; this is best-effort, not durable one-time-use storage.\n  return !CacheService.getScriptCache().get("capused_" + parts[3]);
+  // ScriptCache can evict this replay marker before its six-hour TTL; this is best-effort, not durable one-time-use storage.
+  return !CacheService.getScriptCache().get("capused_" + parts[3]);
 }
 function consumeCaptcha_(data) {
   const parts = String(data.captchaToken || "").split(".");
@@ -1298,7 +1299,8 @@ function reserveCaptchaIssue_() {
     const now = Date.now();
     const cutoff = now - 60000;
     const raw = cache.get(key);
-    // An early cache eviction makes a missing key look like a fresh window; the quota is best-effort.\n    let times = raw ? JSON.parse(raw) : [];
+    // An early cache eviction makes a missing key look like a fresh window; the quota is best-effort.
+    let times = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(times)) throw new Error("Invalid CAPTCHA rate-limit state");
     times = times.filter(function(t) {
       return typeof t === "number" && isFinite(t) && t > cutoff && t <= now;
@@ -1322,7 +1324,8 @@ function globalRateLimited_(name, max, windowSec, failClosed) {
     const cache = CacheService.getScriptCache();
     const key = "grl_" + name + "_" + Math.floor(Date.now() / (windowSec * 1000));
     const raw = cache.get(key);
-    // Cache eviction resets this bucket; this shared counter is approximate and non-atomic.\n    const n = raw === null ? 0 : Number(raw);
+    // Cache eviction resets this bucket; this shared counter is approximate and non-atomic.
+    const n = raw === null ? 0 : Number(raw);
     // Cache corruption must not become NaN and silently disable the limit.
     if (!Number.isSafeInteger(n) || n < 0) return !!failClosed;
     if (n >= max) return true;
@@ -1344,7 +1347,8 @@ function reserveRegistrationIdentityAttempt_(phone, email) {
     const cache = CacheService.getScriptCache();
     const key = "reg_rl_" + securityHash_(String(phone || "") + "|" + String(email || "")).slice(0, 32);
     const raw = cache.get(key);
-    // A missing key after early eviction resets the temporary per-identity limit.\n    const count = raw === null ? 0 : Number(raw);
+    // A missing key after early eviction resets the temporary per-identity limit.
+    const count = raw === null ? 0 : Number(raw);
     if (!Number.isSafeInteger(count) || count < 0) return false;
     if (count >= 3) return false;
     cache.put(key, String(count + 1), 600);
@@ -1371,7 +1375,8 @@ function reserveReceiptAttempt_(appId) {
     // Never let malformed or partially numeric cache values weaken receipt throttling.
     function readCounter_(key) {
       const raw = cache.get(key);
-      // Missing/evicted keys are indistinguishable from first use; this limit is temporary.\n      if (raw === null) return 0;
+      // Missing/evicted keys are indistinguishable from first use; this limit is temporary.
+      if (raw === null) return 0;
       if (typeof raw !== "string" || !/^(0|[1-9][0-9]*)$/.test(raw)) return null;
       const value = Number(raw);
       return Number.isSafeInteger(value) && value >= 0 ? value : null;
