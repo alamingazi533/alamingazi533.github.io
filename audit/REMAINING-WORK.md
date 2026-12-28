@@ -74,3 +74,14 @@ This file lists unfinished work only. The baseline head's Workflow Security Poli
    - The PR's changed-file list contains the admin UI and test/specification files, but no production Apps Script handler source implementing this paginated response. The separate Apps Script project is not part of this GitHub repository.
    - Therefore, the UI change is not yet proven compatible with the deployed Apps Script endpoint. In a disposable project, verify the endpoint contract for 0, 1, 200, 201, and duplicate-ID rows, including a failed middle page. Do not infer compatibility from the browser/static checks.
    - Until that evidence exists, treat StatusNotes pagination as an integration blocker; do not merge or deploy the UI change on the assumption that the backend already supports it.
+
+6. Audit all admin actions whose request contract changed in `admin.html` against the separate Apps Script deployment.
+   - The PR changes several request shapes, not just StatusNotes pagination:
+     - `listScheduledPosts` now sends `offset` and `limit` and the UI expects `total`, `hasMore`, and `nextOffset`.
+     - `questionAction` now identifies a question by its fields (`time`, `postId`, `postTitle`, `question`, `contact`, `status`) instead of the former sheet row number.
+     - `removeBlocked` now sends `type` and `value` instead of `row`.
+     - `listRevisions` is now sent through the POST JSON wrapper and the UI reads a `partial` indicator.
+     - `getStatusMessages` now uses paginated response fields and an all-pages client merge.
+   - No Apps Script handler source for these actions is included among this PR's changed files; the Apps Script project is maintained separately. Do not assume the deployed handler accepts the new fields or returns the new response shape.
+   - Before merge, run a contract-by-contract compatibility check against a disposable Apps Script project with synthetic records. Cover normal success, empty results, invalid input, duplicate records, stale row changes, partial/failure responses, and admin authorization. Confirm the new identity-based delete/update operations cannot target the wrong question or block entry.
+   - Until verified, treat all five actions as integration blockers. Do not deploy only the UI changes or update the production Apps Script project based on this static review.
