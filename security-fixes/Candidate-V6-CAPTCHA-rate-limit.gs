@@ -2559,7 +2559,8 @@ function doPost_internal(e) {
   if (data.action === "updateFollowup") {
     if (data.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     ensureMainWorkflowColumns_(sheet);
-    const parsedFollowup = parseFollowupDate_(data.followupDate);
+    const raw = String(data.followupDate || "").trim();
+    const parsedFollowup = parseFollowupDate_(raw);
     if (!parsedFollowup.success) return jsonOut({success:false,error:"invalid date"});
     const dateValue = parsedFollowup.date;
     const fLock=LockService.getScriptLock();
@@ -4792,7 +4793,8 @@ function configuredApplicationFee_() {
   if (p.action === "updateFollowup") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     ensureMainWorkflowColumns_(sheet);
-    const parsedFollowup = parseFollowupDate_(p.followupDate);
+    const raw = String(p.followupDate || "").trim();
+    const parsedFollowup = parseFollowupDate_(raw);
     if (!parsedFollowup.success) return jsonOut({success:false,error:"invalid date"});
     const dateValue = parsedFollowup.date;
     const fLock=LockService.getScriptLock();
