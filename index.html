@@ -3448,7 +3448,12 @@ Tawk_API.onLoad = function(){
   function render(){
     if(!bubble) return;
     bubble.className='chat-btn-bubble'+(real?' real':'');
+    bubble.style.setProperty('background-color',real?'#0b6b30':'#fff','important');
+    bubble.style.setProperty('color',real?'#fff':'#1f3b2c','important');
+    bubble.style.setProperty('border-color',real?'#075e2b':'#FF7A00','important');
     bubble.innerHTML=(real?REAL_BN:NEED_BN)+'<small>'+(real?REAL_EN:NEED_EN)+'</small>';
+    var small=bubble.querySelector('small');
+    if(small){small.style.setProperty('color',real?'#fff':'#1f3b2c','important');small.style.setProperty('opacity','1','important');}
   }
   function shakeBtn(){
     if(!btn||window.__chatOpened) return;
