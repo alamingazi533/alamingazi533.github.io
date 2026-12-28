@@ -1433,8 +1433,8 @@ function __renderAdminPostsData(data, listEl){
               (isPriv ? '<button onclick="makePostPublic(' + safeRow + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--forest); color:#fff; font-size:12.5px; font-weight:700;">🌐 পাবলিক করুন</button>' : '') +
               (!isPriv && !isDraft && !isScheduled ? '<button onclick="makePostPrivate(' + safeRow + ')" style="padding:6px 12px; border:1px solid #4a2b7a; border-radius:6px; background:var(--card-bg); color:#4a2b7a; font-size:12.5px;">🔒 আনপাবলিক করুন</button>' : '') +
               (isDraft ? '<button onclick="publishDraftNow(' + safeRow + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--forest); color:#fff; font-size:12.5px; font-weight:700;">প্রকাশ করুন</button>' : '') +
-              (isScheduled ? '<button onclick="publishPostNow(' + safeRow + ')" style="padding:6px 12px; border:1px solid #8a6100; border-radius:6px; background:var(--card-bg); color:#8a6100; font-size:12.5px;">এখনই প্রকাশ করুন</button>' : '') +
-              '<button onclick="deletePost(' + safeRow + ')" style="padding:6px 12px; border:1px solid var(--maroon); border-radius:6px; background:var(--card-bg); color:var(--maroon); font-size:12.5px;">মুছুন</button>' +
+              (isScheduled ? '<button onclick="publishPostNow(' + safeRow + (p.id && !/^r\\d+$/.test(String(p.id)) ? ',' + safeIdArg : '') + ')" style="padding:6px 12px; border:1px solid #8a6100; border-radius:6px; background:var(--card-bg); color:#8a6100; font-size:12.5px;">এখনই প্রকাশ করুন</button>' : '') +
+              '<button onclick="deletePost(' + safeRow + (p.id && !/^r\\d+$/.test(String(p.id)) ? ',' + safeIdArg : '') + ')" style="padding:6px 12px; border:1px solid var(--maroon); border-radius:6px; background:var(--card-bg); color:var(--maroon); font-size:12.5px;">মুছুন</button>' +
             '</div>' +
           '</div>' +
         '</div>';
