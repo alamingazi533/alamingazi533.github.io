@@ -85,6 +85,17 @@ Status: preparation only. No runtime test has been executed by this document.
 - Trigger scheduling is platform-controlled. A completed wave with no measured wait is inconclusive, not a pass. Any timeout/error must be investigated and rerun after correction.
 - The assistant cannot execute Apps Script inside the user's Google account from the GitHub connector. The harness is prepared in the PR branch; actual execution logs must be supplied from the disposable Apps Script project before the finding can be marked runtime-verified.
 
+### H. Application-ID administration and follow-up date/time (F-15)
+- Use only a new disposable Main sheet and Trash sheet with synthetic records such as `TEST-APP-0001`; do not import production rows or IDs.
+- List the synthetic applications, then insert or delete a row above the selected target. Update status, private note, payment status and follow-up by the retained Application ID; confirm only the matching record changes.
+- Repeat each mutation with a missing, malformed, `N/A`, and duplicate Application ID. Every ambiguous or invalid request must fail closed and leave all synthetic rows unchanged.
+- Bulk-update two valid IDs and confirm only those records change. Then submit a duplicate ID and a list containing one nonexistent ID; the request must be rejected before any record is changed.
+- Delete one synthetic application by ID. Confirm its complete payload and ID appear once in Trash and that no other Main row is deleted.
+- Restore by Application ID. Confirm exactly one Trash match is restored, the matching Trash item is removed, and an already-active ID or duplicate Trash ID is refused.
+- In the admin UI, confirm records without a valid Application ID have status/note/delete/bulk actions disabled. For application Trash records without an ID, confirm Restore is unavailable rather than falling back to a row number.
+- Follow-up date/time: test a valid ISO UTC timestamp from the `datetime-local` UI, a legacy date-only value, clearing the field, invalid calendar dates (for example February 30), invalid clock values and unsupported timezone suffixes. Verify the stored Date round-trips to the expected instant.
+- Before and after each destructive case, record synthetic row counts and hashes. Keep a pristine fixture copy for reset; never use production applications, Sheets, Drive folders or credentials.
+
 ## Evidence and exit criteria
 - Publish a sanitized table of PASS / FAIL / BLOCKED per case, including candidate SHA and test environment description.
 - A test is PASS only when the expected result is observed in the isolated Apps Script runtime. Static parsing and Node-based mocks are separate evidence categories.
