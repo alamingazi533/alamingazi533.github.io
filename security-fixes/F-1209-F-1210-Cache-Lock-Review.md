@@ -57,3 +57,32 @@ This is a risk-disposition record, not a claim that any WARN has been closed. No
 - No new external service, paid service, proxy, database, or identity provider was introduced. Any future proxy/identity design must be free-service-compatible or separately approved before adoption.
 - PR #226 remains Draft and unmerged. The paired candidate backend/admin UI must not be deployed independently.
 - Next safe engineering work: prepare a proxy/identity architecture proposal and a disposable durable-counter experiment plan; neither requires touching production. Actual platform runtime validation remains blocked until a separate disposable Apps Script environment is available.
+
+
+## 2026-12-28 — F-1195 and full F-1209 counter-path confirmation
+
+This follow-up records static source facts and strengthens regression checks. It does not simulate Apps Script cache eviction or prove runtime quota behavior.
+
+### F-1195 — Public reader-question quota
+
+- The public `askQuestion` server handler applies `globalRateLimited_("askq", 15, 3600)`: a shared ceiling of 15 submissions per hour for the entire Apps Script project, not 15 per visitor.
+- The reader UI additionally checks a browser `localStorage` key and stops after three successful submissions for the browser's local day. This is a convenience/UX guard only: clearing storage, switching browser/profile/device, or changing client state bypasses it.
+- No trusted visitor identity is supplied by this Apps Script request path. A client-generated identifier, cookie or custom header is forgeable/resettable and must not be described as a security-grade per-person quota.
+- The server helper's counter uses CacheService and an unlocked read-modify-write. Concurrent requests may undercount, and early eviction resets the bucket.
+- Decision: retain the existing global ceiling as a temporary best-effort abuse backstop; do not increase or remove it without evidence. Keep F-1195 WARN / OPEN. A true per-visitor quota needs a trusted identity source or trusted edge boundary; none is configured in this project, and no paid service is being introduced.
+
+### F-1209 — All identified cache-backed counter/replay paths
+
+- CAPTCHA replay protection checks `capused_<nonce>` in ScriptCache and stores the marker with a requested six-hour TTL. Early eviction can make a previously consumed token appear unused while its signed token remains within its six-hour age window.
+- CAPTCHA issuance rolling-window state treats a missing cache key as an empty list; early eviction resets the 60-second count.
+- The shared `globalRateLimited_` helper treats a missing key as zero and increments without a lock.
+- Registration per-identity and receipt counters also treat missing keys as zero. Their read-modify-write operations use ScriptLock, but the lock does not prevent CacheService eviction.
+- Comments were added beside these code paths to prevent future maintainers from interpreting TTL or locking as durability.
+- Regression assertions now check these source semantics. These are static regression guards only; they do not prove that Google evicted a cache entry in a live runtime.
+- Decision: keep F-1209 WARN / OPEN. Do not substitute PropertiesService or Sheets blindly; any durable counter experiment must measure atomicity, quota, latency, cleanup and failure behavior in a disposable project first.
+
+### Verification boundary
+
+- This batch changes explanatory comments, audit documentation and static regression assertions only; it does not change rate-limit thresholds or endpoint behavior.
+- The baseline Lighthouse, Site Safety and Workflow Security runs all succeeded. Fresh CI must run on the new commit after this batch.
+- F-1183 and F-1210 remain WARN / OPEN for the previously recorded reasons. No external proxy, identity service, trigger, live spreadsheet or production Apps Script deployment was added.

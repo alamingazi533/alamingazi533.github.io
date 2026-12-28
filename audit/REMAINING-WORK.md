@@ -3,24 +3,33 @@
 Last reconciled: 2026-12-28
 Branch: audit/final-remediation-batch-2026-12-27
 PR: #226 (Draft; keep unmerged)
-Exact head reviewed: b6b9d297802a98da4f8c5744d033fbb48a531609
+Audit baseline head: `82544820438ab93d49aba79be9d9c707ee25e553` (immediately before this documentation/regression batch)
 
-This file lists unfinished work only. The current-head security policy, site safety, and Lighthouse workflows have completed successfully. No production deployment, Apps Script deployment, or live data mutation was performed.
+This file lists unfinished work only. The baseline head's Workflow Security Policy, Site Safety Checks, and Lighthouse Performance Audit all completed successfully. This does not imply Apps Script runtime validation or production readiness. No production deployment, Apps Script deployment, or live data mutation was performed.
 
-## Latest completed evidence
+## Latest completed evidence at audit baseline
 
-- Exact current head `b6b9d297802a98da4f8c5744d033fbb48a531609`:
-  - Workflow security policy run 52190448482: SUCCESS.
-  - Site safety checks run 52190448343: SUCCESS.
-  - Lighthouse performance audit run 52190448360: SUCCESS.
-- Current-head Site Safety artifact `site-link-reader-audit` (18008411354; expires 2027-01-10):
-  - 439 sitemap URLs and 448 HTML files scanned. Mobile layout: 439 checked, horizontal overflow 0, missing H1 0. Reader audit: 414 generated posts/article pages, 341 TOC pages, 2,965 TOC anchors checked, 414 sharebar pages, 833 images with alt, 0 without alt; failures list empty.
-  - Link audit: 855 internal links checked, broken/unreachable 0, rate-limited 0, redirected 0. 1,534 images checked, broken/unreachable 0, rate-limited 0, redirected 0. 427 external links checked: broken/unreachable 0, one rate-limited response (429; not confirmed broken), 421 redirects, redirect loops 0, HTTPS downgrades 0.
-  - Privacy runtime audit was a local Chromium/Playwright preview. Apps Script calls were blocked before dispatch to avoid production writes. It is not complete privacy assurance or Apps Script integration validation.
-- Current-head Lighthouse artifact `lighthouse-performance-reports` (18009280575; expires 2027-01-27): 16 mobile/desktop reports. Home: mobile and desktop Performance 100, Accessibility 100, SEO 100. Three categories: mobile and desktop Performance 100, Accessibility 98, SEO 100. Four monitored posts: desktop Performance 97–100; mobile Performance 79 for posts 015e8dc1 and 53cca926, 100 for 09196ce8, and 99 for 26161bc3. All four posts Accessibility 98 and SEO 100. CLS was 0 in all 16 reports.
-  - All reports show Best Practices 77. The failed audits identify third-party cookies and Chrome DevTools Issues-panel findings; these are not represented as performance or SEO failures. Review third-party vendors and browser issues separately before changing/removing site features.
-  - The two lower-scoring mobile post reports show simulated LCP 5,838.6 ms and 5,856.6 ms; separate Chrome trace observed LCP is 418 ms and 447 ms. Lighthouse scoring uses simulated LCP; observed trace LCP is separate. These are lab measurements, not CrUX field data.
-  - Privacy runtime evidence is local-only and does not validate Apps Script/Sheets/Drive behavior.
+- Exact baseline head `82544820438ab93d49aba79be9d9c707ee25e553`:
+  - Workflow Security Policy run 52194914351: SUCCESS.
+  - Site Safety Checks run 52194914270: SUCCESS.
+  - Lighthouse Performance Audit run 52194914314: SUCCESS.
+- Site Safety artifact `site-link-reader-audit` (18010620538; expires 2027-01-11):
+  - 439 sitemap URLs and 448 HTML files scanned.
+  - Mobile layout: 439 checked, horizontal overflow 0, missing H1 0.
+  - Reader audit: 414 generated post/article pages, 341 TOC pages, 2,965 TOC anchors checked, 414 sharebar pages, 833 images with alt, 0 without alt; no reader-audit failures.
+  - Link audit: 855 internal links checked, 0 broken/unreachable; 1,534 images checked, 0 broken/unreachable.
+  - 427 external links checked: 0 confirmed broken/unreachable, 1 rate-limited response (429, not confirmed broken), 423 redirected; 0 redirect loops and 0 HTTPS downgrades.
+  - Privacy runtime audit used a local Chromium/Playwright preview. Apps Script calls were blocked before dispatch to avoid production writes; it is not Apps Script/Sheets/Drive integration validation.
+- Lighthouse artifact `lighthouse-performance-reports` (18009882903; expires 2027-01-27): 16 mobile/desktop reports.
+  - Home: Performance, Accessibility, Best Practices and SEO all 100 on mobile and desktop.
+  - Category pages: Performance 97–100, Accessibility 98 and SEO 100; mobile Best Practices 96–100.
+  - Four monitored posts: mobile Performance 80, 100, 100 and 79; desktop Performance 97–100. Accessibility 98 and SEO 100 across these posts.
+  - CLS was 0 in all 16 reports.
+  - The two lower-scoring mobile posts have simulated LCP 5,432 ms and 5,602 ms, while separate observed Chrome trace LCP is 266 ms and 218 ms. Lighthouse scoring uses simulated LCP; observed trace LCP is a separate metric. These are lab measurements, not CrUX field data.
+  - Local main-vs-PR comparison: mobile Performance 72→99 and TBT 1,812→23.5 ms; desktop Performance 100→100. Category comparison scores remained 100, with run-to-run TBT variation.
+  - Do not make blind content/image changes based only on simulated LCP; inspect the specific LCP element and repeatable field data first.
+- The previous verified baseline `8a38a88bcdeb6f467f09f103751b309d96b4caae` evidence follows for historical comparison; it is not the audit baseline above.
+
 - Previous verified baseline `8a38a88bcdeb6f467f09f103751b309d96b4caae` evidence follows for historical comparison; it is not the current PR head.
 
 - Historical Site Safety artifact:

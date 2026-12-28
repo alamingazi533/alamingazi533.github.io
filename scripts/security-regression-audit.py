@@ -705,6 +705,39 @@ check("Reader-question submission applies an hourly cap and recent duplicate sup
     and 'if (String(qprev[qi][0]).trim() === aq)' in gs,
     "F-1194: public question submissions must be hourly limited and deduplicated against recent questions")
 
+
+# CacheService-backed quotas and CAPTCHA replay markers are temporary, not durable.
+check("Reader-question quota is a shared project-wide best-effort ceiling, not a per-reader quota",
+    'if (data.action === "askQuestion")' in gs
+    and 'globalRateLimited_("askq", 15, 3600)' in gs
+    and "askQd_" in site
+    and "if(n >= 3)" in site,
+    "F-1195: server ceiling is shared by all visitors; browser localStorage's three-per-day check is UX-only and resettable")
+
+check("Global CacheService rate-limit misses reset the bucket and increments are not atomic",
+    'function globalRateLimited_(name, max, windowSec, failClosed)' in gs
+    and 'const raw = cache.get(key);' in gs
+    and 'const n = raw === null ? 0 : Number(raw);' in gs
+    and 'cache.put(key, String(n + 1), windowSec + 5);' in gs,
+    "F-1195/F-1209: missing cache entries are treated as zero; this helper has no lock-protected read-modify-write")
+
+check("CAPTCHA one-time-use marker is stored only in evictable ScriptCache",
+    'return !CacheService.getScriptCache().get("capused_" + parts[3]);' in gs
+    and 'CacheService.getScriptCache().put("capused_" + parts[3], "1", 21600);' in gs,
+    "F-1209: the six-hour replay marker can be evicted early; this is not durable one-time-use storage")
+
+check("CAPTCHA rolling-window state resets when its cache key is absent",
+    'let times = raw ? JSON.parse(raw) : [];' in gs
+    and 'cache.put(key, JSON.stringify(times), 65);' in gs,
+    "F-1209: a missing/evicted rolling-window key is interpreted as an empty window")
+
+check("Registration and receipt counters treat missing cache entries as fresh state",
+    'const count = raw === null ? 0 : Number(raw);' in gs
+    and 'if (raw === null) return 0;' in gs
+    and 'function reserveRegistrationIdentityAttempt_(phone, email)' in gs
+    and 'function reserveReceiptAttempt_(appId)' in gs,
+    "F-1209: registration and receipt limits also reset on early eviction; keep the finding open until durable atomic storage is validated")
+
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
     print(f"{'PASS' if ok else 'FAIL'}: {name}")
