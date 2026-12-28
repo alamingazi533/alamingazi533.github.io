@@ -83,8 +83,18 @@ def main():
         for kind, pattern in RUNTIME_PATTERNS:
             for match in pattern.finditer(source):
                 url = match.group(1).strip()
+                has_sri = False
+                if kind == "script-loader-call":
+                    # loadExternalScriptOnce(url, id, integrity) carries SRI
+                    # in its third argument; the URL-only inventory regex
+                    # must not report these verified calls as unprotected.
+                    call = re.match(
+                        r"""loadExternalScriptOnce\s*\(\s*(['"])(https?://[^'"]+)\1\s*,\s*(['"])[^'"]*\3\s*,\s*(['"])(sha(?:256|384|512)-[^'"]+)\4""",
+                        source[match.start():]
+                    )
+                    has_sri = bool(call and call.group(2) == url)
                 if is_external(url):
-                    entries.add((path.as_posix(), url, kind, False))
+                    entries.add((path.as_posix(), url, kind, has_sri))
 
     for path in js_files:
         try:
