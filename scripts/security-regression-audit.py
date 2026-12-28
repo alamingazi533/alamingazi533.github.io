@@ -803,7 +803,8 @@ check("Blocklist removal uses normalized type/value identity and rejects ambiguo
     "blocklist removal must identify exactly one normalized entry; UI strips the sheet text prefix and never sends a stale row number")
 
 revision_api = gs[gs.find('if (p.action === "listRevisions")'):gs.find('if (p.action === "checkLinks")')]
-revision_ui_start = admin.find("const response = await fetch(SCRIPT_URL, {method:'POST'", admin.find("listRevisions"))
+revision_action_at = admin.find("action:'listRevisions'")
+revision_ui_start = admin.rfind("const response = await fetch(SCRIPT_URL, {method:'POST'", 0, revision_action_at)
 revision_ui = admin[revision_ui_start:admin.find("const rv =", revision_ui_start)] if revision_ui_start >= 0 else ""
 check("Revision-history UI POST wrapper matches authenticated bounded backend response",
     'p.password !== getAdminPassword()' in revision_api
