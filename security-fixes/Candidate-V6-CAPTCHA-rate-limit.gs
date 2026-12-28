@@ -944,6 +944,21 @@ function getPostId(row, rowIndex) {
   return "r" + rowIndex;
 }
 
+function findUniquePostRowByStableId_(postSheet, postId) {
+  const id = String(postId || "").trim();
+  if (!id || id.length > 100 || /^r\d+$/.test(id)) return {success:false,error:"invalid post id"};
+  const last = postSheet.getLastRow();
+  if (last < 2) return {success:false,error:"not found"};
+  const ids = postSheet.getRange(2, 4, last - 1, 1).getValues();
+  let found = 0;
+  for (let i = 0; i < ids.length; i++) {
+    if (String(ids[i][0] || "").trim() === id) {
+      if (found) return {success:false,error:"duplicate post id"};
+      found = i + 2;
+    }
+  }
+  return found ? {success:true,row:found} : {success:false,error:"not found"};
+}
 // ============ শীট ফর্মুলা ইনজেকশন প্রতিরোধ ============
 // কেউ যদি নাম/মন্তব্য ইত্যাদি ঘরে "=...", "+...", "-...", "@..." দিয়ে টেক্সট
 // শুরু করে, Google Sheets সেটাকে ফর্মুলা হিসেবে চালানোর চেষ্টা করতে পারে।
@@ -3952,13 +3967,22 @@ function doGet_internal(e) {
   }
   if (p.action === "deletePost") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
-    if (!p.row) return jsonOut({success:false,error:"no row"});
+    const requestedPostId = String(p.id || "").trim();
+    if (!p.row && !requestedPostId) return jsonOut({success:false,error:"no row or post id"});
     const dpLock = LockService.getScriptLock();
+    let deletedTitle = "";
     try {
       dpLock.waitLock(15000);
-      const rowIndex = parseInt(p.row, 10), postSheet = getPostSheet();
+      const postSheet = getPostSheet();
+      let rowIndex = parseInt(p.row, 10);
+      if (requestedPostId) {
+        const resolved = findUniquePostRowByStableId_(postSheet, requestedPostId);
+        if (!resolved.success) return jsonOut(resolved);
+        rowIndex = resolved.row;
+      }
       if (!rowIndex || rowIndex < 2 || rowIndex > postSheet.getLastRow()) return jsonOut({success:false,error:"not found"});
       const row = postSheet.getRange(rowIndex, 1, 1, Math.max(13, postSheet.getLastColumn())).getValues()[0];
+      deletedTitle = String(row[1] || "");
       moveToTrash_("post", rowIndex, row);
       postSheet.deleteRow(rowIndex);
     } finally {
@@ -3967,7 +3991,7 @@ function doGet_internal(e) {
     // Keep the trash move and row deletion atomic; perform secondary work after releasing the lock.
     clearCache(["cache_getPosts","cache_approvedCommentCounts"]);
     autoSnapshot_();
-    logAdminActivity_("trash_post", "Moved post to Trash: " + (row[1]||""));
+    logAdminActivity_("trash_post", "Moved post to Trash: " + deletedTitle);
     return jsonOut({success:true,trashed:true});
   }
 
@@ -3976,15 +4000,21 @@ function doGet_internal(e) {
     if (p.password !== getAdminPassword()) {
       return jsonOut({success: false, error: "wrong password"});
     }
-    if (!p.row) {
-      return jsonOut({success: false, error: "no row"});
+    const requestedPostId = String(p.id || "").trim();
+    if (!p.row && !requestedPostId) {
+      return jsonOut({success: false, error: "no row or post id"});
     }
-    const rowIndex = parseInt(p.row, 10);
+    let rowIndex = parseInt(p.row, 10);
     const postSheet = getPostSheet();
     let notifyItem = null;
     const epLock = LockService.getScriptLock();
     try {
       epLock.waitLock(15000);
+      if (requestedPostId) {
+        const resolved = findUniquePostRowByStableId_(postSheet, requestedPostId);
+        if (!resolved.success) return jsonOut(resolved);
+        rowIndex = resolved.row;
+      }
       if (!rowIndex || rowIndex < 2 || rowIndex > postSheet.getLastRow()) return jsonOut({success: false, error: "not found"});
       ensurePostCategoryColumn(postSheet);
       ensurePostExtraColumns(postSheet);
