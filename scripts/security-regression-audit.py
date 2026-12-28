@@ -169,6 +169,24 @@ check("Link checker rejects obvious local/IP destinations and never follows redi
     and "redirectsFollowed:false" in gs,
     "link checker must reject literal IPs/local hostnames and avoid following redirect chains")
 
+link_checker = gs[gs.find('if (p.action === "checkLinks")'):gs.find('if (p.action === "listScheduledPosts")')]
+check("Link checker validates malformed authorities and ports before any fetch",
+    'urls.slice(0, 8)' in link_checker
+    and r'/[\\\\\\s\\x00-\\x1f]/.test(u)' in link_checker
+    and 'authority.indexOf("@") >= 0' in link_checker
+    and 'authority.charAt(0) === "["' in link_checker
+    and '["80","443"].includes(port)' in link_checker
+    and '(protocol !== "http" && protocol !== "https")' in link_checker
+    and 'destination not allowed' in link_checker
+    and link_checker.find('destination not allowed') < link_checker.find('UrlFetchApp.fetch(u'),
+    "reject malformed/control-character URLs, userinfo, IPv6 literals, unusual ports and non-HTTP schemes before UrlFetchApp")
+
+check("Link checker keeps DNS rebinding limitation explicit",
+    'followRedirects: false' in link_checker
+    and 'UrlFetchApp.fetch(u' in link_checker
+    and 'getResponseCode()' in link_checker,
+    "static URL checks do not establish connection-time DNS/IP enforcement; F-1183 must remain WARN until a trusted IP-enforcing boundary exists")
+
 check("Review-request email uses an atomic reservation before MailApp send",
     'const stateKey = "REVIEW_STATE_" + appId;' in gs
     and 'reservation = "SENDING:" + Date.now() + ":" + Utilities.getUuid();' in gs
