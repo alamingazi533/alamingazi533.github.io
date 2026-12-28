@@ -2444,6 +2444,41 @@ function findUniqueMainApplicationRowById_(sheet, applicationId) {
   if (found !== 1) return {success:false,error:found > 1 ? "duplicate application id" : "application not found"};
   return {success:true,row:row,id:id};
 }
+function parseFollowupDate_(value) {
+  const raw = String(value == null ? "" : value).trim();
+  if (!raw) return {success:true,date:null};
+
+  // Legacy date-only values remain supported.
+  let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (m) {
+    const year=Number(m[1]), month=Number(m[2]), day=Number(m[3]);
+    const date = new Date(year, month - 1, day);
+    if (year < 2020 || year > 2100 || date.getFullYear() !== year ||
+        date.getMonth() !== month - 1 || date.getDate() !== day) {
+      return {success:false,date:null};
+    }
+    return {success:true,date:date};
+  }
+
+  // The admin datetime-local control converts its value to an ISO UTC timestamp.
+  m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?Z$/.exec(raw);
+  if (!m) return {success:false,date:null};
+  const year=Number(m[1]), month=Number(m[2]), day=Number(m[3]);
+  const hour=Number(m[4]), minute=Number(m[5]), second=Number(m[6] || 0);
+  const millis=Number(String(m[7] || "").padEnd(3, "0") || 0);
+  if (year < 2020 || year > 2100 || hour > 23 || minute > 59 ||
+      second > 59 || millis > 999) return {success:false,date:null};
+  const timestamp = Date.UTC(year, month - 1, day, hour, minute, second, millis);
+  const date = new Date(timestamp);
+  if (!Number.isFinite(timestamp) || date.getUTCFullYear() !== year ||
+      date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day ||
+      date.getUTCHours() !== hour || date.getUTCMinutes() !== minute ||
+      date.getUTCSeconds() !== second || date.getUTCMilliseconds() !== millis) {
+    return {success:false,date:null};
+  }
+  return {success:true,date:date};
+}
+
 function isAllowedApplicationStatus_(status) { return ["অপেক্ষমান","কাজ চলছে","সম্পন্ন","বাতিল"].indexOf(String(status == null ? "" : status)) !== -1; }
 
 function doPost_internal(e) {
@@ -2524,15 +2559,9 @@ function doPost_internal(e) {
   if (data.action === "updateFollowup") {
     if (data.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     ensureMainWorkflowColumns_(sheet);
-    const raw=String(data.followupDate||"").trim();
-    let dateValue=null;
-    if(raw){
-      const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
-      if (!dm) return jsonOut({success:false,error:"invalid date"});
-      const yy=Number(dm[1]), mm=Number(dm[2]), dd=Number(dm[3]);
-      dateValue = new Date(yy, mm - 1, dd);
-      if (yy<2020 || yy>2100 || dateValue.getFullYear()!==yy || dateValue.getMonth()!==mm-1 || dateValue.getDate()!==dd) return jsonOut({success:false,error:"invalid date"});
-    }
+    const parsedFollowup = parseFollowupDate_(data.followupDate);
+    if (!parsedFollowup.success) return jsonOut({success:false,error:"invalid date"});
+    const dateValue = parsedFollowup.date;
     const fLock=LockService.getScriptLock();
     try {
       fLock.waitLock(15000);
@@ -4763,14 +4792,9 @@ function configuredApplicationFee_() {
   if (p.action === "updateFollowup") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     ensureMainWorkflowColumns_(sheet);
-    const raw=String(p.followupDate||"").trim(); let dateValue=null;
-    if(raw){
-      const dm=/^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
-      if(!dm)return jsonOut({success:false,error:"invalid date"});
-      const yy=Number(dm[1]),mm=Number(dm[2]),dd=Number(dm[3]);
-      dateValue=new Date(yy,mm-1,dd);
-      if(yy<2020||yy>2100||dateValue.getFullYear()!==yy||dateValue.getMonth()!==mm-1||dateValue.getDate()!==dd)return jsonOut({success:false,error:"invalid date"});
-    }
+    const parsedFollowup = parseFollowupDate_(p.followupDate);
+    if (!parsedFollowup.success) return jsonOut({success:false,error:"invalid date"});
+    const dateValue = parsedFollowup.date;
     const fLock=LockService.getScriptLock();
     try {
       fLock.waitLock(15000);
