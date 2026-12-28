@@ -821,6 +821,33 @@ check("POST compatibility wrapper dispatches legacy read actions through the aut
     and 'if (hasSensitiveCredentialQuery_(e))' in gs,
     "admin read actions transported through POST must dispatch to the same password-checked handlers without credential query strings")
 
+
+post_id_helper = gs[gs.find("function findUniquePostRowByStableId_"):gs.find("// ============ শীট ফর্মুলা ইনজেকশন প্রতিরোধ")]
+delete_post_api = gs[gs.find('if (p.action === "deletePost")'):gs.find('if (p.action === "editPost")')]
+edit_post_api = gs[gs.find('if (p.action === "editPost")'):gs.find('// ============ অ্যাডমিন: ভবিষ্যতে সিডিউল করা পোস্টের তালিকা')]
+scheduled_actions = scheduled_ui
+check("Scheduled-post mutations resolve a unique stable ID under ScriptLock instead of trusting stale row indexes",
+    'function findUniquePostRowByStableId_' in post_id_helper
+    and '/^r\\d+$/.test(id)' in post_id_helper
+    and 'if (found) return {success:false,error:"duplicate post id"}' in post_id_helper
+    and 'findUniquePostRowByStableId_(postSheet, requestedPostId)' in delete_post_api
+    and 'findUniquePostRowByStableId_(postSheet, requestedPostId)' in edit_post_api
+    and 'dpLock.waitLock(15000)' in delete_post_api
+    and 'epLock.waitLock(15000)' in edit_post_api
+    and 'deletedTitle' in delete_post_api,
+    "scheduled edit/publish/delete must resolve exactly one real post ID while holding the lock; fallback row IDs and duplicate IDs must fail closed")
+
+check("Scheduled-post UI disables unstable-ID actions and submits stable IDs for mutations",
+    "const stableId=String(p.id||'')" in scheduled_actions
+    and '!/^r\\d+$/.test(stableId)' in scheduled_actions
+    and 'data-id="'+esc(stableId)+'"' in scheduled_actions
+    and "publishPostNow(row,id)" in scheduled_actions
+    and "deletePost(row,id)" in scheduled_actions
+    and "এডিট: পোস্ট তালিকা থেকে" in scheduled_actions
+    and "function publishPostNow(rowIndex, postId)" in admin
+    and "function deletePost(rowIndex, postId)" in admin,
+    "the scheduled list must not expose row-only actions; users edit from the regular post list until its editor supports stable IDs")
+
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
     print(f"{'PASS' if ok else 'FAIL'}: {name}")
