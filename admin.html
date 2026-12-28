@@ -3815,7 +3815,7 @@ if(sessionStorage.getItem('adminPw')){
       const rows=posts.map(p=>{
         const row=Number(p.rowIndex), scheduledImage=safeHttpUrl(thumbSmall(p.imageUrl,180));
         const stableId=String(p.id||'');
-        const canAct=Number.isSafeInteger(row)&&row>=2&&stableId&&!/^r\\d+$/.test(stableId);
+        const canAct=Number.isSafeInteger(row)&&row>=2&&stableId&&!/^r\d+$/.test(stableId);
         const actions=canAct
           ? '<button type="button" data-scheduled-action="publish" data-row="'+row+'" data-id="'+esc(stableId)+'" style="padding:6px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--forest);color:#fff;font-weight:700;">এখনই প্রকাশ</button><button type="button" data-scheduled-action="delete" data-row="'+row+'" data-id="'+esc(stableId)+'" style="padding:6px 10px;border:1px solid var(--maroon);border-radius:6px;background:var(--card-bg);color:var(--maroon);">Trash</button><span style="font-size:11px;color:var(--muted);">এডিট: পোস্ট তালিকা থেকে</span>'
           : '<span style="font-size:12px;color:var(--muted);">স্থায়ী পোস্ট ID নেই — নিরাপদ অ্যাকশন বন্ধ</span>';
@@ -3827,7 +3827,7 @@ if(sessionStorage.getItem('adminPw')){
       box.innerHTML=rows+'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:10px;"><span style="font-size:12px;color:var(--muted);">মোট '+total.toLocaleString('bn-BD')+'টি · '+(requestedOffset+1).toLocaleString('bn-BD')+'–'+(requestedOffset+posts.length).toLocaleString('bn-BD')+'</span><div style="display:flex;gap:7px;">'+prev+more+'</div></div>';
       box.querySelectorAll('[data-scheduled-page]').forEach(b=>b.addEventListener('click',()=>window.loadScheduledPosts(Number(b.dataset.scheduledPage))));
       box.querySelectorAll('[data-scheduled-action]').forEach(b=>b.addEventListener('click',()=>{
-        const row=Number(b.dataset.row), id=String(b.dataset.id||''); if(!Number.isSafeInteger(row)||row<2||!id||/^r\\d+$/.test(id))return;
+        const row=Number(b.dataset.row), id=String(b.dataset.id||''); if(!Number.isSafeInteger(row)||row<2||!id||/^r\d+$/.test(id))return;
         if(b.dataset.scheduledAction==='publish'){publishPostNow(row,id);setTimeout(()=>window.loadScheduledPosts(requestedOffset),800);}
         else if(b.dataset.scheduledAction==='delete'){deletePost(row,id);setTimeout(()=>window.loadScheduledPosts(requestedOffset),800);}
       }));
