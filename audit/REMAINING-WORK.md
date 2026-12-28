@@ -69,19 +69,19 @@ This file lists unfinished work only. The baseline head's Workflow Security Poli
    - Keep PR #226 Draft until runtime tests, security WARN decisions, and the separate backup/integration plan are complete.
    - Any production merge/deployment requires a separate final safety review; preserve live applications, posts, and backups.
 
-5. Verify the StatusNotes pagination backend contract before considering PR #226 mergeable.
-   - The PR changes `admin.html` to request `getStatusMessages` with `offset` and `limit`, and it now requires each response to include valid `total`, `hasMore`, and (when more pages exist) an advancing `nextOffset`.
-   - The PR's changed-file list contains the admin UI and test/specification files, but no production Apps Script handler source implementing this paginated response. The separate Apps Script project is not part of this GitHub repository.
-   - Therefore, the UI change is not yet proven compatible with the deployed Apps Script endpoint. In a disposable project, verify the endpoint contract for 0, 1, 200, 201, and duplicate-ID rows, including a failed middle page. Do not infer compatibility from the browser/static checks.
-   - Until that evidence exists, treat StatusNotes pagination as an integration blocker; do not merge or deploy the UI change on the assumption that the backend already supports it.
 
-6. Audit all admin actions whose request contract changed in `admin.html` against the separate Apps Script deployment.
-   - The PR changes several request shapes, not just StatusNotes pagination:
-     - `listScheduledPosts` now sends `offset` and `limit` and the UI expects `total`, `hasMore`, and `nextOffset`.
-     - `questionAction` now identifies a question by its fields (`time`, `postId`, `postTitle`, `question`, `contact`, `status`) instead of the former sheet row number.
-     - `removeBlocked` now sends `type` and `value` instead of `row`.
-     - `listRevisions` is now sent through the POST JSON wrapper and the UI reads a `partial` indicator.
-     - `getStatusMessages` now uses paginated response fields and an all-pages client merge.
-   - No Apps Script handler source for these actions is included among this PR's changed files; the Apps Script project is maintained separately. Do not assume the deployed handler accepts the new fields or returns the new response shape.
-   - Before merge, run a contract-by-contract compatibility check against a disposable Apps Script project with synthetic records. Cover normal success, empty results, invalid input, duplicate records, stale row changes, partial/failure responses, and admin authorization. Confirm the new identity-based delete/update operations cannot target the wrong question or block entry.
-   - Until verified, treat all five actions as integration blockers. Do not deploy only the UI changes or update the production Apps Script project based on this static review.
+5. Candidate source-level API contract review — completed; deployed runtime compatibility remains unverified.
+   - Correction to the earlier note: the PR **does include** the full candidate Apps Script source at `security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs`. Its handlers for all five actions were located and compared against the changed `admin.html` requests. This source is a candidate copy; it is not proof that the separately deployed Apps Script project has been updated.
+   - `getStatusMessages`: candidate requires admin password, validates offset/limit, caps pages at 200, and returns `messages`, `total`, `nextOffset`, and `hasMore`. UI requests 200-row pages, merges into a temporary map, and only publishes after all pages complete; stale refreshes are ignored.
+   - `listScheduledPosts`: candidate requires admin password, caps limit at 100, and returns `posts`, `total`, `nextOffset`, and `hasMore`. UI requests 50-row pages and ignores stale responses.
+   - `listQuestions` / `questionAction`: candidate returns the six fields used by the UI fingerprint. Mutations re-read under ScriptLock and proceed only when exactly one matching row exists; ambiguous duplicates fail closed.
+   - `listBlocked` / `removeBlocked`: candidate normalizes the allowlisted `phone`, `email`, and `txn` values, locks mutation, and removes only one unique match. The UI's leading-apostrophe normalization was corrected in this batch so the displayed value and submitted identity are consistent.
+   - `listRevisions`: candidate requires admin password, bounds the post ID, scans at most 3,000 rows in 500-row batches, and returns a `partial` indicator. UI sends the request through the POST `__get` compatibility wrapper and displays the partial-scan notice.
+   - The candidate POST wrapper dispatches `{__get:true, params:{...}}` to the same password-checked `doGet_internal` handlers; it also rejects credential-bearing query strings.
+   - These are source-to-source checks only. They do **not** verify that the currently deployed Apps Script version contains this candidate, nor do they prove live Sheet behavior, authorization, concurrency, or data correctness.
+
+6. Disposable runtime compatibility tests and final verification.
+   - In a separate Apps Script project with synthetic Sheets, verify all five endpoints: empty/single/multi-page responses; invalid offsets/limits; duplicate StatusNotes IDs; 201+ scheduled posts; duplicate and stale question fingerprints; duplicate blocklist entries; missing/partial revision history; expired/invalid admin authentication; and failed middle-page/stale-response behavior.
+   - Confirm no action can affect the wrong row after concurrent sheet edits. In particular, scheduled-post UI actions still carry row indexes from the listing response; verify row shifts cannot cause an edit/publish/delete to target a different post before considering that path safe.
+   - Do not connect production spreadsheets, Drive folders, triggers, secrets, applicant uploads, or real email recipients. Do not ask the user to authorize an unverified production app for these tests.
+   - Run the full GitHub workflows on the final candidate SHA and reconcile any failures before marking the static batch complete.
