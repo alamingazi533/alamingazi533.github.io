@@ -44,6 +44,14 @@ This file lists unfinished work only. The baseline head's Workflow Security Poli
 - Earlier targeted LCP investigation found the monitored hero images already preloaded, fetchpriority=high, eager-loaded, responsive, dimensioned, and preconnected. No safe deterministic code-only fix was identified; no blind content/image edits were made.
 - Prior-head evidence and artifacts remain in GitHub Actions history; do not present them as current-head evidence.
 
+## Additional completed architecture review — 2026-12-28
+
+- Added `security-fixes/SECURITY-ARCHITECTURE-PROPOSAL-F1183-F1195-F1209.md`.
+- The proposal deliberately leaves F-1183, F-1195, and F-1209 open: no proxy/provider, identity system, or durable store is selected without independent review and disposable test evidence.
+- It documents connection-time SSRF enforcement, trusted visitor identity, and durable/atomic CAPTCHA and quota state requirements.
+- No production behavior, Apps Script deployment, credentials, triggers, Sheets, Drive, or external integrations were changed.
+- On candidate head `209798fc5051ee15efb4321431de6a65728e8f5a`, Workflow Security Policy, Site Safety Checks, and Lighthouse Performance Audit all completed SUCCESS. This is CI evidence only, not Apps Script runtime validation.
+
 ## Remaining tasks
 
 1. Complete isolated Apps Script runtime tests.
