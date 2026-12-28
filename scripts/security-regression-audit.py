@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 admin = (ROOT / "admin.html").read_text(encoding="utf-8")
 site = (ROOT / "site-app.js").read_text(encoding="utf-8")
 seo_tools = (ROOT / "seo-admin-tools.js").read_text(encoding="utf-8")
+gs = (ROOT / "security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs").read_text(encoding="utf-8")
 checks = []
 
 def check(name, condition, detail):
@@ -32,6 +33,15 @@ check("Admin secret-bearing requests are rewritten to POST",
 check("Admin API requests disable browser caching and referrers",
     "cache: 'no-store', referrerPolicy: 'no-referrer'" in admin,
     "admin fetch wrapper must apply no-store and no-referrer")
+
+check("Admin lockout rejects malformed cache counters without blocking a correct password",
+    'if (pw === getAdminPassword()) {' in gs
+    and 'cache.remove("adm_fail");' in gs
+    and 'const rawFails = cache.get("adm_fail");' in gs
+    and '!/^(0|[1-9][0-9]*)$/.test(rawFails)' in gs
+    and 'Number.isSafeInteger(parsedFails) || parsedFails < 0' in gs
+    and 'error: "temporarily unavailable"' in gs,
+    "F-ADMIN-AUTH: malformed, partial, negative, fractional, or unsafe lockout counters must fail closed; a correct password must still clear the counter and authenticate")
 check("Admin stores the server-issued token in sessionStorage",
     "sessionStorage.setItem('adminPw', data.token)" in admin
     and "localStorage.setItem('adminPw'" not in admin
@@ -61,12 +71,16 @@ check("Search report metrics are normalized before HTML rendering",
     and "const tr = days.length ?" in admin
     and "days.map(x =>" in admin,
     "API-provided search report counts and positions must be normalized to finite numbers before HTML interpolation")
-check("Reader question row identifiers are validated before HTML rendering",
-    "Number.isSafeInteger(q._safeRow) && q._safeRow > 0" in admin
-    and "data-r=\"' + q._safeRow + '\"" in admin
-    and "data-r=\"' + q.row + '\"" not in admin
-    and "byRow[q._safeRow] = q" in admin,
-    "question row identifiers must be positive safe integers before use in data attributes and actions")
+check("Reader question moderation uses bounded local indexes and stable fingerprints",
+    "data-r=\"' + qi + '\"" in admin
+    and "const byRow = {}; qs.forEach((q, qi) => { byRow[String(qi)] = q; });" in admin
+    and "const r = el.getAttribute('data-r'), q = byRow[r];" in admin
+    and "qtime:q.time || ''" in admin
+    and "qtext:String(q.question || '')" in admin
+    and "qstatus:String(q.status || '')" in admin
+    and "method:'POST'" in admin
+    and "Number.isSafeInteger(q._safeRow)" not in admin,
+    "moderation actions must use a local array index only for UI lookup and submit a bounded record fingerprint, never a sheet row number")
 
 render_requirements = {
     "subscriber email/date": ["esc(s&&s.email)", "esc(s&&s.date || '')"],
@@ -110,10 +124,156 @@ check("Google indexing actions avoid inline JavaScript handlers",
     "post IDs and slugs must use escaped data attributes and DOM listeners, not inline JavaScript")
 
 check("Scheduled post image URLs are protocol-validated",
-    "const scheduledImage=safeHttpUrl(thumbSmall(p.imageUrl,180))" in admin
+    "scheduledImage=safeHttpUrl(thumbSmall(p.imageUrl,180))" in admin
     and "scheduledImage?'<img src=\"'+esc(scheduledImage)" in admin
     and "esc(thumbSmall(p.imageUrl,180))" not in admin,
     "scheduled post thumbnails from backend data must pass the HTTP(S)-only validator before img src insertion")
+check("Revenue fee configuration rejects negative, malformed and excessive values",
+    "function configuredApplicationFee_()" in gs
+    and 'if (!/^\\d{1,7}$/.test(text)) return {value:20, valid:false};' in gs
+    and "value > 1000000" in gs
+    and "feeConfigValid: feeInfo.valid" in gs
+    and "feeConfigValid: feeInfoM.valid" in gs
+    and "d.feeConfigValid===false" in admin,
+    "revenue calculations must use a bounded non-negative integer fee and visibly disclose fallback to the default")
+
+check("Post-image duplicate scan does not load the full ImageHashes index",
+    "fileIdRange.createTextFinder(fid).matchCase(true).matchEntireCell(true)" in gs
+    and "let match = finder.findNext(), latest = match;" in gs
+    and "hs.getRange(2, 1, hn - 1, 2).getValues()" not in gs,
+    "each scan batch must look up only its required file IDs without transferring the complete ImageHashes index into memory")
+
+print("DEBUG question-list checks:", {"bounded_scan": "const maxScanRows = 2000, batchSize = 200;" in gs, "bounded_read": "lq.getRange(startRow, 1, take, 6).getValues()" in gs, "partial_flag": "partial:cursor>1, hasMore:cursor>1" in gs, "admin_notice": "সাম্প্রতিক ২,০০০টি রেকর্ড দেখা হয়েছে" in admin})
+
+check("Question listing scans reverse batches with an explicit partial-result flag",
+    "const maxScanRows = 2000, batchSize = 200;" in gs
+    and "lq.getRange(startRow, 1, take, 6).getValues()" in gs
+    and "partial:cursor>1, hasMore:cursor>1" in gs
+    and "সাম্প্রতিক ২,০০০টি রেকর্ড দেখা হয়েছে" in admin,
+    "question listing must bound each request's sheet reads and disclose that older questions may remain")
+
+check("Question listing credentials use authenticated POST transport",
+    "JSON.stringify({__get:true,params:{action:'listQuestions',password:pwd()}})" in admin
+    and "?action=listQuestions&password=" not in admin,
+    "question listing must not expose the admin password in the request URL")
+
+check("Link checker rejects obvious local/IP destinations and never follows redirects",
+    "const isIpLiteral = /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host) ||" in gs
+    and "/^(?:(?:0x[0-9a-f]+|\\d+)(?:\\.(?:0x[0-9a-f]+|\\d+))*)$/i.test(host)" in gs
+    and "const authorityMatch = u.match(" in gs
+    and "new URL(u)" not in gs
+    and 'host.endsWith(".localhost")' in gs
+    and 'host.endsWith(".local")' in gs
+    and 'host.endsWith(".internal")' in gs
+    and "followRedirects: false" in gs
+    and "redirectsFollowed:false" in gs,
+    "link checker must reject literal IPs/local hostnames and avoid following redirect chains")
+
+link_checker = gs[gs.find('if (p.action === "checkLinks")'):gs.find('if (p.action === "listScheduledPosts")')]
+check("Link checker validates malformed authorities and ports before any fetch",
+    'urls.slice(0, 8)' in link_checker
+    and 'x00' in link_checker and 'x1f' in link_checker
+    and 'authority.indexOf("@") >= 0' in link_checker
+    and 'authority.charAt(0) === "["' in link_checker
+    and '["80","443"].includes(port)' in link_checker
+    and '(protocol !== "http" && protocol !== "https")' in link_checker
+    and 'destination not allowed' in link_checker
+    and link_checker.find('destination not allowed') < link_checker.find('UrlFetchApp.fetch(u'),
+    "reject malformed/control-character URLs, userinfo, IPv6 literals, unusual ports and non-HTTP schemes before UrlFetchApp")
+
+check("Link checker keeps DNS rebinding limitation explicit",
+    'followRedirects: false' in link_checker
+    and 'UrlFetchApp.fetch(u' in link_checker
+    and 'getResponseCode()' in link_checker,
+    "static URL checks do not establish connection-time DNS/IP enforcement; F-1183 must remain WARN until a trusted IP-enforcing boundary exists")
+
+check("Review-request email uses an atomic reservation before MailApp send",
+    'const stateKey = "REVIEW_STATE_" + appId;' in gs
+    and 'reservation = "SENDING:" + Date.now() + ":" + Utilities.getUuid();' in gs
+    and "if (!lock.tryLock(3000)) return;" in gs
+    and "MailApp.sendEmail(applicantEmail, subject, body);" in gs
+    and 'props.setProperty("REVIEW_SENT_" + appId, "1");' in gs,
+    "concurrent completion requests must reserve one review-email event under ScriptLock before sending")
+
+check("Manual and deferred static sync use atomic owner claims",
+    "function claimSyncRun_()" in gs
+    and "lock.tryLock(3000)" in gs
+    and 'pr.setProperty("SYNC_OWNER", owner)' in gs
+    and 'if (pr.getProperty("SYNC_OWNER") !== owner) return false;' in gs
+    and "const claim = claimSyncRun_();" in gs
+    and "finally { releaseSyncRun_(owner); }" in gs,
+    "sync start must atomically claim ownership and only its owner may refresh/release the run")
+
+check("Snapshot and full-sync actions report snapshot/static-sync failures",
+    "snapshot published but static sync failed:" in gs
+    and 'throw new Error("snapshot publish failed:' in gs,
+    "successful snapshot publication must not hide a failed static page sync")
+
+check("Deferred sync records failures and schedules bounded retries",
+    'pr.setProperty("SYNC_LAST_ERROR", failure)' in gs
+    and 'pr.setProperty("SYNC_RETRY_COUNT", String(retry))' in gs
+    and "if (retry <= 3) scheduleSync_" in gs
+    and 'pr.deleteProperty("SYNC_LAST_ERROR")' in gs,
+    "deferred failures must be visible and retried only a bounded number of times")
+
+check("Skipped backup does not refresh actual backup timestamp",
+    'prp.setProperty("BACKUP_CHECK_LAST", new Date().toISOString())' in gs
+    and 'prp.setProperty("BACKUP_LAST", new Date().toISOString())' not in gs,
+    "unchanged checks must not pretend a new backup artifact was created")
+
+check("Missing GitHub ZIP export prevents backup fingerprint from suppressing retry",
+    "const zipRequired = !!githubTokenForBackup;" in gs
+    and "(!zipRequired || previousZipOk)" in gs
+    and 'prp.deleteProperty("BACKUP_FP")' in gs
+    and 'prp.setProperty("BACKUP_ZIP_OK", githubZipIncluded ? "1"' in gs,
+    "a failed optional ZIP export must be retried on a later unchanged backup run")
+
+check("Static backlog alert reports unavailable hash-map state",
+    'alertOnce_("hashmap",' in gs
+    and "SG_HASHES_UNAVAILABLE" in gs,
+    "the checker must not silently skip backlog detection when the hash map is malformed")
+
+check("Single and bulk status updates notify only on actual transitions",
+    "const previousStatus = String(sheet.getRange(rowNum,16).getValue() || \"\");" in gs
+    and "const previousStatus=String(sheet.getRange(resolved.row,16).getValue()||\"\");" in gs
+    and "let updatedCount=0, changedCount=0;" in gs
+    and "if(previousStatus===String(p.status)) return;" in gs
+    and "changed:statusChanged" in gs,
+    "repeat saves with the same status must not send duplicate status notifications")
+
+check("Activity and application history append/trim operations use a dedicated user lock",
+    gs.count("const logLock = LockService.getUserLock();") == 2
+    and gs.count("held = logLock.tryLock(5000);") == 2
+    and gs.count("logLock.releaseLock()") == 2
+    and "AdminActivity log skipped: user lock unavailable" in gs
+    and "ApplicationHistory log skipped: user lock unavailable" in gs,
+    "both append-and-retention sequences must serialize under a dedicated user lock, report lock failure, and release in finally")
+
+check("Revision history scans bounded reverse batches and reports incomplete scans",
+    "const maxScanRows = 3000, batchSize = 500;" in gs
+    and "Math.min(batchSize, cursor - 1, maxScanRows - scannedRows)" in gs
+    and "hs.getRange(startRow, 1, take, 5).getValues()" in gs
+    and "partial:partial,hasMore:cursor>1" in gs
+    and "সাম্প্রতিক ৩,০০০টি রেকর্ড পরীক্ষা করা হয়েছে" in admin,
+    "revision listing must avoid a full-sheet read and clearly report when its bounded scan may omit older revisions")
+
+check("Revision history credentials are sent through authenticated POST",
+    "fetch(SCRIPT_URL, {method:'POST'" in admin
+    and "JSON.stringify({__get:true,params:{action:'listRevisions',password:pw,id:p.id}})" in admin
+    and "'?action=listRevisions&password='" not in admin,
+    "revision history requests must not put the admin token in the URL")
+
+check("Scheduled-post listing is paginated and excludes full post bodies",
+    'const offsetText = String(p.offset == null ? "0" : p.offset).trim();' in gs
+    and 'const limitText = String(p.limit == null ? "50" : p.limit).trim();' in gs
+    and 'limit > 100' in gs
+    and 'postSheet.getRange(2, 1, lastRow - 1, 13).getValues()' in gs
+    and 'content: r[2]' not in gs[gs.find('if (p.action === "listScheduledPosts")'):gs.find('if (p.action === "getRevenue")')]
+    and 'posts:page,total:total,offset:offset,limit:limit,nextOffset:' in gs
+    and "apiGet('listScheduledPosts',{offset:requestedOffset,limit:pageSize})" in admin
+    and "data-scheduled-page" in admin,
+    "scheduled-post responses must be bounded, paged, and omit full content while the admin UI supports page navigation")
+
 check("Admin post image URLs are protocol-validated",
     "const safeImageUrl = safeHttpUrl(p.imageUrl)" in admin
     and "function safeHttpUrl(u)" in admin
@@ -220,6 +380,473 @@ check("Print receipt escapes dynamic fields before document.write",
     and "blogEscape(d.status)" in site
     and "const safeName = blogEscape(d.name)" in site,
     "the existing print view uses document.write only with escaped dynamic receipt fields")
+
+
+# Additional finding-specific source assertions. These deliberately inspect the
+# candidate Apps Script source; they do not claim Apps Script runtime coverage.
+check("Subscription confirmation validates and normalizes bounded email and rate-limits attempts",
+    'globalRateLimited_("confirm_subscription", 12, 60, true)' in gs
+    and 'String(p.e || "").trim().toLowerCase()' in gs
+    and 'ce.length <= 254' in gs
+    and 'subToken_(ce)' in gs,
+    "F-1121/F-1123: confirmation must normalize and bound the supplied email before token comparison")
+check("Subscription confirmation only transitions pending records",
+    'if (String(cv[i][2] || "") === "pending")' in gs
+    and 'csh.getRange(i + 1, 3).setValue("confirmed")' in gs,
+    "F-1122: only pending subscriber rows may transition to confirmed")
+check("Application history endpoint authenticates and caps returned events",
+    'if (p.action === "getApplicationHistory")' in gs
+    and 'p.password !== getAdminPassword()' in gs
+    and 'events:unique.slice(0,100)' in gs,
+    "F-1124/F-1125: application history must require admin authentication and cap its event response")
+check("Admin activity endpoint authenticates and caps rows",
+    'if (p.action === "listAdminActivity")' in gs
+    and 'p.password !== getAdminPassword()' in gs
+    and 'rows.length<100' in gs,
+    "F-1126: admin activity listing must be authenticated and bounded")
+check("Blocklist listing authenticates and caps records",
+    'if (p.action === "listBlocked")' in gs
+    and 'p.password !== getAdminPassword()' in gs
+    and 'rows.length < 300' in gs,
+    "F-1127: blocklist listing must be authenticated and bounded")
+check("Blocklist writes validate types, normalize values, and serialize mutations",
+    'if (["phone","email","txn"].indexOf(bt) === -1 || !bval)' in gs
+    and 'const bLock = LockService.getScriptLock()' in gs
+    and 'const bRemoveLock = LockService.getScriptLock()' in gs
+    and 'if (last < 2)' in gs,
+    "F-1128/F-1129/F-1130: blocklist mutations must validate allowlisted types and serialize add/remove with current-sheet bounds")
+check("Old-application archive excludes active payment states and is bounded and reversible",
+    'if (st !== "সম্পন্ন" && st !== "বাতিল") continue;' in gs
+    and 'if (pay === "যাচাই হচ্ছে" || pay === "ফেরত প্রক্রিয়াধীন") continue;' in gs
+    and 'const batch = targets.slice(0, 80);' in gs
+    and 'moveToTrash_("application_archive", row, rv);' in gs
+    and 'LockService.getScriptLock()' in gs[gs.find('if (p.action === "archiveOldApps")'):gs.find('// ============ অ্যাডমিন: দুই ধাপের লগইন')],
+    "F-1131–F-1136: archive only terminal/non-refund records, cap 80, copy to Trash, and run under authenticated ScriptLock")
+check("Google index checker normalizes and caps slugs and rejects empty batches",
+    'replace(/[^a-z0-9]/g, "").slice(0, 8)' in gs
+    and '.filter(Boolean).slice(0, 25)' in gs
+    and 'if (!cSlugs.length)' in gs
+    and 'if (!cResp || !cResp.success)' in gs,
+    "F-1137/F-1144/F-1146: index checker must sanitize/cap inputs, reject empty batches, and propagate checker failure")
+check("Search report force refresh is throttled and payload is bounded before caching",
+    'globalRateLimited_("search_report_force_refresh", 1, 600, true)' in gs
+    and 'sr.queries.length > 100' in gs
+    and 'sr.queries = sr.queries.slice(0, 100)' in gs
+    and 'srText.length > 90000' in gs,
+    "F-1141/F-1142: forced report refresh must be rate-limited and response arrays bounded")
+check("Trash app restore rejects duplicate application IDs",
+    'if(matches.length!==1)return jsonOut({success:false,error:matches.length>1?"duplicate trashed application id"' in gs
+    and 'row > tr.getLastRow()' in gs,
+    "F-1147: application restore must require exactly one matching trashed ID and a valid row")
+check("Backup preview is size-bounded and restricted to known sheets",
+    'fileSize > 3 * 1024 * 1024' in gs
+    and '["Main","Posts","Reviews","Comments","Subscribers","Visits","AdminActivity","Trash"].indexOf(sname) === -1' in gs
+    and 'if (p.action === "previewBackupSheet")' in gs
+    and 'p.password !== getAdminPassword()' in gs,
+    "F-1148/F-1153/F-1154: preview must enforce a size limit, sheet allowlist, and admin authentication")
+check("Backup restore verifies manifest integrity and uses bounded staging writes",
+    'record.sha256 !== backupSha256Hex_(backupFile.getBlob().getBytes())' in gs
+    and 'backupFile.getSize()' in gs
+    and 'const tab = "Restore_" + sname + "_"' in gs
+    and 'sh.getRange(1, 1, data.length, w).setNumberFormat("@")' in gs
+    and 'for (let st = 0; st < data.length; st += 500)' in gs,
+    "F-1156–F-1158/F-1165/F-1166: restore must verify selected CSV integrity and stage text-formatted writes in bounded chunks")
+check("Backup pruning follows successful verification only",
+    'if (check && check.verified === true) pruneOldBackups_(4)' in gs
+    and 'if (check && check.verified === true)' in gs,
+    "F-1159: old backups must be pruned only after new backup integrity verification succeeds")
+check("Status-note listing requires admin auth and enforces bounded pagination",
+    'if (p.action === "getStatusMessages")' in gs
+    and 'p.password !== getAdminPassword()' in gs
+    and 'limit > 200' in gs
+    and 'sh.getRange(firstRow, 1, count, 2).getValues()' in gs,
+    "F-1188/F-1189: status notes must be authenticated and read in bounded pages")
+check("Link-check endpoint limits outbound attempts and disables redirects",
+    'urls.slice(0, 8).map(function (u)' in gs
+    and 'followRedirects: false' in gs,
+    "F-1190: link-check requests must cap attempts and not follow redirects")
+check("Bulk applicant-image privacy operation reports partial failures",
+    'const result = {attempted:0, changed:0, alreadyPrivate:0, failed:0, failedFolders:0}' in gs
+    and 'result.failed++' in gs
+    and 'result.failedFolders++' in gs,
+    "F-1192: privacy-lock failures must be counted instead of silently reported as success")
+check("Visit tracking returns explicit rate-limit and persistence outcomes",
+    'counterUpdated: false, logged: false' in gs
+    and 'visitLock.tryLock(3000)' in gs
+    and 'counterUpdated = true' in gs
+    and 'logSaved = true' in gs
+    and 'counterUpdated: counterUpdated' in gs
+    and 'logged: logSaved' in gs
+    and 'partial: counterUpdated !== logSaved' in gs,
+    "F-1196/F-1197: visit tracking must not claim persistence when throttled or lock/counter writes fail")
+check("Visit analytics rejects future timestamps and normalizes device categories",
+    'const ts = r[0] instanceof Date ? r[0] : new Date(r[0]);' in gs
+    and 'tsMs > now.getTime() + 60000' in gs
+    and 'if (device === "মোবাইল") mobileCount++' in gs
+    and 'else if (device === "ডেস্কটপ") desktopCount++' in gs,
+    "F-1198–F-1200: malformed/future timestamps and unrecognized device labels must not corrupt analytics")
+check("Visit duration updates use a bounded rate limiter and lock",
+    'globalRateLimited_("visit_duration_" + vid, 8, 60, true)' in gs
+    and 'durationLock.tryLock(3000)' in gs,
+    "F-1201/F-1202: duration writes must serialize and be endpoint-rate-limited")
+check("CAPTCHA issuance uses a lock-protected rolling-window reservation",
+    'function reserveCaptchaIssue_()' in gs
+    and 'lock.tryLock(3000)' in gs
+    and 'const cutoff = now - 60000' in gs
+    and 'if (!reserveCaptchaIssue_())' in gs,
+    "F-1204/F-1208: CAPTCHA issuance reservation must serialize the rolling window and fail closed on reservation failure")
+check("Receipt recovery counters reject malformed, partial, and unsafe cache values",
+    'function reserveReceiptAttempt_(appId)' in gs
+    and 'function readCounter_(key)' in gs
+    and '!/^(0|[1-9][0-9]*)$/.test(raw)' in gs
+    and 'globalCount === null || idCount === null' in gs
+    and 'Number.isSafeInteger(value)' in gs,
+    "Receipt recovery throttling must fail closed on corrupt cache state rather than parseInt-truncating or persisting NaN")
+check("Registration evidence upload validates MIME type and byte size",
+    'function validateUpload_(base64Value,fileName,mimeType,maxBytes,allowedTypes)' in gs
+    and 'decoded.length>maxBytes' in gs
+    and 'sniffImageType_(decoded)' in gs,
+    "F-1203: uploaded evidence must be checked against allowed content types and a byte-size ceiling")
+
+
+check("Follow-up date rejects normalized invalid calendar dates",
+    'const dm = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(raw);' in gs
+    and 'dateValue.getFullYear()!==yy' in gs
+    and 'dateValue.getMonth()!==mm-1' in gs
+    and 'dateValue.getDate()!==dd' in gs,
+    "F-1149: follow-up dates must round-trip year/month/day and reject JavaScript-normalized invalid dates")
+check("Google index status reads and writes serialize under one ScriptLock",
+    'if (p.action === "getGoogleStatus" || p.action === "setGoogleStatus")' in gs
+    and 'gLock.tryLock(15000)' in gs
+    and 'if (!gLocked) return jsonOut({success:false,error:"Google status is busy; try again"});' in gs
+    and 'gLock.releaseLock()' in gs,
+    "F-1138/F-1139: shared Google index status updates must fail closed when the common writer lock is unavailable")
+
+google_check_start = gs.find('if (p.action === "checkGoogleIndex")')
+google_check_end = gs.find('// ============ গুগল সার্চ রিপোর্ট', google_check_start)
+google_check_block = gs[google_check_start:google_check_end] if google_check_start >= 0 and google_check_end > google_check_start else ""
+google_lock_start = google_check_block.find("try {\n      // Re-read the latest map only after locking")
+google_lock_end = google_check_block.find("cLock.releaseLock()", google_lock_start)
+google_critical_section = google_check_block[google_lock_start:google_lock_end] if google_lock_start >= 0 and google_lock_end > google_lock_start else ""
+check("Google index checker retries external calls before acquiring the project-wide ScriptLock",
+    google_check_block.find("// Network retry and wait happen BEFORE acquiring the project-wide lock.") >= 0
+    and google_check_block.find("Utilities.sleep(2500)") < google_check_block.find("const cLock = LockService.getScriptLock();")
+    and google_lock_start >= 0 and google_lock_end > google_lock_start
+    and "UrlFetchApp.fetch(" not in google_critical_section
+    and "Utilities.sleep(" not in google_critical_section
+    and 'cProps.setProperty("GOOGLE_STATUS"' in google_critical_section,
+    "F-1210: checker network calls and retry sleeps must stay outside ScriptLock; re-read/merge/persist the latest map only inside the lock")
+publish_start = gs.find("function publishScheduledPosts()")
+publish_end = gs.find("// এটা Apps Script এডিটরে", publish_start)
+publish_block = gs[publish_start:publish_end] if publish_start >= 0 and publish_end > publish_start else ""
+publish_lock_end = publish_block.find("lock.releaseLock()")
+publish_after_release = publish_block[publish_lock_end:] if publish_lock_end >= 0 else ""
+check("Scheduled-post snapshot work runs after releasing the project-wide ScriptLock",
+    publish_start >= 0 and publish_lock_end >= 0
+    and "autoSnapshot_()" not in publish_block[:publish_lock_end]
+    and "autoSnapshot_()" in publish_after_release
+    and publish_after_release.find("autoSnapshot_()") > publish_after_release.find("lock.releaseLock()"),
+    "F-1210: keep due-post flag writes atomic, but run cache invalidation and Drive-backed snapshot work after releasing ScriptLock")
+
+post_image_start = gs.find('if (data.action === "updatePostImage")')
+post_image_end = gs.find('if (data.action === "addPost")', post_image_start)
+post_image_block = gs[post_image_start:post_image_end] if post_image_start >= 0 and post_image_end > post_image_start else ""
+post_image_release = post_image_block.find("uLock.releaseLock()")
+post_image_after_release = post_image_block[post_image_release:] if post_image_release >= 0 else ""
+check("Post-image cache/snapshot/logging work runs after releasing ScriptLock",
+    post_image_release >= 0
+    and "autoSnapshot_()" not in post_image_block[:post_image_release]
+    and "clearCache(" not in post_image_block[:post_image_release]
+    and "autoSnapshot_()" in post_image_after_release
+    and post_image_after_release.find("autoSnapshot_()") > post_image_after_release.find("uLock.releaseLock()"),
+    "F-1210: keep post-image Drive write and sheet reference update serialized, but move secondary cache/snapshot/log work outside lock")
+
+delete_post_start = gs.find('if (p.action === "deletePost")')
+delete_post_end = gs.find('if (p.action === "editPost")', delete_post_start)
+delete_post_block = gs[delete_post_start:delete_post_end] if delete_post_start >= 0 and delete_post_end > delete_post_start else ""
+delete_post_release = delete_post_block.find("dpLock.releaseLock()")
+delete_post_after_release = delete_post_block[delete_post_release:] if delete_post_release >= 0 else ""
+check("Post deletion snapshot work runs after releasing ScriptLock",
+    delete_post_release >= 0
+    and "autoSnapshot_()" not in delete_post_block[:delete_post_release]
+    and "autoSnapshot_()" in delete_post_after_release
+    and delete_post_after_release.find("autoSnapshot_()") > delete_post_after_release.find("dpLock.releaseLock()"),
+    "F-1210: preserve atomic trash move and row deletion; run snapshot after releasing the lock")
+
+check("Backup folder listing is capped and backup creation actions authenticate",
+    'backups: bl.slice(0, 30)' in gs
+    and 'if (p.action === "backupNow")' in gs
+    and 'if (p.password !== getAdminPassword())' in gs
+    and 'if (p.action === "setupDailyBackup")' in gs,
+    "F-1152/F-1160/F-1161: backup listing must be bounded and manual/daily-trigger setup endpoints authenticated")
+check("Weekly digest limits featured posts, deduplicates valid subscribers, skips pending, and reserves quota",
+    'sgEligible(weeklyPosts_())' in gs
+    and '.slice(0, 10)' in gs
+    and 'const values = getSubscribeSheet().getDataRange().getValues(), seen = {};' in gs
+    and 'if (String(values[i][2] || "") === "pending") continue;' in gs
+    and '|| seen[em]' in gs
+    and 'MailApp.getRemainingDailyQuota() - 5' in gs,
+    "F-1169–F-1172: weekly digest must bound featured posts, deduplicate valid recipients, skip pending subscribers, and retain quota margin")
+check("Weekly report is sent to the configured administrator address",
+    'MailApp.sendEmail(ADMIN_EMAIL' in gs,
+    "F-1173: weekly report must use the configured administrator recipient, not a caller-supplied address")
+check("Application-source analytics endpoint authenticates and caps ranked output",
+    'if (p.action === "appSources")' in gs
+    and 'p.password !== getAdminPassword()' in gs
+    and '.slice(0, 30)' in gs,
+    "F-1174/F-1175: application-source analytics must require admin authentication and cap the ranked response")
+check("Legacy CAPTCHA accepts only complete decimal operands and exact integer answers",
+    'if (!/^\\d{1,2}$/.test(aText) || !/^\\d{1,2}$/.test(bText) || !/^\\d{1,2}$/.test(answerText)) return false;' in gs
+    and 'Number(answerText) !== a + b' in gs,
+    "F-1215: legacy CAPTCHA must reject partially numeric and non-integer answer strings")
+
+
+check("Subscription input enforces a maximum email length",
+    'if (email.length > 254 || !emailPattern.test(email))' in gs,
+    "F-1119: subscription input must reject email addresses longer than the documented maximum")
+
+check("Subscription creation applies a bounded hourly rate limit",
+    'globalRateLimited_("subscribe", 30, 3600)' in gs
+    and 'if (globalRateLimited_("subscribe", 30, 3600))' in gs,
+    "F-1120: subscription creation must enforce the hourly request limit before writing subscriber data")
+
+
+
+check("Old-application archive excludes active and refund-processing payment states",
+    'if (pay === "যাচাই হচ্ছে" || pay === "ফেরত প্রক্রিয়াধীন") continue;' in gs,
+    "F-1132: applications with payment verification or refund processing must never enter the archive batch")
+
+check("Old-application archive caps each applied batch at 80 rows",
+    'const batch = targets.slice(0, 80);' in gs,
+    "F-1133: a single archive execution must not process more than 80 applications")
+
+check("Old-application archive copies source row to Trash before clearing personal fields",
+    'moveToTrash_("application_archive", row, rv);' in gs
+    and 'sheet.getRange(row, 3, 1, 12).clearContent();' in gs,
+    "F-1134/F-1135: archive must preserve a Trash copy and retain the Main row while clearing selected personal fields")
+
+check("Old-application archive performs cache invalidation and activity logging after ScriptLock release",
+    'archiveResult = archiveOldApps_(dys, String(p.apply || "") === "1");' in gs
+    and 'if (archiveResult && archiveResult.success && archiveResult.done > 0)' in gs
+    and gs.find('lockA.releaseLock()') < gs.find('clearCache(["cache_getStats", "cache_getHomeData"])', gs.find('if (p.action === "archiveOldApps")'))
+    and gs.find('clearCache(["cache_getStats", "cache_getHomeData"])', gs.find('if (p.action === "archiveOldApps")')) < gs.find('logAdminActivity_("archive_old_apps"', gs.find('if (p.action === "archiveOldApps")'))
+    and 'clearCache(["cache_getStats", "cache_getHomeData"]);' not in gs[gs.find('function archiveOldApps_'):gs.find('// ============ দুই ধাপের লগইন')],
+    "F-1210: preserve atomic Trash/Main writes but move secondary cache and activity work outside the project-wide lock")
+
+check("Unknown Google-index checker verdict preserves existing marker and reports failure",
+    'else { cFailed++; cErr = "unknown checker verdict"; }' in gs
+    and 'cMap[s] = "indexed"' in gs,
+    "F-1143: unknown checker responses must be reported as failures, not treated as a negative indexing verdict")
+
+check("Google-index setter accepts only documented states",
+    '[ "indexed", "submitted", "" ]' in gs or '["indexed","submitted",""].indexOf(gState) === -1' in gs,
+    "F-1145: Google index status writes must reject unrecognized state values")
+
+check("Status-message endpoint enforces bounded offset and limit pagination",
+    'limit < 1 || limit > 200' in gs
+    and 'nextOffset:nextOffset < total ? nextOffset : null' in gs,
+    "F-1150: status-message listing must return bounded pages with a continuation offset")
+
+check("Backup preview path is read-only and rejects oversized preview files",
+    'if (previewOnly && (!isFinite(fileSize) || fileSize > 3 * 1024 * 1024))' in gs
+    and 'const csvText = file.getBlob().getDataAsString("UTF-8");' in gs
+    and 'return { success:true, backup:String(bname)' in gs,
+    "F-1155: preview helper must inspect bounded backup content without modifying spreadsheet state")
+
+check("Backup restore creates a separate text-formatted staging tab in bounded chunks",
+    'const tab = "Restore_" + sname + "_" + Utilities.formatDate' in gs
+    and 'sh.getRange(1, 1, data.length, w).setNumberFormat("@");' in gs
+    and 'for (let st = 0; st < data.length; st += 500)' in gs,
+    "F-1157: restore must stage data separately, preserve text formatting, and write in bounded chunks")
+
+check("CAPTCHA issuance endpoint returns an explicit throttling outcome",
+    'if (!reserveCaptchaIssue_())' in gs
+    and 'error:"captcha_rate_limited", rateLimited:true' in gs,
+    "F-1206: frontend/API contract must expose a distinct rate-limited CAPTCHA issuance response")
+
+check("CAPTCHA rolling-window limit is a best-effort CacheService counter protected by ScriptLock",
+    'function reserveCaptchaIssue_()' in gs
+    and 'CacheService.getScriptCache()' in gs
+    and 'lock.tryLock(3000)' in gs,
+    "F-1207: document and test the temporary cache-backed counter and lock contention limitations")
+
+
+# Remaining finding-specific source mappings. These remain static assertions only.
+check("Payment-verification email outbox retries failed sends with bounded attempts",
+    'function processPaymentEmailOutbox_()' in gs
+    and 'state==="PENDING"' in gs
+    and 'const dead=claim.attempts>=5;' in gs
+    and 'Math.pow(2,claim.attempts-1)*5*60*1000' in gs
+    and 'dead?"DEAD":"PENDING"' in gs,
+    "F-1140: failed payment-verification email sends must be retried with bounded exponential backoff and a terminal attempt limit")
+
+check("Payment-verification email requires verified status and a validated recipient",
+    'if(String(data.paymentStatus)==="ভেরিফাইড")' in gs
+    and 'data[21]||"").trim()!=="ভেরিফাইড"' in gs
+    and 'if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recipient))' in gs
+    and 'key="payment-verified:"+id;' in gs,
+    "F-1180: only verified applications with a valid recipient may enter the deduplicated payment email outbox")
+
+check("Restoring an application invalidates the public-app cache",
+    'else if (type === "app") {' in gs
+    and 'clearCache(["cache_getPublicApps"]);' in gs,
+    "F-1151: a successful application restore must invalidate cached public-app data")
+
+check("Post-image scan enforces a bounded row batch",
+    'if (p.action === "scanPostImages")' in gs
+    and 'const lim = Math.min(60, Math.max(1, parseInt(p.limit, 10) || 40));' in gs
+    and 'const end = Math.min(last, start + lim - 1);' in gs,
+    "F-1184: post-image scan must cap each request to at most 60 post rows")
+
+check("Reader-question submission applies an hourly cap and recent duplicate suppression",
+    'if (data.action === "askQuestion")' in gs
+    and 'globalRateLimited_("askq", 15, 3600)' in gs
+    and 'qsh.getRange(Math.max(2, qlast - 29), 4, Math.min(30, qlast - 1), 1).getValues()' in gs
+    and 'if (String(qprev[qi][0]).trim() === aq)' in gs,
+    "F-1194: public question submissions must be hourly limited and deduplicated against recent questions")
+
+
+# CacheService-backed quotas and CAPTCHA replay markers are temporary, not durable.
+check("Reader-question quota is a shared project-wide best-effort ceiling, not a per-reader quota",
+    'if (data.action === "askQuestion")' in gs
+    and 'globalRateLimited_("askq", 15, 3600)' in gs
+    and "askQd_" in site
+    and "if(n >= 3)" in site,
+    "F-1195: server ceiling is shared by all visitors; browser localStorage's three-per-day check is UX-only and resettable")
+
+check("Global CacheService rate-limit misses reset the bucket and increments are not atomic",
+    'function globalRateLimited_(name, max, windowSec, failClosed)' in gs
+    and 'const raw = cache.get(key);' in gs
+    and 'const n = raw === null ? 0 : Number(raw);' in gs
+    and 'cache.put(key, String(n + 1), windowSec + 5);' in gs,
+    "F-1195/F-1209: missing cache entries are treated as zero; this helper has no lock-protected read-modify-write")
+
+check("CAPTCHA one-time-use marker is stored only in evictable ScriptCache",
+    'return !CacheService.getScriptCache().get("capused_" + parts[3]);' in gs
+    and 'CacheService.getScriptCache().put("capused_" + parts[3], "1", 21600);' in gs,
+    "F-1209: the six-hour replay marker can be evicted early; this is not durable one-time-use storage")
+
+check("CAPTCHA rolling-window state resets when its cache key is absent",
+    'let times = raw ? JSON.parse(raw) : [];' in gs
+    and 'cache.put(key, JSON.stringify(times), 65);' in gs,
+    "F-1209: a missing/evicted rolling-window key is interpreted as an empty window")
+
+check("Registration and receipt counters treat missing cache entries as fresh state",
+    'const count = raw === null ? 0 : Number(raw);' in gs
+    and 'if (raw === null) return 0;' in gs
+    and 'function reserveRegistrationIdentityAttempt_(phone, email)' in gs
+    and 'function reserveReceiptAttempt_(appId)' in gs,
+    "F-1209: registration and receipt limits also reset on early eviction; keep the finding open until durable atomic storage is validated")
+
+
+# Cross-layer request/response contracts for the five admin APIs changed in PR #226.
+status_api = gs[gs.find('if (p.action === "getStatusMessages")'):gs.find('if (p.action === "setStatusMessage")')]
+status_ui = admin[admin.find("const statusLoadId ="):admin.find("fetchPersistentStats();", admin.find("const statusLoadId ="))]
+check("StatusNotes backend and UI agree on bounded pagination and complete-map replacement",
+    'p.password !== getAdminPassword()' in status_api
+    and 'limit < 1 || limit > 200' in status_api
+    and 'messages:map' in status_api and 'total:total' in status_api
+    and 'nextOffset:nextOffset < total ? nextOffset : null' in status_api
+    and 'hasMore:nextOffset < total' in status_api
+    and "'&offset=' + offset + '&limit=200'" in status_ui
+    and 'page.hasMore' in status_ui and 'page.nextOffset' in status_ui
+    and 'window.__statusMsgs = merged' in status_ui
+    and 'window.__statusMsgLoadId === statusLoadId' in status_ui,
+    "F-1150: UI must consume the authenticated 200-row backend pages and publish only the fully assembled newest-first map")
+
+scheduled_api = gs[gs.find('if (p.action === "listScheduledPosts")'):gs.find('function configuredApplicationFee_')]
+scheduled_ui_start = admin.find('window.loadScheduledPosts=function(offset)')
+scheduled_ui = admin[scheduled_ui_start:admin.find('window.editScheduledPost=function', scheduled_ui_start)]
+check("Scheduled-post pagination request and response fields match the candidate backend",
+    'p.password !== getAdminPassword()' in scheduled_api
+    and 'limit > 100' in scheduled_api
+    and 'posts:page,total:total,offset:offset,limit:limit,nextOffset:' in scheduled_api
+    and 'hasMore:offset + page.length < total' in scheduled_api
+    and 'pageSize=50' in scheduled_ui
+    and "apiGet('listScheduledPosts',{offset:requestedOffset,limit:pageSize})" in scheduled_ui
+    and 'd.total' in scheduled_ui and 'd.hasMore' in scheduled_ui and 'd.nextOffset' in scheduled_ui
+    and 'requestId!==scheduledLoadId' in scheduled_ui,
+    "scheduled-post list must use 50-row UI pages within the backend's 100-row cap and ignore stale responses")
+
+question_list_api = gs[gs.find('if (p.action === "listQuestions")'):gs.find('if (p.action === "questionAction")')]
+question_action_api = gs[gs.find('if (p.action === "questionAction")'):gs.find('if (p.action === "listRevisions")')]
+question_ui = admin[admin.find('async function qnCall(op, q)'):admin.find('function qnBtn()', admin.find('async function qnCall(op, q)'))]
+check("Reader-question list and fingerprint moderation contracts match",
+    'questions: qs' in question_list_api
+    and 'time:' in question_list_api and 'postId:' in question_list_api
+    and 'postTitle:' in question_list_api and 'question:' in question_list_api
+    and 'contact:' in question_list_api and 'status:' in question_list_api
+    and 'matches.length !== 1' in question_action_api
+    and 'qt === qtime' in question_action_api
+    and 'qs === qstatus' in question_action_api
+    and 'qtime:q.time ||' in question_ui
+    and 'qpost:String(q.postId ||' in question_ui
+    and 'qtitle:String(q.postTitle ||' in question_ui
+    and 'qtext:String(q.question ||' in question_ui
+    and 'qcontact:String(q.contact ||' in question_ui
+    and 'qstatus:String(q.status ||' in question_ui
+    and 'row:' not in question_ui,
+    "question moderation must submit the same six-field fingerprint returned by listQuestions; ambiguous duplicate matches must fail closed")
+
+block_api = gs[gs.find('if (p.action === "removeBlocked")'):gs.find('if (p.action === "archiveOldApps")')]
+block_ui_start = admin.find("box.innerHTML=d.rows.map(function(r)")
+block_ui = admin[block_ui_start:admin.find("function addBlock()", block_ui_start)]
+check("Blocklist removal uses normalized type/value identity and rejects ambiguous matches",
+    'const bt = String(p.type || "")' in block_api
+    and 'blockNorm_(bt, String(p.value || "").replace(/^\'/, ""))' in block_api
+    and 'matches.length !== 1' in block_api
+    and 'bRemoveLock.waitLock(15000)' in block_api
+    and "data-type=\"'+esc(r.type)+'\"" in block_ui
+    and "data-value=\"'+esc(String(r.value).replace(/^'/,''))+'\"" in block_ui
+    and "get('removeBlocked',{type:b.getAttribute('data-type'),value:b.getAttribute('data-value')})" in block_ui
+    and "data-row" not in block_ui,
+    "blocklist removal must identify exactly one normalized entry; UI strips the sheet text prefix and never sends a stale row number")
+
+revision_api = gs[gs.find('if (p.action === "listRevisions")'):gs.find('if (p.action === "checkLinks")')]
+revision_action_at = admin.find("action:'listRevisions'")
+revision_ui_start = admin.rfind("const response = await fetch(SCRIPT_URL, {method:'POST'", 0, revision_action_at)
+revision_ui = admin[revision_ui_start:admin.find("const rv =", revision_ui_start)] if revision_ui_start >= 0 else ""
+check("Revision-history UI POST wrapper matches authenticated bounded backend response",
+    'p.password !== getAdminPassword()' in revision_api
+    and 'postId.length > 100' in revision_api
+    and 'const maxScanRows = 3000, batchSize = 500' in revision_api
+    and 'partial:partial,hasMore:cursor>1' in revision_api
+    and "JSON.stringify({__get:true,params:{action:'listRevisions',password:pw,id:p.id}})" in revision_ui
+    and "d && d.partial" in admin,
+    "revision UI must use the POST compatibility wrapper and accurately disclose the backend's 3,000-row scan limit")
+
+check("POST compatibility wrapper dispatches legacy read actions through the authenticated backend router",
+    'if (data.__get)' in gs
+    and 'doGet_internal({parameter: data.params || {}})' in gs
+    and 'if (hasSensitiveCredentialQuery_(e))' in gs,
+    "admin read actions transported through POST must dispatch to the same password-checked handlers without credential query strings")
+
+
+post_id_helper = gs[gs.find("function findUniquePostRowByStableId_"):gs.find("// ============ শীট ফর্মুলা ইনজেকশন প্রতিরোধ")]
+delete_post_api = gs[gs.find('if (p.action === "deletePost")'):gs.find('if (p.action === "editPost")')]
+edit_post_api = gs[gs.find('if (p.action === "editPost")'):gs.find('// ============ অ্যাডমিন: ভবিষ্যতে সিডিউল করা পোস্টের তালিকা')]
+scheduled_actions = scheduled_ui
+check("Scheduled-post mutations resolve a unique stable ID under ScriptLock instead of trusting stale row indexes",
+    'function findUniquePostRowByStableId_' in post_id_helper
+    and '/^r\\d+$/.test(id)' in post_id_helper
+    and 'if (found) return {success:false,error:"duplicate post id"}' in post_id_helper
+    and 'findUniquePostRowByStableId_(postSheet, requestedPostId)' in delete_post_api
+    and 'findUniquePostRowByStableId_(postSheet, requestedPostId)' in edit_post_api
+    and 'dpLock.waitLock(15000)' in delete_post_api
+    and 'epLock.waitLock(15000)' in edit_post_api
+    and 'deletedTitle' in delete_post_api,
+    "scheduled edit/publish/delete must resolve exactly one real post ID while holding the lock; fallback row IDs and duplicate IDs must fail closed")
+
+check("Scheduled-post UI disables unstable-ID actions and submits stable IDs for mutations",
+    "const stableId=String(p.id||'')" in scheduled_actions
+    and '!/^r\\d+$/.test(stableId)' in scheduled_actions
+    and 'data-id=' in scheduled_actions and 'esc(stableId)' in scheduled_actions
+    and "publishPostNow(row,id)" in scheduled_actions
+    and "deletePost(row,id)" in scheduled_actions
+    and "এডিট: পোস্ট তালিকা থেকে" in scheduled_actions
+    and "function publishPostNow(rowIndex, postId)" in admin
+    and "function deletePost(rowIndex, postId)" in admin,
+    "the scheduled list must not expose row-only actions; users edit from the regular post list until its editor supports stable IDs")
 
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:

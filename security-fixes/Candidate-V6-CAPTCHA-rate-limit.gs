@@ -127,9 +127,13 @@ function publishScheduledPosts() {
       postSheet.getRange(i + 1, 12).setValue("yes");
       due.push({id: getPostId(r, i + 1), title: r[1], content: r[2], silent: silentSched});
     }
-    if (due.length) { clearCache(["cache_getPosts", "cache_approvedCommentCounts"]); autoSnapshot_(); }
   } finally {
     lock.releaseLock();
+  }
+  // Snapshot/Drive work is deliberately outside the project-wide ScriptLock.
+  if (due.length) {
+    clearCache(["cache_getPosts", "cache_approvedCommentCounts"]);
+    autoSnapshot_();
   }
   due.forEach(function(d) {
     if (d.silent) return;
@@ -222,13 +226,25 @@ function adminAuthGuard_(pw) {
     // একই সময়ে একাধিক ভুল পাসওয়ার্ড এলে কাউন্টার যেন হারিয়ে না যায়।
     locked = lock.tryLock(3000);
     if (!locked) return jsonOut({success: false, error: "temporarily unavailable"});
-    const fails = parseInt(cache.get("adm_fail") || "0", 10);
     // Always check the real password before applying the failure throttle.
     // A public attacker may fill the shared counter, but must never be able
     // to block the legitimate administrator who supplies the correct password.
     if (pw === getAdminPassword()) {
-      if (fails > 0) cache.remove("adm_fail");
+      cache.remove("adm_fail");
       return null;
+    }
+    // Corrupt or partially numeric cache state must not disable the lockout.
+    const rawFails = cache.get("adm_fail");
+    let fails = 0;
+    if (rawFails !== null) {
+      if (typeof rawFails !== "string" || !/^(0|[1-9][0-9]*)$/.test(rawFails)) {
+        return jsonOut({success: false, error: "temporarily unavailable"});
+      }
+      const parsedFails = Number(rawFails);
+      if (!Number.isSafeInteger(parsedFails) || parsedFails < 0) {
+        return jsonOut({success: false, error: "temporarily unavailable"});
+      }
+      fails = parsedFails;
     }
     if (fails >= 10) return jsonOut({success: false, error: "locked"});
     cache.put("adm_fail", String(fails + 1), 900);
@@ -314,11 +330,22 @@ function getAdminActivitySheet_() {
   return sh;
 }
 function logAdminActivity_(action, details) {
+  const logLock = LockService.getUserLock();
+  let held = false;
   try {
+    held = logLock.tryLock(5000);
+    if (!held) { Logger.log("AdminActivity log skipped: user lock unavailable"); return false; }
     const sh = getAdminActivitySheet_();
     sh.appendRow([new Date(), String(action || "").slice(0,120), String(details || "").slice(0,1000)]);
-    if (sh.getLastRow() > 1001) sh.deleteRows(2, sh.getLastRow() - 1001);
-  } catch (e) {}
+    const last = sh.getLastRow();
+    if (last > 1001) sh.deleteRows(2, last - 1001);
+    return true;
+  } catch (e) {
+    Logger.log("AdminActivity log failed: " + String(e && e.message || e).slice(0,160));
+    return false;
+  } finally {
+    if (held) try { logLock.releaseLock(); } catch (releaseError) { Logger.log("AdminActivity log lock release failed"); }
+  }
 }
 function getApplicationHistorySheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -327,16 +354,27 @@ function getApplicationHistorySheet_() {
   return sh;
 }
 function logApplicationHistory_(mainRow, action, details) {
+  const rowNum = Number(mainRow);
+  if (!Number.isSafeInteger(rowNum) || rowNum < 2) return false;
+  const logLock = LockService.getUserLock();
+  let held = false;
   try {
-    const rowNum=parseInt(mainRow,10);
-    if(!rowNum || rowNum<2) return;
-    const main=getMainSheet();
-    if(rowNum>main.getLastRow()) return;
-    const r=main.getRange(rowNum,1,1,Math.max(20,main.getLastColumn())).getValues()[0];
-    const sh=getApplicationHistorySheet_();
+    held = logLock.tryLock(5000);
+    if (!held) { Logger.log("ApplicationHistory log skipped: user lock unavailable"); return false; }
+    const main = getMainSheet();
+    if (rowNum > main.getLastRow()) return false;
+    const r = main.getRange(rowNum,1,1,Math.max(20,main.getLastColumn())).getValues()[0];
+    const sh = getApplicationHistorySheet_();
     sh.appendRow([new Date(),rowNum,String(r[14]||""),String(action||"").slice(0,120),String(details||"").slice(0,1000)]);
-    if(sh.getLastRow()>5001) sh.deleteRows(2,sh.getLastRow()-5001);
-  } catch(e) {}
+    const last = sh.getLastRow();
+    if (last > 5001) sh.deleteRows(2,last-5001);
+    return true;
+  } catch(e) {
+    Logger.log("ApplicationHistory log failed: " + String(e && e.message || e).slice(0,160));
+    return false;
+  } finally {
+    if (held) try { logLock.releaseLock(); } catch (releaseError) { Logger.log("ApplicationHistory log lock release failed"); }
+  }
 }
 function getTrashSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -383,9 +421,12 @@ function createSiteBackup_(opts) {
   } catch (eH) {}
   const fp = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,fpSrc));
   const prp = PropertiesService.getScriptProperties();
-  if (opts && opts.skipIfSame && prp.getProperty("BACKUP_FP")===fp) {
-    try { prp.setProperty("BACKUP_LAST", new Date().toISOString()); } catch (eS) {}
-    return {skipped:true,folderName:"",files:[]};
+  const githubTokenForBackup = prp.getProperty("GITHUB_TOKEN");
+  const zipRequired = !!githubTokenForBackup;
+  const previousZipOk = prp.getProperty("BACKUP_ZIP_OK") === "1";
+  if (opts && opts.skipIfSame && prp.getProperty("BACKUP_FP")===fp && (!zipRequired || previousZipOk)) {
+    try { prp.setProperty("BACKUP_CHECK_LAST", new Date().toISOString()); } catch (eS) {}
+    return {skipped:true,folderName:"",files:[],githubZipIncluded:previousZipOk};
   }
   const root=backupRoot_();
   const stamp=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),"yyyy-MM-dd_HH-mm-ss");
@@ -404,13 +445,15 @@ function createSiteBackup_(opts) {
       files.push("posts-backup.json");
     }
   } catch (eJ) {}
+  let githubZipIncluded = false, githubZipError = "";
   try {
-    const tk = PropertiesService.getScriptProperties().getProperty("GITHUB_TOKEN");
+    const tk = githubTokenForBackup;
     if (tk) {
       const zr = UrlFetchApp.fetch("https://api.github.com/repos/" + GITHUB_REPO_ + "/zipball", { headers: { Authorization: "Bearer " + tk, Accept: "application/vnd.github+json" }, muteHttpExceptions: true, followRedirects: true });
-      if (zr.getResponseCode() === 200) { folder.createFile(zr.getBlob().setName("github-site-files.zip")); files.push("github-site-files.zip"); }
+      if (zr.getResponseCode() === 200) { folder.createFile(zr.getBlob().setName("github-site-files.zip")); files.push("github-site-files.zip"); githubZipIncluded = true; }
+      else githubZipError = "GitHub ZIP export HTTP " + zr.getResponseCode();
     }
-  } catch (eZ) {}
+  } catch (eZ) { githubZipError = String(eZ).slice(0,160); }
   // Manifest সর্বশেষে লেখা হয়: ফাইলের নাম, আকার ও SHA-256 দিয়ে ব্যাকআপ যাচাই করা যাবে।
   try {
     const manifestFiles = [], fit = folder.getFiles();
@@ -427,9 +470,18 @@ function createSiteBackup_(opts) {
     logAdminActivity_("backup_manifest_error", String(manifestErr).slice(0,180));
     throw new Error("ব্যাকআপ Manifest তৈরি হয়নি; এই ব্যাকআপ যাচাইকৃত নয়");
   }
-  try { prp.setProperty("BACKUP_FP", fp); prp.setProperty("BACKUP_LAST", new Date().toISOString()); } catch (eB) {}
-  logAdminActivity_("backup", "Created " + folder.getName());
-  return {folderName:folder.getName(),files:files};
+  const backupCreatedAt = new Date().toISOString();
+  try {
+    prp.setProperty("BACKUP_LAST", backupCreatedAt);
+    prp.setProperty("BACKUP_ZIP_OK", githubZipIncluded ? "1" : (zipRequired ? "0" : "NO_TOKEN"));
+    if (!zipRequired || githubZipIncluded) prp.setProperty("BACKUP_FP", fp);
+    else {
+      prp.deleteProperty("BACKUP_FP");
+      prp.setProperty("BACKUP_ZIP_ERROR", githubZipError || "GitHub ZIP export missing");
+    }
+  } catch (eB) {}
+  logAdminActivity_("backup", "Created " + folder.getName() + (zipRequired && !githubZipIncluded ? " (GitHub ZIP missing; retry required)" : ""));
+  return {folderName:folder.getName(),files:files,githubZipIncluded:githubZipIncluded,githubZipError:githubZipError};
 }
 // পুরনো ব্যাকআপ পরিষ্কার: সর্বশেষ ৪টি রাখে, বাকিগুলো Drive-এর ট্র্যাশে পাঠায় (ট্র্যাশ থেকে ফেরানো যায়)
 function pruneOldBackups_(keep) {
@@ -892,6 +944,21 @@ function getPostId(row, rowIndex) {
   return "r" + rowIndex;
 }
 
+function findUniquePostRowByStableId_(postSheet, postId) {
+  const id = String(postId || "").trim();
+  if (!id || id.length > 100 || /^r\d+$/.test(id)) return {success:false,error:"invalid post id"};
+  const last = postSheet.getLastRow();
+  if (last < 2) return {success:false,error:"not found"};
+  const ids = postSheet.getRange(2, 4, last - 1, 1).getValues();
+  let found = 0;
+  for (let i = 0; i < ids.length; i++) {
+    if (String(ids[i][0] || "").trim() === id) {
+      if (found) return {success:false,error:"duplicate post id"};
+      found = i + 2;
+    }
+  }
+  return found ? {success:true,row:found} : {success:false,error:"not found"};
+}
 // ============ শীট ফর্মুলা ইনজেকশন প্রতিরোধ ============
 // কেউ যদি নাম/মন্তব্য ইত্যাদি ঘরে "=...", "+...", "-...", "@..." দিয়ে টেক্সট
 // শুরু করে, Google Sheets সেটাকে ফর্মুলা হিসেবে চালানোর চেষ্টা করতে পারে।
@@ -1180,8 +1247,12 @@ function checkCaptcha_(data) {
   if (!token) {
     // পুরনো ফ্রন্টএন্ডের জন্য জরুরি অস্থায়ী ছাড়: Script Properties-এ CAPTCHA_LEGACY = on দিলে আগের নিয়ম চলবে
     if (PropertiesService.getScriptProperties().getProperty("CAPTCHA_LEGACY") === "on") {
-      const exp = (parseInt(data.captchaA, 10) || 0) + (parseInt(data.captchaB, 10) || 0);
-      return !!data.captchaAns && parseInt(data.captchaAns, 10) === exp;
+      const aText = String(data.captchaA == null ? "" : data.captchaA).trim();
+      const bText = String(data.captchaB == null ? "" : data.captchaB).trim();
+      const answerText = String(data.captchaAns == null ? "" : data.captchaAns).trim();
+      if (!/^\d{1,2}$/.test(aText) || !/^\d{1,2}$/.test(bText) || !/^\d{1,2}$/.test(answerText)) return false;
+      const a = Number(aText), b = Number(bText);
+      return a > 0 && b > 0 && Number(answerText) === a + b;
     }
     return false;
   }
@@ -1196,6 +1267,7 @@ function checkCaptcha_(data) {
   // such as "7.9" or "7junk" as the valid answer 7.
   const answerText = String(data.captchaAns == null ? "" : data.captchaAns).trim();
   if (!/^\d{1,2}$/.test(answerText) || Number(answerText) !== a + b) return false;
+  // ScriptCache can evict this replay marker before its six-hour TTL; this is best-effort, not durable one-time-use storage.
   return !CacheService.getScriptCache().get("capused_" + parts[3]);
 }
 function consumeCaptcha_(data) {
@@ -1242,6 +1314,7 @@ function reserveCaptchaIssue_() {
     const now = Date.now();
     const cutoff = now - 60000;
     const raw = cache.get(key);
+    // An early cache eviction makes a missing key look like a fresh window; the quota is best-effort.
     let times = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(times)) throw new Error("Invalid CAPTCHA rate-limit state");
     times = times.filter(function(t) {
@@ -1265,13 +1338,40 @@ function globalRateLimited_(name, max, windowSec, failClosed) {
   try {
     const cache = CacheService.getScriptCache();
     const key = "grl_" + name + "_" + Math.floor(Date.now() / (windowSec * 1000));
-    const n = parseInt(cache.get(key) || "0", 10);
+    const raw = cache.get(key);
+    // Cache eviction resets this bucket; this shared counter is approximate and non-atomic.
+    const n = raw === null ? 0 : Number(raw);
+    // Cache corruption must not become NaN and silently disable the limit.
+    if (!Number.isSafeInteger(n) || n < 0) return !!failClosed;
     if (n >= max) return true;
     cache.put(key, String(n + 1), windowSec + 5);
     return false;
   } catch (err) {
     // সাধারণ ট্রাফিকে fail-open; নিরাপত্তা-সংবেদনশীল endpoint চাইলে fail-closed।
     return !!failClosed;
+  }
+}
+// Per phone/email registration counter: serialize read-modify-write and fail closed
+// on cache or project-lock trouble. Cache eviction can still reset this temporary limit.
+function reserveRegistrationIdentityAttempt_(phone, email) {
+  const lock = LockService.getScriptLock();
+  let locked = false;
+  try {
+    locked = lock.tryLock(2000);
+    if (!locked) return false;
+    const cache = CacheService.getScriptCache();
+    const key = "reg_rl_" + securityHash_(String(phone || "") + "|" + String(email || "")).slice(0, 32);
+    const raw = cache.get(key);
+    // A missing key after early eviction resets the temporary per-identity limit.
+    const count = raw === null ? 0 : Number(raw);
+    if (!Number.isSafeInteger(count) || count < 0) return false;
+    if (count >= 3) return false;
+    cache.put(key, String(count + 1), 600);
+    return true;
+  } catch (err) {
+    return false;
+  } finally {
+    if (locked) { try { lock.releaseLock(); } catch (releaseErr) {} }
   }
 }
 // রশিদ পুনরুদ্ধারে একসাথে বহু অনুরোধ এলে rate-limit যেন race condition-এ পাশ কাটানো না যায়।
@@ -1287,8 +1387,19 @@ function reserveReceiptAttempt_(appId) {
     const bucket = Math.floor(Date.now() / 3600000);
     const globalKey = "receipt_all_" + bucket;
     const idKey = "receipt_id_" + bucket + "_" + String(appId);
-    const globalCount = parseInt(cache.get(globalKey) || "0", 10);
-    const idCount = parseInt(cache.get(idKey) || "0", 10);
+    // Never let malformed or partially numeric cache values weaken receipt throttling.
+    function readCounter_(key) {
+      const raw = cache.get(key);
+      // Missing/evicted keys are indistinguishable from first use; this limit is temporary.
+      if (raw === null) return 0;
+      if (typeof raw !== "string" || !/^(0|[1-9][0-9]*)$/.test(raw)) return null;
+      const value = Number(raw);
+      return Number.isSafeInteger(value) && value >= 0 ? value : null;
+    }
+    const globalCount = readCounter_(globalKey);
+    const idCount = readCounter_(idKey);
+    // Corrupt state fails closed; do not overwrite it with NaN or a truncated value.
+    if (globalCount === null || idCount === null) return false;
     if (globalCount >= 60 || idCount >= 5) return false;
     cache.put(globalKey, String(globalCount + 1), 3605);
     cache.put(idKey, String(idCount + 1), 3605);
@@ -1301,8 +1412,122 @@ function reserveReceiptAttempt_(appId) {
 }
 // দৈনিক মেইল কোটা প্রায় শেষ হলে অপ্রয়োজনীয় মেইল বন্ধ রাখা হয়, যাতে পাসওয়ার্ড-রিসেট কোডের জন্য কোটা বাকি থাকে
 function mailQuotaOk_(reserve) {
-  try { return MailApp.getRemainingDailyQuota() > (reserve || 20); } catch (err) { return true; }
+  try { return MailApp.getRemainingDailyQuota() > (reserve || 20); } catch (err) { return false; }
 }
+// ============ পেমেন্ট যাচাই ইমেইল: durable outbox ============
+const PAYMENT_EMAIL_OUTBOX_HEADERS_ = ["EventKey","AppId","Recipient","ApplicantName","CreatedAt","State","Attempts","NextAttemptAt","LastError","SentAt"];
+function getPaymentEmailOutboxSheet_() {
+  const ss=SpreadsheetApp.getActiveSpreadsheet();
+  let sh=ss.getSheetByName("PaymentEmailOutbox");
+  if(!sh){
+    sh=ss.insertSheet("PaymentEmailOutbox");
+    sh.getRange(1,1,1,PAYMENT_EMAIL_OUTBOX_HEADERS_.length).setValues([PAYMENT_EMAIL_OUTBOX_HEADERS_]);
+    sh.setFrozenRows(1);
+  } else {
+    const h=sh.getRange(1,1,1,PAYMENT_EMAIL_OUTBOX_HEADERS_.length).getDisplayValues()[0];
+    if(PAYMENT_EMAIL_OUTBOX_HEADERS_.some(function(v,i){return String(h[i]||"")!==v;})) throw new Error("PaymentEmailOutbox header mismatch");
+  }
+  return sh;
+}
+function ensurePaymentEmailOutboxTrigger_() {
+  const ts=ScriptApp.getProjectTriggers();
+  for(let i=0;i<ts.length;i++) if(ts[i].getHandlerFunction()==="processPaymentEmailOutbox_") return true;
+  ScriptApp.newTrigger("processPaymentEmailOutbox_").timeBased().everyMinutes(15).create();
+  return true;
+}
+function enqueuePaymentVerifiedEmail_(appId) {
+  const id=String(appId||"").trim();
+  if(!id) return {queued:false,error:"missing_app_id"};
+  const lock=LockService.getScriptLock(); let held=false;
+  try {
+    lock.waitLock(15000); held=true;
+    const main=getMainSheet(), found=findUniqueMainApplicationRowById_(main,id);
+    if(!found.success) return {queued:false,error:"application_not_found"};
+    const data=main.getRange(found.row,1,1,22).getValues()[0];
+    if(String(data[21]||"").trim()!=="ভেরিফাইড") return {queued:false,error:"payment_not_verified"};
+    const recipient=String(data[5]||"").trim();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return {queued:false,error:"invalid_recipient"};
+    const sh=getPaymentEmailOutboxSheet_(), last=sh.getLastRow(), key="payment-verified:"+id;
+    if(last>1){
+      const rows=sh.getRange(2,1,last-1,6).getValues();
+      for(let i=0;i<rows.length;i++) if(String(rows[i][0])===key){
+        const state=String(rows[i][5]||"");
+        if(state==="SENT"||state==="PENDING"||state==="SENDING"){ensurePaymentEmailOutboxTrigger_();return {queued:true,existing:true,state:state};}
+        return {queued:false,error:"notification_dead"};
+      }
+    }
+    sh.appendRow([key,id,recipient,String(data[1]||""),new Date(),"PENDING",0,new Date(),"",""]);
+    ensurePaymentEmailOutboxTrigger_();
+    return {queued:true,existing:false,state:"PENDING"};
+  } catch(err) {
+    try{logAdminActivity_("payment_email_enqueue_error",String(err&&err.message||err).slice(0,180));}catch(_){}
+    return {queued:false,error:"queue_unavailable"};
+  } finally {if(held)try{lock.releaseLock();}catch(_){}}
+}
+function processPaymentEmailOutbox_() {
+  let claim=null;
+  const lock=LockService.getScriptLock(); let held=false;
+  try {
+    lock.waitLock(15000); held=true;
+    const sh=getPaymentEmailOutboxSheet_(), last=sh.getLastRow(), now=Date.now();
+    if(last<2)return;
+    const rows=sh.getRange(2,1,last-1,10).getValues();
+    for(let i=0;i<rows.length;i++){
+      const state=String(rows[i][5]||"");
+      const stamp=rows[i][7] instanceof Date?rows[i][7].getTime():new Date(rows[i][7]).getTime();
+      if(state==="SENDING"&&isFinite(stamp)&&now-stamp>15*60*1000){
+        sh.getRange(i+2,6).setValue("PENDING");
+        sh.getRange(i+2,8).setValue(new Date(now));
+      }
+    }
+    for(let i=0;i<rows.length;i++){
+      const r=rows[i], state=String(r[5]||"");
+      const due=r[7] instanceof Date?r[7].getTime():new Date(r[7]).getTime();
+      if(state!=="PENDING"||(isFinite(due)&&due>now))continue;
+      if(!mailQuotaOk_(30))return;
+      const attempts=Math.max(0,Number(r[6])||0)+1;
+      sh.getRange(i+2,6,1,3).setValues([["SENDING",attempts,new Date(now)]]);
+      claim={eventKey:String(r[0]),appId:String(r[1]),recipient:String(r[2]),name:String(r[3]),attempts:attempts};
+      break;
+    }
+  } catch(err) {
+    try{logAdminActivity_("payment_email_claim_error",String(err&&err.message||err).slice(0,180));}catch(_){}
+    return;
+  } finally {if(held)try{lock.releaseLock();}catch(_){}}
+  if(!claim)return;
+  let outcome="sent", errorText="";
+  try {
+    const main=getMainSheet(), found=findUniqueMainApplicationRowById_(main,claim.appId);
+    if(!found.success||String(main.getRange(found.row,22).getValue()||"").trim()!=="ভেরিফাইড")outcome="cancelled";
+    else MailApp.sendEmail(claim.recipient,
+      "আপনার আবেদনের পেমেন্ট যাচাই হয়েছে — "+claim.appId,
+      "প্রিয় "+claim.name+",\n\nআপনার আবেদনের পেমেন্ট যাচাই হয়েছে। আবেদনটি এখন আমাদের কাজের তালিকায় আছে।\n\n"+
+      "আবেদন নম্বর: "+claim.appId+"\n\nআবেদনের অবস্থা যেকোনো সময় দেখতে: "+SITE_URL+"\n"+
+      "দ্রুত যোগাযোগের জন্য হোয়াটসঅ্যাপ: 01764324313\n\nধন্যবাদ,\nমোঃ আলামিন ইসলাম");
+  } catch(err){outcome="failed";errorText=String(err&&err.message||err).slice(0,300);}
+  const finish=LockService.getScriptLock();let finishHeld=false;
+  try {
+    finish.waitLock(15000);finishHeld=true;
+    const sh=getPaymentEmailOutboxSheet_(),last=sh.getLastRow();
+    if(last<2)return;
+    const keys=sh.getRange(2,1,last-1,1).getDisplayValues();
+    let row=0;for(let i=0;i<keys.length;i++)if(String(keys[i][0])===claim.eventKey){row=i+2;break;}
+    if(!row)return;
+    if(outcome==="sent"){
+      sh.getRange(row,6).setValue("SENT");sh.getRange(row,9).clearContent();sh.getRange(row,10).setValue(new Date());
+    }else if(outcome==="cancelled"){
+      sh.getRange(row,6).setValue("DEAD");sh.getRange(row,9).setValue("payment no longer verified");
+    }else{
+      const dead=claim.attempts>=5;
+      const delay=Math.min(6*60*60*1000,Math.pow(2,claim.attempts-1)*5*60*1000);
+      sh.getRange(row,6,1,4).setValues([[dead?"DEAD":"PENDING",claim.attempts,new Date(Date.now()+delay),errorText]]);
+    }
+  }catch(err){
+    // A crash after MailApp accepts the message but before SENT is saved can cause a duplicate after lease recovery.
+    try{logAdminActivity_("payment_email_finish_error",String(err&&err.message||err).slice(0,180));}catch(_){}
+  }finally{if(finishHeld)try{finish.releaseLock();}catch(_){}}
+}
+
 // আবেদন স্ট্যাটাসে পুরো নাম না দেখিয়ে আংশিক ঢাকা (প্রথম শব্দ পুরো, বাকি শব্দের শুধু প্রথম অক্ষর)
 function maskName_(v) {
   const s = String(v == null ? "" : v).trim();
@@ -1984,6 +2209,40 @@ function syncStaticPages_() {
 // পোস্ট বদলালে চুপচাপ চেষ্টা করে; ব্যর্থ হলে মূল কাজ আটকায় না
 // সেভ/এডিটের সময় GitHub-এ অনেক ফাইল লেখা সেভ ধীর করছিল।
 // এখন সেভ সঙ্গে সঙ্গে শেষ হয়; GitHub আপডেট ~১ মিনিট পরে ব্যাকগ্রাউন্ডে হয়।
+function claimSyncRun_() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(3000)) return {ok:false,error:"sync guard busy"};
+  try {
+    const pr = PropertiesService.getScriptProperties();
+    const running = Number(pr.getProperty("SYNC_RUNNING") || 0);
+    if (running && Date.now() - running < 5 * 60 * 1000) return {ok:false,error:"sync already running"};
+    const owner = Utilities.getUuid();
+    pr.setProperty("SYNC_OWNER", owner);
+    pr.setProperty("SYNC_RUNNING", String(Date.now()));
+    return {ok:true,owner:owner};
+  } finally { lock.releaseLock(); }
+}
+function refreshSyncRun_(owner) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(3000)) return false;
+  try {
+    const pr = PropertiesService.getScriptProperties();
+    if (pr.getProperty("SYNC_OWNER") !== owner) return false;
+    pr.setProperty("SYNC_RUNNING", String(Date.now()));
+    return true;
+  } finally { lock.releaseLock(); }
+}
+function releaseSyncRun_(owner) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(3000)) return false;
+  try {
+    const pr = PropertiesService.getScriptProperties();
+    if (pr.getProperty("SYNC_OWNER") !== owner) return false;
+    pr.deleteProperty("SYNC_OWNER");
+    pr.deleteProperty("SYNC_RUNNING");
+    return true;
+  } finally { lock.releaseLock(); }
+}
 function scheduleSync_(ms) {
   try {
     const trs = ScriptApp.getProjectTriggers();
@@ -2010,15 +2269,28 @@ function runDeferredSync_() {
       if (t.getHandlerFunction() === "runDeferredSync_") ScriptApp.deleteTrigger(t);
     });
   } catch (e0) {}
-  const running = Number(pr.getProperty("SYNC_RUNNING") || 0);
-  if (running && Date.now() - running < 5 * 60 * 1000) { scheduleSync_(60000); return; }
-  pr.setProperty("SYNC_RUNNING", String(Date.now()));
-  let pending = 0;
+  const claim = claimSyncRun_();
+  if (!claim.ok) { scheduleSync_(60000); return; }
+  const owner = claim.owner;
+  let pending = 0, failure = "";
   try {
-    try { publishSnapshotToGithub_(); } catch (e1) {}
-    try { const r = syncStaticPages_(); pending = (r && r.pending) || 0; } catch (e2) {}
-  } finally {
-    pr.deleteProperty("SYNC_RUNNING");
+    const snap = publishSnapshotToGithub_();
+    if (!snap || !snap.ok) throw new Error("snapshot: " + ((snap && snap.error) || "unknown"));
+    const r = syncStaticPages_();
+    if (!r || !r.ok) throw new Error("static sync: " + ((r && r.error) || "unknown"));
+    pending = r.pending || 0;
+    pr.deleteProperty("SYNC_LAST_ERROR");
+    pr.deleteProperty("SYNC_RETRY_COUNT");
+  } catch (err) {
+    failure = String(err).slice(0,180);
+    pr.setProperty("SYNC_LAST_ERROR", failure);
+  } finally { releaseSyncRun_(owner); }
+  if (failure) {
+    const retry = Number(pr.getProperty("SYNC_RETRY_COUNT") || 0) + 1;
+    pr.setProperty("SYNC_RETRY_COUNT", String(retry));
+    if (retry <= 3) scheduleSync_(Math.min(5 * 60000 * retry, 30 * 60000));
+    else logAdminActivity_("deferred_sync_failed", "retry limit reached: " + failure);
+    return;
   }
   const chain = Number(pr.getProperty("SYNC_CHAIN") || 0);
   if (pending > 0 && chain < 12) { pr.setProperty("SYNC_CHAIN", String(chain + 1)); scheduleSync_(60000); }
@@ -2119,13 +2391,10 @@ function securityHash_(value) {
 function registrationRateLimit_(data) {
   // সব আবেদন মিলিয়ে ঘণ্টায় সর্বোচ্চ ৬০টি — স্প্যাম/ফ্লাডে শিট, Drive ও মেইল ভরে যাওয়া ঠেকাতে
   if (globalRateLimited_("registration", 60, 3600)) return jsonOut({status:"error",error:"এই মুহূর্তে অনেক আবেদন জমা পড়ছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।"});
-  const cache=CacheService.getScriptCache();
   const phone=String(data.phone||"").replace(/\D/g,"");
   const email=String(data.email||"").trim().toLowerCase();
-  const key="reg_rl_"+securityHash_(phone+"|"+email).slice(0,32);
-  const count=parseInt(cache.get(key)||"0",10);
-  if(count>=3) return jsonOut({status:"error",error:"অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।"});
-  cache.put(key,String(count+1),600); return null;
+  if(!reserveRegistrationIdentityAttempt_(phone,email)) return jsonOut({status:"error",error:"অনেকবার চেষ্টা হয়েছে অথবা সাময়িক সমস্যা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।"});
+  return null;
 }
 function validateRegistrationInput_(data) {
   const fullName=String(data.fullName||"").trim(), phone=String(data.phone||"").trim(), email=String(data.email||"").trim(), txnId=String(data.txnId||"").trim();
@@ -2200,25 +2469,29 @@ function doPost_internal(e) {
     if (data.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     if (!isAllowedApplicationStatus_(data.status)) return jsonOut({success:false,error:"invalid status"});
     const uLock = LockService.getScriptLock();
-    let notificationRow = null;
+    let notificationRow = null, statusChanged = false;
     try {
       uLock.waitLock(15000);
       const resolved = findUniqueMainApplicationRowById_(sheet, data.id);
       if (!resolved.success) return jsonOut(resolved);
       const rowNum = resolved.row;
-      sheet.getRange(rowNum,16).setValue(String(data.status));
-      markCompletedAt(sheet,rowNum,String(data.status));
-      notificationRow = sheet.getRange(rowNum,1,1,18).getValues()[0];
-      clearCache(["cache_getStats","cache_getHomeData"]);
-      logAdminActivity_("update_status","appId="+resolved.id+", status="+String(data.status));
-      logApplicationHistory_(rowNum,"স্ট্যাটাস পরিবর্তন","স্ট্যাটাস: "+String(data.status));
+      const previousStatus = String(sheet.getRange(rowNum,16).getValue() || "");
+      statusChanged = previousStatus !== String(data.status);
+      if (statusChanged) {
+        sheet.getRange(rowNum,16).setValue(String(data.status));
+        markCompletedAt(sheet,rowNum,String(data.status));
+        notificationRow = sheet.getRange(rowNum,1,1,18).getValues()[0];
+        clearCache(["cache_getStats","cache_getHomeData"]);
+        logAdminActivity_("update_status","appId="+resolved.id+", status="+String(data.status));
+        logApplicationHistory_(rowNum,"স্ট্যাটাস পরিবর্তন","স্ট্যাটাস: "+String(data.status));
+      }
     } catch (err) { return jsonOut({success:false,error:"update busy or failed"}); }
     finally { try { uLock.releaseLock(); } catch (_) {} }
     if (notificationRow) {
       maybeSendReviewRequest(sheet,0,String(data.status),notificationRow);
       sendStatusPushNotification(sheet,0,String(data.status),notificationRow);
     }
-    return jsonOut({success:true});
+    return jsonOut({success:true,changed:statusChanged});
   }
 
   if (data.action === "updatePaymentStatus") {
@@ -2239,20 +2512,13 @@ function doPost_internal(e) {
       logApplicationHistory_(rowNum,"পেমেন্ট স্ট্যাটাস","পেমেন্ট: "+String(data.paymentStatus));
     } catch(err) { return jsonOut({success:false,error:"update busy or failed"}); }
     finally { try { payLock.releaseLock(); } catch (_) {} }
-    let payMailed=false;
-    if(String(data.paymentStatus)==="ভেরিফাইড" && prevPay!=="ভেরিফাইড") {
-      try {
-        const em=String((appData&&appData[5])||"").trim();
-        if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)&&mailQuotaOk_(30)) {
-          MailApp.sendEmail(em,"আপনার আবেদনের পেমেন্ট যাচাই হয়েছে — "+appData[14],
-            "প্রিয় "+appData[1]+",\n\nআপনার আবেদনের পেমেন্ট যাচাই হয়েছে। আবেদনটি এখন আমাদের কাজের তালিকায় আছে।\n\n"+
-            "আবেদন নম্বর: "+appData[14]+"\n\nআবেদনের অবস্থা যেকোনো সময় দেখতে: "+SITE_URL+"\n"+
-            "দ্রুত যোগাযোগের জন্য হোয়াটসঅ্যাপ: 01764324313\n\nধন্যবাদ,\nমোঃ আলামিন ইসলাম");
-          payMailed=true;
-        }
-      } catch(mailErr) { logAdminActivity_("payment_verified_email_error",String(mailErr)); }
+    let payQueued=false, queueError="";
+    if(String(data.paymentStatus)==="ভেরিফাইড") {
+      const queueResult=enqueuePaymentVerifiedEmail_(String(appData&&appData[14]||data.id));
+      payQueued=!!queueResult.queued;
+      queueError=queueResult.error||"";
     }
-    return jsonOut({success:true,paymentStatus:String(data.paymentStatus),emailed:payMailed});
+    return jsonOut({success:true,paymentStatus:String(data.paymentStatus),emailed:false,emailQueued:payQueued,emailQueueError:queueError});
   }
 
   if (data.action === "updateFollowup") {
@@ -2260,7 +2526,13 @@ function doPost_internal(e) {
     ensureMainWorkflowColumns_(sheet);
     const raw=String(data.followupDate||"").trim();
     let dateValue=null;
-    if(raw){ dateValue=new Date(raw); if(isNaN(dateValue.getTime()) || dateValue.getFullYear()<2020 || dateValue.getFullYear()>2100) return jsonOut({success:false,error:"invalid date"}); }
+    if(raw){
+      const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+      if (!dm) return jsonOut({success:false,error:"invalid date"});
+      const yy=Number(dm[1]), mm=Number(dm[2]), dd=Number(dm[3]);
+      dateValue = new Date(yy, mm - 1, dd);
+      if (yy<2020 || yy>2100 || dateValue.getFullYear()!==yy || dateValue.getMonth()!==mm-1 || dateValue.getDate()!==dd) return jsonOut({success:false,error:"invalid date"});
+    }
     const fLock=LockService.getScriptLock();
     try {
       fLock.waitLock(15000);
@@ -2340,13 +2612,14 @@ function doPost_internal(e) {
       } else {
         return jsonOut({success: false, error: "no image"});
       }
-      clearCache(["cache_getPosts", "cache_approvedCommentCounts"]);
-      autoSnapshot_();
-      logAdminActivity_("update_post_image", "Post row " + rowIdx);
-      return jsonOut({success: true});
     } finally {
       uLock.releaseLock();
     }
+    // Cache invalidation, Drive-backed snapshot and activity logging do not need the post-row lock.
+    clearCache(["cache_getPosts", "cache_approvedCommentCounts"]);
+    autoSnapshot_();
+    logAdminActivity_("update_post_image", "Post row " + rowIdx);
+    return jsonOut({success: true});
   }
 
   if (data.action === "addPost") {
@@ -3021,7 +3294,9 @@ function doGet_internal(e) {
 
   // ============ পাবলিক: ইমেইলের নিশ্চিতকরণ লিংক ============
   if (p.action === "confirmSubscription") {
-    const ce = String(p.e || "").trim().toLowerCase(), okTok = ce && String(p.t || "") === subToken_(ce);
+    if (globalRateLimited_("confirm_subscription", 12, 60, true)) return HtmlService.createHtmlOutput("অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।");
+    const ce = String(p.e || "").trim().toLowerCase();
+    const okTok = ce.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ce) && String(p.t || "") === subToken_(ce);
     let done = false;
     if (okTok) {
       const csh = getSubscribeSheet(), cv = csh.getDataRange().getValues();
@@ -3040,7 +3315,7 @@ function doGet_internal(e) {
   if (p.action === "subscribeToBlog") {
     const email = String(p.email || "").trim().toLowerCase();
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailPattern.test(email)) {
+    if (email.length > 254 || !emailPattern.test(email)) {
       return jsonOut({success: false, error: "invalid email"});
     }
     // স্প্যাম সাবস্ক্রাইব ঠেকাতে ঘণ্টায় সর্বোচ্চ ৩০টা
@@ -3096,18 +3371,66 @@ function doGet_internal(e) {
   // ============ অ্যাডমিন: আগের সব আবেদনের ছবি/স্ক্রিনশট "শুধু মালিক" করা (একবার চালালেই হয়) ============
   if (p.action === "lockOldUploads") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
-    let n = 0;
+    const result = {attempted:0, changed:0, alreadyPrivate:0, failed:0, failedFolders:0};
     ["Registration Screenshots", "Applicant Photos"].forEach(function(fn) {
-      const fs = DriveApp.getFoldersByName(fn);
-      while (fs.hasNext()) {
-        const files = fs.next().getFiles();
-        while (files.hasNext()) {
-          const fl = files.next();
-          try { if (fl.getSharingAccess() !== DriveApp.Access.PRIVATE) { fl.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE); n++; } } catch (le) {}
+      let folders;
+      try {
+        folders = DriveApp.getFoldersByName(fn);
+      } catch (folderLookupErr) {
+        result.failed++;
+        result.failedFolders++;
+        return;
+      }
+      while (true) {
+        let folder;
+        try {
+          if (!folders.hasNext()) break;
+          folder = folders.next();
+        } catch (folderIterErr) {
+          result.failed++;
+          result.failedFolders++;
+          break;
+        }
+        let files;
+        try {
+          files = folder.getFiles();
+        } catch (fileListErr) {
+          result.failed++;
+          result.failedFolders++;
+          continue;
+        }
+        while (true) {
+          let fl;
+          try {
+            if (!files.hasNext()) break;
+            fl = files.next();
+          } catch (fileIterErr) {
+            result.failed++;
+            result.failedFolders++;
+            break;
+          }
+          result.attempted++;
+          try {
+            if (fl.getSharingAccess() === DriveApp.Access.PRIVATE) {
+              result.alreadyPrivate++;
+              continue;
+            }
+            fl.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
+            if (fl.getSharingAccess() === DriveApp.Access.PRIVATE) {
+              result.changed++;
+            } else {
+              result.failed++;
+            }
+          } catch (permissionErr) {
+            result.failed++;
+          }
         }
       }
     });
-    return jsonOut({success:true, changed:n});
+    result.success = result.failed === 0;
+    result.partial = result.failed > 0 && (result.changed + result.alreadyPrivate) > 0;
+    result.status = result.success ? "complete" : (result.partial ? "partial" : "failed");
+    return jsonOut(result);
   }
 
   // ============ অ্যাডমিন: ব্লগ সাবস্ক্রাইবার তালিকা ============
@@ -3259,8 +3582,13 @@ function doGet_internal(e) {
         clearCache(["cache_getStats","cache_getHomeData"]);
         logAdminActivity_("restore_application", "Restored application " + (payload[1] || "") + " (" + restoreAppId + ")");
       } else if (type === "app") {
-        getAppsSheet_().appendRow(sanitizeRow(payload));
-        logAdminActivity_("restore_app", "Restored app " + (payload[1] || ""));
+        const appId = String(payload[0] || "").trim();
+        if (!/^[A-Za-z0-9_-]{1,100}$/.test(appId)) return jsonOut({success:false,error:"invalid app id"});
+        const appsSheet = getAppsSheet_();
+        if (findAppRowById_(appsSheet, appId)) return jsonOut({success:false,error:"app id already exists"});
+        appsSheet.appendRow(sanitizeRow(payload));
+        clearCache(["cache_getPublicApps"]);
+        logAdminActivity_("restore_app", "Restored app " + (payload[1] || "") + " (" + appId + ")");
       } else {
         return jsonOut({success:false,error:"unsupported type"});
       }
@@ -3278,6 +3606,7 @@ function doGet_internal(e) {
     const CHECKER_KEY = PropertiesService.getScriptProperties().getProperty("CHECKER_KEY") || "";
     if (!CHECKER_URL) return jsonOut({success:false,error:"checker not configured"});
     const cSlugs = String(p.slugs || "").split(",").map(function (s) { return s.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8); }).filter(Boolean).slice(0, 25);
+    if (!cSlugs.length) return jsonOut({success:false,error:"কোনো বৈধ পোস্ট ID পাওয়া যায়নি"});
     const cUrls = cSlugs.map(function (s) { return "https://alamingazi533.github.io/p/" + s + ".html"; });
     let cResp;
     let cLastEx = "";
@@ -3288,38 +3617,51 @@ function doGet_internal(e) {
     }
     if (!cResp) return jsonOut({success:false,error:"checker unreachable: " + cLastEx});
     if (!cResp || !cResp.success) return jsonOut({success:false,error:(cResp && cResp.error) || "checker failed"});
-    const cProps = PropertiesService.getScriptProperties();
-    let cMap = {};
-    // একসাথে কয়েকটা অনুরোধ চললে ফলাফল যাতে একে অন্যকে মুছে না দেয়, তাই লক
-    const cLock = LockService.getScriptLock();
-    try { cLock.waitLock(20000); } catch (eLock) {}
-    try { cMap = JSON.parse(cProps.getProperty("GOOGLE_STATUS") || "{}") || {}; } catch (e) { cMap = {}; }
-    let cErr = "", cOk = 0;
-    // Google API মাঝে মাঝে "Internal error" দেয় — ব্যর্থ লিংকগুলো একবার আবার চেষ্টা করা হয়
+    // Network retry and wait happen BEFORE acquiring the project-wide lock.
+    // This keeps unrelated admin/public operations responsive while the checker is slow.
     try {
       const cBad = cUrls.filter(function (u) { const r0 = (cResp.results || {})[u]; return r0 && r0.error; });
       if (cBad.length) {
         Utilities.sleep(2500);
         const cR2 = JSON.parse(UrlFetchApp.fetch(CHECKER_URL + "?key=" + encodeURIComponent(CHECKER_KEY) + "&urls=" + encodeURIComponent(cBad.join("\n")), {muteHttpExceptions: true, followRedirects: true}).getContentText());
-        if (cR2 && cR2.success && cR2.results) { cBad.forEach(function (u) { if (cR2.results[u] && !cR2.results[u].error) cResp.results[u] = cR2.results[u]; }); }
+        if (cR2 && cR2.success && cR2.results) {
+          cBad.forEach(function (u) { if (cR2.results[u] && !cR2.results[u].error) cResp.results[u] = cR2.results[u]; });
+        }
       }
     } catch (e) {}
-    cSlugs.forEach(function (s, i) {
-      const r = (cResp.results || {})[cUrls[i]];
-      if (!r) return;
-      if (r.error) { cErr = r.error; return; }
-      cOk++;
-      if (r.verdict === "PASS") cMap[s] = "indexed";
-      else if (cMap[s] === "indexed") delete cMap[s];
-    });
-    cProps.setProperty("GOOGLE_STATUS", JSON.stringify(cMap));
-    try { cLock.releaseLock(); } catch (eRel) {}
-    return jsonOut({success:true,status:cMap,checked:cOk,error:cErr});
+    const cProps = PropertiesService.getScriptProperties();
+    const cLock = LockService.getScriptLock();
+    let cLocked = false, cMap = {}, cErr = "", cOk = 0, cFailed = 0, cMissing = 0;
+    try { cLocked = cLock.tryLock(20000); } catch (eLock) { cLocked = false; }
+    if (!cLocked) return jsonOut({success:false,error:"index status is busy; try again"});
+    try {
+      // Re-read the latest map only after locking, then merge this request's results.
+      try {
+        const rawMap = cProps.getProperty("GOOGLE_STATUS");
+        cMap = rawMap ? (JSON.parse(rawMap) || {}) : {};
+        if (!cMap || typeof cMap !== "object" || Array.isArray(cMap)) cMap = {};
+      } catch (eMap) { cMap = {}; }
+      cSlugs.forEach(function (s, i) {
+        const r = (cResp.results || {})[cUrls[i]];
+        if (!r) { cMissing++; return; }
+        if (r.error) { cErr = String(r.error).slice(0, 160); cFailed++; return; }
+        if (r.verdict === "PASS") { cMap[s] = "indexed"; cOk++; }
+        else if (r.verdict === "FAIL") { if (cMap[s] === "indexed") delete cMap[s]; cOk++; }
+        else { cFailed++; cErr = "unknown checker verdict"; }
+      });
+      cProps.setProperty("GOOGLE_STATUS", JSON.stringify(cMap));
+    } finally {
+      try { cLock.releaseLock(); } catch (eRel) {}
+    }
+    return jsonOut({success:cFailed === 0 && cMissing === 0,status:cMap,checked:cOk,failed:cFailed,missing:cMissing,partial:cFailed > 0 || cMissing > 0,error:cErr});
   }
   // ============ গুগল সার্চ রিপোর্ট (Search Console, গত ২৮ দিন) — ৬ ঘণ্টা ক্যাশ ============
   if (p.action === "getSearchReport") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     const srCache = CacheService.getScriptCache();
+    if (String(p.fresh || "") === "1" && globalRateLimited_("search_report_force_refresh", 1, 600, true)) {
+      return jsonOut({success:false,error:"রিপোর্ট নতুন করে আনার অনুরোধ সীমিত। ১০ মিনিট পরে আবার চেষ্টা করুন।"});
+    }
     if (String(p.fresh || "") !== "1") {
       const hit = srCache.get("searchReport");
       if (hit) { try { const o = JSON.parse(hit); o.cached = true; return jsonOut(o); } catch (eC) {} }
@@ -3334,12 +3676,20 @@ function doGet_internal(e) {
     if (!sr) return jsonOut({success:false,error:"checker unreachable: " + srEx});
     if (!sr.success) return jsonOut({success:false,error:sr.error || "report failed (চেকার স্ক্রিপ্ট নতুন করে ডিপ্লয় করেছেন?)"});
     if (!Array.isArray(sr.queries)) return jsonOut({success:false,error:"চেকার স্ক্রিপ্ট পুরোনো সংস্করণে আছে। checker.gs-এর নতুন কোড সেই প্রজেক্টে বসিয়ে Deploy → Manage deployments → Edit → New version করুন।"});
-    try { srCache.put("searchReport", JSON.stringify(sr), 21600); } catch (eP) {}
+    if (sr.queries.length > 100) sr.queries = sr.queries.slice(0, 100);
+    const srText = JSON.stringify(sr);
+    if (srText.length > 90000) return jsonOut({success:false,error:"সার্চ রিপোর্টের আকার নিরাপদ সীমার বেশি; রিপোর্ট সংক্ষিপ্ত করে আবার চেষ্টা করুন।"});
+    try { srCache.put("searchReport", srText, 21600); } catch (eP) {}
     return jsonOut(sr);
   }
   // ============ গুগল ইন্ডেক্স স্ট্যাটাস (slug -> "indexed" | "submitted") ============
   if (p.action === "getGoogleStatus" || p.action === "setGoogleStatus") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
+    const gLock = LockService.getScriptLock();
+    let gLocked = false;
+    try { gLocked = gLock.tryLock(15000); } catch (eLock) { gLocked = false; }
+    if (!gLocked) return jsonOut({success:false,error:"Google status is busy; try again"});
+    try {
     const gProps = PropertiesService.getScriptProperties();
     let gMap = {};
     const gRaw = gProps.getProperty("GOOGLE_STATUS");
@@ -3347,12 +3697,13 @@ function doGet_internal(e) {
     else { ["6ecf7f09","7839cc81","34a4c70e","8ff98368","992abb34","6536b57d","c5a48939","4a69f0cb","6cae20df","411c670d","3de61ecf","36923db2","ec80e8ab","3320f7cd","d4d1d775","b38e47f6","a0bffbee","1b62d3c0","dbfc012d","d791e0d3","88252990","91957b7b","41453083","8bb5d20a","e2b1ef39","259fd7ca"].forEach(function (s) { gMap[s] = "indexed"; }); gProps.setProperty("GOOGLE_STATUS", JSON.stringify(gMap)); }
     if (p.action === "setGoogleStatus") {
       const gSlug = String(p.slug || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8);
-      const gState = String(p.state || "");
-      if (!gSlug) return jsonOut({success:false,error:"invalid"});
+      const gState = String(p.state == null ? "" : p.state);
+      if (!/^[a-z0-9]{8}$/.test(gSlug) || ["indexed","submitted",""].indexOf(gState) === -1) return jsonOut({success:false,error:"invalid status"});
       if (gState === "indexed" || gState === "submitted") gMap[gSlug] = gState; else delete gMap[gSlug];
       gProps.setProperty("GOOGLE_STATUS", JSON.stringify(gMap));
     }
     return jsonOut({success:true,status:gMap});
+    } finally { if (gLocked) { try { gLock.releaseLock(); } catch (_) {} } }
   }
   if (p.action === "emptyTrash") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
@@ -3370,9 +3721,25 @@ function doGet_internal(e) {
   }
   if (p.action === "getStatusMessages") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
-    const sh = getStatusNotesSheet_(), last = sh.getLastRow(), map = {};
-    if (last > 1) sh.getRange(2, 1, last - 1, 2).getValues().forEach(function (r) { if (r[0]) map[String(r[0])] = String(r[1] || ""); });
-    return jsonOut({success:true,messages:map});
+    const rawOffset = p.offset == null || p.offset === "" ? "0" : String(p.offset);
+    const rawLimit = p.limit == null || p.limit === "" ? "200" : String(p.limit);
+    if (!/^\d{1,9}$/.test(rawOffset) || !/^\d{1,3}$/.test(rawLimit)) return jsonOut({success:false,error:"invalid pagination"});
+    const offset = Number(rawOffset), limit = Number(rawLimit);
+    if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(limit) || limit < 1 || limit > 200) return jsonOut({success:false,error:"invalid pagination"});
+    const sh = getStatusNotesSheet_(), last = sh.getLastRow(), total = Math.max(0, last - 1), map = {};
+    if (offset > total) return jsonOut({success:false,error:"pagination offset out of range",total:total});
+    const count = Math.min(limit, total - offset);
+    if (count > 0) {
+      // Newest-first. First occurrence wins, so the newest note for a duplicate AppId is retained.
+      const firstRow = last - offset - count + 1;
+      const rows = sh.getRange(firstRow, 1, count, 2).getValues();
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const id = String(rows[i][0] || "").trim();
+        if (id && !Object.prototype.hasOwnProperty.call(map, id)) map[id] = String(rows[i][1] || "");
+      }
+    }
+    const nextOffset = offset + count;
+    return jsonOut({success:true,messages:map,offset:offset,limit:limit,total:total,nextOffset:nextOffset < total ? nextOffset : null,hasMore:nextOffset < total});
   }
   if (p.action === "setStatusMessage") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
@@ -3600,22 +3967,32 @@ function doGet_internal(e) {
   }
   if (p.action === "deletePost") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
-    if (!p.row) return jsonOut({success:false,error:"no row"});
+    const requestedPostId = String(p.id || "").trim();
+    if (!p.row && !requestedPostId) return jsonOut({success:false,error:"no row or post id"});
     const dpLock = LockService.getScriptLock();
+    let deletedTitle = "";
     try {
       dpLock.waitLock(15000);
-      const rowIndex = parseInt(p.row, 10), postSheet = getPostSheet();
+      const postSheet = getPostSheet();
+      let rowIndex = parseInt(p.row, 10);
+      if (requestedPostId) {
+        const resolved = findUniquePostRowByStableId_(postSheet, requestedPostId);
+        if (!resolved.success) return jsonOut(resolved);
+        rowIndex = resolved.row;
+      }
       if (!rowIndex || rowIndex < 2 || rowIndex > postSheet.getLastRow()) return jsonOut({success:false,error:"not found"});
       const row = postSheet.getRange(rowIndex, 1, 1, Math.max(13, postSheet.getLastColumn())).getValues()[0];
+      deletedTitle = String(row[1] || "");
       moveToTrash_("post", rowIndex, row);
       postSheet.deleteRow(rowIndex);
-      clearCache(["cache_getPosts","cache_approvedCommentCounts"]);
-      autoSnapshot_();
-      logAdminActivity_("trash_post", "Moved post to Trash: " + (row[1]||""));
-      return jsonOut({success:true,trashed:true});
     } finally {
       dpLock.releaseLock();
     }
+    // Keep the trash move and row deletion atomic; perform secondary work after releasing the lock.
+    clearCache(["cache_getPosts","cache_approvedCommentCounts"]);
+    autoSnapshot_();
+    logAdminActivity_("trash_post", "Moved post to Trash: " + deletedTitle);
+    return jsonOut({success:true,trashed:true});
   }
 
   // ============ বিদ্যমান পোস্ট এডিট করা (টাইটেল/কনটেন্ট/ক্যাটাগরি) — id অপরিবর্তিত থাকে, তাই লাইক-কমেন্ট-শেয়ার করা লিংক সব ঠিক থাকে ============
@@ -3623,15 +4000,21 @@ function doGet_internal(e) {
     if (p.password !== getAdminPassword()) {
       return jsonOut({success: false, error: "wrong password"});
     }
-    if (!p.row) {
-      return jsonOut({success: false, error: "no row"});
+    const requestedPostId = String(p.id || "").trim();
+    if (!p.row && !requestedPostId) {
+      return jsonOut({success: false, error: "no row or post id"});
     }
-    const rowIndex = parseInt(p.row, 10);
+    let rowIndex = parseInt(p.row, 10);
     const postSheet = getPostSheet();
     let notifyItem = null;
     const epLock = LockService.getScriptLock();
     try {
       epLock.waitLock(15000);
+      if (requestedPostId) {
+        const resolved = findUniquePostRowByStableId_(postSheet, requestedPostId);
+        if (!resolved.success) return jsonOut(resolved);
+        rowIndex = resolved.row;
+      }
       if (!rowIndex || rowIndex < 2 || rowIndex > postSheet.getLastRow()) return jsonOut({success: false, error: "not found"});
       ensurePostCategoryColumn(postSheet);
       ensurePostExtraColumns(postSheet);
@@ -3695,12 +4078,29 @@ function doGet_internal(e) {
     const items = [];
     if (last >= start) {
       const rows = sSheet.getRange(start, 1, end - start + 1, 5).getValues();
-      // আগে রেকর্ড করা ছাপ থাকলে সরাসরি ব্যবহার (fileId -> hash)
+      // আগে রেকর্ড করা ছাপ থাকলে ImageHashes-এর পুরো শিট মেমরিতে না তুলে
+      // প্রতিটি প্রয়োজনীয় fileId-র জন্য শুধু B কলামে exact TextFinder ব্যবহার করি।
       const known = {};
       try {
         const hs = getImageHashSheet_();
         const hn = hs.getLastRow();
-        if (hn > 1) hs.getRange(2, 1, hn - 1, 2).getValues().forEach(function (r) { if (r[1] && /^[0-9a-f]{32}$/.test(String(r[0]))) known[String(r[1])] = String(r[0]); });
+        if (hn > 1) {
+          const fileIdRange = hs.getRange(2, 2, hn - 1, 1);
+          const fileIds = [];
+          rows.forEach(function (r) {
+            const fid = String(r[4] || "").trim();
+            if (r[1] && fid && fileIds.indexOf(fid) < 0) fileIds.push(fid);
+          });
+          fileIds.forEach(function (fid) {
+            const finder = fileIdRange.createTextFinder(fid).matchCase(true).matchEntireCell(true);
+            let match = finder.findNext(), latest = match;
+            while (match) { latest = match; match = finder.findNext(); }
+            if (latest) {
+              const hash = String(hs.getRange(latest.getRow(), 1).getValue() || "").toLowerCase();
+              if (/^[0-9a-f]{32}$/.test(hash)) known[fid] = hash;
+            }
+          });
+        }
       } catch (e) {}
       const need = [];
       rows.forEach(function (r) { const f = String(r[4] || "").trim(); if (r[1] && f && !known[f] && need.indexOf(f) < 0) need.push(f); });
@@ -3736,34 +4136,74 @@ function doGet_internal(e) {
   if (p.action === "listQuestions") {
     if (p.password !== getAdminPassword()) return jsonOut({success: false, error: "wrong password"});
     const lq = getQuestionSheet_(), ll = lq.getLastRow(), qs = [];
-    if (ll > 1) {
-      const lv = lq.getRange(2, 1, ll - 1, 6).getValues();
+    let cursor = ll, scannedRows = 0;
+    const maxScanRows = 2000, batchSize = 200;
+    while (cursor > 1 && qs.length < 100 && scannedRows < maxScanRows) {
+      const take = Math.min(batchSize, cursor - 1, maxScanRows - scannedRows);
+      const startRow = cursor - take + 1;
+      const lv = lq.getRange(startRow, 1, take, 6).getValues();
       for (let i = lv.length - 1; i >= 0 && qs.length < 100; i--) {
-        qs.push({row: i + 2, time: lv[i][0] instanceof Date ? Utilities.formatDate(lv[i][0], Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm") : String(lv[i][0]), postId: lv[i][1], postTitle: lv[i][2], question: lv[i][3], contact: lv[i][4], status: lv[i][5] || "নতুন"});
+        qs.push({row: startRow + i, time: lv[i][0] instanceof Date ? Utilities.formatDate(lv[i][0], Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm") : String(lv[i][0]), postId: lv[i][1], postTitle: lv[i][2], question: lv[i][3], contact: lv[i][4], status: lv[i][5] || "নতুন"});
       }
+      scannedRows += take;
+      cursor = startRow - 1;
     }
-    return jsonOut({success: true, questions: qs});
+    return jsonOut({success: true, questions: qs, scannedRows:scannedRows, partial:cursor>1, hasMore:cursor>1});
   }
   if (p.action === "questionAction") {
     if (p.password !== getAdminPassword()) return jsonOut({success: false, error: "wrong password"});
-    const qa = getQuestionSheet_(), qr = parseInt(p.row, 10), qop = String(p.op || "");
-    if (!qr || qr < 2 || qr > qa.getLastRow()) return jsonOut({success: false, error: "not found"});
-    if (qop === "delete") qa.deleteRow(qr);
-    else if (qop === "done" || qop === "new") qa.getRange(qr, 6).setValue(qop === "done" ? "দেখা হয়েছে" : "নতুন");
-    else return jsonOut({success: false, error: "bad op"});
-    return jsonOut({success: true});
+    const qop = String(p.op || "");
+    if (["delete", "done", "new"].indexOf(qop) === -1) return jsonOut({success: false, error: "bad op"});
+    const qtime = String(p.qtime || ""), qpost = String(p.qpost || ""), qtitle = String(p.qtitle || "");
+    const qtext = String(p.qtext || ""), qcontact = String(p.qcontact || ""), qstatus = String(p.qstatus || "");
+    if (!qtime || !qtext || !["নতুন", "দেখা হয়েছে"].includes(qstatus) ||
+        qtime.length > 40 || qpost.length > 120 || qtitle.length > 300 || qtext.length > 1200 || qcontact.length > 254) {
+      return jsonOut({success: false, error: "প্রশ্নের তথ্য অসম্পূর্ণ বা অবৈধ; তালিকা রিফ্রেশ করুন"});
+    }
+    const qLock = LockService.getScriptLock();
+    try {
+      qLock.waitLock(15000);
+      const qa = getQuestionSheet_(), qlast = qa.getLastRow();
+      if (qlast < 2) return jsonOut({success: false, error: "not found"});
+      const qrows = qa.getRange(2, 1, qlast - 1, 6).getValues(), matches = [];
+      for (let i = 0; i < qrows.length; i++) {
+        const qr = qrows[i], qt = qr[0] instanceof Date ? Utilities.formatDate(qr[0], Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm") : String(qr[0] || "");
+        const qs = String(qr[5] || "নতুন");
+        if (qt === qtime && String(qr[1] || "") === qpost && String(qr[2] || "") === qtitle &&
+            String(qr[3] || "") === qtext && String(qr[4] || "") === qcontact && qs === qstatus) matches.push(i + 2);
+      }
+      if (matches.length !== 1) return jsonOut({success: false, error: matches.length ? "একাধিক একই প্রশ্ন পাওয়া গেছে; নিরাপত্তার জন্য পরিবর্তন করা হয়নি" : "প্রশ্নটি বদলে গেছে বা পাওয়া যায়নি; তালিকা রিফ্রেশ করুন"});
+      const target = matches[0];
+      if (qop === "delete") qa.deleteRow(target);
+      else qa.getRange(target, 6).setValue(qop === "done" ? "দেখা হয়েছে" : "নতুন");
+      return jsonOut({success: true});
+    } catch (err) { return jsonOut({success: false, error: "প্রশ্নের তালিকা ব্যস্ত বা পরিবর্তন ব্যর্থ"}); }
+    finally { try { qLock.releaseLock(); } catch (_) {} }
   }
   if (p.action === "listRevisions") {
     if (p.password !== getAdminPassword()) return jsonOut({success: false, error: "wrong password"});
+    const postId = String(p.id || "").trim();
+    if (!postId || postId.length > 100) return jsonOut({success:false,error:"invalid post id"});
     const hs = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("PostHistory");
     const revs = [];
-    if (hs && hs.getLastRow() > 1) {
-      const hv = hs.getRange(2, 1, hs.getLastRow() - 1, 5).getValues();
-      for (let i = hv.length - 1; i >= 0 && revs.length < 10; i--) {
-        if (String(hv[i][1]) === String(p.id || "")) revs.push({ts: hv[i][0] instanceof Date ? hv[i][0].toISOString() : String(hv[i][0]), title: hv[i][2], content: hv[i][3], category: hv[i][4]});
+    let cursor = hs ? hs.getLastRow() : 1;
+    let scannedRows = 0;
+    const maxScanRows = 3000, batchSize = 500;
+    while (cursor > 1 && revs.length < 10 && scannedRows < maxScanRows) {
+      const take = Math.min(batchSize, cursor - 1, maxScanRows - scannedRows);
+      const startRow = cursor - take + 1;
+      const batch = hs.getRange(startRow, 1, take, 5).getValues();
+      for (let i = batch.length - 1; i >= 0 && revs.length < 10; i--) {
+        const row = batch[i];
+        if (String(row[1] || "") !== postId) continue;
+        const ts = row[0] instanceof Date && !isNaN(row[0].getTime()) ? row[0].toISOString() : String(row[0] || "");
+        revs.push({ts:ts,title:row[2],content:row[3],category:row[4]});
       }
+      scannedRows += take;
+      cursor = startRow - 1;
     }
-    return jsonOut({success: true, revisions: revs});
+    const partial = cursor > 1 && revs.length < 10;
+    return jsonOut({success:true,revisions:revs,scannedRows:scannedRows,partial:partial,hasMore:cursor>1});
   }
 
   // ============ অ্যাডমিন: পোস্টের ভেতরের বাইরের লিংক কাজ করছে কিনা দেখা (একবারে সর্বোচ্চ ৮টা) ============
@@ -3771,43 +4211,80 @@ function doGet_internal(e) {
     if (p.password !== getAdminPassword()) return jsonOut({success: false, error: "wrong password"});
     let urls = [];
     try { urls = JSON.parse(p.urls || "[]"); } catch (e) {}
+    if (!Array.isArray(urls)) return jsonOut({success:false,error:"invalid URL list"});
     const results = urls.slice(0, 8).map(function (u) {
-      u = String(u || "");
-      if (!/^https?:\/\//i.test(u)) return {url: u, code: 0, error: "bad url"};
+      u = String(u || "").trim();
+      const authorityMatch = u.match(/^(https?):\/\/([^\/?#]+)(?:[\/?#]|$)/i);
+      if (!authorityMatch || /[\\\\\s\x00-\x1f]/.test(u)) return {url:u,code:0,error:"bad url"};
+      const protocol = authorityMatch[1].toLowerCase();
+      const authority = authorityMatch[2];
+      if (authority.indexOf("@") >= 0 || authority.charAt(0) === "[") return {url:u,code:0,error:"destination not allowed"};
+      const colonAt = authority.lastIndexOf(":");
+      const host = (colonAt >= 0 ? authority.slice(0, colonAt) : authority).toLowerCase().replace(/\.$/, "");
+      const port = colonAt >= 0 ? authority.slice(colonAt + 1) : "";
+      const isIpLiteral = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) ||
+        /^(?:(?:0x[0-9a-f]+|\d+)(?:\.(?:0x[0-9a-f]+|\d+))*)$/i.test(host) ||
+        authority.indexOf(":") >= 0;
+      const localHost = !host || host === "localhost" || host.endsWith(".localhost") ||
+        host.endsWith(".local") || host.endsWith(".internal") ||
+        host === "metadata.google.internal" || host === "metadata";
+      if (!/^[a-z0-9.-]+$/.test(host) || (port && !["80","443"].includes(port)) ||
+          (protocol !== "http" && protocol !== "https") || isIpLiteral || localHost) {
+        return {url:u,code:0,error:"destination not allowed"};
+      }
       try {
-        const r = UrlFetchApp.fetch(u, {muteHttpExceptions: true, followRedirects: true, method: "get", headers: {"User-Agent": "Mozilla/5.0 (compatible; LinkCheck)"}});
-        return {url: u, code: r.getResponseCode()};
-      } catch (e) { return {url: u, code: 0, error: String(e).slice(0, 80)}; }
+        const r = UrlFetchApp.fetch(u, {muteHttpExceptions: true, followRedirects: false, method: "get", headers: {"User-Agent": "Mozilla/5.0 (compatible; LinkCheck)"}});
+        return {url:u, code:r.getResponseCode(), redirectNotFollowed:[301,302,303,307,308].includes(r.getResponseCode())};
+      } catch (e) { return {url:u,code:0,error:String(e).slice(0,80)}; }
     });
-    return jsonOut({success: true, results: results});
+    return jsonOut({success: true, results: results, redirectsFollowed:false});
   }
 
   if (p.action === "listScheduledPosts") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
+    const offsetText = String(p.offset == null ? "0" : p.offset).trim();
+    const limitText = String(p.limit == null ? "50" : p.limit).trim();
+    if (!/^\d{1,7}$/.test(offsetText) || !/^\d{1,3}$/.test(limitText)) {
+      return jsonOut({success:false,error:"invalid pagination"});
+    }
+    const offset = Number(offsetText), limit = Number(limitText);
+    if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      return jsonOut({success:false,error:"invalid pagination"});
+    }
     const postSheet = getPostSheet();
     ensurePostExtraColumns(postSheet);
-    const values = postSheet.getDataRange().getValues();
+    const lastRow = postSheet.getLastRow();
+    const values = lastRow >= 2 ? postSheet.getRange(2, 1, lastRow - 1, 13).getValues() : [];
     const posts = [];
-    for (let i = 1; i < values.length; i++) {
+    for (let i = 0; i < values.length; i++) {
       const r = values[i];
-      if (!r[1]) continue;
-      if (isPostDraft(r[12])) continue;
+      if (!r[1] || isPostDraft(r[12])) continue;
       const pa = r[8];
-      if (!(pa instanceof Date)) continue;
-      if (pa.getTime() <= Date.now()) continue;
+      if (!(pa instanceof Date) || !Number.isFinite(pa.getTime()) || pa.getTime() <= Date.now()) continue;
       posts.push({
-        rowIndex: i + 1,
-        id: getPostId(r, i + 1),
-        title: r[1],
-        content: r[2],
-        category: r[7] || "সাধারণ আপডেট",
+        rowIndex: i + 2,
+        id: getPostId(r, i + 2),
+        title: String(r[1] || "").slice(0, 180),
+        category: String(r[7] || "সাধারণ আপডেট").slice(0, 80),
         imageUrl: blogImageUrl(r[4]),
         publishAt: pa.toISOString()
       });
     }
     posts.sort(function(a, b) { return new Date(a.publishAt).getTime() - new Date(b.publishAt).getTime(); });
-    return jsonOut({success: true, posts: posts});
+    const total = posts.length;
+    const page = posts.slice(offset, offset + limit);
+    return jsonOut({success:true,posts:page,total:total,offset:offset,limit:limit,nextOffset:offset + page.length,hasMore:offset + page.length < total});
   }
+
+function configuredApplicationFee_() {
+  const raw = PropertiesService.getScriptProperties().getProperty("FEE_PER_APPLICATION");
+  if (raw == null || String(raw).trim() === "") return {value:20, valid:true};
+  const text = String(raw).trim();
+  if (!/^\d{1,7}$/.test(text)) return {value:20, valid:false};
+  const value = Number(text);
+  if (!Number.isSafeInteger(value) || value > 1000000) return {value:20, valid:false};
+  return {value:value, valid:true};
+}
 
   // ============ অ্যাডমিন: ভেরিফাইড পেমেন্ট ভিত্তিক আয় (ফি Script Property FEE_PER_APPLICATION, ডিফল্ট ২০ টাকা) ============
   if (p.action === "getRevenue") {
@@ -3821,8 +4298,9 @@ function doGet_internal(e) {
         if (vals[i][1] && String(vals[i][21] || "").trim() === "ভেরিফাইড") verifiedCount++;
       }
     }
-    const fee = parseInt(PropertiesService.getScriptProperties().getProperty("FEE_PER_APPLICATION") || "20", 10) || 20;
-    return jsonOut({success: true, verifiedCount: verifiedCount, feePerApplication: fee, verifiedRevenue: verifiedCount * fee});
+    const feeInfo = configuredApplicationFee_();
+    const fee = feeInfo.value;
+    return jsonOut({success: true, verifiedCount: verifiedCount, feePerApplication: fee, verifiedRevenue: verifiedCount * fee, feeConfigValid: feeInfo.valid});
   }
 
   // ============ অ্যাডমিন: মাসভিত্তিক সারাংশ ও বারবার আবেদনকারী ফোন নম্বর (শুধু পড়ে, কিছু বদলায় না) ============
@@ -3830,7 +4308,8 @@ function doGet_internal(e) {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     try {
       const lastRowM = sheet.getLastRow();
-      const feeM = parseInt(PropertiesService.getScriptProperties().getProperty("FEE_PER_APPLICATION") || "20", 10) || 20;
+      const feeInfoM = configuredApplicationFee_();
+      const feeM = feeInfoM.value;
       const tz = Session.getScriptTimeZone();
       const months = {}, phones = {};
       if (lastRowM >= 2) {
@@ -3859,7 +4338,7 @@ function doGet_internal(e) {
       const repeats = Object.keys(phones).map(function(k) { return phones[k]; })
         .filter(function(x) { return x.count > 1; })
         .sort(function(a, b) { return b.count - a.count; }).slice(0, 15);
-      return jsonOut({success: true, months: monthList, repeatPhones: repeats, feePerApplication: feeM});
+      return jsonOut({success: true, months: monthList, repeatPhones: repeats, feePerApplication: feeM, feeConfigValid: feeInfoM.valid});
     } catch (err) {
       return jsonOut({success: false, error: "summary failed"});
     }
@@ -3950,28 +4429,62 @@ function doGet_internal(e) {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     const bt = String(p.type || ""), bval = blockNorm_(bt, p.value);
     if (["phone","email","txn"].indexOf(bt) === -1 || !bval) return jsonOut({success:false,error:"ধরন বা মান ঠিক নয়"});
-    const bs2 = getBlocklistSheet_(), bv2 = bs2.getDataRange().getValues();
-    for (let i = 1; i < bv2.length; i++) { if (String(bv2[i][0]) === bt && blockNorm_(bt, bv2[i][1]) === bval) return jsonOut({success:false,error:"এটা আগেই ব্লক করা আছে"}); }
-    bs2.appendRow([bt, "'" + bval, String(p.note || "").slice(0, 200), Utilities.formatDate(new Date(), "Asia/Dhaka", "dd/MM/yyyy HH:mm")]);
-    logAdminActivity_("block_add", bt + ": " + bval);
-    return jsonOut({success:true});
+    const bLock = LockService.getScriptLock();
+    try {
+      bLock.waitLock(15000);
+      const bs2 = getBlocklistSheet_(), bv2 = bs2.getDataRange().getValues();
+      for (let i = 1; i < bv2.length; i++) { if (String(bv2[i][0]) === bt && blockNorm_(bt, bv2[i][1]) === bval) return jsonOut({success:false,error:"এটা আগেই ব্লক করা আছে"}); }
+      bs2.appendRow([bt, "'" + bval, String(p.note || "").slice(0, 200), Utilities.formatDate(new Date(), "Asia/Dhaka", "dd/MM/yyyy HH:mm")]);
+      logAdminActivity_("block_add", bt + ": " + bval);
+      return jsonOut({success:true});
+    } catch (err) { return jsonOut({success:false,error:"block list busy or failed"}); }
+    finally { try { bLock.releaseLock(); } catch (_) {} }
   }
   if (p.action === "removeBlocked") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
-    const bs3 = getBlocklistSheet_(), br = parseInt(p.row, 10);
-    if (!br || br < 2 || br > bs3.getLastRow()) return jsonOut({success:false,error:"not found"});
-    logAdminActivity_("block_remove", String(bs3.getRange(br, 1).getValue()) + ": " + String(bs3.getRange(br, 2).getValue()));
-    bs3.deleteRow(br);
-    return jsonOut({success:true});
+    const bt = String(p.type || "");
+    const bval = blockNorm_(bt, String(p.value || "").replace(/^'/, ""));
+    if (["phone","email","txn"].indexOf(bt) === -1 || !bval) return jsonOut({success:false,error:"ব্লক তালিকার মান ঠিক নয়"});
+    const bRemoveLock = LockService.getScriptLock();
+    try {
+      bRemoveLock.waitLock(15000);
+      const bs3 = getBlocklistSheet_(), last = bs3.getLastRow();
+      if (last < 2) return jsonOut({success:false,error:"not found"});
+      const rows = bs3.getRange(2, 1, last - 1, 2).getValues();
+      const matches = [];
+      for (let i = 0; i < rows.length; i++) {
+        const rowType = String(rows[i][0] || "");
+        const rowValue = blockNorm_(rowType, String(rows[i][1] || "").replace(/^'/, ""));
+        if (rowType === bt && rowValue === bval) matches.push(i + 2);
+      }
+      if (matches.length !== 1) return jsonOut({success:false,error:matches.length ? "একাধিক মিল পাওয়া গেছে; তালিকা রিফ্রেশ করুন" : "not found"});
+      const targetRow = matches[0];
+      logAdminActivity_("block_remove", bt + ": " + bval);
+      bs3.deleteRow(targetRow);
+      return jsonOut({success:true});
+    } catch (err) { return jsonOut({success:false,error:"block list busy or failed"}); }
+    finally { try { bRemoveLock.releaseLock(); } catch (_) {} }
   }
   // ============ অ্যাডমিন: পুরোনো আবেদনের ব্যক্তিগত তথ্য আর্কাইভ (সারি থাকে, গণনা বদলায় না; আসল তথ্য Trash-এ ১টা কপি থাকে) ============
   if (p.action === "archiveOldApps") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     const dys = Math.max(30, parseInt(p.days, 10) || 180);
     const lockA = LockService.getScriptLock();
-    try { lockA.waitLock(20000); return jsonOut(archiveOldApps_(dys, String(p.apply || "") === "1")); }
-    catch (eA) { return jsonOut({success:false,error:String(eA && eA.message || eA).slice(0, 150)}); }
-    finally { try { lockA.releaseLock(); } catch (eL) {} }
+    let archiveResult = null;
+    try {
+      lockA.waitLock(20000);
+      archiveResult = archiveOldApps_(dys, String(p.apply || "") === "1");
+    } catch (eA) {
+      return jsonOut({success:false,error:String(eA && eA.message || eA).slice(0, 150)});
+    } finally {
+      try { lockA.releaseLock(); } catch (eL) {}
+    }
+    // Keep cache and activity-log work outside the project-wide lock.
+    if (archiveResult && archiveResult.success && archiveResult.done > 0) {
+      clearCache(["cache_getStats", "cache_getHomeData"]);
+      logAdminActivity_("archive_old_apps", "days=" + dys + ", archived=" + archiveResult.done);
+    }
+    return jsonOut(archiveResult);
   }
   // ============ অ্যাডমিন: দুই ধাপের লগইন (TOTP) ============
   if (p.action === "totpStatus") {
@@ -4016,7 +4529,7 @@ function doGet_internal(e) {
   }
   if (p.action === "previewBackupSheet") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
-    try { return jsonOut(inspectBackupSheet_(String(p.backup||""), String(p.sheet||""))); }
+    try { return jsonOut(inspectBackupSheet_(String(p.backup||""), String(p.sheet||""), true)); }
     catch (eP) { return jsonOut({success:false,error:String(eP && eP.message || eP).slice(0,150)}); }
   }
   if (p.action === "verifyBackup") {
@@ -4090,21 +4603,22 @@ function doGet_internal(e) {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     const pr = PropertiesService.getScriptProperties();
     if (!pr.getProperty("GITHUB_TOKEN")) return jsonOut({success:false,error:"আগে GitHub টোকেন সেভ করুন।"});
-    const run = Number(pr.getProperty("SYNC_RUNNING") || 0);
-    if (run && Date.now() - run < 5 * 60 * 1000) return jsonOut({success:false,error:"সিঙ্ক আগে থেকেই চলছে, কিছুক্ষণ পরে দেখুন।"});
-    pr.setProperty("SYNC_RUNNING", String(Date.now()));
+    const claim = claimSyncRun_();
+    if (!claim.ok) return jsonOut({success:false,error:"সিঙ্ক আগে থেকেই চলছে বা guard ব্যস্ত, কিছুক্ষণ পরে দেখুন।"});
+    const owner = claim.owner;
     let pending = 0, rounds = 0, err = "";
     const t0 = Date.now();
     try {
-      try { publishSnapshotToGithub_(); } catch (e1) {}
+      const snapshotResult = publishSnapshotToGithub_();
+      if (!snapshotResult || !snapshotResult.ok) throw new Error("snapshot publish failed: " + ((snapshotResult && snapshotResult.error) || "unknown"));
       do {
         const r = syncStaticPages_(); rounds++;
         if (!r || !r.ok) { err = (r && r.error) || "failed"; pending = 0; break; }
         pending = r.pending || 0;
-        pr.setProperty("SYNC_RUNNING", String(Date.now()));
+        if (!refreshSyncRun_(owner)) throw new Error("sync ownership lost or guard busy");
       } while (pending > 0 && Date.now() - t0 < 100000);
     } catch (e2) { err = String(e2).slice(0, 120); }
-    finally { pr.deleteProperty("SYNC_RUNNING"); }
+    finally { releaseSyncRun_(owner); }
     if (pending > 0) { try { scheduleSync_(30000); } catch (e3) {} }
     logAdminActivity_("admin_sync_all", "pending=" + pending + " rounds=" + rounds + (err ? " err=" + err : ""));
     if (err) return jsonOut({success:false, error:"সিঙ্ক ব্যর্থ: " + err, pending: pending});
@@ -4116,9 +4630,11 @@ function doGet_internal(e) {
     try {
       const r = publishSnapshotToGithub_();
       if (!r.ok) return jsonOut({success:false, error: r.error === "no token" ? "আগে GitHub টোকেন সেভ করুন।" : ("আপডেট হয়নি: " + r.error)});
-      let pend = 0;
-      try { const sr = syncStaticPages_(); pend = (sr && sr.pending) || 0; } catch (e3) {}
-      return jsonOut({success:true, pending: pend});
+      let sr;
+      try { sr = syncStaticPages_(); }
+      catch (e3) { return jsonOut({success:false,partial:true,snapshotPublished:true,error:"snapshot published but static sync failed: "+String(e3).slice(0,120)}); }
+      if (!sr || !sr.ok) return jsonOut({success:false,partial:true,snapshotPublished:true,error:"snapshot published but static sync failed: "+((sr&&sr.error)||"unknown")});
+      return jsonOut({success:true, pending: sr.pending||0, snapshotPublished:true});
     } catch (err) {
       return jsonOut({success:false, error:"আপডেট হয়নি: " + String(err).slice(0, 120)});
     }
@@ -4248,7 +4764,13 @@ function doGet_internal(e) {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     ensureMainWorkflowColumns_(sheet);
     const raw=String(p.followupDate||"").trim(); let dateValue=null;
-    if(raw){dateValue=new Date(raw);if(isNaN(dateValue.getTime())||dateValue.getFullYear()<2020||dateValue.getFullYear()>2100)return jsonOut({success:false,error:"invalid date"});}
+    if(raw){
+      const dm=/^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+      if(!dm)return jsonOut({success:false,error:"invalid date"});
+      const yy=Number(dm[1]),mm=Number(dm[2]),dd=Number(dm[3]);
+      dateValue=new Date(yy,mm-1,dd);
+      if(yy<2020||yy>2100||dateValue.getFullYear()!==yy||dateValue.getMonth()!==mm-1||dateValue.getDate()!==dd)return jsonOut({success:false,error:"invalid date"});
+    }
     const fLock=LockService.getScriptLock();
     try {
       fLock.waitLock(15000);
@@ -4273,27 +4795,30 @@ function doGet_internal(e) {
     if(new Set(ids).size!==ids.length)return jsonOut({success:false,error:"duplicate application id in request"});
     const bLock=LockService.getScriptLock();
     let notificationRows=[];
-    let updatedCount=0;
+    let updatedCount=0, changedCount=0;
     try {
       bLock.waitLock(15000);
       const resolved=[];
       for(const id of ids){const r=findUniqueMainApplicationRowById_(sheet,id);if(!r.success)return jsonOut(r);resolved.push({id:id,row:r.row});}
       resolved.forEach(item=>{
+        const previousStatus=String(sheet.getRange(item.row,16).getValue()||"");
+        if(previousStatus===String(p.status)) return;
         sheet.getRange(item.row,16).setValue(String(p.status));
         markCompletedAt(sheet,item.row,p.status);
         notificationRows.push(sheet.getRange(item.row,1,1,18).getValues()[0]);
         logAdminActivity_("update_status","appId="+item.id+", status="+String(p.status));
         logApplicationHistory_(item.row,"স্ট্যাটাস পরিবর্তন","স্ট্যাটাস: "+String(p.status));
+        changedCount++;
       });
       updatedCount=resolved.length;
-      clearCache(["cache_getStats","cache_getHomeData"]);
+      if(changedCount) clearCache(["cache_getStats","cache_getHomeData"]);
     }catch(err){return jsonOut({success:false,error:"bulk update busy or failed"});}
     finally{try{bLock.releaseLock();}catch(_){}}
     notificationRows.forEach(function(row){
       maybeSendReviewRequest(sheet,0,String(p.status),row);
       sendStatusPushNotification(sheet,0,String(p.status),row);
     });
-    return jsonOut({success:true,updated:updatedCount});
+    return jsonOut({success:true,updated:updatedCount,changed:changedCount});
   }
 
   // ============ অ্যাডমিন: প্রাইভেট নোট সেভ ============
@@ -4319,24 +4844,36 @@ function doGet_internal(e) {
   if (p.action === "trackVisit") {
     // ভিজিট ফ্লাড ঠেকাতে সর্বোচ্চ ১৫০ প্রতি মিনিট
     const visitLimited = globalRateLimited_("visit", 150, 60);
-    let visitLock = null;
-    try {
-      if (visitLimited) throw new Error("rate limited");
-      // একসাথে অনেক ভিজিটে কাউন্ট বাদ না পড়ার জন্য লক (না পেলেও গণনা চলবে)
-      try { visitLock = LockService.getScriptLock(); visitLock.tryLock(3000); } catch (lockErr) { visitLock = null; }
-      const props = PropertiesService.getScriptProperties();
-      const current = parseInt(props.getProperty("VISITOR_COUNT") || "0", 10);
-      props.setProperty("VISITOR_COUNT", String(current + 1));
-    } catch (err) {
-      // প্রপার্টি বৃদ্ধি ব্যর্থ হলেও ভিজিট লগ করা চলবে
+    if (visitLimited) {
+      return jsonOut({success: false, rateLimited: true, counterUpdated: false, logged: false, error: "visit rate limited"});
     }
 
-    try { if (visitLock) visitLock.releaseLock(); } catch (relErr) {}
-
+    let counterUpdated = false;
+    let logSaved = false;
     let newVisitId = "";
     try {
-      if (visitLimited) throw new Error("rate limited");
-      const deviceType = stripMarkup_(p.device || "অজানা", 30) || "অজানা";
+      // কাউন্টার read-modify-write কেবল lock পাওয়ার পরেই হবে।
+      const visitLock = LockService.getScriptLock();
+      let visitLockAcquired = false;
+      try {
+        visitLockAcquired = visitLock.tryLock(3000);
+        if (!visitLockAcquired) throw new Error("visit counter lock busy");
+        const props = PropertiesService.getScriptProperties();
+        const rawCount = props.getProperty("VISITOR_COUNT") || "0";
+        const current = Number(rawCount);
+        if (!Number.isSafeInteger(current) || current < 0) throw new Error("invalid visitor counter");
+        props.setProperty("VISITOR_COUNT", String(current + 1));
+        counterUpdated = true;
+      } finally {
+        if (visitLockAcquired) { try { visitLock.releaseLock(); } catch (relErr) {} }
+      }
+    } catch (counterErr) {
+      // কাউন্টার ব্যর্থ হলেও আলাদা sheet log চেষ্টা করা হবে; ফলাফলে ব্যর্থতা জানানো হবে।
+    }
+
+    try {
+      const rawDeviceType = stripMarkup_(p.device || "", 30);
+      const deviceType = ["মোবাইল", "ট্যাবলেট", "ডেস্কটপ"].indexOf(rawDeviceType) >= 0 ? rawDeviceType : "অজানা";
       const location = stripMarkup_(p.location, 60);
       // ভিজিটর কোথা থেকে এল (Google/Facebook...) এবং আগে এসেছে কি না; শিটে সূত্র (formula) ঢোকা ঠেকাতে শুরুর =,+,-,@ বাদ
       const srcVal = stripMarkup_(p.src, 80).replace(/^[=+\-@\s]+/, "").slice(0, 40);
@@ -4347,40 +4884,60 @@ function doGet_internal(e) {
       newVisitId = Utilities.getUuid().replace(/-/g, "").slice(0, 8);
       visitSheet.appendRow([new Date(), deviceType, location, newVisitId, "", srcVal, retVal, ""]);
       trimVisitSheetIfNeeded(visitSheet);
-    } catch (err) {
-      // শিটে row যোগ করা ব্যর্থ হলেও উপরের প্রপার্টি কাউন্ট ঠিকই বেড়েছে
+      logSaved = true;
+    } catch (logErr) {
+      // শিটে সংরক্ষণ ব্যর্থ হলে success হিসেবে দেখানো হবে না।
     }
 
-    return jsonOut({success: true, id: newVisitId});
+    return jsonOut({
+      success: counterUpdated || logSaved,
+      id: newVisitId,
+      counterUpdated: counterUpdated,
+      logged: logSaved,
+      partial: counterUpdated !== logSaved,
+      error: counterUpdated || logSaved ? undefined : "visit persistence failed"
+    });
   }
 
   // ============ পাবলিক: ভিজিটর কত সময় সক্রিয় ছিলেন তা রেকর্ড করা ============
   // সাইট থেকে বের হওয়ার সময় (বা ব্যাকগ্রাউন্ডে গেলে) ব্রাউজার এই রিকোয়েস্ট পাঠায়।
   // শুধু সর্বশেষ ৪০০টা ভিজিটের মধ্যে আইডি খোঁজা হয় এবং বড় মানটাই রাখা হয়।
   if (p.action === "trackDuration") {
+    const vid = String(p.id || "");
+    const secText = String(p.sec == null ? "" : p.sec).trim();
+    if (!/^[a-f0-9]{8}$/.test(vid) || !/^\d{1,5}$/.test(secText)) {
+      return jsonOut({success:false,error:"invalid visit duration"});
+    }
+    const sec = Math.min(Number(secText), 4 * 60 * 60);
+    if (sec <= 0) return jsonOut({success:false,error:"invalid visit duration"});
+    if (globalRateLimited_("visit_duration_" + vid, 8, 60, true)) {
+      return jsonOut({success:false,rateLimited:true});
+    }
+    const durationLock = LockService.getScriptLock();
+    let durationLocked = false;
     try {
-      const vid = String(p.id || "");
-      const sec = Math.min(Math.max(parseInt(p.sec, 10) || 0, 0), 4 * 60 * 60);
-      if (/^[a-f0-9]{8}$/.test(vid) && sec > 0) {
-        const vSheet = getVisitSheet();
-        const lastRow = vSheet.getLastRow();
-        if (lastRow >= 2) {
-          const startRow = Math.max(2, lastRow - 400);
-          const ids = vSheet.getRange(startRow, 4, lastRow - startRow + 1, 1).getValues();
-          for (let n = ids.length - 1; n >= 0; n--) {
-            if (String(ids[n][0]) === vid) {
-              const cell = vSheet.getRange(startRow + n, 5);
-              const prev = parseInt(cell.getValue(), 10) || 0;
-              if (sec > prev) cell.setValue(sec);
-              break;
-            }
+      durationLocked = durationLock.tryLock(3000);
+      if (!durationLocked) return jsonOut({success:false,error:"temporarily unavailable"});
+      const vSheet = getVisitSheet();
+      const lastRow = vSheet.getLastRow();
+      if (lastRow >= 2) {
+        const startRow = Math.max(2, lastRow - 400);
+        const ids = vSheet.getRange(startRow, 4, lastRow - startRow + 1, 1).getValues();
+        for (let n = ids.length - 1; n >= 0; n--) {
+          if (String(ids[n][0]) === vid) {
+            const cell = vSheet.getRange(startRow + n, 5);
+            const prev = parseInt(cell.getValue(), 10) || 0;
+            if (sec > prev) cell.setValue(sec);
+            return jsonOut({success:true,updated:sec > prev});
           }
         }
       }
+      return jsonOut({success:false,error:"visit not found"});
     } catch (err) {
-      // সময় রেকর্ড করতে ব্যর্থ হলে চুপচাপ থাকা হবে
+      return jsonOut({success:false,error:"duration update failed"});
+    } finally {
+      if (durationLocked) { try { durationLock.releaseLock(); } catch (relErr) {} }
     }
-    return jsonOut({success: true});
   }
   // ============ পাবলিক: ফর্ম ফানেল (১ = ফর্ম খুলেছে, ২ = লেখা শুরু, ৩ = জমা দিয়েছে) ============
   if (p.action === "trackFormStage") {
@@ -4452,13 +5009,15 @@ function doGet_internal(e) {
       const r = values[i];
       if (!r[0]) continue;
       const ts = r[0] instanceof Date ? r[0] : new Date(r[0]);
+      const tsMs = ts.getTime();
+      if (!isFinite(tsMs) || tsMs > now.getTime() + 60000) continue;
       const device = String(r[1] || "অজানা");
       const location = String(r[2] || "").trim();
       total++;
 
       if (device === "মোবাইল") mobileCount++;
       else if (device === "ট্যাবলেট") tabletCount++;
-      else desktopCount++;
+      else if (device === "ডেস্কটপ") desktopCount++;
 
       if (location) {
         locationCounts[location] = (locationCounts[location] || 0) + 1;
@@ -4478,7 +5037,7 @@ function doGet_internal(e) {
       if (retCell === "1") returningVisitors++;
       else if (retCell === "0") newVisitors++;
       // গত ৩০ দিনের ভিজিট ঘণ্টা অনুযায়ী (বাংলাদেশ সময়, UTC+6)
-      if ((now.getTime() - ts.getTime()) <= 30 * 24 * 60 * 60 * 1000) {
+      if (tsMs <= now.getTime() && (now.getTime() - tsMs) <= 30 * 24 * 60 * 60 * 1000) {
         hourly[(ts.getUTCHours() + 6) % 24]++;
       }
       if (String(r[3] || "").trim()) {
@@ -4491,7 +5050,7 @@ function doGet_internal(e) {
       if (Object.prototype.hasOwnProperty.call(dailyCounts, dayKey)) {
         dailyCounts[dayKey]++;
       }
-      if ((now.getTime() - ts.getTime()) <= 5 * 60 * 1000) liveNowCount++;
+      if (tsMs <= now.getTime() && (now.getTime() - tsMs) <= 5 * 60 * 1000) liveNowCount++;
     }
 
     const dailyTrend = trendDays.map(function(key) {
@@ -4511,6 +5070,7 @@ function doGet_internal(e) {
       const r = values[i];
       if (!r[0]) continue;
       const ts = r[0] instanceof Date ? r[0] : new Date(r[0]);
+      if (!isFinite(ts.getTime()) || ts.getTime() > now.getTime() + 60000) continue;
       recent.push({
         time: Utilities.formatDate(ts, tz, "dd/MM/yyyy hh:mm a"),
         device: String(r[1] || "অজানা"),
@@ -4550,24 +5110,28 @@ function doGet_internal(e) {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     if (!isAllowedApplicationStatus_(p.status)) return jsonOut({success:false,error:"invalid status"});
     const uLock=LockService.getScriptLock();
-    let notificationRow=null;
+    let notificationRow=null, statusChanged=false;
     try {
       uLock.waitLock(15000);
       const resolved=findUniqueMainApplicationRowById_(sheet,p.id);
       if(!resolved.success)return jsonOut(resolved);
-      sheet.getRange(resolved.row,16).setValue(String(p.status));
-      markCompletedAt(sheet,resolved.row,String(p.status));
-      notificationRow=sheet.getRange(resolved.row,1,1,18).getValues()[0];
-      clearCache(["cache_getStats","cache_getHomeData"]);
-      logAdminActivity_("update_status","appId="+resolved.id+", status="+String(p.status));
-      logApplicationHistory_(resolved.row,"স্ট্যাটাস পরিবর্তন","স্ট্যাটাস: "+String(p.status));
+      const previousStatus=String(sheet.getRange(resolved.row,16).getValue()||"");
+      statusChanged=previousStatus!==String(p.status);
+      if(statusChanged){
+        sheet.getRange(resolved.row,16).setValue(String(p.status));
+        markCompletedAt(sheet,resolved.row,String(p.status));
+        notificationRow=sheet.getRange(resolved.row,1,1,18).getValues()[0];
+        clearCache(["cache_getStats","cache_getHomeData"]);
+        logAdminActivity_("update_status","appId="+resolved.id+", status="+String(p.status));
+        logApplicationHistory_(resolved.row,"স্ট্যাটাস পরিবর্তন","স্ট্যাটাস: "+String(p.status));
+      }
     }catch(err){return jsonOut({success:false,error:"update busy or failed"});}
     finally{try{uLock.releaseLock();}catch(_){}}
     if(notificationRow){
       maybeSendReviewRequest(sheet,0,String(p.status),notificationRow);
       sendStatusPushNotification(sheet,0,String(p.status),notificationRow);
     }
-    return jsonOut({success:true});
+    return jsonOut({success:true,changed:statusChanged});
   }
 
   if (p.action === "deleteRow") {
@@ -4746,16 +5310,29 @@ function sendStatusPushNotification(sheet, rowIndex, newStatus, applicationRow) 
 
 function maybeSendReviewRequest(sheet, rowIndex, newStatus, applicationRow) {
   if (newStatus !== "\u09b8\u09ae\u09cd\u09aa\u09a8\u09cd\u09a8") return; // শুধু "সম্পন্ন" স্ট্যাটাসে
+  let reservation = "", appId = "";
+  const props = PropertiesService.getScriptProperties();
   try {
     const row = Array.isArray(applicationRow) ? applicationRow : sheet.getRange(rowIndex, 1, 1, 18).getValues()[0];
-    const applicantEmail = row[5];
-    const applicantName = row[1];
-    const appId = row[14];
-    if (!applicantEmail) return;
-
-    const alreadySentFlag = PropertiesService.getScriptProperties().getProperty("REVIEW_SENT_" + appId);
-    if (alreadySentFlag) return;
-
+    const applicantEmail = String(row[5] || "").trim();
+    const applicantName = String(row[1] || "");
+    appId = String(row[14] || "").trim();
+    if (!applicantEmail || !appId || appId.length > 100) return;
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(3000)) return;
+    try {
+      if (props.getProperty("REVIEW_SENT_" + appId)) return;
+      const stateKey = "REVIEW_STATE_" + appId;
+      const state = String(props.getProperty(stateKey) || "");
+      if (state.indexOf("SENT:") === 0) return;
+      if (state.indexOf("SENDING:") === 0) {
+        const parts = state.split(":");
+        const started = Number(parts[1] || 0);
+        if (started && Date.now() - started < 15 * 60 * 1000) return;
+      }
+      reservation = "SENDING:" + Date.now() + ":" + Utilities.getUuid();
+      props.setProperty(stateKey, reservation);
+    } finally { lock.releaseLock(); }
     const subject = "আপনার সমস্যাটি সমাধান হয়েছে — একটি রিভিউ দিন";
     const body =
       "প্রিয় " + applicantName + ",\n\n" +
@@ -4763,8 +5340,25 @@ function maybeSendReviewRequest(sheet, rowIndex, newStatus, applicationRow) {
       "আমাদের সেবা কেমন লেগেছে জানাতে একটা ছোট রিভিউ দিলে খুব উপকার হয়:\n" + SITE_URL + "\n\n" +
       "ধন্যবাদ,\nমোঃ আলামিন ইসলাম";
     MailApp.sendEmail(applicantEmail, subject, body);
-    PropertiesService.getScriptProperties().setProperty("REVIEW_SENT_" + appId, "1");
+    const doneLock = LockService.getScriptLock();
+    if (!doneLock.tryLock(3000)) return;
+    try {
+      const stateKey = "REVIEW_STATE_" + appId;
+      if (props.getProperty(stateKey) === reservation) {
+        props.setProperty(stateKey, "SENT:" + Date.now());
+        props.setProperty("REVIEW_SENT_" + appId, "1");
+      }
+    } finally { doneLock.releaseLock(); }
   } catch (err) {
+    if (reservation && appId) {
+      const failLock = LockService.getScriptLock();
+      if (failLock.tryLock(3000)) {
+        try {
+          const stateKey = "REVIEW_STATE_" + appId;
+          if (props.getProperty(stateKey) === reservation) props.setProperty(stateKey, "FAILED:" + Date.now());
+        } finally { failLock.releaseLock(); }
+      }
+    }
     // ইমেইল পাঠাতে ব্যর্থ হলেও স্ট্যাটাস আপডেট প্রভাবিত হবে না
   }
 }
@@ -4921,8 +5515,7 @@ function archiveOldApps_(days, apply) {
     sheet.getRange(row, 17, 1, 2).clearContent();          // ছবি, আইডি লিংক
     sheet.getRange(row, 25).clearContent();
   });
-  clearCache(["cache_getStats", "cache_getHomeData"]);
-  logAdminActivity_("archive_old_apps", "days=" + days + ", archived=" + batch.length);
+  // Cache invalidation and activity logging are secondary work; the caller runs them after releasing ScriptLock.
   return {success:true, count:targets.length, done:batch.length, remaining:targets.length - batch.length};
 }
 // ============ দুই ধাপের লগইন (TOTP, Google Authenticator ইত্যাদি) ============
@@ -4991,8 +5584,10 @@ function backupSheetFile_(bname, sname) {
   return files.next();
 }
 
-function inspectBackupSheet_(bname, sname) {
+function inspectBackupSheet_(bname, sname, previewOnly) {
   const file = backupSheetFile_(bname, sname);
+  const fileSize = file.getSize();
+  if (previewOnly && (!isFinite(fileSize) || fileSize > 3 * 1024 * 1024)) throw new Error("CSV ফাইল ৩ MB-এর বেশি; Preview সীমার কারণে পড়া বন্ধ করা হয়েছে।");
   const csvText = file.getBlob().getDataAsString("UTF-8");
   if (!String(csvText || "").trim()) throw new Error("CSV ফাইল খালি");
   const rows = csvParse_(csvText);
@@ -5153,13 +5748,16 @@ function checkAlerts() {
     if (pd && pd.success && Array.isArray(pd.posts)) {
       const eligible = sgEligible(pd.posts);
       let hashes = null; try { hashes = JSON.parse(pr.getProperty("SG_HASHES") || ""); } catch (e3) {}
-      if (hashes) {
+      if (hashes && typeof hashes === "object" && !Array.isArray(hashes)) {
+        pr.deleteProperty("SG_HASHES_UNAVAILABLE");
         const pending = eligible.filter(function (q) { return hashes[sgSlug(q) + ".html"] !== sgHashR(q, eligible); }).length;
         if (pending > 0) {
           let since = Number(pr.getProperty("PENDING_SINCE") || 0);
           if (!since) { since = Date.now(); pr.setProperty("PENDING_SINCE", String(since)); }
           if (Date.now() - since > 3 * 24 * 3600 * 1000) alertOnce_("pending", "⚠️ " + pending + "টি পেজ ৩ দিনের বেশি আপডেট বাকি। অ্যাডমিন থেকে 'সব পেজ আপডেট করুন' চাপুন।");
         } else { pr.deleteProperty("PENDING_SINCE"); }
+      } else {
+        alertOnce_("hashmap", "⚠️ স্ট্যাটিক পেজের SG_HASHES যাচাই করা যাচ্ছে না; পেজ আপডেটের অবস্থা নিশ্চিত নয়।", 24);
       }
     }
   } catch (e4) {}
