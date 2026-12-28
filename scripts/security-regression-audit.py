@@ -913,6 +913,21 @@ check("Application Trash UI never falls back to mutable row indexes",
     and "Restore unavailable — Application ID missing" in admin,
     "F-15: application restore must be disabled when a stable ID is missing; row-index restore remains only for non-application Trash types")
 
+
+followup_date_helper_start = gs.find("function parseFollowupDate_")
+followup_date_helper_end = gs.find("function isAllowedApplicationStatus_", followup_date_helper_start)
+followup_date_helper = gs[followup_date_helper_start:followup_date_helper_end] if followup_date_helper_start >= 0 and followup_date_helper_end > followup_date_helper_start else ""
+followup_post_api = gs[gs.find('if (data.action === "updateFollowup")'):gs.find('if (data.action === "submitReview")')]
+followup_get_api = gs[gs.find('if (p.action === "updateFollowup")'):gs.find('// ============ অ্যাডমিন: একসাথে একাধিক এন্ট্রি স্ট্যাটাস আপডেট')]
+check("Follow-up datetime contract accepts validated ISO UTC timestamps and legacy date-only values",
+    'parseFollowupDate_(data.followupDate)' in followup_post_api
+    and 'parseFollowupDate_(p.followupDate)' in followup_get_api
+    and 'Date.UTC(year, month - 1, day, hour, minute, second, millis)' in followup_date_helper
+    and 'date.getUTCFullYear() !== year' in followup_date_helper
+    and 'new Date(year, month - 1, day)' in followup_date_helper
+    and '.toISOString()' in admin,
+    "datetime-local UI sends ISO UTC; both POST and compatibility GET routes must accept strictly validated timestamps while retaining date-only compatibility")
+
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
     print(f"{'PASS' if ok else 'FAIL'}: {name}")
