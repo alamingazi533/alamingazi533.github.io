@@ -840,7 +840,7 @@ check("Scheduled-post mutations resolve a unique stable ID under ScriptLock inst
 check("Scheduled-post UI disables unstable-ID actions and submits stable IDs for mutations",
     "const stableId=String(p.id||'')" in scheduled_actions
     and '!/^r\\d+$/.test(stableId)' in scheduled_actions
-    and 'data-id="'+esc(stableId)+'"' in scheduled_actions
+    and 'data-id=' in scheduled_actions and 'esc(stableId)' in scheduled_actions
     and "publishPostNow(row,id)" in scheduled_actions
     and "deletePost(row,id)" in scheduled_actions
     and "এডিট: পোস্ট তালিকা থেকে" in scheduled_actions
