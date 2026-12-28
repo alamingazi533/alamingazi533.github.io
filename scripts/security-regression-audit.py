@@ -509,12 +509,15 @@ check("Registration evidence upload validates MIME type and byte size",
     "F-1203: uploaded evidence must be checked against allowed content types and a byte-size ceiling")
 
 
-check("Follow-up date rejects normalized invalid calendar dates",
-    'const dm = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(raw);' in gs
-    and 'dateValue.getFullYear()!==yy' in gs
-    and 'dateValue.getMonth()!==mm-1' in gs
-    and 'dateValue.getDate()!==dd' in gs,
-    "F-1149: follow-up dates must round-trip year/month/day and reject JavaScript-normalized invalid dates")
+check("Follow-up date parser rejects normalized invalid calendar dates",
+    'function parseFollowupDate_(value)' in gs
+    and 'date.getFullYear() !== year' in gs
+    and 'date.getMonth() !== month - 1' in gs
+    and 'date.getDate() !== day' in gs
+    and 'date.getUTCFullYear() !== year' in gs
+    and 'date.getUTCMonth() !== month - 1' in gs
+    and 'date.getUTCDate() !== day' in gs,
+    "F-1149: date-only and ISO follow-up values must round-trip calendar components and reject normalized invalid dates")
 check("Google index status reads and writes serialize under one ScriptLock",
     'if (p.action === "getGoogleStatus" || p.action === "setGoogleStatus")' in gs
     and 'gLock.tryLock(15000)' in gs
@@ -920,8 +923,8 @@ followup_date_helper = gs[followup_date_helper_start:followup_date_helper_end] i
 followup_post_api = gs[gs.find('if (data.action === "updateFollowup")'):gs.find('if (data.action === "submitReview")')]
 followup_get_api = gs[gs.find('if (p.action === "updateFollowup")'):gs.find('// ============ অ্যাডমিন: একসাথে একাধিক এন্ট্রি স্ট্যাটাস আপডেট')]
 check("Follow-up datetime contract accepts validated ISO UTC timestamps and legacy date-only values",
-    'parseFollowupDate_(data.followupDate)' in followup_post_api
-    and 'parseFollowupDate_(p.followupDate)' in followup_get_api
+    'parseFollowupDate_(raw)' in followup_post_api
+    and 'parseFollowupDate_(raw)' in followup_get_api
     and 'Date.UTC(year, month - 1, day, hour, minute, second, millis)' in followup_date_helper
     and 'date.getUTCFullYear() !== year' in followup_date_helper
     and 'new Date(year, month - 1, day)' in followup_date_helper
