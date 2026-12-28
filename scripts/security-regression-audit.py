@@ -11,6 +11,9 @@ seo_tools = (ROOT / "seo-admin-tools.js").read_text(encoding="utf-8")
 gs = (ROOT / "security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs").read_text(encoding="utf-8")
 checks = []
 
+def check(name, condition, detail):
+    checks.append((name, bool(condition), detail))
+
 # Generated public-page templates must retain a semantic main landmark.
 # This guards the Apps Script generator; committed static HTML is checked
 # separately by the browser regression workflow.
@@ -25,8 +28,6 @@ check("Generated category pages include a main landmark",
     '<main id="main-content" class="wrap">' in cat_fn[:cat_fn.find("function sgHubPage(")],
     "the category page generator must emit a main landmark around its primary content")
 
-def check(name, condition, detail):
-    checks.append((name, bool(condition), detail))
 
 check("Bulk SEO editor validates post row indexes before opening the editor",
     "const rowIndex=Number(d.p&&d.p.rowIndex);" in seo_tools
