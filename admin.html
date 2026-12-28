@@ -2306,11 +2306,13 @@ function publishDraftNow(rowIndex){
     .catch(() => alert('সংযোগে সমস্যা হয়েছে।'));
 }
 
-function publishPostNow(rowIndex){
+function publishPostNow(rowIndex, postId){
   if(!confirm('এই পোস্টটি এখনই প্রকাশ করতে চান?')) return;
   const pw = sessionStorage.getItem('adminPw') || '';
+  const stableId = String(postId || '').trim();
   fetch(SCRIPT_URL + '?action=editPost&password=' + encodeURIComponent(pw) +
     '&row=' + encodeURIComponent(rowIndex) +
+    (stableId ? '&id=' + encodeURIComponent(stableId) : '') +
     '&publishAt=')
     .then(r => r.json())
     .then(data => {
@@ -2323,10 +2325,11 @@ function publishPostNow(rowIndex){
     .catch(() => alert('সংযোগে সমস্যা হয়েছে।'));
 }
 
-function deletePost(rowIndex){
+function deletePost(rowIndex, postId){
   if(!confirm('এই পোস্টটি মুছে ফেলতে চান?')) return;
   const pw = sessionStorage.getItem('adminPw') || '';
-  fetch(SCRIPT_URL + '?action=deletePost&password=' + encodeURIComponent(pw) + '&row=' + encodeURIComponent(rowIndex))
+  const stableId = String(postId || '').trim();
+  fetch(SCRIPT_URL + '?action=deletePost&password=' + encodeURIComponent(pw) + '&row=' + encodeURIComponent(rowIndex) + (stableId ? '&id=' + encodeURIComponent(stableId) : ''))
     .then(r => r.json())
     .then(data => {
       if(data.success){
@@ -3811,9 +3814,11 @@ if(sessionStorage.getItem('adminPw')){
       if(!posts.length && !Number(d.total||0)){box.innerHTML='<div style="font-size:12.5px;color:var(--muted);">এখন কোনো future scheduled post নেই।</div>';return;}
       const rows=posts.map(p=>{
         const row=Number(p.rowIndex), scheduledImage=safeHttpUrl(thumbSmall(p.imageUrl,180));
-        const actions=Number.isSafeInteger(row)&&row>=2
-          ? '<button type="button" data-scheduled-action="edit" data-row="'+row+'" style="padding:6px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-weight:700;">✏️ Edit</button><button type="button" data-scheduled-action="publish" data-row="'+row+'" style="padding:6px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--forest);color:#fff;font-weight:700;">এখনই প্রকাশ</button><button type="button" data-scheduled-action="delete" data-row="'+row+'" style="padding:6px 10px;border:1px solid var(--maroon);border-radius:6px;background:var(--card-bg);color:var(--maroon);">Trash</button>'
-          : '<span style="font-size:12px;color:var(--muted);">অ্যাকশন অনুপলব্ধ</span>';
+        const stableId=String(p.id||'');
+        const canAct=Number.isSafeInteger(row)&&row>=2&&stableId&&!/^r\\d+$/.test(stableId);
+        const actions=canAct
+          ? '<button type="button" data-scheduled-action="publish" data-row="'+row+'" data-id="'+esc(stableId)+'" style="padding:6px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--forest);color:#fff;font-weight:700;">এখনই প্রকাশ</button><button type="button" data-scheduled-action="delete" data-row="'+row+'" data-id="'+esc(stableId)+'" style="padding:6px 10px;border:1px solid var(--maroon);border-radius:6px;background:var(--card-bg);color:var(--maroon);">Trash</button><span style="font-size:11px;color:var(--muted);">এডিট: পোস্ট তালিকা থেকে</span>'
+          : '<span style="font-size:12px;color:var(--muted);">স্থায়ী পোস্ট ID নেই — নিরাপদ অ্যাকশন বন্ধ</span>';
         return '<div style="border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:flex-start;">'+(scheduledImage?'<img src="'+esc(scheduledImage)+'" style="width:72px;height:52px;object-fit:cover;border-radius:7px;">':'<div style="width:72px;height:52px;border-radius:7px;background:rgba(127,127,127,.08);display:flex;align-items:center;justify-content:center;">📝</div>')+'<div style="flex:1;min-width:0;"><div style="font-weight:800;font-size:13.5px;">'+esc(p.title)+'</div><div style="font-size:11.5px;color:var(--muted);margin-top:3px;">'+esc(formatScheduleDisplay(p.publishAt))+' · '+esc(p.category||'সাধারণ আপডেট')+'</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;">'+actions+'</div></div></div>';
       }).join('');
       const total=Math.max(0,Number(d.total)||0), next=Number(d.nextOffset)||requestedOffset+posts.length;
@@ -3822,10 +3827,9 @@ if(sessionStorage.getItem('adminPw')){
       box.innerHTML=rows+'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:10px;"><span style="font-size:12px;color:var(--muted);">মোট '+total.toLocaleString('bn-BD')+'টি · '+(requestedOffset+1).toLocaleString('bn-BD')+'–'+(requestedOffset+posts.length).toLocaleString('bn-BD')+'</span><div style="display:flex;gap:7px;">'+prev+more+'</div></div>';
       box.querySelectorAll('[data-scheduled-page]').forEach(b=>b.addEventListener('click',()=>window.loadScheduledPosts(Number(b.dataset.scheduledPage))));
       box.querySelectorAll('[data-scheduled-action]').forEach(b=>b.addEventListener('click',()=>{
-        const row=Number(b.dataset.row); if(!Number.isSafeInteger(row)||row<2)return;
-        if(b.dataset.scheduledAction==='edit') window.editScheduledPost(row);
-        else if(b.dataset.scheduledAction==='publish'){publishPostNow(row);setTimeout(()=>window.loadScheduledPosts(requestedOffset),800);}
-        else if(b.dataset.scheduledAction==='delete'){deletePost(row);setTimeout(()=>window.loadScheduledPosts(requestedOffset),800);}
+        const row=Number(b.dataset.row), id=String(b.dataset.id||''); if(!Number.isSafeInteger(row)||row<2||!id||/^r\\d+$/.test(id))return;
+        if(b.dataset.scheduledAction==='publish'){publishPostNow(row,id);setTimeout(()=>window.loadScheduledPosts(requestedOffset),800);}
+        else if(b.dataset.scheduledAction==='delete'){deletePost(row,id);setTimeout(()=>window.loadScheduledPosts(requestedOffset),800);}
       }));
     }).catch(()=>{if(requestId!==scheduledLoadId)return;box.innerHTML='✕ সংযোগে সমস্যা হয়েছে। <button type="button" onclick="loadScheduledPosts()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';});
   };
