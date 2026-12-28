@@ -738,6 +738,90 @@ check("Registration and receipt counters treat missing cache entries as fresh st
     and 'function reserveReceiptAttempt_(appId)' in gs,
     "F-1209: registration and receipt limits also reset on early eviction; keep the finding open until durable atomic storage is validated")
 
+
+# Cross-layer request/response contracts for the five admin APIs changed in PR #226.
+status_api = gs[gs.find('if (p.action === "getStatusMessages")'):gs.find('if (p.action === "setStatusMessage")')]
+status_ui = admin[admin.find("const statusLoadId ="):admin.find("fetchPersistentStats();", admin.find("const statusLoadId ="))]
+check("StatusNotes backend and UI agree on bounded pagination and complete-map replacement",
+    'p.password !== getAdminPassword()' in status_api
+    and 'limit < 1 || limit > 200' in status_api
+    and 'messages:map' in status_api and 'total:total' in status_api
+    and 'nextOffset:nextOffset < total ? nextOffset : null' in status_api
+    and 'hasMore:nextOffset < total' in status_api
+    and "'&offset=' + offset + '&limit=200'" in status_ui
+    and 'page.hasMore' in status_ui and 'page.nextOffset' in status_ui
+    and 'window.__statusMsgs = merged' in status_ui
+    and 'window.__statusMsgLoadId === statusLoadId' in status_ui,
+    "F-1150: UI must consume the authenticated 200-row backend pages and publish only the fully assembled newest-first map")
+
+scheduled_api = gs[gs.find('if (p.action === "listScheduledPosts")'):gs.find('function configuredApplicationFee_')]
+scheduled_ui_start = admin.find('window.loadScheduledPosts=function(offset)')
+scheduled_ui = admin[scheduled_ui_start:admin.find('window.editScheduledPost=function', scheduled_ui_start)]
+check("Scheduled-post pagination request and response fields match the candidate backend",
+    'p.password !== getAdminPassword()' in scheduled_api
+    and 'limit > 100' in scheduled_api
+    and 'posts:page,total:total,offset:offset,limit:limit,nextOffset:' in scheduled_api
+    and 'hasMore:offset + page.length < total' in scheduled_api
+    and 'pageSize=50' in scheduled_ui
+    and "apiGet('listScheduledPosts',{offset:requestedOffset,limit:pageSize})" in scheduled_ui
+    and 'd.total' in scheduled_ui and 'd.hasMore' in scheduled_ui and 'd.nextOffset' in scheduled_ui
+    and 'requestId!==scheduledLoadId' in scheduled_ui,
+    "scheduled-post list must use 50-row UI pages within the backend's 100-row cap and ignore stale responses")
+
+question_list_api = gs[gs.find('if (p.action === "listQuestions")'):gs.find('if (p.action === "questionAction")')]
+question_action_api = gs[gs.find('if (p.action === "questionAction")'):gs.find('if (p.action === "listRevisions")')]
+question_ui = admin[admin.find('async function qnCall(op, q)'):admin.find('function qnBtn()', admin.find('async function qnCall(op, q)'))]
+check("Reader-question list and fingerprint moderation contracts match",
+    'questions: qs' in question_list_api
+    and 'time:' in question_list_api and 'postId:' in question_list_api
+    and 'postTitle:' in question_list_api and 'question:' in question_list_api
+    and 'contact:' in question_list_api and 'status:' in question_list_api
+    and 'qtime === qtime' not in question_action_api
+    and 'matches.length !== 1' in question_action_api
+    and 'qtime === qtime' not in question_action_api
+    and 'qtime ===' in question_action_api
+    and 'qstatus ===' in question_action_api
+    and 'qtime:q.time ||' in question_ui
+    and 'qpost:String(q.postId ||' in question_ui
+    and 'qtitle:String(q.postTitle ||' in question_ui
+    and 'qtext:String(q.question ||' in question_ui
+    and 'qcontact:String(q.contact ||' in question_ui
+    and 'qstatus:String(q.status ||' in question_ui
+    and 'row:' not in question_ui,
+    "question moderation must submit the same six-field fingerprint returned by listQuestions; ambiguous duplicate matches must fail closed")
+
+block_api = gs[gs.find('if (p.action === "removeBlocked")'):gs.find('if (p.action === "archiveOldApps")')]
+block_ui_start = admin.find("box.innerHTML=d.rows.map(function(r)")
+block_ui = admin[block_ui_start:admin.find("function addBlock()", block_ui_start)]
+check("Blocklist removal uses normalized type/value identity and rejects ambiguous matches",
+    'const bt = String(p.type || "")' in block_api
+    and 'blockNorm_(bt, String(p.value || "").replace(/^\'/, ""))' in block_api
+    and 'matches.length !== 1' in block_api
+    and 'bRemoveLock.waitLock(15000)' in block_api
+    and "data-type=\"'+esc(r.type)+'\"" in block_ui
+    and "data-value=\"'+esc(String(r.value).replace(/^'/,''))+'\"" in block_ui
+    and "get('removeBlocked',{type:b.getAttribute('data-type'),value:b.getAttribute('data-value')})" in block_ui
+    and "data-row" not in block_ui,
+    "blocklist removal must identify exactly one normalized entry; UI strips the sheet text prefix and never sends a stale row number")
+
+revision_api = gs[gs.find('if (p.action === "listRevisions")'):gs.find('if (p.action === "checkLinks")')]
+revision_ui_start = admin.find("const response = await fetch(SCRIPT_URL, {method:'POST'", admin.find("listRevisions"))
+revision_ui = admin[revision_ui_start:admin.find("const rv =", revision_ui_start)] if revision_ui_start >= 0 else ""
+check("Revision-history UI POST wrapper matches authenticated bounded backend response",
+    'p.password !== getAdminPassword()' in revision_api
+    and 'postId.length > 100' in revision_api
+    and 'const maxScanRows = 3000, batchSize = 500' in revision_api
+    and 'partial:partial,hasMore:cursor>1' in revision_api
+    and "JSON.stringify({__get:true,params:{action:'listRevisions',password:pw,id:p.id}})" in revision_ui
+    and "d && d.partial" in admin[admin.find("const response = await fetch(SCRIPT_URL, {method:'POST'", admin.find("listRevisions")):admin.find("function", admin.find("const response = await fetch(SCRIPT_URL, {method:'POST'", admin.find("listRevisions")) + 1)],
+    "revision UI must use the POST compatibility wrapper and accurately disclose the backend's 3,000-row scan limit")
+
+check("POST compatibility wrapper dispatches legacy read actions through the authenticated backend router",
+    'if (data.__get)' in gs
+    and 'doGet_internal({parameter: data.params || {}})' in gs
+    and 'if (hasSensitiveCredentialQuery_(e))' in gs,
+    "admin read actions transported through POST must dispatch to the same password-checked handlers without credential query strings")
+
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
     print(f"{'PASS' if ok else 'FAIL'}: {name}")
