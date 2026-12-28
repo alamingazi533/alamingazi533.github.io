@@ -190,3 +190,13 @@ Additional direct mappings now present in `scripts/security-regression-audit.py`
 | F-1215 | Legacy CAPTCHA accepts only complete decimal operands and exact integer answers |
 
 The candidate now has 77 literal `check(...)` call sites and five additional dynamic checks from the six-item escaped-HTML loop, for 82 expected executions. This is a historical batch snapshot; use the current authoritative status at the top of this document for the current-head result.
+
+
+## Authoritative CI reconciliation — 2026-12-28
+
+- Current PR head: `163ca67abf38ae024b24c9c919ce7a5553e1a2a3` (documentation-only reconciliation commit).
+- The immediately preceding source/code head `d8e11c1b5ae535ad75c059ecf0ab13c8fd379855` completed all three relevant workflows successfully: Workflow Security Policy `52200017731`, Site Safety Checks `52200017776`, and Lighthouse Performance Audit `52200017696`.
+- On the current documentation-only head, Workflow Security Policy `52209759224` is SUCCESS. Site Safety Checks `52209759206` and Lighthouse `52209759288` were still IN_PROGRESS at the time of this entry. The earlier code-head successes are not represented as current-head results.
+- The source candidate is unchanged by the documentation-only commit, but current-head CI is still required for a fully reconciled PR head.
+- The 92 direct assertion mappings and 5 evidence-only requirements remain as recorded above; mappings prove source assertion presence only, not runtime correctness.
+- F-1183, F-1195, F-1209 and F-1210 remain WARN / OPEN. Disposable Apps Script/Sheets/Drive/MailApp and browser integration tests remain outstanding. PR #226 remains Draft and unmerged.
