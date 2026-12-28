@@ -85,3 +85,17 @@ This file lists unfinished work only. The baseline head's Workflow Security Poli
    - Confirm no action can affect the wrong row after concurrent sheet edits. Scheduled publish/delete now send stable IDs and resolve them under lock; test row shifts, missing IDs, and duplicate IDs. Scheduled-list editing is deliberately redirected to the regular post list pending a stable-ID editor path.
    - Do not connect production spreadsheets, Drive folders, triggers, secrets, applicant uploads, or real email recipients. Do not ask the user to authorize an unverified production app for these tests.
    - Run the full GitHub workflows on the final candidate SHA and reconcile any failures before marking the static batch complete.
+
+
+## 2026-12-28 — Current-head CI reconciliation
+
+- Exact PR #226 head checked: `d8e11c1b5ae535ad75c059ecf0ab13c8fd379855`.
+- Attached workflows on that exact head:
+  - Workflow security policy run 52200017731: SUCCESS.
+  - Site safety checks run 52200017776: SUCCESS.
+  - Lighthouse performance audit run 52200017696: SUCCESS.
+- These are GitHub static/site/performance workflow results. They do not execute the separately deployed Apps Script project or prove live Sheets, Drive, MailApp, trigger, authorization, or concurrency behavior.
+- PR #226 remains open, Draft, and unmerged. No production Apps Script deployment, live Sheet/Drive mutation, trigger, outbound email, default-branch change, or production deployment was performed.
+- The four security WARNs F-1183, F-1195, F-1209, and F-1210 remain open. The disposable Apps Script/admin runtime suite remains outstanding. The user previously deferred the authorization-gated ScriptLock harness; do not ask them to run it unless they explicitly resume it.
+- Remaining work continues to be: (1) isolated Apps Script tests using synthetic data only, (2) safe resolution or explicit risk decision for the four WARNs, (3) disposable admin/Sheets/Drive/browser integration regression, and (4) final evidence reconciliation and safety review.
+- Note: the PR description contains older/stale head and workflow references in its historical sections. Use the exact head and run IDs above as the latest verified CI evidence; do not treat earlier queued/failed entries as the current status.
