@@ -1925,7 +1925,7 @@ function sgPostPageEn(post, eligible) {
   var heroImg = sgSafeUrl(post.imageUrl) ? '<figure><img src="' + sgEsc(post.imageUrl) + '" alt="' + sgEsc(title) + '" fetchpriority="high" decoding="async"></figure>' : "";
   var waMsg = encodeURIComponent('Hello, I read your article "' + title.slice(0, 120) + '" and need help with my problem: ');
   return sgHeadEn(fullTitle, desc, url, extra) +
-    '<div class="wrap"><div class="crumb"><a href="' + SG_SITE + 'en.html">English Articles</a> › ' + sgEsc(cat) + "</div>" +
+    '<main id="main-content" class="wrap"><div class="crumb"><a href="' + SG_SITE + 'en.html">English Articles</a> › ' + sgEsc(cat) + "</div>" +
     "<article><h1>" + sgEsc(title) + "</h1>" +
     '<div class="meta">By Md Alamin Islam' + (sgNiceDate(post.date) ? " · " + sgEsc(sgNiceDate(post.date)) : "") + sgUpd(post, true) + "</div>" + sgTools(true) +
     heroImg + sgToc(post.content, true) + sgRenderContent(post.content) + "</article>" + sgPostExtras(post, title, url, true) +
@@ -1934,7 +1934,7 @@ function sgPostPageEn(post, eligible) {
     '<a class="btn" href="https://wa.me/' + SG_WA + "?text=" + waMsg + '" target="_blank" rel="noopener">Contact on WhatsApp</a></div>' +
     '<p class="disc">This article is for general information only. We are not official representatives of Meta, Facebook, Instagram, WhatsApp, TikTok or Google, and we cannot guarantee any account recovery or approval. Menu names may change over time.</p>' +
     (related.length ? '<div class="more"><h2>Read more</h2><ul>' + related.map(function (p) { return '<li><a href="' + sgUrl(p) + '">' + sgEsc(sgStrip(p.title)) + "</a></li>"; }).join("") + "</ul></div>" : "") +
-    "</div>" + sgFootEn();
+    "</main>" + sgFootEn();
 }
 function sgEnHubPage(en) {
   var title = "English Articles — Social Media Problems & Solutions | " + SG_BRAND_EN;
@@ -1976,7 +1976,7 @@ function sgPostPage(post, eligible) {
   var heroImg = sgSafeUrl(post.imageUrl) ? '<figure><img src="' + sgEsc(post.imageUrl) + '" alt="' + sgEsc(title) + '" fetchpriority="high" decoding="async"></figure>' : "";
   var waMsg = encodeURIComponent('আসসালামু আলাইকুম, আপনাদের সাইটের "' + title.slice(0, 120) + '" পোস্টটি পড়ে যোগাযোগ করছি। আমার সমস্যা: ');
   var html = sgHead(fullTitle, desc, url, extra) +
-    '<div class="wrap"><div class="crumb"><a href="' + SG_SITE + '">হোম</a> › <a href="' + SG_SITE + 'posts.html">সব পোস্ট</a> › <a href="' + sgCatUrl(cat) + '">' + sgEsc(cat) + "</a></div>" +
+    '<main id="main-content" class="wrap"><div class="crumb"><a href="' + SG_SITE + '">হোম</a> › <a href="' + SG_SITE + 'posts.html">সব পোস্ট</a> › <a href="' + sgCatUrl(cat) + '">' + sgEsc(cat) + "</a></div>" +
     "<article>" +
     '<a class="cat" href="' + sgCatUrl(cat) + '">' + sgEsc(cat) + "</a>" +
     "<h1>" + sgEsc(title) + "</h1>" +
@@ -1989,7 +1989,7 @@ function sgPostPage(post, eligible) {
     '<a class="btn btn2" href="' + SG_SITE + "?post=" + encodeURIComponent(post.id) + '">লাইক ও মন্তব্য করুন</a></div>' +
     '<p class="disc">এই লেখা শুধু সাধারণ তথ্যের জন্য। আমরা Meta, Facebook বা Google-এর অফিসিয়াল প্রতিনিধি নই; কোনো অ্যাকাউন্ট ফেরত পাওয়ার নিশ্চয়তা দিই না।</p>' +
     (related.length ? '<div class="more"><h2>আরও পড়ুন</h2><ul>' + related.map(function (p) { return '<li><a href="' + sgUrl(p) + '">' + sgEsc(sgStrip(p.title)) + "</a></li>"; }).join("") + "</ul></div>" : "") +
-    "</div>" + sgFoot();
+    "</main>" + sgFoot();
   return html;
 }
 // ===== ক্যাটাগরি পেজ (c/<slug>.html) =====
@@ -2043,8 +2043,8 @@ function sgCatPage(cat, posts, cats) {
       "<span><b>" + sgEsc(sgStrip(p.title)) + "</b><small>" + sgEsc(sgStrip(p.content).slice(0, 130)) + '…</small><small class="d">' + sgEsc(p.date || "") + "</small></span></a></li>";
   }).join("") + "</ul>";
   return sgHead(title, desc, url, extra) +
-    '<div class="wrap"><div class="crumb"><a href="' + SG_SITE + '">হোম</a> › <a href="' + SG_SITE + 'posts.html">সব পোস্ট</a> › ' + sgEsc(cat) + "</div>" +
-    "<h1>" + sgEsc(cat) + "</h1><p class=\"intro\">" + sgEsc(desc) + "</p>" + nav + list + "</div>" + sgFoot();
+    '<main id="main-content" class="wrap"><div class="crumb"><a href="' + SG_SITE + '">হোম</a> › <a href="' + SG_SITE + 'posts.html">সব পোস্ট</a> › ' + sgEsc(cat) + "</div>" +
+    "<h1>" + sgEsc(cat) + "</h1><p class=\"intro\">" + sgEsc(desc) + "</p>" + nav + list + "</main>" + sgFoot();
 }
 function sgHubPage(eligible, hasEn) {
   var groups = {}, order = [];
