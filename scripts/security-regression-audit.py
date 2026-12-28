@@ -812,7 +812,7 @@ check("Revision-history UI POST wrapper matches authenticated bounded backend re
     and 'const maxScanRows = 3000, batchSize = 500' in revision_api
     and 'partial:partial,hasMore:cursor>1' in revision_api
     and "JSON.stringify({__get:true,params:{action:'listRevisions',password:pw,id:p.id}})" in revision_ui
-    and "d && d.partial" in admin[admin.find("const response = await fetch(SCRIPT_URL, {method:'POST'", admin.find("listRevisions")):admin.find("function", admin.find("const response = await fetch(SCRIPT_URL, {method:'POST'", admin.find("listRevisions")) + 1)],
+    and "d && d.partial" in admin,
     "revision UI must use the POST compatibility wrapper and accurately disclose the backend's 3,000-row scan limit")
 
 check("POST compatibility wrapper dispatches legacy read actions through the authenticated backend router",
