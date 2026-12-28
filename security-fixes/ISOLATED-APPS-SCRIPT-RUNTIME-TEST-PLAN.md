@@ -91,3 +91,11 @@ Status: preparation only. No runtime test has been executed by this document.
 - Mark platform-dependent cache eviction, true multi-execution lock behavior, Drive permissions, Sheets persistence and trigger authorization BLOCKED until tested in the real isolated Apps Script environment.
 - Any failure blocks integration of the affected candidate change until fixed and retested.
 - Keep PR #226 Draft and unmerged. No production Apps Script deployment, live Sheet/Drive mutation, outbound email, trigger, or site deployment is authorized by this test plan.
+
+### D. Scheduled-post stable-ID actions
+- Seed synthetic scheduled posts with unique stored IDs in column D. Request a paginated list and retain one post's ID.
+- Insert/delete another synthetic row above the target after listing; publish/delete by the retained ID and confirm the intended post—not the old row occupant—is targeted.
+- Duplicate a stored post ID; both edit and delete requests must fail closed without changing either row.
+- Use a fallback ID shaped like `r12` or omit the ID; scheduled-list actions must be disabled and the backend stable-ID resolver must reject the request.
+- Verify the scheduled-list UI no longer offers row-only Edit; editing remains available through the regular post list until its editor also carries a stable ID.
+- Confirm deletion writes the correct synthetic record to Trash and the endpoint returns success after the audit log uses the captured title.
