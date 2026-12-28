@@ -776,11 +776,9 @@ check("Reader-question list and fingerprint moderation contracts match",
     and 'time:' in question_list_api and 'postId:' in question_list_api
     and 'postTitle:' in question_list_api and 'question:' in question_list_api
     and 'contact:' in question_list_api and 'status:' in question_list_api
-    and 'qtime === qtime' not in question_action_api
     and 'matches.length !== 1' in question_action_api
-    and 'qtime === qtime' not in question_action_api
-    and 'qtime ===' in question_action_api
-    and 'qstatus ===' in question_action_api
+    and 'qt === qtime' in question_action_api
+    and 'qs === qstatus' in question_action_api
     and 'qtime:q.time ||' in question_ui
     and 'qpost:String(q.postId ||' in question_ui
     and 'qtitle:String(q.postTitle ||' in question_ui
