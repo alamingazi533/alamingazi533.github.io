@@ -68,3 +68,9 @@ This file lists unfinished work only. The baseline head's Workflow Security Poli
    - Reconcile each finding against actual test evidence; source assertions and harness preparation are not runtime evidence.
    - Keep PR #226 Draft until runtime tests, security WARN decisions, and the separate backup/integration plan are complete.
    - Any production merge/deployment requires a separate final safety review; preserve live applications, posts, and backups.
+
+5. Verify the StatusNotes pagination backend contract before considering PR #226 mergeable.
+   - The PR changes `admin.html` to request `getStatusMessages` with `offset` and `limit`, and it now requires each response to include valid `total`, `hasMore`, and (when more pages exist) an advancing `nextOffset`.
+   - The PR's changed-file list contains the admin UI and test/specification files, but no production Apps Script handler source implementing this paginated response. The separate Apps Script project is not part of this GitHub repository.
+   - Therefore, the UI change is not yet proven compatible with the deployed Apps Script endpoint. In a disposable project, verify the endpoint contract for 0, 1, 200, 201, and duplicate-ID rows, including a failed middle page. Do not infer compatibility from the browser/static checks.
+   - Until that evidence exists, treat StatusNotes pagination as an integration blocker; do not merge or deploy the UI change on the assumption that the backend already supports it.
