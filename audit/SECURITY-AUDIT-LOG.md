@@ -1372,3 +1372,14 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Moved only cache invalidation and AdminActivity logging out of the critical section. The handler now captures the archive result while locked, releases ScriptLock in `finally`, then invalidates public stats/home caches and writes the activity log when at least one row was archived.
 - Added a source regression assertion for the lock boundary and retained the Trash-before-clear assertion. This is a candidate-source change; CI must execute the assertion before it is considered statically validated.
 - No live Apps Script, Sheets, Drive, applicant data, trigger, or deployment changed. F-1210 remains WARN pending current-head CI, isolated runtime and true overlapping-concurrency evidence.
+
+## 2026-12-28 — Admin API contract review and scheduled-post stable-ID safeguard
+
+- Compared the five changed admin request/response paths against the candidate Apps Script source in `security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs`. Corrected the earlier audit note: the PR does contain the candidate handlers; the unresolved boundary is whether the separately deployed Apps Script project matches this candidate.
+- Source-level contract review found the five paths aligned: StatusNotes pagination; scheduled-post pagination; reader-question listing and fingerprint moderation; blocklist removal by normalized type/value; revision-history POST wrapper and partial-scan response.
+- Corrected the blocklist UI's leading-apostrophe normalization so it submits the same normalized value the backend expects.
+- Identified a stale-row hazard in scheduled-post actions. Added a stable-ID resolver that rejects fallback row IDs and duplicate IDs, resolves edit/publish/delete targets while holding ScriptLock, and moved the delete audit title outside the lock's local scope. Scheduled publish/delete now submit the stable post ID; scheduled-list editing is directed to the regular post list until that editor also supports stable IDs.
+- Added seven cross-layer API assertions and two scheduled stable-ID assertions to `scripts/security-regression-audit.py`.
+- **Verification boundary:** the previous Site Safety run exposed assertion-authoring failures (not a runtime test); those assertions were corrected. Current-head Workflow Security Policy has passed on the preceding code SHA, while Site Safety and Lighthouse for the final code/doc SHA are queued or running. Do not mark this batch verified until the final SHA's Site Safety result passes.
+- **Runtime boundary:** no disposable Apps Script project was available through the GitHub connection. No production Apps Script deployment, Sheets, Drive files, triggers, applicant data, or outbound messages were touched. Deployed-project compatibility and all isolated runtime tests remain outstanding.
+- F-1183, F-1195, F-1209 and F-1210 remain WARN/OPEN. PR #226 remains Draft and unmerged.
