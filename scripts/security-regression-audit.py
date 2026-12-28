@@ -848,6 +848,71 @@ check("Scheduled-post UI disables unstable-ID actions and submits stable IDs for
     and "function deletePost(rowIndex, postId)" in admin,
     "the scheduled list must not expose row-only actions; users edit from the regular post list until its editor supports stable IDs")
 
+
+# F-15 — stable Application-ID contract across admin UI and Apps Script backend.
+app_id_helper_start = gs.find("function findUniqueMainApplicationRowById_")
+app_id_helper_end = gs.find("function isAllowedApplicationStatus_", app_id_helper_start)
+app_id_helper = gs[app_id_helper_start:app_id_helper_end] if app_id_helper_start >= 0 and app_id_helper_end > app_id_helper_start else ""
+check("Application ID resolver validates IDs and requires exactly one Main-sheet match",
+    'sheet.getRange(2, 15, last - 1, 1).getDisplayValues()' in app_id_helper
+    and '!/^[A-Za-z0-9_-]{1,100}$/.test(id)' in app_id_helper
+    and 'if (found !== 1)' in app_id_helper
+    and 'found > 1 ? "duplicate application id" : "application not found"' in app_id_helper,
+    "F-15: all application mutations must resolve one unique stable ID from Main column O; missing, malformed, or duplicate IDs fail closed")
+
+status_id_api = gs[gs.find('if (data.action === "updateStatus")'):gs.find('if (data.action === "updatePaymentStatus")')]
+payment_id_api = gs[gs.find('if (data.action === "updatePaymentStatus")'):gs.find('if (data.action === "updateFollowup")')]
+followup_id_api = gs[gs.find('if (data.action === "updateFollowup")'):gs.find('if (data.action === "submitReview")')]
+bulk_id_api = gs[gs.find('if (p.action === "bulkUpdateStatus")'):gs.find('if (p.action === "updateNote")')]
+note_id_api = gs[gs.find('if (p.action === "updateNote")'):gs.find('if (p.action === "trackVisit")')]
+delete_id_api = gs[gs.find('if (p.action === "deleteRow")'):gs.find('if (p.action === "sendResetCode")')]
+check("Status, payment, and follow-up updates use stable Application IDs under ScriptLock",
+    'findUniqueMainApplicationRowById_(sheet, data.id)' in status_id_api
+    and 'uLock.waitLock(15000)' in status_id_api
+    and 'findUniqueMainApplicationRowById_(sheet,data.id)' in payment_id_api
+    and 'payLock.waitLock(15000)' in payment_id_api
+    and 'findUniqueMainApplicationRowById_(sheet,data.id)' in followup_id_api
+    and 'fLock.waitLock(15000)' in followup_id_api
+    and 'p.row' not in status_id_api + payment_id_api + followup_id_api,
+    "F-15: status/payment/follow-up endpoints must not trust mutable row numbers")
+
+check("Bulk status, private-note, and delete APIs resolve stable IDs and reject ambiguous requests",
+    'JSON.parse(String(p.appIds||"[]"))' in bulk_id_api
+    and 'new Set(ids).size!==ids.length' in bulk_id_api
+    and 'findUniqueMainApplicationRowById_(sheet,id)' in bulk_id_api
+    and 'findUniqueMainApplicationRowById_(sheet,p.id)' in note_id_api
+    and 'findUniqueMainApplicationRowById_(sheet,p.id)' in delete_id_api
+    and 'delLock.waitLock(15000)' in delete_id_api
+    and 'p.row' not in bulk_id_api + note_id_api + delete_id_api,
+    "F-15: bulk requests must be bounded and duplicate-free; note/delete must resolve exactly one stable ID")
+
+restore_app_api = gs[gs.find('if (p.action === "restoreTrash")'):gs.find('// ============ গুগল ইন্ডেক্স', gs.find('if (p.action === "restoreTrash")'))]
+check("Application Trash restore resolves one trashed ID and refuses active-ID collisions",
+    'matches.length!==1' in restore_app_api
+    and 'findUniqueMainApplicationRowById_(sheet, restoreAppId)' in restore_app_api
+    and 'application id already exists' in restore_app_api
+    and 'sheet.appendRow(sanitizeRow(payload))' in restore_app_api,
+    "F-15: application restore must identify one Trash record and refuse to create duplicate active Application IDs")
+
+check("Admin application controls send stable IDs and disable mutations for legacy rows",
+    "const safeAppId = String(row && row.appId || '').trim();" in admin
+    and "selectedApplicationIds = new Set();" in admin
+    and "saveBtn.addEventListener('click', () => updateStatus(safeAppId" in admin
+    and "deleteBtn.addEventListener('click', () => deleteEntry(safeAppId" in admin
+    and "noteSaveBtn.addEventListener('click', () => saveNote(safeAppId" in admin
+    and "const appIdsJson = JSON.stringify(validIds);" in admin
+    and "api('updatePaymentStatus',{id:String(row.appId||''),paymentStatus:ps.value})" in admin
+    and "api('updateFollowup',{id:String(row.appId||''),followupDate:v})" in admin
+    and "hasStableAppId ? '' : 'disabled" in admin,
+    "F-15: UI must key all application mutations and bulk selection by stable ID; legacy rows without IDs remain read-only")
+
+check("Application Trash UI never falls back to mutable row indexes",
+    "function restoreTrashById(applicationId)" in admin
+    and "type=application&appId=" in admin
+    and "x&&x.type==='application'?'<span" in admin
+    and "Restore unavailable — Application ID missing" in admin,
+    "F-15: application restore must be disabled when a stable ID is missing; row-index restore remains only for non-application Trash types")
+
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
     print(f"{'PASS' if ok else 'FAIL'}: {name}")
