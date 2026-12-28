@@ -11,6 +11,20 @@ seo_tools = (ROOT / "seo-admin-tools.js").read_text(encoding="utf-8")
 gs = (ROOT / "security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs").read_text(encoding="utf-8")
 checks = []
 
+# Generated public-page templates must retain a semantic main landmark.
+# This guards the Apps Script generator; committed static HTML is checked
+# separately by the browser regression workflow.
+post_fn = gs[gs.find("function sgPostPage(post"):]
+cat_fn = gs[gs.find("function sgCatPage("):]
+check("Generated Bengali and English post pages include a main landmark",
+    'function sgPostPageEn(' in gs
+    and '<main id="main-content" class="wrap">' in gs[gs.find("function sgPostPageEn("):gs.find("function sgEnHubPage(")]
+    and '<main id="main-content" class="wrap">' in post_fn[:post_fn.find("// ===== ক্যাটাগরি পেজ")],
+    "both English and Bengali generated post templates must wrap their primary content in one main landmark")
+check("Generated category pages include a main landmark",
+    '<main id="main-content" class="wrap">' in cat_fn[:cat_fn.find("function sgHubPage(")],
+    "the category page generator must emit a main landmark around its primary content")
+
 def check(name, condition, detail):
     checks.append((name, bool(condition), detail))
 
