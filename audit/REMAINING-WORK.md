@@ -3,17 +3,27 @@
 Last reconciled: 2026-12-28
 Branch: audit/final-remediation-batch-2026-12-27
 PR: #226 (Draft; keep unmerged)
-Exact head reviewed: 8a38a88bcdeb6f467f09f103751b309d96b4caae
+Exact head reviewed: b6b9d297802a98da4f8c5744d033fbb48a531609
 
 This file lists unfinished work only. The current-head security policy, site safety, and Lighthouse workflows have completed successfully. No production deployment, Apps Script deployment, or live data mutation was performed.
 
 ## Latest completed evidence
 
-- Exact current head `8a38a88bcdeb6f467f09f103751b309d96b4caae`:
-  - Workflow security policy run 52150760319: SUCCESS.
-  - Site safety checks run 52150760433: SUCCESS.
-  - Lighthouse performance audit run 52150760322: SUCCESS.
-- Current-head Site Safety artifact:
+- Exact current head `b6b9d297802a98da4f8c5744d033fbb48a531609`:
+  - Workflow security policy run 52190448482: SUCCESS.
+  - Site safety checks run 52190448343: SUCCESS.
+  - Lighthouse performance audit run 52190448360: SUCCESS.
+- Current-head Site Safety artifact `site-link-reader-audit` (18008411354; expires 2027-01-10):
+  - 439 sitemap URLs and 448 HTML files scanned. Mobile layout: 439 checked, horizontal overflow 0, missing H1 0. Reader audit: 414 generated posts/article pages, 341 TOC pages, 2,965 TOC anchors checked, 414 sharebar pages, 833 images with alt, 0 without alt; failures list empty.
+  - Link audit: 855 internal links checked, broken/unreachable 0, rate-limited 0, redirected 0. 1,534 images checked, broken/unreachable 0, rate-limited 0, redirected 0. 427 external links checked: broken/unreachable 0, one rate-limited response (429; not confirmed broken), 421 redirects, redirect loops 0, HTTPS downgrades 0.
+  - Privacy runtime audit was a local Chromium/Playwright preview. Apps Script calls were blocked before dispatch to avoid production writes. It is not complete privacy assurance or Apps Script integration validation.
+- Current-head Lighthouse artifact `lighthouse-performance-reports` (18009280575; expires 2027-01-27): 16 mobile/desktop reports. Home: mobile and desktop Performance 100, Accessibility 100, SEO 100. Three categories: mobile and desktop Performance 100, Accessibility 98, SEO 100. Four monitored posts: desktop Performance 97–100; mobile Performance 79 for posts 015e8dc1 and 53cca926, 100 for 09196ce8, and 99 for 26161bc3. All four posts Accessibility 98 and SEO 100. CLS was 0 in all 16 reports.
+  - All reports show Best Practices 77. The failed audits identify third-party cookies and Chrome DevTools Issues-panel findings; these are not represented as performance or SEO failures. Review third-party vendors and browser issues separately before changing/removing site features.
+  - The two lower-scoring mobile post reports show simulated LCP 5,838.6 ms and 5,856.6 ms; separate Chrome trace observed LCP is 418 ms and 447 ms. Lighthouse scoring uses simulated LCP; observed trace LCP is separate. These are lab measurements, not CrUX field data.
+  - Privacy runtime evidence is local-only and does not validate Apps Script/Sheets/Drive behavior.
+- Previous verified baseline `8a38a88bcdeb6f467f09f103751b309d96b4caae` evidence follows for historical comparison; it is not the current PR head.
+
+- Historical Site Safety artifact:
   - Artifact `site-link-reader-audit` (17992916225; expires 2027-01-10): 439 sitemap URLs and 448 HTML files scanned. Mobile layout: 439 checked, horizontal overflow 0, missing H1 0. Reader audit: 414 generated posts/article pages, 341 TOC pages, 2,965 TOC anchors checked, 414 sharebar pages, 833 images with alt, 0 without alt; failures list empty.
   - Link audit: 855 internal links checked, broken/unreachable 0, rate-limited 0, redirected 0. 1,534 images checked, broken/unreachable 0, rate-limited 0, redirected 0. 427 external links checked: broken/unreachable 0, one rate-limited response (429; not confirmed broken), 421 redirects, redirect loops 0, HTTPS downgrades 0.
   - Privacy runtime audit was a local Chromium/Playwright preview. Apps Script calls were blocked before dispatch to avoid production writes. This is not a complete privacy assurance or Apps Script integration test.
