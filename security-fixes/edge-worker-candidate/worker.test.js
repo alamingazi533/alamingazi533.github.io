@@ -39,3 +39,22 @@ test("bounded stream reader accepts small bodies and rejects oversized bodies", 
   const large = new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode("0123456789")); controller.close(); } });
   await assert.rejects(() => readTextLimited(large, 5), /body_limit_exceeded/);
 });
+
+test("egress request body limit is enforced by the same bounded stream reader", async () => {
+  const withinLimit = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("x".repeat(8192)));
+      controller.close();
+    }
+  });
+  assert.equal((await readTextLimited(withinLimit, 8192)).length, 8192);
+
+  const overLimit = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("x".repeat(4096)));
+      controller.enqueue(new TextEncoder().encode("y".repeat(4097)));
+      controller.close();
+    }
+  });
+  await assert.rejects(() => readTextLimited(overLimit, 8192), /body_limit_exceeded/);
+});
