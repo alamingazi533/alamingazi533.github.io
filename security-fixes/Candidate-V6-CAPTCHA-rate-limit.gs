@@ -4441,42 +4441,45 @@ function configuredApplicationFee_() {
     if (!/^https?:\/\//i.test(url) || url.length > 2000) return jsonOut({success:false,error:"সঠিক http/https লিংক দিন।"});
     if (icon && (!/^https?:\/\//i.test(icon) || icon.length > 2000)) return jsonOut({success:false,error:"Icon URL সঠিক নয়।"});
     const saLock = LockService.getScriptLock();
+    const editId = String(p.id || "").trim();
+    let activityAction = editId ? "update_app" : "add_app";
     try {
       saLock.waitLock(15000);
       const sh = getAppsSheet_();
-      const editId = String(p.id || "").trim();
       if (editId) {
         const row = findAppRowById_(sh, editId);
         if (!row) return jsonOut({success:false,error:"not found"});
         sh.getRange(row, 2, 1, 5).setValues([sanitizeRow([title, version, url, icon, description])]);
         sh.getRange(row, 8).setValue(new Date());
-        logAdminActivity_("update_app", title);
       } else {
         sh.appendRow(sanitizeRow([Utilities.getUuid(), title, version, url, icon, description, new Date(), new Date(), 0, "", 0]));
-        logAdminActivity_("add_app", title);
       }
-      clearCache(["cache_getPublicApps"]);
-      return jsonOut({success: true});
     } finally {
       saLock.releaseLock();
     }
+    // Cache invalidation and audit logging are secondary work outside the project-wide lock.
+    clearCache(["cache_getPublicApps"]);
+    logAdminActivity_(activityAction, title);
+    return jsonOut({success: true});
   }
   if (p.action === "setAppHidden") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     const shLock = LockService.getScriptLock();
+    let hide = false, appTitle = "";
     try {
       shLock.waitLock(15000);
       const sh = getAppsSheet_();
       const row = findAppRowById_(sh, String(p.id || ""));
       if (!row) return jsonOut({success:false,error:"not found"});
-      const hide = String(p.hidden) === "1" || String(p.hidden) === "true";
+      hide = String(p.hidden) === "1" || String(p.hidden) === "true";
+      appTitle = String(sh.getRange(row, 2).getValue() || "");
       sh.getRange(row, 10).setValue(hide ? "1" : "");
-      logAdminActivity_(hide ? "hide_app" : "show_app", String(sh.getRange(row, 2).getValue() || ""));
-      clearCache(["cache_getPublicApps"]);
-      return jsonOut({success: true, hidden: hide});
     } finally {
       shLock.releaseLock();
     }
+    clearCache(["cache_getPublicApps"]);
+    logAdminActivity_(hide ? "hide_app" : "show_app", appTitle);
+    return jsonOut({success: true, hidden: hide});
   }
   // ============ অ্যাডমিন: snapshot.json স্বয়ংক্রিয় আপডেটের সেটিং ============
   if (p.action === "snapshotStatus") {
@@ -4506,15 +4509,17 @@ function configuredApplicationFee_() {
     const bt = String(p.type || ""), bval = blockNorm_(bt, p.value);
     if (["phone","email","txn"].indexOf(bt) === -1 || !bval) return jsonOut({success:false,error:"ধরন বা মান ঠিক নয়"});
     const bLock = LockService.getScriptLock();
+    let added = false;
     try {
       bLock.waitLock(15000);
       const bs2 = getBlocklistSheet_(), bv2 = bs2.getDataRange().getValues();
       for (let i = 1; i < bv2.length; i++) { if (String(bv2[i][0]) === bt && blockNorm_(bt, bv2[i][1]) === bval) return jsonOut({success:false,error:"এটা আগেই ব্লক করা আছে"}); }
       bs2.appendRow([bt, "'" + bval, String(p.note || "").slice(0, 200), Utilities.formatDate(new Date(), "Asia/Dhaka", "dd/MM/yyyy HH:mm")]);
-      logAdminActivity_("block_add", bt + ": " + bval);
-      return jsonOut({success:true});
+      added = true;
     } catch (err) { return jsonOut({success:false,error:"block list busy or failed"}); }
     finally { try { bLock.releaseLock(); } catch (_) {} }
+    if (added) logAdminActivity_("block_add", bt + ": " + bval);
+    return jsonOut({success:true});
   }
   if (p.action === "removeBlocked") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
@@ -4522,6 +4527,7 @@ function configuredApplicationFee_() {
     const bval = blockNorm_(bt, String(p.value || "").replace(/^'/, ""));
     if (["phone","email","txn"].indexOf(bt) === -1 || !bval) return jsonOut({success:false,error:"ব্লক তালিকার মান ঠিক নয়"});
     const bRemoveLock = LockService.getScriptLock();
+    let removed = false;
     try {
       bRemoveLock.waitLock(15000);
       const bs3 = getBlocklistSheet_(), last = bs3.getLastRow();
@@ -4534,12 +4540,12 @@ function configuredApplicationFee_() {
         if (rowType === bt && rowValue === bval) matches.push(i + 2);
       }
       if (matches.length !== 1) return jsonOut({success:false,error:matches.length ? "একাধিক মিল পাওয়া গেছে; তালিকা রিফ্রেশ করুন" : "not found"});
-      const targetRow = matches[0];
-      logAdminActivity_("block_remove", bt + ": " + bval);
-      bs3.deleteRow(targetRow);
-      return jsonOut({success:true});
+      bs3.deleteRow(matches[0]);
+      removed = true;
     } catch (err) { return jsonOut({success:false,error:"block list busy or failed"}); }
     finally { try { bRemoveLock.releaseLock(); } catch (_) {} }
+    if (removed) logAdminActivity_("block_remove", bt + ": " + bval);
+    return jsonOut({success:true});
   }
   // ============ অ্যাডমিন: পুরোনো আবেদনের ব্যক্তিগত তথ্য আর্কাইভ (সারি থাকে, গণনা বদলায় না; আসল তথ্য Trash-এ ১টা কপি থাকে) ============
   if (p.action === "archiveOldApps") {
