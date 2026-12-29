@@ -796,7 +796,8 @@ test("F-1209 counter bridge rejects invalid MAC, unknown policy and raw identifi
   };
   const secret = "candidate-only-secret-with-sufficient-length";
   const timestamp = String(Date.now());
-  const base = { timestamp, policyId: "registration_global", bucketKey: "a".repeat(64), requestId: "b".repeat(32) };
+  const requests = [{ policyId: "registration_global", bucketKey: "a".repeat(64), requestId: "b".repeat(32) }];
+  const base = { timestamp, requests };
   const badMac = await worker.fetch(new Request("https://worker.test/internal/rate-counter", {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ ...base, signature: "0".repeat(64) })
@@ -805,13 +806,13 @@ test("F-1209 counter bridge rejects invalid MAC, unknown policy and raw identifi
 
   const unknown = await worker.fetch(new Request("https://worker.test/internal/rate-counter", {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ...base, policyId: "admin_override", signature: "0".repeat(64) })
+    body: JSON.stringify({ timestamp, requests: [{ ...requests[0], policyId: "admin_override" }], signature: "0".repeat(64) })
   }), { EDGE_HMAC_SECRET: secret, RATE_COUNTER: binding });
   assert.equal(unknown.status, 400);
 
   const rawKey = await worker.fetch(new Request("https://worker.test/internal/rate-counter", {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ...base, bucketKey: "user@example.com", signature: "0".repeat(64) })
+    body: JSON.stringify({ timestamp, requests: [{ ...requests[0], bucketKey: "user@example.com" }], signature: "0".repeat(64) })
   }), { EDGE_HMAC_SECRET: secret, RATE_COUNTER: binding });
   assert.equal(rawKey.status, 400);
   assert.equal(calls, 0);
@@ -1020,10 +1021,12 @@ test("F-1209 Worker counter bridge rejects stale signed requests before Durable 
   const policyId = "registration_global";
   const bucketKey = "a".repeat(64);
   const requestId = "b".repeat(32);
-  const signature = await hmacHex(secret, timestamp + "\n" + policyId + "\n" + bucketKey + "\n" + requestId);
+  const requests = [{ policyId, bucketKey, requestId }];
+  const canonical = timestamp + "\n" + requests.map(x => [x.policyId, x.bucketKey, x.requestId].join("\n")).join("\n");
+  const signature = await hmacHex(secret, canonical);
   const response = await worker.fetch(new Request("https://worker.test/internal/rate-counter", {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ timestamp, policyId, bucketKey, requestId, signature })
+    body: JSON.stringify({ timestamp, requests, signature })
   }), { EDGE_HMAC_SECRET: secret, RATE_COUNTER: binding });
   assert.equal(response.status, 400);
   assert.equal(calls, 0);
