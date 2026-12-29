@@ -23,6 +23,7 @@ function makeMemoryDurableObjectState() {
   const captchaUsed = new Map();
   let queue = Promise.resolve();
   let alarmAt = null;
+  let alarmWrites = 0;
   const sql = {
     exec(statement, ...args) {
       if (statement.startsWith("CREATE TABLE") || statement.startsWith("CREATE INDEX")) {
@@ -74,6 +75,7 @@ function makeMemoryDurableObjectState() {
   return {
     requests,
     captchaUsed,
+    get alarmWrites() { return alarmWrites; },
     blockConcurrencyWhile(callback) {
       const next = queue.then(callback);
       queue = next.catch(() => {});
@@ -82,7 +84,7 @@ function makeMemoryDurableObjectState() {
     storage: {
       sql,
       async getAlarm() { return alarmAt; },
-      async setAlarm(value) { alarmAt = value; }
+      async setAlarm(value) { alarmAt = value; alarmWrites++; }
     }
   };
 }
@@ -361,6 +363,7 @@ test("durable question quota allows 15 requests and blocks concurrent excess", a
   assert.equal(responses.filter(r => r.status === 200).length, 15);
   assert.equal(responses.filter(r => r.status === 429).length, 5);
   assert.equal(state.requests.size, 15);
+  assert.equal(state.alarmWrites, 1);
 });
 
 test("durable question nonce can be consumed only once", async () => {
