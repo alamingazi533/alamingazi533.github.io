@@ -749,6 +749,13 @@ check("CAPTCHA replay marker is delegated to durable edge storage",
     and 'CacheService.getScriptCache().put("capused_" + parts[3], "1", 21600)' not in gs,
     "F-1209: durable edge replay storage is only a candidate; deployed runtime and failure-mode tests remain required")
 
+check("CAPTCHA replay consumption uses durable edge storage without ScriptLock",
+    'function consumeCaptchaDurably_(nonce)' in gs
+    and 'function verifyAndConsumeCaptcha_(data)' in gs
+    and 'return consumeCaptcha_(data);' in gs
+    and 'const lock = LockService.getScriptLock();' not in gs[gs.index('function verifyAndConsumeCaptcha_(data)'):gs.index('// সাধারণ/public ট্রাফিক')],
+    "F-1209/F-1210: one-time replay state is moved to the durable edge store; other cache state and lock scopes remain open")
+
 check("CAPTCHA rolling-window state resets when its cache key is absent",
     'let times = raw ? JSON.parse(raw) : [];' in gs
     and 'cache.put(key, JSON.stringify(times), 65);' in gs,
