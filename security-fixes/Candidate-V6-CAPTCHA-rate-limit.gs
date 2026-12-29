@@ -2737,6 +2737,19 @@ function doPost_internal(e) {
   if (data.action === "updatePostImage") {
     if (data.password !== getAdminPassword()) return jsonOut({success: false, error: "wrong password"});
     const rowIdx = parseInt(data.row, 10);
+    // Decode and prepare the payload before taking the project-wide lock.
+    // The duplicate re-check, Drive create, and Sheet reference write remain atomic.
+    let uHash = "", blob = null, folder = null;
+    if (!data.removeImage) {
+      if (!(data.imageBase64 && data.imageName)) return jsonOut({success: false, error: "no image"});
+      let decoded;
+      try { decoded = Utilities.base64Decode(String(data.imageBase64).split(",")[1] || data.imageBase64); }
+      catch (err) { return jsonOut({success: false, error: "bad image"}); }
+      if (decoded.length > 6 * 1024 * 1024) return jsonOut({success: false, error: "image too large"});
+      uHash = imgDigest_(decoded);
+      blob = Utilities.newBlob(decoded, data.imageType || "image/jpeg", data.imageName);
+      folder = getOrCreateFolder("Blog Post Media");
+    }
     const pSheet = getPostSheet();
     const uLock = LockService.getScriptLock();
     try {
@@ -2746,26 +2759,17 @@ function doPost_internal(e) {
       ensurePostExtraColumns(pSheet);
       if (data.removeImage) {
         pSheet.getRange(rowIdx, 5).setValue("");
-      } else if (data.imageBase64 && data.imageName) {
-        let decoded;
-        try { decoded = Utilities.base64Decode(String(data.imageBase64).split(",")[1] || data.imageBase64); }
-        catch (err) { return jsonOut({success: false, error: "bad image"}); }
-        if (decoded.length > 6 * 1024 * 1024) return jsonOut({success: false, error: "image too large"});
-        const uHash = imgDigest_(decoded);
+      } else {
         if (!data.allowDupImage) {
           const uDup = imgFindDup_(uHash);
           if (uDup && uDup.fileId !== String(pSheet.getRange(rowIdx, 5).getValue() || "")) {
             return jsonOut({success: false, error: "duplicate_image", usedIn: uDup.label});
           }
         }
-        const folder = getOrCreateFolder("Blog Post Media");
-        const blob = Utilities.newBlob(decoded, data.imageType || "image/jpeg", data.imageName);
         const f = folder.createFile(blob);
         f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
         pSheet.getRange(rowIdx, 5).setValue(f.getId());
         imgRecord_(uHash, f.getId(), String(pSheet.getRange(rowIdx, 2).getValue() || ""));
-      } else {
-        return jsonOut({success: false, error: "no image"});
       }
     } finally {
       uLock.releaseLock();
