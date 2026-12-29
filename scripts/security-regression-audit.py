@@ -855,12 +855,16 @@ check("Reader-question quota is enforced per visitor by the trusted edge Worker"
     and "if(n >= 3)" in site,
     "F-1195: trusted Worker Durable Object enforces the server-side per-visitor hourly quota; browser localStorage remains UX-only and resettable; direct unsigned Apps Script submissions are rejected")
 
-check("Global CacheService rate-limit misses reset the bucket and increments are not atomic",
+check("Shared endpoint rate limits use fixed durable Worker policies without CacheService fallback",
     'function globalRateLimited_(name, max, windowSec, failClosed)' in gs
-    and 'const raw = cache.get(key);' in gs
-    and 'const n = raw === null ? 0 : Number(raw);' in gs
-    and 'cache.put(key, String(n + 1), windowSec + 5);' in gs,
-    "F-1195/F-1209: missing cache entries are treated as zero; this helper has no lock-protected read-modify-write")
+    and 'consumeDurableCountersStatusCandidate_([' in gs
+    and 'policyId: "registration_global"' in gs
+    and 'policyId: "status_lookup"' in gs
+    and 'policyId: "visit_duration"' in gs
+    and 'status === "limited"' in gs
+    and 'status === "allowed"' in gs
+    and 'const raw = cache.get(key);' not in gs[gs.index('function globalRateLimited_(name, max, windowSec, failClosed)'):gs.index('function reserveRegistrationIdentityAttempt_')],
+    "F-1209: all generic global rate-limit callers must resolve to fixed Durable Object policies; dynamic IDs are HMAC-pseudonymized and outage behavior remains endpoint-specific")
 
 check("TOTP and password-reset cache counters fail closed on malformed values",
     'const otpRaw = otpCache.get("otp_fail");' in gs
