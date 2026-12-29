@@ -1069,3 +1069,26 @@ test("F-1209 multi-counter batch rejects duplicate and oversized policy sets", a
   assert.equal((await atomicCounterCall(counter, { action: "consumeBatch", requests: [item, { ...item, requestId: "2".repeat(32) }] })).status, 400);
   assert.equal((await atomicCounterCall(counter, { action: "consumeBatch", requests: [item, item, item, item, item, item] })).status, 400);
 });
+
+
+test("F-1209 failed SQLite batch transaction rolls back every counter insert", async () => {
+  const state = makeAtomicCounterState();
+  const originalExec = state.storage.sql.exec.bind(state.storage.sql);
+  let inserts = 0;
+  state.storage.sql.exec = (statement, ...args) => {
+    if (statement.startsWith("INSERT INTO rate_counter_events") && ++inserts === 2) {
+      throw new Error("simulated second insert failure");
+    }
+    return originalExec(statement, ...args);
+  };
+  const counter = new AtomicRateCounter(state);
+  const response = await atomicCounterCall(counter, {
+    action: "consumeBatch",
+    requests: [
+      { policyId: "receipt_global", bucketKey: "a".repeat(64), requestId: "1".repeat(32), limit: 60, windowSeconds: 3600 },
+      { policyId: "receipt_application", bucketKey: "b".repeat(64), requestId: "2".repeat(32), limit: 5, windowSeconds: 3600 }
+    ]
+  });
+  assert.equal(response.status, 503);
+  assert.equal(state.events.length, 0);
+});
