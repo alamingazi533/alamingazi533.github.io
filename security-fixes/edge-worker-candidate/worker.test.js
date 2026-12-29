@@ -754,7 +754,7 @@ test("F-1209 authenticated counter bridge resolves fixed policy and calls only i
   const policyId = "registration_global";
   const bucketKey = "a".repeat(64);
   const requestId = "b".repeat(32);
-  const canonical = timestamp + "\\n" + policyId + "\\n" + bucketKey + "\\n" + requestId;
+  const canonical = timestamp + "\n" + policyId + "\n" + bucketKey + "\n" + requestId;
   const signature = await hmacHex(secret, canonical);
   let calls = 0;
   const binding = {
@@ -815,7 +815,7 @@ test("F-1209 counter bridge rejects invalid MAC, unknown policy and raw identifi
 test("Apps Script verifier accepts only a fresh Worker-signed reader-question envelope", () => {
   const source = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
   const start = source.indexOf("function verifyEdgeQuestionEnvelope_(envelope) {");
-  const end = source.indexOf("\\nfunction doPost_internal(e)", start);
+  const end = source.indexOf("\nfunction doPost_internal(e)", start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
   const verifierSource = source.slice(start, end);
@@ -830,12 +830,12 @@ test("Apps Script verifier accepts only a fresh Worker-signed reader-question en
     },
     Date, JSON, String, Number, Array, isFinite
   };
-  vm.runInNewContext(verifierSource + "\\nthis.verifyEdgeQuestionEnvelope_ = verifyEdgeQuestionEnvelope_;", context);
+  vm.runInNewContext(verifierSource + "\nthis.verifyEdgeQuestionEnvelope_ = verifyEdgeQuestionEnvelope_;", context);
   const verify = context.verifyEdgeQuestionEnvelope_;
   const timestamp = String(Date.now()), visitor = "a".repeat(64), nonce = "b".repeat(32);
   const body = JSON.stringify({ action: "askQuestion", question: "A sufficiently long reader question?" });
   const bodyHash = crypto.createHash("sha256").update(body, "utf8").digest("hex");
-  const canonical = [timestamp, visitor, nonce, bodyHash].join("\\n");
+  const canonical = [timestamp, visitor, nonce, bodyHash].join("\n");
   const signature = crypto.createHmac("sha256", secret).update(canonical, "utf8").digest("hex");
   const envelope = { __edge: { timestamp, visitor, nonce, body, signature } };
   assert.equal(verify(envelope).action, "askQuestion");
@@ -845,9 +845,9 @@ test("Apps Script verifier accepts only a fresh Worker-signed reader-question en
   assert.equal(verify({ __edge: { ...envelope.__edge, visitor: "bad" } }), null);
   const otherBody = JSON.stringify({ action: "likePost" });
   const otherHash = crypto.createHash("sha256").update(otherBody, "utf8").digest("hex");
-  const otherMac = crypto.createHmac("sha256", secret).update([timestamp, visitor, nonce, otherHash].join("\\n"), "utf8").digest("hex");
+  const otherMac = crypto.createHmac("sha256", secret).update([timestamp, visitor, nonce, otherHash].join("\n"), "utf8").digest("hex");
   assert.equal(verify({ __edge: { timestamp, visitor, nonce, body: otherBody, signature: otherMac } }), null);
   const stale = String(Date.now() - 31000);
-  const staleMac = crypto.createHmac("sha256", secret).update([stale, visitor, nonce, bodyHash].join("\\n"), "utf8").digest("hex");
+  const staleMac = crypto.createHmac("sha256", secret).update([stale, visitor, nonce, bodyHash].join("\n"), "utf8").digest("hex");
   assert.equal(verify({ __edge: { timestamp: stale, visitor, nonce, body, signature: staleMac } }), null);
 });
