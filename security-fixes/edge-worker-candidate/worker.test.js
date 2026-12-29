@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { hmacHex, safeEqual, validateDestination, validateAppsScriptTarget, sha256Hex, readTextLimited, isValidContentLength, isFreshTimestamp } from "./worker.js";
+import worker, { hmacHex, safeEqual, validateDestination, validateAppsScriptTarget, sha256Hex, readTextLimited, isValidContentLength, isFreshTimestamp, isConfiguredSecret } from "./worker.js";
 
 test("destination validation allows ordinary public HTTP(S) hostnames", () => {
   assert.equal(validateDestination("https://example.com/path").ok, true);
@@ -241,4 +241,21 @@ test("question route rejects oversized streamed payloads before upstream fetch",
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+test("edge HMAC secret must contain at least 32 UTF-8 bytes", () => {
+  assert.equal(isConfiguredSecret("x".repeat(31)), false);
+  assert.equal(isConfiguredSecret("x".repeat(32)), true);
+  assert.equal(isConfiguredSecret(""), false);
+  assert.equal(isConfiguredSecret(null), false);
+});
+
+test("egress route fails closed when the configured HMAC secret is weak", async () => {
+  const response = await worker.fetch(new Request("https://worker.test/egress", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ timestamp: String(Date.now()), url: "https://example.com/", signature: "0".repeat(64) })
+  }), { EDGE_HMAC_SECRET: "too-short" });
+  assert.equal(response.status, 503);
 });
