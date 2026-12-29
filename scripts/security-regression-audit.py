@@ -1111,14 +1111,19 @@ check("Payment and private-note activity logging runs after ScriptLock release w
     and post_payment.find('payLock.releaseLock()') < post_payment.find('logAdminActivity_("payment_status",paymentActivity)')
     and 'paymentActivity="appId="+resolved.id' in get_payment
     and get_payment.find('payLock.releaseLock()') < get_payment.find('logAdminActivity_("payment_status",paymentActivity)')
+    and 'paymentSuccess=true' in get_payment
+    and get_payment.find('paymentSuccess=true') < get_payment.find('logAdminActivity_("payment_status",paymentActivity)')
     and 'logApplicationHistory_' in post_payment and 'logApplicationHistory_' in get_payment
     and 'noteActivity="appId="+resolved.id' in note_update
     and note_update.find('nLock.releaseLock()') < note_update.find('logAdminActivity_("update_note",noteActivity)')
+    and 'noteSuccess=true' in note_update
+    and note_update.find('noteSuccess=true') < note_update.find('logAdminActivity_("update_note",noteActivity)')
     and 'logApplicationHistory_' in note_update,
     "F-1210: secondary activity writes should not extend critical sections; row-index-dependent history stays serialized")
 check("Bulk status activity logging is deferred until after the atomic row/history batch",
     'bulkActivities.push(' in bulk_status
     and bulk_status.find('bLock.releaseLock()') < bulk_status.find('bulkActivities.forEach')
+    and bulk_status.find('bLock.releaseLock()') < bulk_status.find('clearCache(')
     and 'logApplicationHistory_' in bulk_status
     and 'clearCache(' in bulk_status,
     "F-1210: bulk status rows and row-dependent history remain atomic; activity log runs after release")
