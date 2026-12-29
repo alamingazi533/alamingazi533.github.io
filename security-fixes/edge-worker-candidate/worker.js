@@ -53,48 +53,46 @@ export class QuestionRateLimiter {
     const now = Date.now();
     const cutoff = now - 3600000;
     try {
-      return await this.state.blockConcurrencyWhile(async () => {
-        const sql = this.state.storage.sql;
-        if (action === "consumeCaptcha") {
-          sql.exec("DELETE FROM captcha_used WHERE used_at <= ?", now - 21600000);
-          const used = sql.exec("SELECT used_at FROM captcha_used WHERE nonce = ?", nonce).toArray();
-          if (used.length) return json({ error: "captcha_nonce_replayed" }, 409);
-          sql.exec("INSERT INTO captcha_used(nonce, used_at) VALUES(?, ?)", nonce, now);
-          if (await this.state.storage.getAlarm() === null) await this.state.storage.setAlarm(now + 3600000);
-          return json({ consumed: true });
-        }
-        if (action === "consume") {
-          const issued = sql.exec(
-            "SELECT issued_at, consumed_at FROM question_requests WHERE nonce = ?", nonce
-          ).toArray();
-          if (!issued.length || issued[0].consumed_at !== null ||
-              !Number.isFinite(Number(issued[0].issued_at)) ||
-              now - Number(issued[0].issued_at) > 30000 ||
-              now < Number(issued[0].issued_at) - 5000) {
-            return json({ error: "nonce_invalid_or_replayed" }, 401);
-          }
-          sql.exec("UPDATE question_requests SET consumed_at = ? WHERE nonce = ?", now, nonce);
-          return json({ consumed: true });
-        }
-        if (action !== "reserve") return json({ error: "invalid_action" }, 400);
-        const visitor = String(input?.visitor || "");
-        if (!/^[a-f0-9]{64}$/.test(visitor)) return json({ error: "invalid_visitor" }, 400);
-        sql.exec("DELETE FROM question_requests WHERE issued_at <= ?", cutoff);
-        const rows = sql.exec(
-          "SELECT COUNT(*) AS count FROM question_requests WHERE visitor = ? AND issued_at > ?",
-          visitor, cutoff
+      const sql = this.state.storage.sql;
+      if (action === "consumeCaptcha") {
+        sql.exec("DELETE FROM captcha_used WHERE used_at <= ?", now - 21600000);
+        const used = sql.exec("SELECT used_at FROM captcha_used WHERE nonce = ?", nonce).toArray();
+        if (used.length) return json({ error: "captcha_nonce_replayed" }, 409);
+        sql.exec("INSERT INTO captcha_used(nonce, used_at) VALUES(?, ?)", nonce, now);
+        // SQLite statements run synchronously; schedule cleanup after the atomic write path.
+        await this.state.storage.setAlarm(now + 3600000);
+        return json({ consumed: true });
+      }
+      if (action === "consume") {
+        const issued = sql.exec(
+          "SELECT issued_at, consumed_at FROM question_requests WHERE nonce = ?", nonce
         ).toArray();
-        const count = Number(rows?.[0]?.count);
-        if (!Number.isSafeInteger(count) || count < 0) {
-          return json({ error: "quota_state_unavailable" }, 503);
+        if (!issued.length || issued[0].consumed_at !== null ||
+            !Number.isFinite(Number(issued[0].issued_at)) ||
+            now - Number(issued[0].issued_at) > 30000 ||
+            now < Number(issued[0].issued_at) - 5000) {
+          return json({ error: "nonce_invalid_or_replayed" }, 401);
         }
-        if (count >= 15) return json({ allowed: false, remaining: 0 }, 429);
-        sql.exec("INSERT INTO question_requests(nonce, visitor, issued_at, consumed_at) VALUES(?, ?, ?, NULL)", nonce, visitor, now);
-        if (await this.state.storage.getAlarm() === null) {
-          await this.state.storage.setAlarm(now + 3600000);
-        }
-        return json({ allowed: true, remaining: 14 - count });
-      });
+        sql.exec("UPDATE question_requests SET consumed_at = ? WHERE nonce = ?", now, nonce);
+        return json({ consumed: true });
+      }
+      if (action !== "reserve") return json({ error: "invalid_action" }, 400);
+      const visitor = String(input?.visitor || "");
+      if (!/^[a-f0-9]{64}$/.test(visitor)) return json({ error: "invalid_visitor" }, 400);
+      sql.exec("DELETE FROM question_requests WHERE issued_at <= ?", cutoff);
+      const rows = sql.exec(
+        "SELECT COUNT(*) AS count FROM question_requests WHERE visitor = ? AND issued_at > ?",
+        visitor, cutoff
+      ).toArray();
+      const count = Number(rows?.[0]?.count);
+      if (!Number.isSafeInteger(count) || count < 0) {
+        return json({ error: "quota_state_unavailable" }, 503);
+      }
+      if (count >= 15) return json({ allowed: false, remaining: 0 }, 429);
+      sql.exec("INSERT INTO question_requests(nonce, visitor, issued_at, consumed_at) VALUES(?, ?, ?, NULL)", nonce, visitor, now);
+      // SQLite statements run synchronously and atomically before this scheduling await.
+      await this.state.storage.setAlarm(now + 3600000);
+      return json({ allowed: true, remaining: 14 - count });
     } catch (_) {
       // Fail closed: quota storage errors must never silently bypass the limit.
       return json({ error: "quota_state_unavailable" }, 503);
