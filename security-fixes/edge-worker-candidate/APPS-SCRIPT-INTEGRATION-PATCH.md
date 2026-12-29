@@ -46,7 +46,7 @@ function edgeHmacHex_(message) {
 
 function consumeEdgeQuestionNonce_(nonce) {
   var endpoint = PropertiesService.getScriptProperties().getProperty("EDGE_CONSUME_URL");
-  if (!endpoint || !/^https:\\/\\//.test(endpoint) || !/^[a-f0-9]{32}$/.test(String(nonce))) return false;
+  if (!endpoint || endpoint.indexOf("https://") !== 0 || !/^[a-f0-9]{32}$/.test(String(nonce))) return false;
   var timestamp = String(Date.now());
   var signature = edgeHmacHex_(timestamp + "\n" + String(nonce));
   try {
