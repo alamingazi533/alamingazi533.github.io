@@ -1245,57 +1245,74 @@ function issueCaptcha_() {
 function checkCaptcha_(data) {
   const token = String(data.captchaToken || "");
   if (!token) {
-    // পুরনো ফ্রন্টএন্ডের জন্য জরুরি অস্থায়ী ছাড়: Script Properties-এ CAPTCHA_LEGACY = on দিলে আগের নিয়ম চলবে
+    // Legacy challenge bypass remains disabled unless the explicit compatibility property is enabled.
     if (PropertiesService.getScriptProperties().getProperty("CAPTCHA_LEGACY") === "on") {
       const aText = String(data.captchaA == null ? "" : data.captchaA).trim();
       const bText = String(data.captchaB == null ? "" : data.captchaB).trim();
       const answerText = String(data.captchaAns == null ? "" : data.captchaAns).trim();
-      if (!/^\d{1,2}$/.test(aText) || !/^\d{1,2}$/.test(bText) || !/^\d{1,2}$/.test(answerText)) return false;
+      if (!/^\\d{1,2}$/.test(aText) || !/^\\d{1,2}$/.test(bText) || !/^\\d{1,2}$/.test(answerText)) return false;
       const a = Number(aText), b = Number(bText);
       return a > 0 && b > 0 && Number(answerText) === a + b;
     }
     return false;
   }
   const parts = token.split(".");
-  if (parts.length !== 5) return false;
+  if (parts.length !== 5 || !/^[a-f0-9]{16}$/.test(parts[3])) return false;
   if (captchaSign_(parts.slice(0, 4).join(".")) !== parts[4]) return false;
   const a = parseInt(parts[0], 10), b = parseInt(parts[1], 10), ts = parseInt(parts[2], 10);
   if (!(a > 0 && b > 0 && ts > 0)) return false;
   const age = Date.now() - ts;
   if (age > 6 * 3600 * 1000 || age < -60000) return false;
-  // Accept only a complete decimal integer; parseInt alone would accept values
-  // such as "7.9" or "7junk" as the valid answer 7.
   const answerText = String(data.captchaAns == null ? "" : data.captchaAns).trim();
-  if (!/^\d{1,2}$/.test(answerText) || Number(answerText) !== a + b) return false;
-  // ScriptCache can evict this replay marker before its six-hour TTL; this is best-effort, not durable one-time-use storage.
-  return !CacheService.getScriptCache().get("capused_" + parts[3]);
+  if (!/^\\d{1,2}$/.test(answerText) || Number(answerText) !== a + b) return false;
+  // Replay protection is handled atomically by the SQLite Durable Object in consumeCaptcha_.
+  return true;
 }
-function consumeCaptcha_(data) {
-  const parts = String(data.captchaToken || "").split(".");
-  if (parts.length !== 5 || !parts[3]) return false;
+
+function consumeCaptchaDurably_(nonce) {
+  const props = PropertiesService.getScriptProperties();
+  const endpoint = props.getProperty("EDGE_CAPTCHA_CONSUME_URL");
+  const secret = props.getProperty("EDGE_HMAC_SECRET");
+  if (!endpoint || endpoint.indexOf("https://") !== 0 ||
+      !secret || String(secret).length < 32 || !/^[a-f0-9]{16}$/.test(String(nonce))) return false;
+  const timestamp = String(Date.now());
+  const rawSignature = Utilities.computeHmacSha256Signature(
+    timestamp + "\\n" + String(nonce), String(secret), Utilities.Charset.UTF_8
+  );
+  const signature = rawSignature.map(function(b) {
+    const n = b < 0 ? b + 256 : b;
+    return (n < 16 ? "0" : "") + n.toString(16);
+  }).join("");
   try {
-    CacheService.getScriptCache().put("capused_" + parts[3], "1", 21600);
-    return true;
+    const response = UrlFetchApp.fetch(endpoint, {
+      method: "post",
+      contentType: "application/json",
+      payload: JSON.stringify({timestamp:timestamp, nonce:String(nonce), signature:signature}),
+      muteHttpExceptions: true,
+      followRedirects: false
+    });
+    if (response.getResponseCode() !== 200) return false;
+    const result = JSON.parse(response.getContentText() || "{}");
+    return !!(result && result.consumed === true);
   } catch (err) {
-    // Fail closed: a CAPTCHA must not be accepted if its one-time use
-    // marker cannot be stored reliably.
     return false;
   }
 }
-// CAPTCHA যাচাই ও ব্যবহার-চিহ্ন একই critical section-এ: একই token একসাথে দুইবার
-// ব্যবহার করে Status API পার হওয়া ঠেকায়। Lock/Cache ব্যর্থ হলে fail closed।
+
+function consumeCaptcha_(data) {
+  const parts = String(data.captchaToken || "").split(".");
+  if (parts.length !== 5 || !/^[a-f0-9]{16}$/.test(parts[3])) return false;
+  return consumeCaptchaDurably_(parts[3]);
+}
+
+// Durable Object consumption is atomic, so this path no longer holds the
+// project-wide ScriptLock while performing a network call.
 function verifyAndConsumeCaptcha_(data) {
-  const lock = LockService.getScriptLock();
-  let locked = false;
   try {
-    locked = lock.tryLock(2500);
-    if (!locked) return false;
     if (!checkCaptcha_(data)) return false;
     return consumeCaptcha_(data);
   } catch (err) {
     return false;
-  } finally {
-    if (locked) { try { lock.releaseLock(); } catch (releaseErr) {} }
   }
 }
 // সাধারণ/public ট্রাফিকের best-effort rate limit। এখানে ScriptLock ব্যবহার করা হয় না,
