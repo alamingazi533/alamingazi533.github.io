@@ -8,10 +8,11 @@ This companion patch describes the Apps Script half of the Worker candidate. It 
 
 - `EDGE_HMAC_SECRET`: same high-entropy random value as the Worker secret.
 - `EDGE_EGRESS_URL`: the exact Worker `/egress` URL.
+- `EDGE_CONSUME_URL`: the exact Worker `/internal/consume-question` URL.
 
 Never put either value in GitHub, HTML, JavaScript, query strings, logs, or a public issue.
 
-## 2. HMAC helpers and signed question envelope
+## 2. HMAC helpers, signed question envelope, and one-time replay prevention
 
 Add these helpers to the disposable Apps Script candidate:
 
@@ -43,6 +44,27 @@ function edgeHmacHex_(message) {
   return edgeHex_(Utilities.computeHmacSha256Signature(String(message), secret));
 }
 
+function consumeEdgeQuestionNonce_(nonce) {
+  var endpoint = PropertiesService.getScriptProperties().getProperty("EDGE_CONSUME_URL");
+  if (!endpoint || !/^https:\\/\\//.test(endpoint) || !/^[a-f0-9]{32}$/.test(String(nonce))) return false;
+  var timestamp = String(Date.now());
+  var signature = edgeHmacHex_(timestamp + "\\n" + String(nonce));
+  try {
+    var response = UrlFetchApp.fetch(endpoint, {
+      method: "post",
+      contentType: "application/json",
+      payload: JSON.stringify({timestamp:timestamp,nonce:String(nonce),signature:signature}),
+      muteHttpExceptions: true,
+      followRedirects: false
+    });
+    if (response.getResponseCode() !== 200) return false;
+    var result = JSON.parse(response.getContentText() || "{}");
+    return result && result.consumed === true;
+  } catch (_) {
+    return false;
+  }
+}
+
 // Returns {matched:false} for ordinary requests, or a matched success/error
 // for a signed Worker envelope. A client-supplied __trustedVisitor is never trusted.
 function unwrapTrustedEdgeQuestion_(e) {
@@ -54,6 +76,7 @@ function unwrapTrustedEdgeQuestion_(e) {
   var edge = outer.__edge;
   var timestamp = String(edge.timestamp || "");
   var visitor = String(edge.visitor || "");
+  var nonce = String(edge.nonce || "");
   var body = String(edge.body || "");
   var signature = String(edge.signature || "");
   var age = Date.now() - Number(timestamp);
@@ -65,6 +88,7 @@ function unwrapTrustedEdgeQuestion_(e) {
   if (!edgeConstantTimeEqual_(edgeHmacHex_(message), signature)) {
     return {matched:true,ok:false};
   }
+  if (!consumeEdgeQuestionNonce_(nonce)) return {matched:true,ok:false};
   var data;
   try { data = JSON.parse(body); } catch (_) { return {matched:true,ok:false}; }
   if (!data || data.action !== "askQuestion") return {matched:true,ok:false};
@@ -102,9 +126,8 @@ var trustedVisitor = String(data.__trustedVisitor || "");
 if (!/^[a-f0-9]{64}$/.test(trustedVisitor)) {
   return jsonOut({success:false,error:"untrusted origin"});
 }
-if (!reserveQuestionVisitorAttempt_(trustedVisitor, 5, 3600)) {
-  return jsonOut({success:false,error:"too many"});
-}
+// The Worker Durable Object has already atomically enforced the 15/hour visitor quota.
+// The signed one-time nonce was consumed above, so replaying this envelope is rejected.
 ```
 
 Add the disposable best-effort reservation helper:
