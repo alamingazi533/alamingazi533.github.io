@@ -5345,7 +5345,6 @@ function configuredApplicationFee_() {
     // concurrent requests cannot reuse the same signed token.
     if (!p.captchaToken) return jsonOut({success: false, error: "captcha"});
     const props = PropertiesService.getScriptProperties();
-    const cacheR = CacheService.getScriptCache();
     const resetLock = LockService.getScriptLock();
     let locked = false;
     let otp = "";
@@ -5360,15 +5359,14 @@ function configuredApplicationFee_() {
       if (lastSent > 0 && now - lastSent < 60 * 1000) {
         return jsonOut({success: false, error: "too soon"});
       }
-      const sendsRaw = cacheR.get("reset_sends");
-      const sends = sendsRaw === null ? 0 : (/^(0|[1-9][0-9]*)$/.test(String(sendsRaw)) && Number.isSafeInteger(Number(sendsRaw)) ? Number(sendsRaw) : null);
-      // Malformed/partial cache state must fail closed, not turn NaN into a fresh quota.
-      if (sends === null) return jsonOut({success: false, error: "temporarily unavailable"});
-      if (sends >= 5) return jsonOut({success: false, error: "too many"});
-      // CAPTCHA one-time marker must be stored successfully before any reset state changes.
+      // CAPTCHA one-time marker is consumed before reserving the durable send quota.
       if (!consumeCaptcha_(p)) return jsonOut({success: false, error: "temporarily unavailable"});
-      // Counter, CAPTCHA consumption এবং OTP state একই critical section-এ update হয়।
-      cacheR.put("reset_sends", String(sends + 1), 3600);
+      const resetQuota = consumeDurableCountersStatusCandidate_([
+        { policyId: "password_reset_send", identity: "global-reset-code" }
+      ]);
+      if (resetQuota === "limited") return jsonOut({success: false, error: "too many"});
+      if (resetQuota !== "allowed") return jsonOut({success: false, error: "temporarily unavailable"});
+      // The Worker enforces the fixed 5-per-hour quota atomically; no CacheService fallback.
       const existingOtp = props.getProperty("RESET_OTP");
       const existingTries = parseInt(props.getProperty("RESET_OTP_TRIES") || "0", 10);
       const reuseOtp = !!existingOtp && otpCreated > 0 && (now - otpCreated) < 10 * 60 * 1000 && existingTries < 5;
