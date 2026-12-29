@@ -30,6 +30,19 @@ check("Durable Counter bridge exists, pseudonymizes identities, signs fixed-poli
     and 'return "unavailable"' in gs,
     "F-1209: every referenced bridge helper must exist; identities must be HMAC-pseudonymized, Worker URL must be same-origin and exact-path, and bridge failures must be explicit")
 
+check("Durable Counter endpoint host rejects IP literals and non-public/reserved hostnames",
+    "function edgeCounterHostIsValid_(host)" in gs
+    and 'host.indexOf(".") < 1' in gs
+    and 'host.endsWith(".localhost")' in gs
+    and 'host.endsWith(".local")' in gs
+    and 'host.endsWith(".internal")' in gs
+    and 'host.endsWith(".test")' in gs
+    and 'host.endsWith(".invalid")' in gs
+    and 'host.endsWith(".example")' in gs
+    and 'edgeCounterHostIsValid_(endpointMatch[1])' in gs
+    and 'edgeCounterHostIsValid_(questionMatch[1])' in gs,
+    "F-1209/F-1183: Script Properties endpoints must be valid public DNS hostnames, not IPv4/alternate numeric forms or local/reserved names")
+
 # Generated public-page templates must retain a semantic main landmark.
 # This guards the Apps Script generator; committed static HTML is checked
 # separately by the browser regression workflow.
