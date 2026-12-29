@@ -882,7 +882,7 @@ check("TOTP failure and password-reset send quotas use durable counters",
     "F-1209: TOTP failures and password-reset sends use atomic durable quotas; successful TOTP rotates a server-side epoch to clear prior failures")
 
 reset_start = gs.find('if (p.action === "resetPassword")')
-reset_block = gs[reset_start:reset_start + 2400] if reset_start >= 0 else ""
+reset_block = gs[reset_start:reset_start + 5000] if reset_start >= 0 else ""
 
 check("Password-reset OTP failures remain atomic under ScriptLock",
     reset_start >= 0
