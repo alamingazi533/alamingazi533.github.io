@@ -1939,11 +1939,11 @@ function blogExcerpt(text, len){
   const chars = Array.from(t);
   if(chars.length <= limit) return t;
   let cut = chars.slice(0, limit).join('');
-  const boundary = cut.search(/\\s+\\S*$/u);
+  const boundary = cut.search(/\s+\S*$/u);
   if(boundary > 0){
     cut = cut.slice(0, boundary);
   }else{
-    const nextSpace = chars.slice(limit).join('').search(/\\s/u);
+    const nextSpace = chars.slice(limit).join('').search(/\s/u);
     if(nextSpace >= 0) cut = chars.slice(0, limit + nextSpace).join('');
   }
   return cut.trim() + '…';

@@ -32,7 +32,7 @@ require("if(countrySelect.options.length <= 1) await loadGlobalCountries();" in 
 
 # Shared excerpts (including dynamic post metadata) must never end on a partial word.
 excerpt_start = app.index("function blogExcerpt(")
-excerpt_end = app.index("\\n}", excerpt_start) + 2
+excerpt_end = app.index("\n}", excerpt_start) + 2
 excerpt_fn = app[excerpt_start:excerpt_end]
 node_test = r"""
 const cases = [
@@ -50,7 +50,7 @@ for (const [input, limit, expected] of cases) {
   }
 }
 """
-subprocess.run(["node", "-e", excerpt_fn + "\\n" + node_test], check=True)
+subprocess.run(["node", "-e", excerpt_fn + "\n" + node_test], check=True)
 require("const postExcerpt = blogExcerpt(post.content, 155);" in app,
         "dynamic post metadata no longer uses the shared safe excerpt helper")
 
