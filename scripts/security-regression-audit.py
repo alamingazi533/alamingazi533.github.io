@@ -648,6 +648,26 @@ check("Post view/click/like counters keep atomic increment under ScriptLock with
     and all("lock.releaseLock()" in counter_actions[name] for name in ("trackPostView", "trackPostClick", "likePost")),
     "F-1210: retain serialized read-increment-write and lock release, but avoid loading every Posts column for public counters")
 
+# Secondary audit logging/cache work must not extend the shared project lock.
+for action_name, action_end, lock_name, secondary_terms in [
+    ("saveApp", 'if (p.action === "setAppHidden")', "saLock", ("clearCache(", "logAdminActivity_(")),
+    ("setAppHidden", '// ============ অ্যাডমিন: snapshot.json', "shLock", ("clearCache(", "logAdminActivity_(")),
+    ("addBlocked", 'if (p.action === "removeBlocked")', "bLock", ("logAdminActivity_(",)),
+    ("removeBlocked", '// ============ অ্যাডমিন: পুরোনো আবেদনের ব্যক্তিগত তথ্য আর্কাইভ', "bRemoveLock", ("logAdminActivity_(",)),
+]:
+    action_start = gs.find('if (p.action === "' + action_name + '")')
+    action_stop = gs.find(action_end, action_start)
+    block = gs[action_start:action_stop] if action_start >= 0 and action_stop > action_start else ""
+    release = block.find(lock_name + ".releaseLock()")
+    after = block[release:] if release >= 0 else ""
+    check(action_name + " moves secondary cache/audit work outside ScriptLock",
+        release >= 0
+        and all(term not in block[:release] for term in secondary_terms)
+        and all(term in after for term in secondary_terms)
+        and after.find(secondary_terms[-1]) > after.find(lock_name + ".releaseLock()"),
+        "F-1210: keep the primary sheet mutation serialized, but move cache invalidation and audit logging after lock release")
+
+
 check("Backup folder listing is capped and backup creation actions authenticate",
     'backups: bl.slice(0, 30)' in gs
     and 'if (p.action === "backupNow")' in gs
