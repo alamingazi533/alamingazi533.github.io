@@ -100,6 +100,35 @@ Required next design gate:
 3. Do not put a proxy secret in HTML/JavaScript, public GitHub files, or query strings.
 4. Do not change the live deployment or existing public endpoint as part of this design-only work.
 
+## Cloudflare Workers Free technical-fit evaluation — 2026-12-29
+
+A source-only candidate now exists at `security-fixes/edge-worker-candidate/`. Cloudflare Workers Free is a technically plausible experiment, not an approved production dependency or a confirmed security closure.
+
+Official platform documentation currently states:
+- Workers Free includes 100,000 requests per day account-wide and 10 ms CPU time per invocation.
+- Deployed Workers' global `fetch()` blocks direct IP-literal targets and hostnames resolving to private, loopback, link-local, broadcast, or internal Cloudflare ranges.
+- For untrusted URLs, redirects can be rejected or handled manually; this candidate uses manual handling and does not follow user-controlled redirects.
+- Cloudflare documents a fail-closed mode for security-critical Worker routes; the question route must not silently bypass the Worker if an account limit is reached.
+
+References (re-check before deployment):
+- https://developers.cloudflare.com/workers/platform/limits/
+- https://developers.cloudflare.com/workers/runtime-apis/fetch/
+- https://developers.cloudflare.com/workers/runtime-apis/request/
+- https://www.cloudflare.com/plans/developer-platform-pricing/
+
+Candidate implementation boundaries:
+- `/egress` is intended for signed Apps Script-to-Worker calls and returns status/redirect metadata only. It does not follow redirects and cancels response bodies.
+- `/api/question` is intended to accept only the reader-question action, derive a pseudonymous visitor key from Cloudflare's edge-provided client IP, and forward a short-lived HMAC envelope to one fixed Apps Script deployment.
+- The Apps Script integration is documented separately in `security-fixes/edge-worker-candidate/APPS-SCRIPT-INTEGRATION-PATCH.md`; it is not applied to the production script.
+- Worker unit tests cover URL parsing/rejection, HMAC primitives, and bounded body reading. The first isolated unit-test workflow completed successfully; later body-boundary additions still require a fresh run before this candidate is treated as tested.
+- No Cloudflare account, Worker, secret, route, DNS record, or production configuration was created.
+
+Residual blockers:
+1. Cloudflare's documented fetch protections are promising but must be verified in a deployed disposable Worker against mixed DNS answers, rebinding, IPv4/IPv6, redirects, and timeouts.
+2. Apps Script must reject unsigned direct `askQuestion` requests and ignore caller-forged visitor fields. The candidate uses a signed body envelope because Apps Script web-app event objects do not expose arbitrary request headers.
+3. The per-visitor counter still uses evictable CacheService under ScriptLock in the disposable patch. It is best-effort, can reset after eviction, and adds project-wide lock contention. F-1209 and F-1210 remain separate blockers.
+4. Worker Free quotas, fail-closed routing behavior, privacy/retention terms, and origin-bypass controls must be reviewed before any deployment.
+
 ## Explicit non-decisions
 
 - No proxy, vendor, database, identity provider, paid plan, or new account is selected.
