@@ -1351,8 +1351,9 @@ function globalRateLimited_(name, max, windowSec, failClosed) {
     policy = { id: "visit_duration", max: 8, window: 60, closed: true, identity: key.slice(15) };
   }
   // Unknown or mismatched callers never choose their own limit or window.
-  if (!policy || Number(max) !== policy.max || Number(windowSec) !== policy.window ||
-      !policy.identity || policy.identity.length > 512) return !!failClosed || !!(policy && policy.closed);
+  if (!policy) return true;
+  if (Number(max) !== policy.max || Number(windowSec) !== policy.window ||
+      !policy.identity || policy.identity.length > 512) return policy.closed || !!failClosed;
   const status = consumeDurableCountersStatusCandidate_([
     { policyId: policy.id, identity: policy.identity }
   ]);
