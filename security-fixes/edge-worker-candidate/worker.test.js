@@ -671,6 +671,9 @@ function makeAtomicCounterState() {
   const sql = {
     exec(statement, ...args) {
       if (statement.startsWith("CREATE TABLE") || statement.startsWith("CREATE INDEX")) return { toArray: () => [] };
+      if (statement === "BEGIN IMMEDIATE") { this.snapshot = events.map(x => ({ ...x })); return { toArray: () => [] }; }
+      if (statement === "COMMIT") { this.snapshot = null; return { toArray: () => [] }; }
+      if (statement === "ROLLBACK") { events.splice(0, events.length, ...(this.snapshot || [])); this.snapshot = null; return { toArray: () => [] }; }
       if (statement.startsWith("DELETE FROM rate_counter_events")) {
         for (let i = events.length - 1; i >= 0; i--) {
           const matches = statement.includes("policy_id = ?") ? events[i].policy_id === args[0] && events[i].created_at <= args[1] : events[i].created_at <= args[0];
@@ -751,37 +754,35 @@ test("F-1209 atomic counter fails closed on storage errors", async () => {
 });
 
 
-test("F-1209 authenticated counter bridge resolves fixed policy and calls only internal DO binding", async () => {
+test("F-1209 authenticated counter bridge resolves fixed policies for one atomic batch", async () => {
   const secret = "candidate-only-secret-with-sufficient-length";
   const timestamp = String(Date.now());
-  const policyId = "registration_global";
-  const bucketKey = "a".repeat(64);
-  const requestId = "b".repeat(32);
-  const canonical = timestamp + "\n" + policyId + "\n" + bucketKey + "\n" + requestId;
+  const requests = [
+    { policyId: "receipt_application", bucketKey: "a".repeat(64), requestId: "b".repeat(32) },
+    { policyId: "receipt_global", bucketKey: "c".repeat(64), requestId: "d".repeat(32) }
+  ].sort((a, b) => a.policyId.localeCompare(b.policyId));
+  const canonical = timestamp + "\n" + requests.map(x => [x.policyId, x.bucketKey, x.requestId].join("\n")).join("\n");
   const signature = await hmacHex(secret, canonical);
   let calls = 0;
   const binding = {
     idFromName(name) { assert.equal(name, "global-security-counters"); return name; },
-    get() {
-      return { async fetch(url, init) {
-        assert.equal(url, "https://rate-counter/consume");
-        const payload = JSON.parse(init.body);
-        assert.equal(payload.policyId, policyId);
-        assert.equal(payload.limit, 60);
-        assert.equal(payload.windowSeconds, 3600);
-        assert.equal(payload.bucketKey, bucketKey);
-        assert.equal(payload.requestId, requestId);
-        calls++;
-        return new Response(JSON.stringify({ allowed: true, remaining: 59 }), { status: 200 });
-      }};
-    }
+    get() { return { async fetch(url, init) {
+      assert.equal(url, "https://rate-counter/consume");
+      const payload = JSON.parse(init.body);
+      assert.equal(payload.action, "consumeBatch");
+      assert.deepEqual(payload.requests.map(x => [x.policyId, x.limit, x.windowSeconds]), [
+        ["receipt_application", 5, 3600], ["receipt_global", 60, 3600]
+      ]);
+      calls++;
+      return new Response(JSON.stringify({ allowed: true, remaining: 4 }), { status: 200 });
+    }}; }
   };
   const response = await worker.fetch(new Request("https://worker.test/internal/rate-counter", {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ timestamp, policyId, bucketKey, requestId, signature })
+    body: JSON.stringify({ timestamp, requests, signature })
   }), { EDGE_HMAC_SECRET: secret, RATE_COUNTER: binding });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { allowed: true, remaining: 59 });
+  assert.deepEqual(await response.json(), { allowed: true, remaining: 4 });
   assert.equal(calls, 1);
 });
 
@@ -1024,4 +1025,45 @@ test("F-1209 Worker counter bridge rejects stale signed requests before Durable 
   }), { EDGE_HMAC_SECRET: secret, RATE_COUNTER: binding });
   assert.equal(response.status, 400);
   assert.equal(calls, 0);
+});
+
+
+test("F-1209 receipt counters consume atomically: denial of either policy inserts neither", async () => {
+  const state = makeAtomicCounterState();
+  const counter = new AtomicRateCounter(state);
+  const batch = (g, a) => ({
+    action: "consumeBatch",
+    requests: [
+      { policyId: "receipt_global", bucketKey: "a".repeat(64), requestId: g, limit: 2, windowSeconds: 3600 },
+      { policyId: "receipt_application", bucketKey: "b".repeat(64), requestId: a, limit: 1, windowSeconds: 3600 }
+    ]
+  });
+  assert.equal((await atomicCounterCall(counter, batch("1".repeat(32), "2".repeat(32)))).status, 200);
+  assert.equal(state.events.length, 2);
+  const denied = await atomicCounterCall(counter, batch("3".repeat(32), "4".repeat(32)));
+  assert.equal(denied.status, 429);
+  assert.equal(state.events.length, 2, "denied batch must not consume the global counter");
+});
+
+test("F-1209 receipt multi-counter batch is serialized under concurrency", async () => {
+  const state = makeAtomicCounterState();
+  const counter = new AtomicRateCounter(state);
+  const calls = Array.from({ length: 8 }, (_, i) => atomicCounterCall(counter, {
+    action: "consumeBatch",
+    requests: [
+      { policyId: "receipt_global", bucketKey: "a".repeat(64), requestId: (i + 1).toString(16).padStart(32, "0"), limit: 3, windowSeconds: 3600 },
+      { policyId: "receipt_application", bucketKey: "b".repeat(64), requestId: (i + 20).toString(16).padStart(32, "0"), limit: 2, windowSeconds: 3600 }
+    ]
+  }));
+  const results = await Promise.all(calls);
+  assert.equal(results.filter(x => x.status === 200).length, 2);
+  assert.equal(results.filter(x => x.status === 429).length, 6);
+  assert.equal(state.events.length, 4);
+});
+
+test("F-1209 multi-counter batch rejects duplicate and oversized policy sets", async () => {
+  const counter = new AtomicRateCounter(makeAtomicCounterState());
+  const item = { policyId: "receipt_global", bucketKey: "a".repeat(64), requestId: "1".repeat(32), limit: 60, windowSeconds: 3600 };
+  assert.equal((await atomicCounterCall(counter, { action: "consumeBatch", requests: [item, { ...item, requestId: "2".repeat(32) }] })).status, 400);
+  assert.equal((await atomicCounterCall(counter, { action: "consumeBatch", requests: [item, item, item, item, item, item] })).status, 400);
 });
