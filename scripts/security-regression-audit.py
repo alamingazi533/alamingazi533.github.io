@@ -521,7 +521,7 @@ check("Receipt recovery uses one atomic durable batch for global and per-applica
     and 'consumeDurableCountersCandidate_([' in gs
     and 'policyId: "receipt_global"' in gs
     and 'policyId: "receipt_application"' in gs
-    and 'No cache fallback' in gs,
+    and 'no cache fallback' in gs,
     "F-1209: both receipt limits must be consumed atomically through the fixed-policy Durable Object bridge")
 check("Registration evidence upload validates MIME type and byte size",
     'function validateUpload_(base64Value,fileName,mimeType,maxBytes,allowedTypes)' in gs
