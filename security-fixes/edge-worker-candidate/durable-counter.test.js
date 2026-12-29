@@ -36,6 +36,14 @@ function makeState() {
     blockConcurrencyWhile(fn) { const next = queue.then(fn); queue = next.catch(() => {}); return next; },
     storage: {
       sql,
+      transactionSync(fn) {
+        const snapshot = events.map(item => ({ ...item }));
+        try { return fn(); }
+        catch (error) {
+          events.splice(0, events.length, ...snapshot);
+          throw error;
+        }
+      },
       async getAlarm() { return alarm; },
       async setAlarm(value) { alarm = value; alarmWrites++; }
     },
