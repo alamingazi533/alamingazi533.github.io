@@ -1174,5 +1174,5 @@ test("F-1209 Apps Script Durable Counter bridge signs pseudonymous fixed-policy 
   assert.equal(consume([{ policyId: "unknown_policy", identity: "x" }]), "unavailable");
   properties.EDGE_RATE_COUNTER_URL = "https://attacker.example/internal/rate-counter";
   assert.equal(consume([{ policyId: "receipt_global", identity: "global" }]), "unavailable");
-  assert.equal(fetchCalls, beforeInvalid + 2);
+  assert.equal(fetchCalls, beforeInvalid, "invalid policy and cross-origin endpoint must not reach the Worker");
 });
