@@ -1405,3 +1405,14 @@ Resume at **F-954**. Add the two latest batch check titles and evidence when rec
 - Updated scripts/security-regression-audit.py to assert the durable CAPTCHA route and absence of the old capused_ cache marker / CAPTCHA ScriptLock. Added Worker tests for first-use success, replay rejection and signed endpoint authentication.
 - **Scope limitation:** CAPTCHA issuance rolling-window state, registration identity attempts, receipt attempts and other globalRateLimited_ buckets still use CacheService. F-1209 remains WARN/OPEN until those paths are separately addressed and real Durable Object + Apps Script runtime tests pass. F-1210 remains WARN; the candidate removes one shared lock use but no complete lock contention measurement exists.
 - **Verification boundary:** the current Actions runs for the candidate changes are queued; no new PASS is claimed. No live Apps Script property, production deployment, Sheet/Drive data, trigger, email, Cloudflare account, Worker or route was changed. PR #226 remains Draft/unmerged.
+
+
+## F-1235 — Fail-closed parsing for OTP-related cache counters — 2026-12-29
+
+Static review found two security-sensitive counters still used permissive `parseInt(value || "0")` parsing:
+- TOTP login failure counter `otp_fail`.
+- Password-reset send counter `reset_sends`.
+
+A malformed/partially numeric cache value could parse to `NaN`; comparisons such as `NaN >= 5` are false, silently bypassing the intended throttle. Updated the candidate source to accept only canonical non-negative decimal integers within JavaScript's safe-integer range. Missing cache entries still begin at zero because CacheService eviction remains a separate durability limitation; malformed entries now fail closed with a temporary-unavailable response.
+
+Added a source regression assertion to `scripts/security-regression-audit.py`. This is a candidate-only hardening change. It does not make CacheService durable, prove early-eviction behavior, or close F-1209. New-head GitHub Actions validation is pending; no production Apps Script, properties, Sheets, Drive, triggers, email, or deployment changed.
