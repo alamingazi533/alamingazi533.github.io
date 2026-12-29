@@ -1168,6 +1168,36 @@ check("Deferred sync converts static-index failure into a bounded scheduled retr
     and 'finally { releaseSyncRun_(owner); }' in deferred_code,
     "F-1237: a failed static sync must release its run claim, record the failure, schedule at most three delayed retries, then log exhaustion")
 
+# F-1239: every static-sync retry path must surface scheduling failures and never report false success.
+schedule_start = gs.find("function scheduleSync_(ms)")
+schedule_end = gs.find("function getAppsSheet_()", schedule_start)
+schedule_code = gs[schedule_start:schedule_end] if schedule_start >= 0 and schedule_end > schedule_start else ""
+admin_sync_start = gs.find('if (p.action === "adminSyncAll")')
+admin_sync_end = gs.find('if (p.action === "publishSnapshot")', admin_sync_start)
+admin_sync_code = gs[admin_sync_start:admin_sync_end] if admin_sync_start >= 0 and admin_sync_end > admin_sync_start else ""
+check("Retry trigger failures are persisted and logged; fallback sync validates snapshot and static-sync results",
+    bool(schedule_code)
+    and 'function logSyncScheduleFailure_' in schedule_code
+    and 'logAdminActivity_("sync_retry_schedule_failed", detail)' in schedule_code
+    and 'function queueSyncRetry_' in schedule_code
+    and 'if (!snap || !snap.ok) throw new Error("snapshot:' in schedule_code
+    and 'if (!sync || !sync.ok) throw new Error("static sync:' in schedule_code
+    and 'queueSyncRetry_("autoSnapshot fallback", err)' in schedule_code,
+    "F-1239: fallback must not swallow snapshot/static-sync failures, and trigger creation errors must be persisted/logged")
+check("Deferred sync records retry-queue failures and does not silently lose pending work",
+    'if (!scheduleSync_(60000))' in schedule_code
+    and 'queueSyncRetry_("runDeferredSync", failure)' in schedule_code
+    and 'queueSyncRetry_("runDeferredSync pending pages"' in schedule_code
+    and 'SYNC_LAST_ERROR' in schedule_code,
+    "F-1239: claim, failure, and continuation retry paths must leave an observable error if trigger scheduling fails")
+check("Admin Sync All reports partial completion when remaining pages cannot be scheduled",
+    bool(admin_sync_code)
+    and 'let retryQueued = true;' in admin_sync_code
+    and 'if (!retryQueued) {' in admin_sync_code
+    and 'retryScheduled:false' in admin_sync_code
+    and 'success:false' in admin_sync_code,
+    "F-1239: adminSyncAll must not report success when pending pages remain and the retry trigger could not be created")
+
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
     print(f"{'PASS' if ok else 'FAIL'}: {name}")
