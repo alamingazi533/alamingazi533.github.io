@@ -26,7 +26,11 @@ scanner_path = Path("scripts/security-supply-chain-audit.py")
 spec = importlib.util.spec_from_file_location("security_supply_chain_audit", scanner_path)
 scanner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(scanner)
-valid_loader = "loadExternalScriptOnce('https://cdn.example.test/lib.js','lib-sdk','sha512-abc==');"
+valid_loader = """await loadExternalScriptOnce(
+    'https://cdn.example.test/lib.js',
+    'lib-sdk',
+    'sha512-abc=='
+);"""
 valid_match = next(scanner.RUNTIME_PATTERNS[1][1].finditer(valid_loader))
 if not scanner.runtime_has_sri(valid_loader, "script-loader-call", valid_match):
     raise SystemExit("Inventory scanner failed to recognize shared-loader SRI.")
@@ -34,6 +38,10 @@ missing_loader = "loadExternalScriptOnce('https://cdn.example.test/lib.js','lib-
 missing_match = next(scanner.RUNTIME_PATTERNS[1][1].finditer(missing_loader))
 if scanner.runtime_has_sri(missing_loader, "script-loader-call", missing_match):
     raise SystemExit("Inventory scanner incorrectly accepted a loader without SRI.")
+wrong_url_loader = "loadExternalScriptOnce('https://cdn.example.test/other.js','lib-sdk','sha512-abc==');"
+wrong_url_match = next(scanner.RUNTIME_PATTERNS[1][1].finditer(wrong_url_loader))
+if scanner.runtime_has_sri(wrong_url_loader, "script-loader-call", wrong_url_match):
+    raise SystemExit("Inventory scanner accepted SRI from a different URL.")
 print("PASS inventory scanner recognizes shared-loader SRI in HTML and JS sources.")
 
 for url, expected in ASSETS.items():
