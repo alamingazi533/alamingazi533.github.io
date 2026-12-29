@@ -1154,6 +1154,20 @@ check("Static sync fails closed and preserves retry state when any hub/index wri
     and 'return { ok: false, pending: pendingNow, error: "index update failed: " + indexFailures.join(", ") }' in sync_code,
     "F-1235: any failed hub/sitemap/RSS/category write must return ok:false and must not advance the successful index signature")
 
+# F-1237: deferred sync must schedule bounded retries after static index failure.
+deferred_start = gs.find("function runDeferredSync_()")
+deferred_end = gs.find("\\nfunction getAppsSheet_()", deferred_start)
+deferred_code = gs[deferred_start:deferred_end] if deferred_start >= 0 and deferred_end > deferred_start else ""
+check("Deferred sync converts static-index failure into a bounded scheduled retry",
+    bool(deferred_code)
+    and 'if (!r || !r.ok) throw new Error("static sync: " + ((r && r.error) || "unknown"))' in deferred_code
+    and 'pr.setProperty("SYNC_LAST_ERROR", failure)' in deferred_code
+    and 'const retry = Number(pr.getProperty("SYNC_RETRY_COUNT") || 0) + 1' in deferred_code
+    and 'if (retry <= 3) scheduleSync_(Math.min(5 * 60000 * retry, 30 * 60000))' in deferred_code
+    and 'else logAdminActivity_("deferred_sync_failed", "retry limit reached: " + failure)' in deferred_code
+    and 'finally { releaseSyncRun_(owner); }' in deferred_code,
+    "F-1237: a failed static sync must release its run claim, record the failure, schedule at most three delayed retries, then log exhaustion")
+
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
     print(f"{'PASS' if ok else 'FAIL'}: {name}")
