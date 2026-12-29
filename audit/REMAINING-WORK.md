@@ -7,6 +7,36 @@ Verified candidate head: `d341d13f06930715d51987e16e9ba96aa64a47d9`
 
 This file lists unfinished work only. Completed workflow evidence is preserved in PR comments and [REMAINING-WORK-HISTORY-2026-12-29.md](./REMAINING-WORK-HISTORY-2026-12-29.md). Do not rerun completed checks unless relevant code changes or a workflow fails.
 
+## Latest exact-head verification — 2026-12-29
+
+Current candidate head: `0d156a19202452ba8fba244990cfcb23eaeb4936`.
+
+All five workflows attached to this exact commit completed **SUCCESS**:
+- Site Safety Checks — run [52479157687](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52479157687).
+- Workflow Security Policy — run [52479157801](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52479157801).
+- Edge Worker Candidate Unit Tests — run [52479157702](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52479157702).
+- DevTools-throttled mobile LCP — run [52479157709](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52479157709); artifact [18127365797](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52479157709), SHA-256 `18104b91382a4e3e8650dfe9832bdda47197e78270ba84003d19d92ccfe7770b`.
+- Lighthouse mobile/desktop audit — run [52479157691](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52479157691); artifact [18126389031](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52479157691), SHA-256 `85f4fe386a52822598d9a46ad16c7701ee4a290f44d445aa122757480206a0aa`.
+
+Additional report artifacts:
+- Site link/reader audit [18127720899](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52479157687), expires 2027-01-12.
+- SEO/security audit [18126492859](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52479157687), expires 2027-01-12.
+
+### Latest DevTools-throttled LCP
+- Post `015e8dc1`: 4,050 ms; TTFB 629 ms, resource-load delay 148 ms, image download 3,264 ms, render delay 8 ms. The LCP is the Googleusercontent hero image; image-delivery insight estimates ~106 KiB savings. It is already discoverable/high-priority; another preload hint is not indicated.
+- Post `53cca926`: 1,901 ms; TTFB 592 ms, resource-load delay 40 ms, image download 1,221 ms, render delay 49 ms.
+- These are lab/DevTools-throttled observations, not CrUX field data.
+
+### Other latest audit evidence
+- Link audit: 855 internal pages and 1,534 images checked with zero broken/unreachable; 427 external URLs checked, zero broken/unreachable and one rate-limited response. Redirects were classified; no redirect loops or HTTPS downgrades.
+- Reader audit: 439 sitemap URLs, zero reader-audit failures.
+- SEO structure: BreadcrumbList 415/415; 414/414 indexable posts have inbound static links; zero potential orphan indexable posts.
+- Meta descriptions: 415 generated pages; no missing/duplicate descriptions and no social/BlogPosting parity mismatch, but 106 possible mid-word cutoffs at the 155-character boundary remain report-only for content-safe review.
+- Privacy runtime: 30 third-party request groups across 14 vendor hosts, zero audit failures. Five Apps Script requests were blocked before dispatch; production Apps Script/Sheets were not contacted.
+- All reports are diagnostic only; no content, vendor integration, production setting, Apps Script deployment, Sheet or Drive data was changed.
+
+This supersedes the earlier exact-head workflow list below for current CI status. The four security findings F-1183, F-1195, F-1209 and F-1210 remain WARN / OPEN; green CI and lab reports do not close runtime security blockers. PR #226 remains Draft and unmerged.
+
 ## Verified complete on the current head
 
 All five workflows attached to the exact current head completed SUCCESS:
