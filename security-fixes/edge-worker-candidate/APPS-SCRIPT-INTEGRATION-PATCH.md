@@ -48,7 +48,7 @@ function consumeEdgeQuestionNonce_(nonce) {
   var endpoint = PropertiesService.getScriptProperties().getProperty("EDGE_CONSUME_URL");
   if (!endpoint || !/^https:\\/\\//.test(endpoint) || !/^[a-f0-9]{32}$/.test(String(nonce))) return false;
   var timestamp = String(Date.now());
-  var signature = edgeHmacHex_(timestamp + "\\n" + String(nonce));
+  var signature = edgeHmacHex_(timestamp + "\n" + String(nonce));
   try {
     var response = UrlFetchApp.fetch(endpoint, {
       method: "post",
@@ -81,10 +81,11 @@ function unwrapTrustedEdgeQuestion_(e) {
   var signature = String(edge.signature || "");
   var age = Date.now() - Number(timestamp);
   if (!/^\d{13}$/.test(timestamp) || !/^[a-f0-9]{64}$/.test(visitor) ||
-      !Number.isFinite(age) || age < -5000 || age > 30000 || body.length > 8192) {
+      !/^[a-f0-9]{32}$/.test(nonce) || !Number.isFinite(age) ||
+      age < -5000 || age > 30000 || body.length > 8192) {
     return {matched:true,ok:false};
   }
-  var message = timestamp + "\n" + visitor + "\n" + edgeSha256Hex_(body);
+  var message = timestamp + "\n" + visitor + "\n" + nonce + "\n" + edgeSha256Hex_(body);
   if (!edgeConstantTimeEqual_(edgeHmacHex_(message), signature)) {
     return {matched:true,ok:false};
   }
@@ -130,31 +131,7 @@ if (!/^[a-f0-9]{64}$/.test(trustedVisitor)) {
 // The signed one-time nonce was consumed above, so replaying this envelope is rejected.
 ```
 
-Add the disposable best-effort reservation helper:
-
-```javascript
-function reserveQuestionVisitorAttempt_(visitor, max, windowSec) {
-  var lock = LockService.getScriptLock(), locked = false;
-  try {
-    locked = lock.tryLock(1500);
-    if (!locked) return false;
-    var cache = CacheService.getScriptCache();
-    var bucket = Math.floor(Date.now() / (windowSec * 1000));
-    var key = "askqv_" + visitor + "_" + bucket;
-    var raw = cache.get(key);
-    var count = raw === null ? 0 : Number(raw);
-    if (!Number.isSafeInteger(count) || count < 0 || count >= max) return false;
-    cache.put(key, String(count + 1), windowSec + 5);
-    return true;
-  } catch (_) {
-    return false;
-  } finally {
-    if (locked) { try { lock.releaseLock(); } catch (_) {} }
-  }
-}
-```
-
-**Important:** this per-visitor counter uses CacheService and can reset after eviction. It is a disposable test implementation only; it does not close F-1209 and must not be represented as a durable quota. It also adds ScriptLock contention and requires concurrency testing.
+The former CacheService reservation helper is intentionally omitted. The Worker SQLite Durable Object enforces the rolling 15/hour visitor quota, while the signed one-time nonce is consumed here to reject replay. Keep F-1209 separate for other Apps Script CacheService users.
 
 ## 3. Signed egress helper for F-1183
 
