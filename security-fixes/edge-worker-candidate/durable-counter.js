@@ -11,14 +11,14 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
 export class AtomicRateCounter {
   constructor(state) {
     this.state = state;
-    this.ready = state.blockConcurrencyWhile(() => {
+    this.ready = Promise.resolve().then(() => state.blockConcurrencyWhile(() => {
       state.storage.sql.exec(
         "CREATE TABLE IF NOT EXISTS rate_counter_events (policy_id TEXT NOT NULL, bucket_key TEXT NOT NULL, request_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(policy_id, request_id))"
       );
       state.storage.sql.exec(
         "CREATE INDEX IF NOT EXISTS rate_counter_bucket_time ON rate_counter_events(policy_id, bucket_key, created_at)"
       );
-    });
+    }));
   }
 
   async fetch(request) {
@@ -40,8 +40,8 @@ export class AtomicRateCounter {
       return json({ error: "invalid_counter_request" }, 400);
     }
 
-    await this.ready;
     try {
+      await this.ready;
       return await this.state.blockConcurrencyWhile(async () => {
         const sql = this.state.storage.sql;
         const now = Date.now();
