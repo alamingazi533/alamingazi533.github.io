@@ -1,3 +1,5 @@
+import { AtomicRateCounter } from "./durable-counter.js";
+export { AtomicRateCounter };
 /**
  * Experimental Cloudflare Worker candidate for F-1183 and F-1195.
  * No secrets or production URLs are included. Do not deploy as-is.
