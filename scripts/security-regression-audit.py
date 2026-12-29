@@ -509,12 +509,13 @@ check("Visit duration updates use a bounded rate limiter and lock",
     'globalRateLimited_("visit_duration_" + vid, 8, 60, true)' in gs
     and 'durationLock.tryLock(3000)' in gs,
     "F-1201/F-1202: duration writes must serialize and be endpoint-rate-limited")
-check("CAPTCHA issuance uses a lock-protected rolling-window reservation",
-    'function reserveCaptchaIssue_()' in gs
-    and 'lock.tryLock(3000)' in gs
-    and 'const cutoff = now - 60000' in gs
+captcha_issue_fn = gs[gs.index('function reserveCaptchaIssue_()'):gs.index('\n}', gs.index('function reserveCaptchaIssue_()')) + 2]
+check("CAPTCHA issuance delegates to the fixed durable Worker counter and fails closed",
+    'return consumeDurableCounterCandidate_("captcha_issue", "global");' in captcha_issue_fn
+    and 'CacheService.' not in captcha_issue_fn
+    and 'LockService.' not in captcha_issue_fn
     and 'if (!reserveCaptchaIssue_())' in gs,
-    "F-1204/F-1208: CAPTCHA issuance reservation must serialize the rolling window and fail closed on reservation failure")
+    "F-1204/F-1208/F-1209: CAPTCHA issuance must use the fixed 120-per-60-second durable policy; unavailable bridge denies issuance")
 check("Receipt recovery counters reject malformed, partial, and unsafe cache values",
     'function reserveReceiptAttempt_(appId)' in gs
     and 'function readCounter_(key)' in gs
@@ -797,11 +798,11 @@ check("CAPTCHA issuance endpoint returns an explicit throttling outcome",
     and 'error:"captcha_rate_limited", rateLimited:true' in gs,
     "F-1206: frontend/API contract must expose a distinct rate-limited CAPTCHA issuance response")
 
-check("CAPTCHA rolling-window limit is a best-effort CacheService counter protected by ScriptLock",
-    'function reserveCaptchaIssue_()' in gs
-    and 'CacheService.getScriptCache()' in gs
-    and 'lock.tryLock(3000)' in gs,
-    "F-1207: document and test the temporary cache-backed counter and lock contention limitations")
+check("CAPTCHA issuance no longer uses an evictable CacheService rolling window",
+    'return consumeDurableCounterCandidate_("captcha_issue", "global");' in captcha_issue_fn
+    and 'CacheService.' not in captcha_issue_fn
+    and 'LockService.' not in captcha_issue_fn,
+    "F-1207/F-1209: issuance quota now delegates to durable edge storage; real deployed DO proof remains required")
 
 
 # Remaining finding-specific source mappings. These remain static assertions only.
@@ -880,17 +881,16 @@ check("CAPTCHA replay consumption uses durable edge storage without ScriptLock",
     and 'const lock = LockService.getScriptLock();' not in gs[gs.index('function verifyAndConsumeCaptcha_(data)'):gs.index('// সাধারণ/public ট্রাফিক')],
     "F-1209/F-1210: one-time replay state is moved to the durable edge store; other cache state and lock scopes remain open")
 
-check("CAPTCHA rolling-window state resets when its cache key is absent",
-    'let times = raw ? JSON.parse(raw) : [];' in gs
-    and 'cache.put(key, JSON.stringify(times), 65);' in gs,
-    "F-1209: a missing/evicted rolling-window key is interpreted as an empty window")
+check("CAPTCHA issuance no longer resets when a CacheService key is absent",
+    'return consumeDurableCounterCandidate_("captcha_issue", "global");' in captcha_issue_fn
+    and 'let times = raw ? JSON.parse(raw) : [];' not in gs,
+    "F-1209: CAPTCHA rolling-window state is delegated to durable edge storage; deployed-runtime verification remains open")
 
-check("Registration and receipt counters treat missing cache entries as fresh state",
-    'const count = raw === null ? 0 : Number(raw);' in gs
+check("Registration identity uses durable storage while receipt cache eviction remains an open finding",
+    'return consumeDurableCounterCandidate_(' in gs[gs.index('function reserveRegistrationIdentityAttempt_(phone, email)'):gs.index('\n}', gs.index('function reserveRegistrationIdentityAttempt_(phone, email)')) + 2]
     and 'if (raw === null) return 0;' in gs
-    and 'function reserveRegistrationIdentityAttempt_(phone, email)' in gs
     and 'function reserveReceiptAttempt_(appId)' in gs,
-    "F-1209: registration and receipt limits also reset on early eviction; keep the finding open until durable atomic storage is validated")
+    "F-1209: registration identity is migrated in the isolated candidate; receipt counters still reset on CacheService eviction and remain open")
 
 
 # Cross-layer request/response contracts for the five admin APIs changed in PR #226.
