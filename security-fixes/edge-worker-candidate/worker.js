@@ -24,13 +24,10 @@ export class QuestionRateLimiter {
     this.state = state;
     this.ready = state.blockConcurrencyWhile(() => {
       state.storage.sql.exec(
-        "CREATE TABLE IF NOT EXISTS question_hits (visitor TEXT NOT NULL, ts INTEGER NOT NULL)"
+        "CREATE TABLE IF NOT EXISTS question_requests (nonce TEXT PRIMARY KEY, visitor TEXT NOT NULL, issued_at INTEGER NOT NULL, consumed_at INTEGER)"
       );
       state.storage.sql.exec(
-        "CREATE INDEX IF NOT EXISTS question_hits_visitor_ts ON question_hits(visitor, ts)"
-      );
-      state.storage.sql.exec(
-        "CREATE TABLE IF NOT EXISTS question_nonces (nonce TEXT PRIMARY KEY, issued_at INTEGER NOT NULL, consumed_at INTEGER)"
+        "CREATE INDEX IF NOT EXISTS question_requests_visitor_ts ON question_requests(visitor, issued_at)"
       );
       state.storage.sql.exec(
         "CREATE TABLE IF NOT EXISTS captcha_used (nonce TEXT PRIMARY KEY, used_at INTEGER NOT NULL)"
@@ -60,12 +57,12 @@ export class QuestionRateLimiter {
           const used = sql.exec("SELECT used_at FROM captcha_used WHERE nonce = ?", nonce).toArray();
           if (used.length) return json({ error: "captcha_nonce_replayed" }, 409);
           sql.exec("INSERT INTO captcha_used(nonce, used_at) VALUES(?, ?)", nonce, now);
-          await this.state.storage.setAlarm(now + 21600000);
+          if (await this.state.storage.getAlarm() === null) await this.state.storage.setAlarm(now + 3600000);
           return json({ consumed: true });
         }
         if (action === "consume") {
           const issued = sql.exec(
-            "SELECT issued_at, consumed_at FROM question_nonces WHERE nonce = ?", nonce
+            "SELECT issued_at, consumed_at FROM question_requests WHERE nonce = ?", nonce
           ).toArray();
           if (!issued.length || issued[0].consumed_at !== null ||
               !Number.isFinite(Number(issued[0].issued_at)) ||
@@ -73,16 +70,15 @@ export class QuestionRateLimiter {
               now < Number(issued[0].issued_at) - 5000) {
             return json({ error: "nonce_invalid_or_replayed" }, 401);
           }
-          sql.exec("UPDATE question_nonces SET consumed_at = ? WHERE nonce = ?", now, nonce);
+          sql.exec("UPDATE question_requests SET consumed_at = ? WHERE nonce = ?", now, nonce);
           return json({ consumed: true });
         }
         if (action !== "reserve") return json({ error: "invalid_action" }, 400);
         const visitor = String(input?.visitor || "");
         if (!/^[a-f0-9]{64}$/.test(visitor)) return json({ error: "invalid_visitor" }, 400);
-        sql.exec("DELETE FROM question_hits WHERE ts <= ?", cutoff);
-        sql.exec("DELETE FROM question_nonces WHERE issued_at <= ?", cutoff);
+        sql.exec("DELETE FROM question_requests WHERE issued_at <= ?", cutoff);
         const rows = sql.exec(
-          "SELECT COUNT(*) AS count FROM question_hits WHERE visitor = ? AND ts > ?",
+          "SELECT COUNT(*) AS count FROM question_requests WHERE visitor = ? AND issued_at > ?",
           visitor, cutoff
         ).toArray();
         const count = Number(rows?.[0]?.count);
@@ -90,9 +86,10 @@ export class QuestionRateLimiter {
           return json({ error: "quota_state_unavailable" }, 503);
         }
         if (count >= 15) return json({ allowed: false, remaining: 0 }, 429);
-        sql.exec("INSERT INTO question_hits(visitor, ts) VALUES(?, ?)", visitor, now);
-        sql.exec("INSERT INTO question_nonces(nonce, issued_at, consumed_at) VALUES(?, ?, NULL)", nonce, now);
-        await this.state.storage.setAlarm(now + 3600000);
+        sql.exec("INSERT INTO question_requests(nonce, visitor, issued_at, consumed_at) VALUES(?, ?, ?, NULL)", nonce, visitor, now);
+        if (await this.state.storage.getAlarm() === null) {
+          await this.state.storage.setAlarm(now + 3600000);
+        }
         return json({ allowed: true, remaining: 14 - count });
       });
     } catch (_) {
@@ -103,19 +100,15 @@ export class QuestionRateLimiter {
 
   async alarm() {
     const cutoff = Date.now() - 3600000;
-    this.state.storage.sql.exec("DELETE FROM question_hits WHERE ts <= ?", cutoff);
-    this.state.storage.sql.exec("DELETE FROM question_nonces WHERE issued_at <= ?", cutoff);
+    this.state.storage.sql.exec("DELETE FROM question_requests WHERE issued_at <= ?", cutoff);
     this.state.storage.sql.exec("DELETE FROM captcha_used WHERE used_at <= ?", Date.now() - 21600000);
     const rows = this.state.storage.sql.exec(
-      "SELECT COUNT(*) AS count FROM question_hits"
-    ).toArray();
-    const nonceRows = this.state.storage.sql.exec(
-      "SELECT COUNT(*) AS count FROM question_nonces"
+      "SELECT COUNT(*) AS count FROM question_requests"
     ).toArray();
     const captchaRows = this.state.storage.sql.exec(
       "SELECT COUNT(*) AS count FROM captcha_used"
     ).toArray();
-    if (Number(rows?.[0]?.count) + Number(nonceRows?.[0]?.count) + Number(captchaRows?.[0]?.count) > 0) {
+    if (Number(rows?.[0]?.count) + Number(captchaRows?.[0]?.count) > 0) {
       await this.state.storage.setAlarm(Date.now() + 3600000);
     }
   }
