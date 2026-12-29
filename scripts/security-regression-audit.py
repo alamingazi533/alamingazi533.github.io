@@ -832,21 +832,27 @@ check("Post-image scan enforces a bounded row batch",
     and 'const end = Math.min(last, start + lim - 1);' in gs,
     "F-1184: post-image scan must cap each request to at most 60 post rows")
 
-check("Reader-question submission applies an hourly cap and recent duplicate suppression",
+check("Reader-question submission requires signed edge quota and recent duplicate suppression",
     'if (data.action === "askQuestion")' in gs
-    and 'globalRateLimited_("askq", 15, 3600)' in gs
+    and 'function verifyEdgeQuestionEnvelope_(envelope)' in gs
+    and 'function consumeQuestionNonceDurably_(timestamp, nonce)' in gs
+    and 'edge_nonce_invalid_or_unavailable' in gs
     and 'qsh.getRange(Math.max(2, qlast - 29), 4, Math.min(30, qlast - 1), 1).getValues()' in gs
-    and 'if (String(qprev[qi][0]).trim() === aq)' in gs,
-    "F-1194: public question submissions must be hourly limited and deduplicated against recent questions")
+    and 'if (String(qprev[qi][0]).trim() === aq)' in gs
+    and 'globalRateLimited_("askq", 15, 3600)' not in gs,
+    "F-1194: hourly quota must be enforced by the trusted Worker Durable Object; Apps Script accepts only a signed, fresh, one-time edge envelope and still suppresses recent duplicates")
 
 
 # CacheService-backed quotas and CAPTCHA replay markers are temporary, not durable.
-check("Reader-question quota is a shared project-wide best-effort ceiling, not a per-reader quota",
-    'if (data.action === "askQuestion")' in gs
-    and 'globalRateLimited_("askq", 15, 3600)' in gs
+check("Reader-question quota is enforced per visitor by the trusted edge Worker",
+    'function verifyEdgeQuestionEnvelope_(envelope)' in gs
+    and 'data.action !== "askQuestion"' in gs
+    and 'edge_auth_required' in gs
+    and 'function consumeQuestionNonceDurably_(timestamp, nonce)' in gs
+    and 'globalRateLimited_("askq", 15, 3600)' not in gs
     and "askQd_" in site
     and "if(n >= 3)" in site,
-    "F-1195: server ceiling is shared by all visitors; browser localStorage's three-per-day check is UX-only and resettable")
+    "F-1195: trusted Worker Durable Object enforces the server-side per-visitor hourly quota; browser localStorage remains UX-only and resettable; direct unsigned Apps Script submissions are rejected")
 
 check("Global CacheService rate-limit misses reset the bucket and increments are not atomic",
     'function globalRateLimited_(name, max, windowSec, failClosed)' in gs
