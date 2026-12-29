@@ -86,6 +86,20 @@ Choose the simplest store that meets the required atomicity and durability while
 
 A single trusted edge could potentially address both F-1183 (outbound egress enforcement) and F-1195 (visitor identity), but only if its two roles are independently configured and tested. Do not assume that a proxy suitable for one role automatically provides the other. F-1209 remains a separate storage/consistency problem.
 
+### Verified Apps Script origin-bypass constraint — 2026-12-29
+
+The candidate Apps Script source exposes public `doGet(e)` and `doPost(e)` entry points. Each wrapper currently forwards requests to `doGet_internal(e)` or `doPost_internal(e)` after checking only for sensitive credential query parameters. The source does not show an edge-authentication check at these public entry points.
+
+Consequences for F-1195: an edge-supplied visitor header or token is not trustworthy while callers can invoke the Apps Script web-app URL directly. A caller can bypass the edge and submit a forged header unless the origin independently verifies a cryptographic proof that cannot be obtained by browser code, and the deployment/network design prevents or safely rejects direct-origin requests. A shared secret embedded in the public website JavaScript is not a secret and is not an acceptable origin gate.
+
+Consequences for a shared F-1183/F-1195 proxy design: routing browser traffic through an edge does not automatically route Apps Script outbound `UrlFetchApp` traffic through that edge. The egress proxy must be an explicit server-to-server integration, while inbound identity requires a separate authenticated origin boundary. These are two distinct trust paths and must be tested independently.
+
+Required next design gate:
+1. Determine whether the Apps Script deployment can be made inaccessible to untrusted direct callers without breaking existing public site/admin functionality.
+2. If that cannot be achieved safely, do not claim edge-derived per-visitor identity; keep F-1195 WARN / OPEN or redesign the public question endpoint.
+3. Do not put a proxy secret in HTML/JavaScript, public GitHub files, or query strings.
+4. Do not change the live deployment or existing public endpoint as part of this design-only work.
+
 ## Explicit non-decisions
 
 - No proxy, vendor, database, identity provider, paid plan, or new account is selected.
