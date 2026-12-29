@@ -331,6 +331,67 @@ test("question handler uses the validated Apps Script deployment URL", async () 
 });
 
 
+test("reader-question quota identity is derived from the trusted edge IP, not a client-supplied visitor field", async () => {
+  const originalFetch = globalThis.fetch;
+  const secret = "test-only-secret-with-sufficient-length";
+  const ip = "203.0.113.45";
+  let quotaVisitor = "";
+  globalThis.fetch = async () => new Response(JSON.stringify({ success: true }), { status: 200 });
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/api/question", {
+      method: "POST",
+      headers: {
+        "Origin": "https://alamingazi533.github.io",
+        "CF-Connecting-IP": ip,
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({
+        action: "askQuestion",
+        question: "A sufficiently long reader question?",
+        visitor: "f".repeat(64)
+      })
+    }), {
+      EDGE_HMAC_SECRET: secret,
+      APPS_SCRIPT_URL: "https://script.google.com/macros/s/AbCd_123/exec",
+      ALLOWED_ORIGINS: "https://alamingazi533.github.io",
+      QUESTION_LIMITER: {
+        idFromName(name) { assert.equal(name, "global-reader-question-quota"); return name; },
+        get() { return { async fetch(_url, init) {
+          quotaVisitor = JSON.parse(init.body).visitor;
+          return new Response(JSON.stringify({ allowed: true }), { status: 200 });
+        } }; }
+      }
+    });
+    assert.equal(response.status, 200);
+    assert.equal(quotaVisitor, await hmacHex(secret, "visitor:" + ip));
+    assert.notEqual(quotaVisitor, "f".repeat(64));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("reader-question route fails closed when the trusted edge IP header is absent", async () => {
+  let quotaCalls = 0;
+  const response = await worker.fetch(new Request("https://worker.test/api/question", {
+    method: "POST",
+    headers: {
+      "Origin": "https://alamingazi533.github.io",
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({ action: "askQuestion", question: "A sufficiently long reader question?" })
+  }), {
+    EDGE_HMAC_SECRET: "test-only-secret-with-sufficient-length",
+    APPS_SCRIPT_URL: "https://script.google.com/macros/s/AbCd_123/exec",
+    ALLOWED_ORIGINS: "https://alamingazi533.github.io",
+    QUESTION_LIMITER: {
+      idFromName(name) { return name; },
+      get() { return { async fetch() { quotaCalls++; return new Response("{}", { status: 200 }); } }; }
+    }
+  });
+  assert.equal(response.status, 503);
+  assert.equal(quotaCalls, 0);
+});
+
 test("question route rejects unapproved origins before contacting Apps Script", async () => {
   const originalFetch = globalThis.fetch;
   let outboundCalls = 0;
