@@ -105,7 +105,7 @@ test("egress handler authenticates timestamp and URL before outbound fetch", asy
     const secret = "test-only-secret-with-sufficient-length";
     const timestamp = String(Date.now());
     const url = "https://example.com/";
-    const signature = await hmacHex(secret, timestamp + "\\n" + url);
+    const signature = await hmacHex(secret, timestamp + "\n" + url);
     const good = await worker.fetch(new Request("https://worker.test/egress", {
       method: "POST",
       headers: { "content-type": "application/json" },
