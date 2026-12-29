@@ -169,7 +169,7 @@ test("F-1209 receipt recovery reserves global and per-application quotas in one 
     String,
     consumeDurableCountersCandidate_: requests => { calls.push(requests); return false; }
   };
-  vm.runInNewContext(functionSource + "\\nthis.reserveReceiptAttempt_ = reserveReceiptAttempt_;", context);
+  vm.runInNewContext(functionSource + String.fromCharCode(10) + "this.reserveReceiptAttempt_ = reserveReceiptAttempt_;", context);
   assert.equal(context.reserveReceiptAttempt_("APP-43806720"), false);
   assert.deepEqual(calls, [[
     { policyId: "receipt_global", identity: "global" },
