@@ -2610,17 +2610,19 @@ function doPost_internal(e) {
     const parsedFollowup = parseFollowupDate_(raw);
     if (!parsedFollowup.success) return jsonOut({success:false,error:"invalid date"});
     const dateValue = parsedFollowup.date;
-    const fLock=LockService.getScriptLock();
+    const fLock=LockService.getScriptLock(); let followupActivity="", followupSuccess=false;
     try {
       fLock.waitLock(15000);
       const resolved=findUniqueMainApplicationRowById_(sheet,data.id);
       if(!resolved.success) return jsonOut(resolved);
       if(dateValue) sheet.getRange(resolved.row,23).setValue(dateValue); else sheet.getRange(resolved.row,23).clearContent();
-      logAdminActivity_("followup_update","appId="+resolved.id+", date="+(raw||"cleared"));
+      followupActivity="appId="+resolved.id+", date="+(raw||"cleared");
       logApplicationHistory_(resolved.row,"ফলো-আপ তারিখ",raw?"ফলো-আপ: "+raw:"ফলো-আপ তারিখ মুছে দেওয়া হয়েছে");
-      return jsonOut({success:true,followupDate:raw});
+      followupSuccess=true;
     } catch(err) { return jsonOut({success:false,error:"update busy or failed"}); }
     finally { try { fLock.releaseLock(); } catch (_) {} }
+    if(followupActivity) try{logAdminActivity_("followup_update",followupActivity);}catch(_){}
+    if(followupSuccess) return jsonOut({success:true,followupDate:raw});
   }
 
   if (data.action === "submitReview") {
@@ -4859,17 +4861,19 @@ function configuredApplicationFee_() {
     const parsedFollowup = parseFollowupDate_(raw);
     if (!parsedFollowup.success) return jsonOut({success:false,error:"invalid date"});
     const dateValue = parsedFollowup.date;
-    const fLock=LockService.getScriptLock();
+    const fLock=LockService.getScriptLock(); let followupActivity="", followupSuccess=false;
     try {
       fLock.waitLock(15000);
       const resolved=findUniqueMainApplicationRowById_(sheet,p.id);
       if(!resolved.success)return jsonOut(resolved);
       if(dateValue)sheet.getRange(resolved.row,23).setValue(dateValue);else sheet.getRange(resolved.row,23).clearContent();
-      logAdminActivity_("followup_update","appId="+resolved.id+", date="+(raw||"cleared"));
+      followupActivity="appId="+resolved.id+", date="+(raw||"cleared");
       logApplicationHistory_(resolved.row,"ফলো-আপ তারিখ",raw?"ফলো-আপ: "+raw:"ফলো-আপ তারিখ মুছে দেওয়া হয়েছে");
-      return jsonOut({success:true,followupDate:raw});
+      followupSuccess=true;
     } catch(err){return jsonOut({success:false,error:"update busy or failed"});}
     finally{try{fLock.releaseLock();}catch(_){}}
+    if(followupActivity) try{logAdminActivity_("followup_update",followupActivity);}catch(_){}
+    if(followupSuccess) return jsonOut({success:true,followupDate:raw});
   }
 
   // ============ অ্যাডমিন: একসাথে একাধিক এন্ট্রি স্ট্যাটাস আপডেট ============
