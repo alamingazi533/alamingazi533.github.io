@@ -1507,3 +1507,11 @@ Added a source regression assertion to `scripts/security-regression-audit.py`. T
 - Integration gap: current generated/static post-page JavaScript still posts askQuestion directly to the Apps Script URL. It must be migrated to the Worker endpoint in a separately tested frontend candidate before this backend candidate can work end-to-end. No Worker URL or secret has been invented or embedded.
 - Status: F-1195 remains WARN/OPEN. The latest candidate code has not yet passed its new CI run; the test is not yet independently executed in a real Apps Script runtime; no deployed Worker nonce-consumption test or direct-origin bypass proof exists.
 - No production Apps Script deployment, Script Properties, triggers, Worker/DO, secrets, routes, DNS, billing, Sheets/Drive data, email, or live site settings were changed. PR #226 remains Draft/unmerged.
+
+
+### F-1195 follow-up — frontend candidate routing and nonce test
+
+- Follow-up to the earlier progress note: the candidate generator was subsequently changed to read EDGE_QUESTION_URL from Script Properties and send askQuestion only to that Worker endpoint. It shows a service-unavailable message when the setting is empty; it does not fall back to the Apps Script URL. Existing likePost routing remains unchanged.
+- Added candidate tests for the Apps Script dispatch rejecting direct unsigned askQuestion requests and for the nonce-consumption helper requiring the exact HTTPS /internal/consume-question path, a signed timestamp/nonce, and redirects disabled.
+- A test run exposed a counter-bridge HMAC canonicalization mismatch (literal backslash-n versus newline); the Worker canonical string was corrected. The next complete unit-test run is queued; do not mark it passed until its result is available.
+- F-1195 remains WARN/OPEN pending passing CI, generated-page runtime validation, deployed Worker/Apps Script integration, real nonce replay test, and direct-origin bypass proof. No production configuration or data was changed.
