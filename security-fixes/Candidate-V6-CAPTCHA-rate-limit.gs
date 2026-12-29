@@ -1325,21 +1325,41 @@ function reserveCaptchaIssue_() {
   return consumeDurableCounterCandidate_("captcha_issue", "global");
 }
 function globalRateLimited_(name, max, windowSec, failClosed) {
-  try {
-    const cache = CacheService.getScriptCache();
-    const key = "grl_" + name + "_" + Math.floor(Date.now() / (windowSec * 1000));
-    const raw = cache.get(key);
-    // Cache eviction resets this bucket; this shared counter is approximate and non-atomic.
-    const n = raw === null ? 0 : Number(raw);
-    // Cache corruption must not become NaN and silently disable the limit.
-    if (!Number.isSafeInteger(n) || n < 0) return !!failClosed;
-    if (n >= max) return true;
-    cache.put(key, String(n + 1), windowSec + 5);
-    return false;
-  } catch (err) {
-    // সাধারণ ট্রাফিকে fail-open; নিরাপত্তা-সংবেদনশীল endpoint চাইলে fail-closed।
-    return !!failClosed;
+  // All current callers are mapped to fixed Worker policies. Dynamic identities
+  // (status IDs / visit IDs) remain local and are HMAC-pseudonymized by bridge.
+  const key = String(name || "");
+  const policies = {
+    registration: { id: "registration_global", max: 60, window: 3600, closed: true, identity: "global" },
+    review: { id: "review", max: 10, window: 3600, closed: false, identity: "global" },
+    reviewmail: { id: "review_mail", max: 10, window: 3600, closed: true, identity: "global" },
+    postview: { id: "post_view", max: 200, window: 60, closed: false, identity: "global" },
+    postclick: { id: "post_click", max: 200, window: 60, closed: false, identity: "global" },
+    askqmail: { id: "question_mail", max: 5, window: 3600, closed: true, identity: "global" },
+    comment: { id: "comment", max: 30, window: 600, closed: true, identity: "global" },
+    commentmail: { id: "comment_mail", max: 10, window: 3600, closed: true, identity: "global" },
+    applicantmail: { id: "applicant_mail", max: 30, window: 3600, closed: true, identity: "global" },
+    confirm_subscription: { id: "subscription_confirmation", max: 12, window: 60, closed: true, identity: "global" },
+    subscribe: { id: "subscribe", max: 30, window: 3600, closed: true, identity: "global" },
+    search_report_force_refresh: { id: "search_report_refresh", max: 1, window: 600, closed: true, identity: "global" },
+    visit: { id: "visit", max: 150, window: 60, closed: false, identity: "global" }
+  };
+  let policy = policies[key];
+  if (!policy && key.indexOf("status_") === 0) {
+    policy = { id: "status_lookup", max: 10, window: 60, closed: true, identity: key.slice(7) };
   }
+  if (!policy && key.indexOf("visit_duration_") === 0) {
+    policy = { id: "visit_duration", max: 8, window: 60, closed: true, identity: key.slice(15) };
+  }
+  // Unknown or mismatched callers never choose their own limit or window.
+  if (!policy || Number(max) !== policy.max || Number(windowSec) !== policy.window ||
+      !policy.identity || policy.identity.length > 512) return !!failClosed || !!(policy && policy.closed);
+  const status = consumeDurableCountersStatusCandidate_([
+    { policyId: policy.id, identity: policy.identity }
+  ]);
+  if (status === "limited") return true;
+  if (status === "allowed") return false;
+  // Preserve each endpoint's previous fail-open/fail-closed outage behavior.
+  return policy.closed || !!failClosed;
 }
 // Per phone/email registration counter: serialize read-modify-write and fail closed
 // on cache or project-lock trouble. Cache eviction can still reset this temporary limit.
