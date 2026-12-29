@@ -367,7 +367,7 @@ async function handleCaptchaNonceConsume(request, env) {
 /**
  * Authenticated Apps Script -> Worker -> Durable Object counter bridge.
  * Browser requests cannot supply policy limits or reach the DO binding.
- * MAC format: timestamp + "\\n" + policyId + "\\n" + bucketKey + "\\n" + requestId
+ * MAC format: timestamp + "\n" + policyId + "\n" + bucketKey + "\n" + requestId
  */
 async function handleAtomicCounter(request, env) {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
