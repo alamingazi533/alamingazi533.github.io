@@ -9,3 +9,11 @@ class_name = "QuestionRateLimiter"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["QuestionRateLimiter"]
+
+[[durable_objects.bindings]]
+name = "RATE_COUNTER"
+class_name = "AtomicRateCounter"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["AtomicRateCounter"]
