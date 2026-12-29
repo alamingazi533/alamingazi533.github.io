@@ -1459,3 +1459,12 @@ Added a source regression assertion to `scripts/security-regression-audit.py`. T
 - Defined a signed, allowlisted, atomic SQLite Durable Object counter API contract, privacy constraints, migration order, and required real-runtime/concurrency/expiry/replay/fail-closed tests.
 - **Implementation boundary:** this is an inventory and migration contract, not a live handler migration. Existing Worker DO does not yet expose this generic counter API; Apps Script handlers still use CacheService for the listed counters. F-1209 remains WARN/OPEN.
 - No production Worker, DO namespace, secret, route, DNS, billing, Apps Script deployment/property/trigger, Sheet/Drive data, or live site changed. PR #226 remains Draft/unmerged.
+
+
+## 2026-12-29 — F-1209 fixed policy registry candidate
+
+- Added `security-fixes/edge-worker-candidate/counter-policy.js` (initial commit `79e649835aefc320d6fb8836ac7bbe8ccf3996af`; policy-window correction `98be4cdd98fbf660a6afb858ddbf40416c3b5a81`).
+- Encoded fixed policy IDs and limits for CAPTCHA issuance, registration global/identity, receipt global/per-application, admin password failures, TOTP failures, password-reset sends, and the named global rate-limit call sites. Corrected auth values against candidate source: TOTP 5 per 600 seconds; password-reset sends 5 per 3600 seconds; admin password failures 10 per 900 seconds.
+- The registry is intentionally standalone and is **not imported by worker.js or Apps Script**. It is a policy contract for the next implementation/test batch, not an active rate limiter. Values for global helper policies must be rechecked against every call site before integration; policies must not be browser-selectable.
+- **Status:** F-1209 remains WARN/OPEN. No generic signed counter endpoint, Apps Script migration, Durable Object runtime test, or real SQLite concurrency proof exists yet. Existing CacheService counters remain in place.
+- No production Worker/DO, secret, route, DNS, billing, Apps Script deployment/property/trigger, Sheets/Drive data, or live site changed. PR #226 remains Draft/unmerged.
