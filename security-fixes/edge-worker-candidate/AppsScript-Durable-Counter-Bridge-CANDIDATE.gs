@@ -1,0 +1,108 @@
+/**
+ * F-1209 Apps Script -> Worker counter bridge.
+ * ISOLATED CANDIDATE ONLY. Do not copy into the deployed Apps Script.
+ *
+ * The caller supplies a server-side policy ID and identity. Only an HMAC-
+ * derived bucket key crosses the network; raw identifiers remain in Apps Script.
+ * The Worker resolves all limits/windows from its own fixed policy registry.
+ */
+var EDGE_COUNTER_POLICY_IDS_ = Object.freeze({
+  captcha_issue: true,
+  registration_global: true,
+  registration_identity: true,
+  receipt_global: true,
+  receipt_application: true,
+  admin_password_failure: true,
+  totp_failure: true,
+  password_reset_send: true,
+  review: true,
+  review_mail: true,
+  post_view: true,
+  post_click: true,
+  reader_question: true,
+  question_mail: true,
+  comment: true,
+  comment_mail: true,
+  applicant_mail: true,
+  status_lookup: true,
+  subscription_confirmation: true,
+  subscribe: true,
+  visit: true,
+  visit_duration: true,
+  search_report_refresh: true
+});
+
+function edgeCounterHex_(bytes) {
+  return bytes.map(function (b) {
+    var n = b < 0 ? b + 256 : b;
+    return (n < 16 ? "0" : "") + n.toString(16);
+  }).join("");
+}
+
+function edgeCounterHmacHex_(message, secret) {
+  return edgeCounterHex_(Utilities.computeHmacSha256Signature(
+    String(message), String(secret)
+  ));
+}
+
+function edgeCounterEndpointIsValid_(endpoint) {
+  endpoint = String(endpoint || "");
+  var match = endpoint.match(/^https:\/\/((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\/internal\/rate-counter$/i);
+  if (!match) return false;
+  var host = match[1].toLowerCase();
+  if (host === "localhost" || host.endsWith(".localhost") ||
+      host.endsWith(".local") || host.endsWith(".internal") ||
+      /^(?:\d{1,3}\.){3}\d{1,3}$/.test(host)) return false;
+  return true;
+}
+
+/**
+ * Returns true only for an authenticated Worker response that explicitly
+ * allows the event. Any configuration, transport, parsing, HTTP or storage
+ * failure returns false; there is deliberately no CacheService fallback.
+ *
+ * identity is never included in the request body or logs. Use a stable,
+ * purpose-specific server-side identity (or "global" for a global bucket).
+ */
+function consumeDurableCounterCandidate_(policyId, identity) {
+  try {
+    policyId = String(policyId || "");
+    if (!Object.prototype.hasOwnProperty.call(EDGE_COUNTER_POLICY_IDS_, policyId)) return false;
+    if (identity === null || identity === undefined) return false;
+    identity = String(identity);
+    if (!identity || identity.length > 512) return false;
+
+    var props = PropertiesService.getScriptProperties();
+    var secret = String(props.getProperty("EDGE_HMAC_SECRET") || "");
+    var endpoint = String(props.getProperty("EDGE_RATE_COUNTER_URL") || "");
+    if (secret.length < 32 || !edgeCounterEndpointIsValid_(endpoint)) return false;
+
+    var bucketMessage = "edge-counter-bucket:v1\n" + policyId + "\n" + identity;
+    var bucketKey = edgeCounterHmacHex_(bucketMessage, secret);
+    var requestId = String(Utilities.getUuid() || "").replace(/-/g, "").toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(bucketKey) || !/^[a-f0-9]{32}$/.test(requestId)) return false;
+
+    var timestamp = String(Date.now());
+    var canonical = timestamp + "\n" + policyId + "\n" + bucketKey + "\n" + requestId;
+    var signature = edgeCounterHmacHex_(canonical, secret);
+    var response = UrlFetchApp.fetch(endpoint, {
+      method: "post",
+      contentType: "application/json",
+      payload: JSON.stringify({
+        timestamp: timestamp,
+        policyId: policyId,
+        bucketKey: bucketKey,
+        requestId: requestId,
+        signature: signature
+      }),
+      muteHttpExceptions: true,
+      followRedirects: false
+    });
+    if (!response || response.getResponseCode() !== 200) return false;
+    var result = JSON.parse(response.getContentText() || "{}");
+    return !!result && result.allowed === true;
+  } catch (err) {
+    // Do not log identifiers, signatures, request bodies, or exception payloads.
+    return false;
+  }
+}
