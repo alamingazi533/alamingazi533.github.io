@@ -70,6 +70,14 @@ export function isFreshTimestamp(timestamp, now = Date.now()) {
   return Number.isFinite(age) && age >= -5000 && age <= 30000;
 }
 
+export function validateAppsScriptTarget(raw) {
+  let target;
+  try { target = new URL(String(raw)); } catch (_) { return false; }
+  return target.protocol === "https:" && target.hostname === "script.google.com" &&
+    !target.username && !target.password && !target.port && !target.search && !target.hash &&
+    /^\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(target.pathname);
+}
+
 export function validateDestination(raw) {
   let u;
   try { u = new URL(String(raw)); } catch (_) { return { ok: false, reason: "bad_url" }; }
@@ -120,9 +128,7 @@ async function handleQuestion(request, env, origin) {
   let payload;
   try { payload = JSON.parse(raw); } catch (_) { return json({ error: "invalid_json" }, 400, origin); }
   if (!payload || payload.action !== "askQuestion") return json({ error: "unsupported_action" }, 400, origin);
-  const target = new URL(env.APPS_SCRIPT_URL);
-  if (target.hostname !== "script.google.com" || !target.pathname.startsWith("/macros/s/") ||
-      !target.pathname.endsWith("/exec")) return json({ error: "invalid_upstream" }, 503, origin);
+  if (!validateAppsScriptTarget(env.APPS_SCRIPT_URL)) return json({ error: "invalid_upstream" }, 503);
 
   const timestamp = String(Date.now());
   const visitor = await hmacHex(env.EDGE_HMAC_SECRET, "visitor:" + ip);
@@ -174,9 +180,7 @@ async function handleEgress(request, env) {
   }
   const timestamp = String(input.timestamp || "");
   const url = String(input.url || "");
-  if (!isFreshTimestamp(timestamp)) {
-  }
-  const expected = await hmacHex(env.EDGE_HMAC_SECRET, timestamp + "\n" + url);
+  if (!isFreshTimestamp(timestamp)) return json({ error: "stale_request" }, 401);
   if (!safeEqual(expected, input.signature)) return json({ error: "unauthorized" }, 401);
   const checked = validateDestination(url);
   if (!checked.ok) return json({ error: "destination_not_allowed", reason: checked.reason }, 400);
