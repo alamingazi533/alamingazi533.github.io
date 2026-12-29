@@ -887,6 +887,7 @@ test("Apps Script consumes question nonce only through the exact signed Worker e
   const context = {
     PropertiesService: { getScriptProperties: () => ({ getProperty: name =>
       name === "EDGE_QUESTION_CONSUME_URL" ? "https://edge.example.com/internal/consume-question" :
+      name === "EDGE_QUESTION_URL" ? "https://edge.example.com/api/question" :
       name === "EDGE_HMAC_SECRET" ? secret : null
     }) },
     Utilities: {
@@ -915,6 +916,7 @@ test("Apps Script consumes question nonce only through the exact signed Worker e
   const unsafeContext = { ...context,
     PropertiesService: { getScriptProperties: () => ({ getProperty: name =>
       name === "EDGE_QUESTION_CONSUME_URL" ? "https://edge.example.com.evil/internal/consume-question" :
+      name === "EDGE_QUESTION_URL" ? "https://edge.example.com/api/question" :
       name === "EDGE_HMAC_SECRET" ? secret : null
     }) }
   };

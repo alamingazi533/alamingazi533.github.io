@@ -2580,8 +2580,11 @@ function isAllowedApplicationStatus_(status) { return ["অপেক্ষমা
 function consumeQuestionNonceDurably_(timestamp, nonce) {
   const props = PropertiesService.getScriptProperties();
   const endpoint = String(props.getProperty("EDGE_QUESTION_CONSUME_URL") || "");
+  const questionEndpoint = String(props.getProperty("EDGE_QUESTION_URL") || "");
+  const endpointMatch = /^https:\/\/([a-z0-9.-]+)\/internal\/consume-question$/.exec(endpoint);
+  const questionMatch = /^https:\/\/([a-z0-9.-]+)\/api\/question$/.exec(questionEndpoint);
   const secret = String(props.getProperty("EDGE_HMAC_SECRET") || "");
-  if (!/^https:\/\/[a-z0-9.-]+\/internal\/consume-question$/.test(endpoint) ||
+  if (!endpointMatch || !questionMatch || endpointMatch[1] !== questionMatch[1] ||
       secret.length < 32 || !/^\d{13}$/.test(String(timestamp)) ||
       !/^[a-f0-9]{32}$/.test(String(nonce))) return false;
   const bytes = Utilities.computeHmacSha256Signature(
