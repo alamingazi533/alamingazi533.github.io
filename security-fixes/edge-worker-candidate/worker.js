@@ -35,6 +35,31 @@ export function safeEqual(a, b) {
   return diff === 0;
 }
 
+export async function readTextLimited(stream, limit) {
+  if (!stream) return "";
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      total += part.value.byteLength;
+      if (total > limit) {
+        try { await reader.cancel(); } catch (_) {}
+        throw new Error("body_limit_exceeded");
+      }
+      chunks.push(part.value);
+    }
+  } finally {
+    try { reader.releaseLock(); } catch (_) {}
+  }
+  const joined = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { joined.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(joined);
+}
+
 export function validateDestination(raw) {
   let u;
   try { u = new URL(String(raw)); } catch (_) { return { ok: false, reason: "bad_url" }; }
@@ -77,8 +102,11 @@ async function handleQuestion(request, env, origin) {
   if (!env.EDGE_HMAC_SECRET || !env.APPS_SCRIPT_URL) return json({ error: "not_configured" }, 503, origin);
   const ip = request.headers.get("CF-Connecting-IP");
   if (!ip) return json({ error: "trusted_edge_ip_unavailable" }, 503, origin);
-  const raw = await request.text();
-  if (raw.length > 8192) return json({ error: "payload_too_large" }, 413, origin);
+  const declaredLength = Number(request.headers.get("content-length") || "0");
+  if (declaredLength > 8192) return json({ error: "payload_too_large" }, 413, origin);
+  let raw;
+  try { raw = await readTextLimited(request.body, 8192); }
+  catch (_) { return json({ error: "payload_too_large" }, 413, origin); }
   let payload;
   try { payload = JSON.parse(raw); } catch (_) { return json({ error: "invalid_json" }, 400, origin); }
   if (!payload || payload.action !== "askQuestion") return json({ error: "unsupported_action" }, 400, origin);
@@ -100,8 +128,10 @@ async function handleQuestion(request, env, origin) {
       body: JSON.stringify(envelope),
       signal: AbortSignal.timeout(10000)
     });
-    const text = await upstream.text();
-    return new Response(text.slice(0, 16384), {
+    let text;
+    try { text = await readTextLimited(upstream.body, 16384); }
+    catch (_) { return json({ error: "upstream_response_too_large" }, 502, origin); }
+    return new Response(text, {
       status: upstream.ok ? 200 : 502,
       headers: {
         "content-type": "application/json; charset=utf-8",
