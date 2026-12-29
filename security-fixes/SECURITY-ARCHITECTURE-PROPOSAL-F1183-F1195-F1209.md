@@ -120,7 +120,7 @@ Candidate implementation boundaries:
 - `/egress` is intended for signed Apps Script-to-Worker calls and returns status/redirect metadata only. It does not follow redirects and cancels response bodies.
 - `/api/question` is intended to accept only the reader-question action, derive a pseudonymous visitor key from Cloudflare's edge-provided client IP, and forward a short-lived HMAC envelope to one fixed Apps Script deployment.
 - The Apps Script integration is documented separately in `security-fixes/edge-worker-candidate/APPS-SCRIPT-INTEGRATION-PATCH.md`; it is not applied to the production script.
-- Worker unit tests cover URL parsing/rejection, HMAC primitives, and bounded body reading. The first isolated unit-test workflow completed successfully; later body-boundary additions still require a fresh run before this candidate is treated as tested.
+- Worker unit tests cover URL parsing/rejection, HMAC primitives, bounded body reading, secret strength, strict Apps Script upstream validation, a simulated 20-request quota boundary (15 allowed / 5 limited), one-time nonce replay rejection, and signed nonce-consumption endpoint behavior. The latest updated test run must pass before this candidate is treated as tested.
 - No Cloudflare account, Worker, secret, route, DNS record, or production configuration was created.
 
 Residual blockers:
@@ -139,3 +139,22 @@ Residual blockers:
 ## Exit criteria
 
 A finding may be closed only when its design is approved, the disposable implementation passes the listed tests, evidence is attached to the PR, privacy/security review passes, and the current PR head's required workflows pass. Any production migration remains a separately confirmed action.
+
+
+## Durable question quota and replay-protection update — 2026-12-29
+
+Cloudflare's current official documentation confirms that SQLite-backed Durable Objects are available on the Workers Free plan. The current Workers Free account limit is 100,000 Worker requests/day and 10 ms CPU per invocation; Durable Objects have separate request and SQLite row-read/write limits. Exceeding a Free limit can cause operations to fail, so account usage and expected site traffic must be checked before deployment.
+
+The isolated candidate now contains:
+- QuestionRateLimiter, a SQLite-backed Durable Object with one global name. Its serialized critical section enforces at most 15 accepted reader-question requests per HMAC-derived visitor key in a rolling hour.
+- A scheduled cleanup alarm that removes expired quota timestamps and one-time nonce records.
+- Random per-request nonces reserved with the quota decision. The signed Apps Script envelope includes the nonce; the Apps Script candidate must call /internal/consume-question using a fresh HMAC signature before dispatch. The Durable Object accepts each nonce once and rejects replay.
+- Fail-closed behavior when the Durable Object binding or storage is unavailable. The Worker does not forward the question to Apps Script if quota reservation fails.
+- wrangler.toml with a SQLite Durable Object binding and migration. No account, Worker, secret, route, or deployment was created.
+
+The unit harness simulates concurrent reservations and nonce replay, but this is not a real Cloudflare runtime test. The Apps Script patch is documentation only and has not been applied to the candidate Apps Script project or production. F-1195 remains WARN / OPEN until deployed disposable tests prove the SQLite binding, cross-location quota, replay prevention, direct-origin bypass rejection, and end-to-end behavior. F-1209 and F-1210 remain separate Apps Script blockers.
+
+Official references:
+- https://developers.cloudflare.com/durable-objects/platform/pricing/
+- https://developers.cloudflare.com/durable-objects/platform/limits/
+- https://developers.cloudflare.com/workers/platform/limits/
