@@ -233,6 +233,20 @@ function edgeCounterHmac_(message, secret) {
     String(message), String(secret), Utilities.Charset.UTF_8
   ));
 }
+function edgeCounterHostIsValid_(host) {
+  host = String(host || "").toLowerCase();
+  if (!host || host.length > 253 || host.indexOf(".") < 1 ||
+      /^(?:[0-9.]+|(?:0x[0-9a-f]+|[0-9]+)(?:\\.(?:0x[0-9a-f]+|[0-9]+))*)$/i.test(host) ||
+      host === "localhost" || host.endsWith(".localhost") ||
+      host.endsWith(".local") || host.endsWith(".internal") ||
+      host.endsWith(".test") || host.endsWith(".invalid") ||
+      host.endsWith(".example")) return false;
+  const labels = host.split(".");
+  return labels.every(function(label) {
+    return label.length >= 1 && label.length <= 63 &&
+      /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label);
+  });
+}
 function edgeCounterConfig_() {
   try {
     const props = PropertiesService.getScriptProperties();
@@ -242,9 +256,9 @@ function edgeCounterConfig_() {
     const questionMatch = /^https:\/\/([A-Za-z0-9.-]+)\/api\/question$/.exec(question);
     const secret = String(props.getProperty("EDGE_HMAC_SECRET") || "");
     if (!endpointMatch || !questionMatch ||
+        !edgeCounterHostIsValid_(endpointMatch[1]) ||
+        !edgeCounterHostIsValid_(questionMatch[1]) ||
         endpointMatch[1].toLowerCase() !== questionMatch[1].toLowerCase() ||
-        endpointMatch[1].indexOf("..") !== -1 || endpointMatch[1].charAt(0) === "." ||
-        endpointMatch[1].charAt(endpointMatch[1].length - 1) === "." ||
         Utilities.newBlob(secret).getBytes().length < 32) return null;
     return {url: endpoint, secret: secret};
   } catch (err) {
