@@ -73,19 +73,14 @@ export class AtomicRateCounter {
         }
         // No awaits between validation and inserts: the whole batch is serialized
         // by blockConcurrencyWhile, and any SQL failure is surfaced as unavailable.
-        sql.exec("BEGIN IMMEDIATE");
-        try {
+        this.state.storage.transactionSync(() => {
           for (const item of decisions) {
             sql.exec(
               "INSERT INTO rate_counter_events(policy_id, bucket_key, request_id, created_at) VALUES(?, ?, ?, ?)",
               item.policyId, item.bucketKey, item.requestId, now
             );
           }
-          sql.exec("COMMIT");
-        } catch (error) {
-          try { sql.exec("ROLLBACK"); } catch (_) {}
-          throw error;
-        }
+        });
         if (await this.state.storage.getAlarm() === null) {
           const maxWindow = Math.max(...items.map(item => item.windowSeconds));
           await this.state.storage.setAlarm(now + maxWindow * 1000);
