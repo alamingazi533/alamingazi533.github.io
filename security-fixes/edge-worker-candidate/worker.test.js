@@ -852,7 +852,7 @@ test("Apps Script verifier accepts only a fresh Worker-signed reader-question en
   assert.equal(verify({ __edge: { timestamp: stale, visitor, nonce, body, signature: staleMac } }), null);
 
   const dispatchStart = source.indexOf("function doPost_internal(e) {");
-  const dispatchEnd = source.indexOf("\\nfunction doGet_internal(e)", dispatchStart);
+  const dispatchEnd = source.indexOf("\nfunction doGet_internal(e)", dispatchStart);
   assert.notEqual(dispatchStart, -1);
   assert.notEqual(dispatchEnd, -1);
   const dispatchContext = {
@@ -862,7 +862,7 @@ test("Apps Script verifier accepts only a fresh Worker-signed reader-question en
     consumeQuestionNonceDurably_: () => true
   };
   vm.runInNewContext(source.slice(dispatchStart, dispatchEnd) +
-    "\\nthis.doPost_internal = doPost_internal;", dispatchContext);
+    "\nthis.doPost_internal = doPost_internal;", dispatchContext);
   const directResult = dispatchContext.doPost_internal({
     postData: { contents: JSON.stringify({ action: "askQuestion", question: "unsigned direct call" }) }
   });
