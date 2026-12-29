@@ -22,7 +22,7 @@ check("Durable Counter bridge exists, pseudonymizes identities, signs fixed-poli
     and 'EDGE_RATE_COUNTER_URL' in gs
     and 'endpoint.pathname !== "/internal/rate-counter"' in gs
     and 'endpoint.origin !== question.origin' in gs
-    and 'bucket\\\\n' in gs
+    and 'bucket\\n' in gs
     and 'Utilities.computeHmacSha256Signature' in gs
     and 'followRedirects: false' in gs
     and 'if (code === 429) return "limited"' in gs
