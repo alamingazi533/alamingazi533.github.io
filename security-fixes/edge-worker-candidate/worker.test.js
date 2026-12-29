@@ -184,23 +184,37 @@ test("Apps Script upstream must be the exact HTTPS deployment origin and path", 
 test("egress handler authenticates timestamp and URL before outbound fetch", async () => {
   const originalFetch = globalThis.fetch;
   let outboundCalls = 0;
-  globalThis.fetch = async () => {
+  let outboundOptions;
+  globalThis.fetch = async (_url, options) => {
     outboundCalls++;
-    return new Response(null, { status: 200 });
+    outboundOptions = options;
+    return new Response(null, {
+      status: 302,
+      headers: { location: "https://redirect.example/private-target" }
+    });
   };
   try {
     const secret = "test-only-secret-with-sufficient-length";
     const timestamp = String(Date.now());
     const url = "https://example.com/";
-    const signature = await hmacHex(secret, timestamp + "\n" + url);
+    const signature = await hmacHex(secret, timestamp + "\\n" + url);
     const good = await worker.fetch(new Request("https://worker.test/egress", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ timestamp, url, signature })
     }), { EDGE_HMAC_SECRET: secret });
     assert.equal(good.status, 200);
-    assert.equal((await good.json()).success, true);
+    assert.deepEqual(await good.json(), {
+      success: true,
+      code: 302,
+      redirectNotFollowed: true,
+      location: "https://redirect.example/private-target"
+    });
     assert.equal(outboundCalls, 1);
+    assert.equal(outboundOptions.method, "GET");
+    assert.equal(outboundOptions.redirect, "manual");
+    assert.equal(outboundOptions.headers.range, "bytes=0-0");
+    assert.ok(outboundOptions.signal instanceof AbortSignal);
 
     const bad = await worker.fetch(new Request("https://worker.test/egress", {
       method: "POST",
@@ -209,6 +223,30 @@ test("egress handler authenticates timestamp and URL before outbound fetch", asy
     }), { EDGE_HMAC_SECRET: secret });
     assert.equal(bad.status, 401);
     assert.equal(outboundCalls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("egress handler rejects private destinations before outbound fetch", async () => {
+  const originalFetch = globalThis.fetch;
+  let outboundCalls = 0;
+  globalThis.fetch = async () => {
+    outboundCalls++;
+    return new Response(null, { status: 200 });
+  };
+  try {
+    const secret = "test-only-secret-with-sufficient-length";
+    const timestamp = String(Date.now());
+    const url = "http://127.0.0.1/admin";
+    const signature = await hmacHex(secret, timestamp + "\\n" + url);
+    const response = await worker.fetch(new Request("https://worker.test/egress", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ timestamp, url, signature })
+    }), { EDGE_HMAC_SECRET: secret });
+    assert.equal(response.status, 400);
+    assert.equal(outboundCalls, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }
