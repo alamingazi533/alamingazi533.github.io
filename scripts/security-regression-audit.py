@@ -591,6 +591,37 @@ check("Post deletion snapshot work runs after releasing ScriptLock",
     and delete_post_after_release.find("autoSnapshot_()") > delete_post_after_release.find("dpLock.releaseLock()"),
     "F-1210: preserve atomic trash move and row deletion; run snapshot after releasing the lock")
 
+edit_post_start = gs.find('if (p.action === "editPost")')
+edit_post_end = gs.find('// ============ অ্যাডমিন: ভবিষ্যতে সিডিউল করা পোস্টের তালিকা', edit_post_start)
+edit_post_block = gs[edit_post_start:edit_post_end] if edit_post_start >= 0 and edit_post_end > edit_post_start else ""
+edit_post_release = edit_post_block.find("epLock.releaseLock()")
+edit_post_after_release = edit_post_block[edit_post_release:] if edit_post_release >= 0 else ""
+check("Post edit cache invalidation and Drive snapshot run after ScriptLock release",
+    edit_post_release >= 0
+    and "clearCache(" not in edit_post_block[:edit_post_release]
+    and "autoSnapshot_()" not in edit_post_block[:edit_post_release]
+    and "clearCache(" in edit_post_after_release
+    and "autoSnapshot_()" in edit_post_after_release
+    and edit_post_after_release.find("autoSnapshot_()") > edit_post_after_release.find("epLock.releaseLock()"),
+    "F-1210: keep post content/revision/notification flag writes atomic; move cache and Drive snapshot work outside ScriptLock")
+restore_start = gs.find('if (p.action === "restoreTrash")')
+restore_end = gs.find('// ============ গুগল ইন্ডেক্স অটো-চেক', restore_start)
+restore_block = gs[restore_start:restore_end] if restore_start >= 0 and restore_end > restore_start else ""
+restore_release = restore_block.find("rLock.releaseLock()")
+restore_after_release = restore_block[restore_release:] if restore_release >= 0 else ""
+check("Trash restore keeps append/delete atomic and moves cache, snapshot, and activity logging after ScriptLock release",
+    restore_release >= 0
+    and restore_block.find("tr.deleteRow(row)") >= 0
+    and restore_block.find("tr.deleteRow(row)") < restore_release
+    and "clearCache(" not in restore_block[:restore_release]
+    and "autoSnapshot_()" not in restore_block[:restore_release]
+    and "logAdminActivity_(" not in restore_block[:restore_release]
+    and "clearCache(" in restore_after_release
+    and "autoSnapshot_()" in restore_after_release
+    and "logAdminActivity_(" in restore_after_release
+    and restore_after_release.find("autoSnapshot_()") > restore_after_release.find("rLock.releaseLock()"),
+    "F-1210: preserve atomic restore + Trash deletion, but do not hold the project-wide lock for cache, Drive snapshot, or activity log")
+
 check("Backup folder listing is capped and backup creation actions authenticate",
     'backups: bl.slice(0, 30)' in gs
     and 'if (p.action === "backupNow")' in gs
