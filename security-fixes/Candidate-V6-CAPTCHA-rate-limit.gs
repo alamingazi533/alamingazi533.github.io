@@ -2952,7 +2952,9 @@ function doPost_internal(e) {
     const aq = String(data.question || "").trim();
     if (aq.length < 10 || aq.length > 600) return jsonOut({success: false, error: "invalid"});
     if (isLikelySpamComment(aq)) return jsonOut({success: true});
-    if (globalRateLimited_("askq", 15, 3600)) return jsonOut({success: false, error: "too many"});
+    // Per-visitor 15/hour quota is enforced by the trusted Worker Durable Object.
+    // Do not add a project-wide 15/hour cap here: it would block every reader after
+    // the first 15 questions, defeating the per-visitor quota and fairness model.
     const qsh = getQuestionSheet_(), qlast = qsh.getLastRow();
     if (qlast > 1) {
       const qprev = qsh.getRange(Math.max(2, qlast - 29), 4, Math.min(30, qlast - 1), 1).getValues();
