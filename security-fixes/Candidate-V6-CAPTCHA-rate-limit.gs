@@ -3933,26 +3933,27 @@ function doGet_internal(e) {
       if (!smMsg) { if (found) sh.deleteRow(found); }
       else if (found) { sh.getRange(found, 2, 1, 2).setValues([[smMsg, stamp]]); }
       else { sh.appendRow([smId, smMsg, stamp]); }
-      logAdminActivity_("status_message", "id=" + smId);
-      return jsonOut({success:true});
     } finally {
       smLock.releaseLock();
     }
+    logAdminActivity_("status_message", "id=" + smId);
+    return jsonOut({success:true});
   }
   if (p.action === "deleteTrash") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     const dLock = LockService.getScriptLock();
+    let deletedTrashLabel = "";
     try {
       dLock.waitLock(15000);
       const tr = getTrashSheet_(), row = parseInt(p.row, 10);
       if (!row || row < 2 || row > tr.getLastRow()) return jsonOut({success:false,error:"not found"});
-      const t = String(tr.getRange(row, 2).getValue() || "");
+      deletedTrashLabel = String(tr.getRange(row, 2).getValue() || "");
       tr.deleteRow(row);
-      logAdminActivity_("delete_trash_permanent", "Permanently deleted from Trash: " + t);
-      return jsonOut({success:true});
     } finally {
       dLock.releaseLock();
     }
+    logAdminActivity_("delete_trash_permanent", "Permanently deleted from Trash: " + deletedTrashLabel);
+    return jsonOut({success:true});
   }
 
   // ============ হোমপেজে একসাথে stats+reviews আনতে একটা মাত্র রিকোয়েস্ট (আগে ২টা আলাদা কল লাগতো) ============
