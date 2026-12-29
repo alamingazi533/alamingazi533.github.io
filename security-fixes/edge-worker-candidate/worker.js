@@ -371,51 +371,44 @@ async function handleCaptchaNonceConsume(request, env) {
  */
 async function handleAtomicCounter(request, env) {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  if (!isConfiguredSecret(env.EDGE_HMAC_SECRET) || !env.RATE_COUNTER) {
-    return json({ error: "counter_unavailable" }, 503);
-  }
+  if (!isConfiguredSecret(env.EDGE_HMAC_SECRET) || !env.RATE_COUNTER) return json({ error: "counter_unavailable" }, 503);
   const declaredLength = request.headers.get("content-length");
-  if (declaredLength !== null && !isValidContentLength(declaredLength)) {
-    return json({ error: "payload_too_large" }, 413);
-  }
+  if (declaredLength !== null && !isValidContentLength(declaredLength)) return json({ error: "payload_too_large" }, 413);
   let raw;
-  try { raw = await readTextLimited(request.body, 4096); }
-  catch (_) { return json({ error: "payload_too_large" }, 413); }
+  try { raw = await readTextLimited(request.body, 4096); } catch (_) { return json({ error: "payload_too_large" }, 413); }
   let input;
   try { input = JSON.parse(raw); } catch (_) { return json({ error: "invalid_json" }, 400); }
   const timestamp = String(input?.timestamp || "");
-  const policyId = String(input?.policyId || "");
-  const bucketKey = String(input?.bucketKey || "");
-  const requestId = String(input?.requestId || "");
-  if (!isFreshTimestamp(timestamp) ||
-      !Object.prototype.hasOwnProperty.call(COUNTER_POLICIES, policyId) ||
-      !/^[a-f0-9]{64}$/.test(bucketKey) ||
-      !/^[a-f0-9]{32}$/.test(requestId)) {
-    return json({ error: "invalid_counter_request" }, 400);
+  if (!isFreshTimestamp(timestamp) || !Array.isArray(input?.requests) || input.requests.length < 1 || input.requests.length > 5) {
+    return json({ error: "invalid_counter_batch" }, 400);
   }
-  const expected = await hmacHex(
-    env.EDGE_HMAC_SECRET,
-    timestamp + "\n" + policyId + "\n" + bucketKey + "\n" + requestId
-  );
+  const seen = new Set();
+  const requests = input.requests.map(item => {
+    const policyId = String(item?.policyId || ""), bucketKey = String(item?.bucketKey || ""), requestId = String(item?.requestId || "");
+    if (!Object.prototype.hasOwnProperty.call(COUNTER_POLICIES, policyId) ||
+        !/^[a-f0-9]{64}$/.test(bucketKey) || !/^[a-f0-9]{32}$/.test(requestId) || seen.has(policyId)) return null;
+    seen.add(policyId);
+    const policy = COUNTER_POLICIES[policyId];
+    return { policyId, bucketKey, requestId, limit: policy.limit, windowSeconds: policy.windowSeconds };
+  });
+  if (requests.some(item => !item)) return json({ error: "invalid_counter_request" }, 400);
+  requests.sort((a, b) => a.policyId.localeCompare(b.policyId));
+  const canonical = timestamp + "\n" + requests.map(item =>
+    [item.policyId, item.bucketKey, item.requestId].join("\n")
+  ).join("\n");
+  const expected = await hmacHex(env.EDGE_HMAC_SECRET, canonical);
   if (!safeEqual(expected, input.signature)) return json({ error: "unauthorized" }, 401);
-  const policy = COUNTER_POLICIES[policyId];
   try {
     const counter = env.RATE_COUNTER.get(env.RATE_COUNTER.idFromName("global-security-counters"));
     const result = await counter.fetch("https://rate-counter/consume", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        action: "consume", policyId, bucketKey, requestId,
-        limit: policy.limit, windowSeconds: policy.windowSeconds
-      })
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "consumeBatch", requests })
     });
     const payload = await result.json().catch(() => ({}));
     if (result.status === 429) return json({ allowed: false, remaining: 0 }, 429);
-    if (!result.ok) return json({ error: "counter_unavailable" }, 503);
+    if (!result.ok || payload.allowed !== true) return json({ error: "counter_unavailable" }, 503);
     return json({ allowed: true, remaining: payload.remaining });
-  } catch (_) {
-    return json({ error: "counter_unavailable" }, 503);
-  }
+  } catch (_) { return json({ error: "counter_unavailable" }, 503); }
 }
 
 async function handleEgress(request, env) {
