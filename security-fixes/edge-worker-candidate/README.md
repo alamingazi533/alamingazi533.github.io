@@ -1,11 +1,12 @@
 # Experimental edge worker candidate — F-1183 / F-1195
 
-**Status: local candidate only. Not deployed. Not connected to production.**
+**Status: local candidate only. Not deployed. Not connected to production. Apps Script envelope verification is implemented in the candidate; frontend routing and real Worker/Apps Script runtime validation remain incomplete.**
 
 ## Scope
 
 - `POST /egress`: accepts only a short-lived HMAC-authenticated request from Apps Script, enforces an 8 KiB streamed request-body limit (including when `Content-Length` is missing), fetches a public HTTP(S) URL, does not follow redirects, and cancels the response body after reading headers.
 - `POST /api/question`: accepts only the reader-question action, derives a pseudonymous client-IP-derived key from Cloudflare's `CF-Connecting-IP`, checks a durable 15-per-hour client-IP quota in one globally serialized SQLite Durable Object, reserves a random one-time nonce, signs a short-lived envelope, and forwards it to one fixed Apps Script deployment URL.
+- The Apps Script candidate verifies the envelope HMAC, timestamp, visitor-key shape, nonce, exact body hash and `askQuestion` action; it then consumes the one-time nonce through `/internal/consume-question` before dispatch. Direct, unsigned `askQuestion` POSTs are rejected.
 - `POST /internal/consume-question`: accepts only a fresh HMAC-signed nonce-consumption request from the Apps Script backend and atomically consumes that nonce in the Durable Object; replay attempts are rejected.
 - `POST /internal/consume-captcha`: accepts a fresh HMAC-signed CAPTCHA nonce from Apps Script and records it once in the same SQLite Durable Object for the six-hour CAPTCHA validity window.
 - Browser origins are exact allowlist entries. No wildcard CORS.
@@ -25,7 +26,7 @@
 ## Security boundaries and unresolved requirements
 
 1. **F-1183:** the egress worker relies on Cloudflare's documented global-fetch protection against direct IP literals and DNS answers resolving to private, loopback, link-local, broadcast, or internal Cloudflare addresses. It uses manual redirect handling and never follows a redirect. The Apps Script caller still needs a separately reviewed signed-request helper and replacement of its current direct `UrlFetchApp.fetch` call. A deployed Worker test must verify actual behavior for mixed DNS answers, rebinding attempts, redirects, IPv4/IPv6 and timeouts.
-2. **F-1195:** the browser cannot forge the signed visitor envelope, and direct Apps Script calls must be rejected for `askQuestion` unless the envelope verifies. Apps Script web-app event objects do not expose arbitrary request headers reliably, so the signature is carried in a JSON body envelope. The Apps Script candidate must verify timestamp, HMAC, body hash, and action before dispatch, then attach the verified client-IP-derived key internally. The existing site JavaScript must send only `askQuestion` through this Worker.
+2. **F-1195:** the candidate Apps Script now verifies the timestamp, HMAC, body hash, visitor-key shape, nonce and action; it also consumes the one-time nonce through the Worker before dispatch and rejects direct unsigned `askQuestion` POSTs. The current static-site JavaScript still posts directly to Apps Script, so it must be migrated to the Worker endpoint before this candidate can function end-to-end. Validate that migration in an isolated candidate and test the deployed nonce-consumption path before considering closure.
 3. The Worker candidate now includes a SQLite Durable Object quota. This is a candidate mitigation for F-1195, not closure: verify the deployed binding, cross-location concurrency, persistence across restarts, alarm cleanup, quota exhaustion behavior, one-time nonce consumption/replay rejection, and direct Apps Script-origin bypass before marking PASS. The existing Apps Script CacheService counters elsewhere remain separate F-1209 concerns.
 4. The Worker is public. The single global Durable Object serializes quota checks across locations but is also a throughput dependency; benchmark expected traffic and monitor free-tier SQLite read/write/request limits. Add abuse monitoring and a tested operational alert path before production use. Do not rely on in-memory Worker state for counters.
 5. Apps Script -> Worker egress requests must sign `timestamp + newline + URL` with the same secret. The Apps Script helper is not included in this Worker-only candidate; do not call `/egress` without it.
