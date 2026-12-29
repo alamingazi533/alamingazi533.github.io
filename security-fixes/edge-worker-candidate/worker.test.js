@@ -264,7 +264,7 @@ test("egress handler reports blocked or failed DNS/network fetch as unavailable"
     const secret = "test-only-secret-with-sufficient-length";
     const timestamp = String(Date.now());
     const url = "https://public-looking.example/";
-    const signature = await hmacHex(secret, timestamp + "\\n" + url);
+    const signature = await hmacHex(secret, timestamp + "\n" + url);
     const response = await worker.fetch(new Request("https://worker.test/egress", {
       method: "POST",
       headers: { "content-type": "application/json" },
