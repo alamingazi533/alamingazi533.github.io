@@ -1362,8 +1362,8 @@ function globalRateLimited_(name, max, windowSec, failClosed) {
   // Preserve each endpoint's previous fail-open/fail-closed outage behavior.
   return policy.closed || !!failClosed;
 }
-// Per phone/email registration counter: serialize read-modify-write and fail closed
-// on cache or project-lock trouble. Cache eviction can still reset this temporary limit.
+// Per phone/email registration quota is enforced by the durable Worker counter.
+// Raw identity stays in Apps Script and is HMAC-pseudonymized by the bridge.
 function reserveRegistrationIdentityAttempt_(phone, email) {
   // Candidate migration: durable Worker counter, no CacheService fallback.
   // Raw identity remains in Apps Script and is HMAC-pseudonymized by the bridge.
