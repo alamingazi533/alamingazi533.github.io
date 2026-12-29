@@ -27,6 +27,7 @@ function makeMemoryDurableObjectState() {
   let queue = Promise.resolve();
   let alarmAt = null;
   let alarmWrites = 0;
+  let blockCalls = 0;
   const sql = {
     exec(statement, ...args) {
       if (statement.startsWith("CREATE TABLE") || statement.startsWith("CREATE INDEX")) {
@@ -79,7 +80,9 @@ function makeMemoryDurableObjectState() {
     requests,
     captchaUsed,
     get alarmWrites() { return alarmWrites; },
+    get blockCalls() { return blockCalls; },
     blockConcurrencyWhile(callback) {
+      blockCalls++;
       const next = queue.then(callback);
       queue = next.catch(() => {});
       return next;
