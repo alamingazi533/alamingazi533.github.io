@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hmacHex, safeEqual, validateDestination, sha256Hex } from "./worker.js";
+import { hmacHex, safeEqual, validateDestination, sha256Hex, readTextLimited } from "./worker.js";
 
 test("destination validation allows ordinary public HTTP(S) hostnames", () => {
   assert.equal(validateDestination("https://example.com/path").ok, true);
@@ -31,4 +31,11 @@ test("HMAC signature is stable and compared safely", async () => {
 
 test("body hashing changes when request content changes", async () => {
   assert.notEqual(await sha256Hex('{"action":"askQuestion"}'), await sha256Hex('{"action":"askQuestion","question":"different"}'));
+});
+
+test("bounded stream reader accepts small bodies and rejects oversized bodies", async () => {
+  const small = new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode("small")); controller.close(); } });
+  assert.equal(await readTextLimited(small, 10), "small");
+  const large = new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode("0123456789")); controller.close(); } });
+  await assert.rejects(() => readTextLimited(large, 5), /body_limit_exceeded/);
 });
