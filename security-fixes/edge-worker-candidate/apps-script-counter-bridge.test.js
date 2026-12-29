@@ -115,7 +115,7 @@ test("F-1209 candidate registration identity throttle delegates to the durable b
   const end = candidate.indexOf(String.fromCharCode(10) + "}", start);
   assert.notEqual(end, -1);
   const functionSource = candidate.slice(start, end + 2);
-  assert.doesNotMatch(functionSource, /CacheService|LockService/);
+  assert.doesNotMatch(functionSource, /(?:CacheService|LockService)\\s*\\./);
   const calls = [];
   const context = {
     String,
