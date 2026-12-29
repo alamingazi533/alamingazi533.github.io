@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hmacHex, safeEqual, validateDestination, sha256Hex, readTextLimited } from "./worker.js";
+import { hmacHex, safeEqual, validateDestination, sha256Hex, readTextLimited, isValidContentLength, isFreshTimestamp } from "./worker.js";
 
 test("destination validation allows ordinary public HTTP(S) hostnames", () => {
   assert.equal(validateDestination("https://example.com/path").ok, true);
@@ -57,4 +57,24 @@ test("egress request body limit is enforced by the same bounded stream reader", 
     }
   });
   await assert.rejects(() => readTextLimited(overLimit, 8192), /body_limit_exceeded/);
+});
+
+
+test("egress content-length validation accepts decimal byte counts only", () => {
+  assert.equal(isValidContentLength("0"), true);
+  assert.equal(isValidContentLength("8192"), true);
+  assert.equal(isValidContentLength("8193"), false);
+  assert.equal(isValidContentLength("-1"), false);
+  assert.equal(isValidContentLength("8x"), false);
+});
+
+test("egress timestamp validation accepts only fresh 13-digit millisecond timestamps", () => {
+  const now = 1800000000000;
+  assert.equal(isFreshTimestamp(String(now), now), true);
+  assert.equal(isFreshTimestamp(String(now - 30000), now), true);
+  assert.equal(isFreshTimestamp(String(now - 30001), now), false);
+  assert.equal(isFreshTimestamp(String(now + 5000), now), true);
+  assert.equal(isFreshTimestamp(String(now + 5001), now), false);
+  assert.equal(isFreshTimestamp("not-a-timestamp", now), false);
+  assert.equal(isFreshTimestamp("123", now), false);
 });
