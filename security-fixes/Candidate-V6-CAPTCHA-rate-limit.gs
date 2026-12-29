@@ -2580,7 +2580,7 @@ function doPost_internal(e) {
     ensureMainWorkflowColumns_(sheet);
     const allowed=["অযাচাইকৃত","যাচাই হচ্ছে","ভেরিফাইড","বাতিল","ফেরত প্রক্রিয়াধীন","ফেরত দেওয়া হয়েছে"];
     if(allowed.indexOf(String(data.paymentStatus||""))===-1) return jsonOut({success:false,error:"invalid payment status"});
-    const payLock=LockService.getScriptLock(); let rowNum=0, prevPay="", appData=null;
+    const payLock=LockService.getScriptLock(); let rowNum=0, prevPay="", appData=null, paymentActivity="";
     try {
       payLock.waitLock(15000);
       const resolved=findUniqueMainApplicationRowById_(sheet,data.id);
@@ -2589,10 +2589,11 @@ function doPost_internal(e) {
       prevPay=String(sheet.getRange(rowNum,22).getValue()||"").trim();
       sheet.getRange(rowNum,22).setValue(String(data.paymentStatus));
       appData=sheet.getRange(rowNum,1,1,15).getValues()[0];
-      logAdminActivity_("payment_status","appId="+resolved.id+", status="+String(data.paymentStatus));
+      paymentActivity="appId="+resolved.id+", status="+String(data.paymentStatus);
       logApplicationHistory_(rowNum,"পেমেন্ট স্ট্যাটাস","পেমেন্ট: "+String(data.paymentStatus));
     } catch(err) { return jsonOut({success:false,error:"update busy or failed"}); }
     finally { try { payLock.releaseLock(); } catch (_) {} }
+    if(paymentActivity) try{logAdminActivity_("payment_status",paymentActivity);}catch(_){}
     let payQueued=false, queueError="";
     if(String(data.paymentStatus)==="ভেরিফাইড") {
       const queueResult=enqueuePaymentVerifiedEmail_(String(appData&&appData[14]||data.id));
@@ -4835,17 +4836,18 @@ function configuredApplicationFee_() {
     ensureMainWorkflowColumns_(sheet);
     const allowed=["অযাচাইকৃত","যাচাই হচ্ছে","ভেরিফাইড","বাতিল","ফেরত প্রক্রিয়াধীন","ফেরত দেওয়া হয়েছে"];
     if(allowed.indexOf(String(p.paymentStatus||""))===-1) return jsonOut({success:false,error:"invalid payment status"});
-    const payLock=LockService.getScriptLock();
+    const payLock=LockService.getScriptLock(); let paymentActivity="";
     try {
       payLock.waitLock(15000);
       const resolved=findUniqueMainApplicationRowById_(sheet,p.id);
       if(!resolved.success) return jsonOut(resolved);
       sheet.getRange(resolved.row,22).setValue(String(p.paymentStatus));
-      logAdminActivity_("payment_status","appId="+resolved.id+", status="+String(p.paymentStatus));
+      paymentActivity="appId="+resolved.id+", status="+String(p.paymentStatus);
       logApplicationHistory_(resolved.row,"পেমেন্ট স্ট্যাটাস","পেমেন্ট: "+String(p.paymentStatus));
       return jsonOut({success:true,paymentStatus:String(p.paymentStatus)});
     } catch(err) { return jsonOut({success:false,error:"update busy or failed"}); }
     finally { try { payLock.releaseLock(); } catch (_) {} }
+    if(paymentActivity) try{logAdminActivity_("payment_status",paymentActivity);}catch(_){}
   }
 
   // ============ অ্যাডমিন: Follow-up Date সেট/মুছুন ============
@@ -4879,7 +4881,7 @@ function configuredApplicationFee_() {
     ids=ids.map(id=>id.trim());
     if(new Set(ids).size!==ids.length)return jsonOut({success:false,error:"duplicate application id in request"});
     const bLock=LockService.getScriptLock();
-    let notificationRows=[];
+    let notificationRows=[], bulkActivities=[];
     let updatedCount=0, changedCount=0;
     try {
       bLock.waitLock(15000);
@@ -4891,7 +4893,7 @@ function configuredApplicationFee_() {
         sheet.getRange(item.row,16).setValue(String(p.status));
         markCompletedAt(sheet,item.row,p.status);
         notificationRows.push(sheet.getRange(item.row,1,1,18).getValues()[0]);
-        logAdminActivity_("update_status","appId="+item.id+", status="+String(p.status));
+        bulkActivities.push("appId="+item.id+", status="+String(p.status));
         logApplicationHistory_(item.row,"স্ট্যাটাস পরিবর্তন","স্ট্যাটাস: "+String(p.status));
         changedCount++;
       });
@@ -4899,6 +4901,7 @@ function configuredApplicationFee_() {
       if(changedCount) clearCache(["cache_getStats","cache_getHomeData"]);
     }catch(err){return jsonOut({success:false,error:"bulk update busy or failed"});}
     finally{try{bLock.releaseLock();}catch(_){}}
+    bulkActivities.forEach(function(detail){try{logAdminActivity_("update_status",detail);}catch(_){}});
     notificationRows.forEach(function(row){
       maybeSendReviewRequest(sheet,0,String(p.status),row);
       sendStatusPushNotification(sheet,0,String(p.status),row);
@@ -4910,17 +4913,19 @@ function configuredApplicationFee_() {
   if (p.action === "updateNote") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     const note=String(p.note||"").slice(0,2000);
-    const nLock=LockService.getScriptLock();
+    const nLock=LockService.getScriptLock(); let noteActivity="";
     try {
       nLock.waitLock(15000);
       const resolved=findUniqueMainApplicationRowById_(sheet,p.id);
       if(!resolved.success)return jsonOut(resolved);
       sheet.getRange(resolved.row,19).setValue(sanitizeCell(note));
-      logAdminActivity_("update_note","appId="+resolved.id+", private note updated");
+      noteActivity="appId="+resolved.id+", private note updated";
       logApplicationHistory_(resolved.row,"প্রাইভেট নোট","প্রাইভেট নোট আপডেট করা হয়েছে");
       return jsonOut({success:true});
     }catch(err){return jsonOut({success:false,error:"update busy or failed"});}
     finally{try{nLock.releaseLock();}catch(_){}}
+    if(noteActivity) try{logAdminActivity_("update_note",noteActivity);}catch(_){}
+    return jsonOut({success:true});
   }
 
   // ============ পাবলিক: ভিজিট ট্র্যাক করা (সময় ও ডিভাইস টাইপসহ লগ) ============
