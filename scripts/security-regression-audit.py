@@ -739,10 +739,14 @@ check("Global CacheService rate-limit misses reset the bucket and increments are
     and 'cache.put(key, String(n + 1), windowSec + 5);' in gs,
     "F-1195/F-1209: missing cache entries are treated as zero; this helper has no lock-protected read-modify-write")
 
-check("CAPTCHA one-time-use marker is stored only in evictable ScriptCache",
-    'return !CacheService.getScriptCache().get("capused_" + parts[3]);' in gs
-    and 'CacheService.getScriptCache().put("capused_" + parts[3], "1", 21600);' in gs,
-    "F-1209: the six-hour replay marker can be evicted early; this is not durable one-time-use storage")
+check("CAPTCHA replay marker is delegated to durable edge storage",
+    'function consumeCaptchaDurably_(nonce)' in gs
+    and 'EDGE_CAPTCHA_CONSUME_URL' in gs
+    and 'UrlFetchApp.fetch(endpoint' in gs
+    and 'return consumeCaptchaDurably_(parts[3]);' in gs
+    and 'CacheService.getScriptCache().get("capused_" + parts[3])' not in gs
+    and 'CacheService.getScriptCache().put("capused_" + parts[3], "1", 21600)' not in gs,
+    "F-1209: durable edge replay storage is only a candidate; deployed runtime and failure-mode tests remain required")
 
 check("CAPTCHA rolling-window state resets when its cache key is absent",
     'let times = raw ? JSON.parse(raw) : [];' in gs
