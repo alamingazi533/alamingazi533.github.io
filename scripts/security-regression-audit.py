@@ -668,6 +668,39 @@ for action_name, action_end, lock_name, secondary_terms in [
         "F-1210: keep the primary sheet mutation serialized, but move cache invalidation and audit logging after lock release")
 
 
+for action_name, action_end, lock_name, secondary in [
+    ("deleteApp", 'if (p.action === "deleteRow")', "daLock", ("clearCache(", "logAdminActivity_(")),
+    ("deleteRow", '// ============', "delLock", ("clearCache(", "logAdminActivity_(")),
+]:
+    start = gs.find('if (p.action === "' + action_name + '")')
+    stop = gs.find(action_end, start)
+    block = gs[start:stop] if start >= 0 and stop > start else ""
+    release = block.find(lock_name + ".releaseLock()")
+    before = block[:release] if release >= 0 else block
+    after = block[release:] if release >= 0 else ""
+    check(action_name + " preserves Trash atomicity and moves cache/activity work after lock",
+        release >= 0
+        and "moveToTrash_(" in before and ".deleteRow(" in before
+        and all(term not in before for term in secondary)
+        and all(term in after for term in secondary),
+        "F-1210: keep Trash copy + source deletion atomic; move cache invalidation and activity logging outside ScriptLock")
+
+status_start = gs.find('if (data.action === "updateStatus")')
+status_stop = gs.find('// ============', status_start)
+status_block = gs[status_start:status_stop] if status_start >= 0 and status_stop > status_start else ""
+status_release = status_block.find("uLock.releaseLock()")
+status_before = status_block[:status_release] if status_release >= 0 else status_block
+status_after = status_block[status_release:] if status_release >= 0 else ""
+check("Application status cache and activity work is outside ScriptLock while history remains serialized",
+    status_release >= 0
+    and "logApplicationHistory_(" in status_before
+    and "clearCache(" not in status_before
+    and "logAdminActivity_(" not in status_before
+    and "clearCache(" in status_after
+    and "logAdminActivity_(" in status_after,
+    "F-1210: keep application history tied to its row mutation, but release shared lock before cache invalidation and admin activity logging")
+
+
 check("Backup folder listing is capped and backup creation actions authenticate",
     'backups: bl.slice(0, 30)' in gs
     and 'if (p.action === "backupNow")' in gs
