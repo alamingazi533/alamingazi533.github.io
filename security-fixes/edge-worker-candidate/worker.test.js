@@ -21,6 +21,7 @@ function makeQuestionLimiterBinding(status = 200) {
 function makeMemoryDurableObjectState() {
   const hits = [];
   const nonces = new Map();
+  const captchaUsed = new Map();
   let queue = Promise.resolve();
   const sql = {
     exec(statement, ...args) {
@@ -30,6 +31,22 @@ function makeMemoryDurableObjectState() {
       if (statement.startsWith("DELETE FROM question_hits WHERE ts <=")) {
         for (let i = hits.length - 1; i >= 0; i--) if (hits[i].ts <= args[0]) hits.splice(i, 1);
         return { toArray: () => [] };
+      }
+      if (statement.startsWith("DELETE FROM captcha_used WHERE used_at <=")) {
+        for (const [nonce, value] of captchaUsed) if (value <= args[0]) captchaUsed.delete(nonce);
+        return { toArray: () => [] };
+      }
+      if (statement.startsWith("SELECT used_at FROM captcha_used WHERE nonce")) {
+        const value = captchaUsed.get(args[0]);
+        return { toArray: () => value === undefined ? [] : [{ used_at: value }] };
+      }
+      if (statement.startsWith("INSERT INTO captcha_used")) {
+        if (captchaUsed.has(args[0])) throw new Error("captcha_nonce_duplicate");
+        captchaUsed.set(args[0], args[1]);
+        return { toArray: () => [] };
+      }
+      if (statement.startsWith("SELECT COUNT(*) AS count FROM captcha_used")) {
+        return { toArray: () => [{ count: captchaUsed.size }] };
       }
       if (statement.startsWith("DELETE FROM question_nonces WHERE issued_at <=")) {
         for (const [nonce, value] of nonces) if (value.issued_at <= args[0]) nonces.delete(nonce);
@@ -68,6 +85,7 @@ function makeMemoryDurableObjectState() {
   return {
     hits,
     nonces,
+    captchaUsed,
     blockConcurrencyWhile(callback) {
       const next = queue.then(callback);
       queue = next.catch(() => {});
@@ -451,6 +469,60 @@ test("internal question nonce endpoint rejects invalid signatures before Durable
   const response = await worker.fetch(new Request("https://worker.test/internal/consume-question", {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ timestamp: String(Date.now()), nonce: "e".repeat(32), signature: "0".repeat(64) })
+  }), { EDGE_HMAC_SECRET: "test-only-secret-with-sufficient-length", QUESTION_LIMITER: binding });
+  assert.equal(response.status, 401);
+  assert.equal(calls, 0);
+});
+
+
+test("durable CAPTCHA nonce is accepted once and replay is rejected", async () => {
+  const state = makeMemoryDurableObjectState();
+  const limiter = new QuestionRateLimiter(state);
+  const nonce = "f".repeat(16);
+  const consume = () => limiter.fetch(new Request("https://quota.test/captcha", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "consumeCaptcha", nonce })
+  }));
+  assert.equal((await consume()).status, 200);
+  assert.equal((await consume()).status, 409);
+  assert.equal(state.captchaUsed.size, 1);
+});
+
+test("internal CAPTCHA nonce endpoint verifies signature before durable consume", async () => {
+  const secret = "test-only-secret-with-sufficient-length";
+  const timestamp = String(Date.now());
+  const nonce = "1".repeat(16);
+  let calls = 0;
+  const binding = {
+    idFromName(name) { assert.equal(name, "global-reader-question-quota"); return name; },
+    get() {
+      return { async fetch(request) {
+        const body = await request.json();
+        assert.equal(body.action, "consumeCaptcha");
+        assert.equal(body.nonce, nonce);
+        calls++;
+        return new Response(JSON.stringify({ consumed: true }), { status: 200 });
+      }};
+    }
+  };
+  const signature = await hmacHex(secret, timestamp + "\n" + nonce);
+  const response = await worker.fetch(new Request("https://worker.test/internal/consume-captcha", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ timestamp, nonce, signature })
+  }), { EDGE_HMAC_SECRET: secret, QUESTION_LIMITER: binding });
+  assert.equal(response.status, 200);
+  assert.equal(calls, 1);
+});
+
+test("internal CAPTCHA nonce endpoint rejects invalid signature without durable access", async () => {
+  let calls = 0;
+  const binding = {
+    idFromName() { return "global"; },
+    get() { return { async fetch() { calls++; return new Response("{}", { status: 200 }); } }; }
+  };
+  const response = await worker.fetch(new Request("https://worker.test/internal/consume-captcha", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ timestamp: String(Date.now()), nonce: "2".repeat(16), signature: "0".repeat(64) })
   }), { EDGE_HMAC_SECRET: "test-only-secret-with-sufficient-length", QUESTION_LIMITER: binding });
   assert.equal(response.status, 401);
   assert.equal(calls, 0);
