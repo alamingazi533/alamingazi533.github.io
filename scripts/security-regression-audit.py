@@ -622,6 +622,32 @@ check("Trash restore keeps append/delete atomic and moves cache, snapshot, and a
     and restore_after_release.find("autoSnapshot_()") > restore_after_release.find("rLock.releaseLock()"),
     "F-1210: preserve atomic restore + Trash deletion, but do not hold the project-wide lock for cache, Drive snapshot, or activity log")
 
+counter_check = gs.find('function findUniquePostCounterRow_(postSheet, postId)')
+counter_check_end = gs.find('// ============ শীট ফর্মুলা ইনজেকশন প্রতিরোধ', counter_check)
+counter_helper = gs[counter_check:counter_check_end] if counter_check >= 0 and counter_check_end > counter_check else ""
+counter_actions = {}
+for action_name, action_end, cell_col in [
+    ("trackPostView", 'if (data.action === "trackPostClick")', "10"),
+    ("trackPostClick", 'if (data.action === "likePost")', "11"),
+    ("likePost", 'if (data.action === "askQuestion")', "7"),
+]:
+    action_start = gs.find('if (data.action === "' + action_name + '")')
+    block = gs[action_start:gs.find(action_end, action_start)] if action_start >= 0 and gs.find(action_end, action_start) > action_start else ""
+    counter_actions[action_name] = block
+check("Post counter lookup reads only the ID column and fails closed on duplicate identifiers",
+    counter_check >= 0
+    and 'postSheet.getRange(2, 4, last - 1, 1).getValues()' in counter_helper
+    and 'if (found) return {success:false,error:"duplicate post id"};' in counter_helper
+    and 'const candidate = storedId || ("r" + rowIndex);' in counter_helper,
+    "F-1210: resolve stable and legacy row IDs from only the ID column; reject ambiguous duplicates")
+check("Post view/click/like counters keep atomic increment under ScriptLock without full-sheet reads",
+    all(counter_actions[name] for name in ("trackPostView", "trackPostClick", "likePost"))
+    and all("findUniquePostCounterRow_(postSheet, postId)" in counter_actions[name] for name in ("trackPostView", "trackPostClick", "likePost"))
+    and all("getDataRange().getValues()" not in counter_actions[name] for name in ("trackPostView", "trackPostClick", "likePost"))
+    and all("getRange(resolved.row, " + col + ")" in counter_actions[name] for name, col in [("trackPostView","10"),("trackPostClick","11"),("likePost","7")])
+    and all("lock.releaseLock()" in counter_actions[name] for name in ("trackPostView", "trackPostClick", "likePost")),
+    "F-1210: retain serialized read-increment-write and lock release, but avoid loading every Posts column for public counters")
+
 check("Backup folder listing is capped and backup creation actions authenticate",
     'backups: bl.slice(0, 30)' in gs
     and 'if (p.action === "backupNow")' in gs
