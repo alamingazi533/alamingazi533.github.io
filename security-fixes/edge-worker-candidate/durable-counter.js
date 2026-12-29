@@ -25,55 +25,74 @@ export class AtomicRateCounter {
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
     let input;
     try { input = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400); }
-    if (input?.action !== "consume") return json({ error: "invalid_action" }, 400);
-
-    const policyId = String(input.policyId || "");
-    const bucketKey = String(input.bucketKey || "");
-    const requestId = String(input.requestId || "");
-    const limit = Number(input.limit);
-    const windowSeconds = Number(input.windowSeconds);
-    if (!/^[a-z][a-z0-9_]{1,63}$/.test(policyId) ||
-        !/^[a-f0-9]{64}$/.test(bucketKey) ||
-        !/^[a-f0-9]{32}$/.test(requestId) ||
-        !Number.isSafeInteger(limit) || limit < 1 || limit > 10000 ||
-        !Number.isSafeInteger(windowSeconds) || windowSeconds < 1 || windowSeconds > 86400) {
-      return json({ error: "invalid_counter_request" }, 400);
+    if (input?.action !== "consume" && input?.action !== "consumeBatch") return json({ error: "invalid_action" }, 400);
+    const batch = input.action === "consumeBatch" ? input.requests : [{
+      policyId: input.policyId, bucketKey: input.bucketKey, requestId: input.requestId,
+      limit: input.limit, windowSeconds: input.windowSeconds
+    }];
+    if (!Array.isArray(batch) || batch.length < 1 || batch.length > 5) return json({ error: "invalid_counter_batch" }, 400);
+    const seen = new Set();
+    const items = batch.map(item => ({
+      policyId: String(item?.policyId || ""), bucketKey: String(item?.bucketKey || ""),
+      requestId: String(item?.requestId || ""), limit: Number(item?.limit),
+      windowSeconds: Number(item?.windowSeconds)
+    }));
+    for (const item of items) {
+      if (!/^[a-z][a-z0-9_]{1,63}$/.test(item.policyId) ||
+          !/^[a-f0-9]{64}$/.test(item.bucketKey) ||
+          !/^[a-f0-9]{32}$/.test(item.requestId) ||
+          !Number.isSafeInteger(item.limit) || item.limit < 1 || item.limit > 10000 ||
+          !Number.isSafeInteger(item.windowSeconds) || item.windowSeconds < 1 || item.windowSeconds > 86400 ||
+          seen.has(item.policyId)) return json({ error: "invalid_counter_request" }, 400);
+      seen.add(item.policyId);
     }
+    items.sort((a, b) => a.policyId.localeCompare(b.policyId));
 
     try {
       await this.ready;
       return await this.state.blockConcurrencyWhile(async () => {
         const sql = this.state.storage.sql;
         const now = Date.now();
-        const cutoff = now - windowSeconds * 1000;
-        sql.exec("DELETE FROM rate_counter_events WHERE policy_id = ? AND created_at <= ?", policyId, cutoff);
-        const duplicate = sql.exec(
-          "SELECT request_id FROM rate_counter_events WHERE policy_id = ? AND request_id = ?",
-          policyId, requestId
-        ).toArray();
-        if (duplicate.length) return json({ error: "request_replayed" }, 409);
-        const rows = sql.exec(
-          "SELECT COUNT(*) AS count FROM rate_counter_events WHERE policy_id = ? AND bucket_key = ? AND created_at > ?",
-          policyId, bucketKey, cutoff
-        ).toArray();
-        const count = Number(rows?.[0]?.count);
-        if (!Number.isSafeInteger(count) || count < 0) {
-          return json({ error: "counter_state_unavailable" }, 503);
+        const decisions = [];
+        for (const item of items) {
+          const cutoff = now - item.windowSeconds * 1000;
+          sql.exec("DELETE FROM rate_counter_events WHERE policy_id = ? AND created_at <= ?", item.policyId, cutoff);
+          const duplicate = sql.exec(
+            "SELECT request_id FROM rate_counter_events WHERE policy_id = ? AND request_id = ?",
+            item.policyId, item.requestId
+          ).toArray();
+          if (duplicate.length) return json({ error: "request_replayed" }, 409);
+          const rows = sql.exec(
+            "SELECT COUNT(*) AS count FROM rate_counter_events WHERE policy_id = ? AND bucket_key = ? AND created_at > ?",
+            item.policyId, item.bucketKey, cutoff
+          ).toArray();
+          const count = Number(rows?.[0]?.count);
+          if (!Number.isSafeInteger(count) || count < 0) return json({ error: "counter_state_unavailable" }, 503);
+          if (count >= item.limit) return json({ allowed: false, deniedPolicy: item.policyId, remaining: 0 }, 429);
+          decisions.push({ ...item, count });
         }
-        if (count >= limit) {
-          return json({ allowed: false, remaining: 0, retryAfterSeconds: windowSeconds }, 429);
+        // No awaits between validation and inserts: the whole batch is serialized
+        // by blockConcurrencyWhile, and any SQL failure is surfaced as unavailable.
+        sql.exec("BEGIN IMMEDIATE");
+        try {
+          for (const item of decisions) {
+            sql.exec(
+              "INSERT INTO rate_counter_events(policy_id, bucket_key, request_id, created_at) VALUES(?, ?, ?, ?)",
+              item.policyId, item.bucketKey, item.requestId, now
+            );
+          }
+          sql.exec("COMMIT");
+        } catch (error) {
+          try { sql.exec("ROLLBACK"); } catch (_) {}
+          throw error;
         }
-        sql.exec(
-          "INSERT INTO rate_counter_events(policy_id, bucket_key, request_id, created_at) VALUES(?, ?, ?, ?)",
-          policyId, bucketKey, requestId, now
-        );
         if (await this.state.storage.getAlarm() === null) {
-          await this.state.storage.setAlarm(now + windowSeconds * 1000);
+          const maxWindow = Math.max(...items.map(item => item.windowSeconds));
+          await this.state.storage.setAlarm(now + maxWindow * 1000);
         }
-        return json({ allowed: true, remaining: limit - count - 1 });
+        return json({ allowed: true, remaining: Math.min(...decisions.map(item => item.limit - item.count - 1)) });
       });
     } catch (_) {
-      // Never fall back to CacheService or allow traffic on storage errors.
       return json({ error: "counter_state_unavailable" }, 503);
     }
   }
