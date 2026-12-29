@@ -131,3 +131,24 @@ test("F-1209 candidate registration identity throttle delegates to the durable b
     identity: "01700000000|person@example.test"
   }]);
 });
+
+
+test("F-1209 candidate CAPTCHA issuance uses the fixed global Durable Counter policy", () => {
+  const candidate = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
+  const start = candidate.indexOf("function reserveCaptchaIssue_() {");
+  assert.notEqual(start, -1);
+  const end = candidate.indexOf(String.fromCharCode(10) + "}", start);
+  assert.notEqual(end, -1);
+  const functionSource = candidate.slice(start, end + 2);
+  assert.doesNotMatch(functionSource, /(?:CacheService|LockService)\\s*\\./);
+  const calls = [];
+  const context = {
+    consumeDurableCounterCandidate_: (policyId, identity) => {
+      calls.push({ policyId, identity });
+      return false;
+    }
+  };
+  vm.runInNewContext(functionSource + String.fromCharCode(10) + "this.reserveCaptchaIssue_ = reserveCaptchaIssue_;", context);
+  assert.equal(context.reserveCaptchaIssue_(), false);
+  assert.deepEqual(calls, [{ policyId: "captcha_issue", identity: "global" }]);
+});
