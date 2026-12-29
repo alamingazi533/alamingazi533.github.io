@@ -29,6 +29,9 @@ export class QuestionRateLimiter {
       state.storage.sql.exec(
         "CREATE INDEX IF NOT EXISTS question_hits_visitor_ts ON question_hits(visitor, ts)"
       );
+      state.storage.sql.exec(
+        "CREATE TABLE IF NOT EXISTS question_nonces (nonce TEXT PRIMARY KEY, issued_at INTEGER NOT NULL, consumed_at INTEGER)"
+      );
     });
   }
 
@@ -37,8 +40,9 @@ export class QuestionRateLimiter {
     let input;
     try { input = await request.json(); }
     catch (_) { return json({ error: "invalid_json" }, 400); }
-    const visitor = String(input?.visitor || "");
-    if (!/^[a-f0-9]{64}$/.test(visitor)) return json({ error: "invalid_visitor" }, 400);
+    const action = String(input?.action || "reserve");
+    const nonce = String(input?.nonce || "");
+    if (!/^[a-f0-9]{32}$/.test(nonce)) return json({ error: "invalid_nonce" }, 400);
 
     await this.ready;
     const now = Date.now();
@@ -46,7 +50,24 @@ export class QuestionRateLimiter {
     try {
       return await this.state.blockConcurrencyWhile(async () => {
         const sql = this.state.storage.sql;
+        if (action === "consume") {
+          const issued = sql.exec(
+            "SELECT issued_at, consumed_at FROM question_nonces WHERE nonce = ?", nonce
+          ).toArray();
+          if (!issued.length || issued[0].consumed_at !== null ||
+              !Number.isFinite(Number(issued[0].issued_at)) ||
+              now - Number(issued[0].issued_at) > 30000 ||
+              now < Number(issued[0].issued_at) - 5000) {
+            return json({ error: "nonce_invalid_or_replayed" }, 401);
+          }
+          sql.exec("UPDATE question_nonces SET consumed_at = ? WHERE nonce = ?", now, nonce);
+          return json({ consumed: true });
+        }
+        if (action !== "reserve") return json({ error: "invalid_action" }, 400);
+        const visitor = String(input?.visitor || "");
+        if (!/^[a-f0-9]{64}$/.test(visitor)) return json({ error: "invalid_visitor" }, 400);
         sql.exec("DELETE FROM question_hits WHERE ts <= ?", cutoff);
+        sql.exec("DELETE FROM question_nonces WHERE issued_at <= ?", cutoff);
         const rows = sql.exec(
           "SELECT COUNT(*) AS count FROM question_hits WHERE visitor = ? AND ts > ?",
           visitor, cutoff
@@ -57,6 +78,7 @@ export class QuestionRateLimiter {
         }
         if (count >= 15) return json({ allowed: false, remaining: 0 }, 429);
         sql.exec("INSERT INTO question_hits(visitor, ts) VALUES(?, ?)", visitor, now);
+        sql.exec("INSERT INTO question_nonces(nonce, issued_at, consumed_at) VALUES(?, ?, NULL)", nonce, now);
         await this.state.storage.setAlarm(now + 3600000);
         return json({ allowed: true, remaining: 14 - count });
       });
@@ -69,8 +91,14 @@ export class QuestionRateLimiter {
   async alarm() {
     const cutoff = Date.now() - 3600000;
     this.state.storage.sql.exec("DELETE FROM question_hits WHERE ts <= ?", cutoff);
-    const rows = this.state.storage.sql.exec("SELECT COUNT(*) AS count FROM question_hits").toArray();
-    if (Number(rows?.[0]?.count) > 0) {
+    this.state.storage.sql.exec("DELETE FROM question_nonces WHERE issued_at <= ?", cutoff);
+    const rows = this.state.storage.sql.exec(
+      "SELECT COUNT(*) AS count FROM question_hits"
+    ).toArray();
+    const nonceRows = this.state.storage.sql.exec(
+      "SELECT COUNT(*) AS count FROM question_nonces"
+    ).toArray();
+    if (Number(rows?.[0]?.count) + Number(nonceRows?.[0]?.count) > 0) {
       await this.state.storage.setAlarm(Date.now() + 3600000);
     }
   }
@@ -198,6 +226,7 @@ async function handleQuestion(request, env, origin) {
 
   const timestamp = String(Date.now());
   const visitor = await hmacHex(env.EDGE_HMAC_SECRET, "visitor:" + ip);
+  const nonce = crypto.randomUUID().replace(/-/g, "").toLowerCase();
   if (!env.QUESTION_LIMITER) return json({ error: "quota_unavailable" }, 503, origin);
   try {
     const limiterId = env.QUESTION_LIMITER.idFromName("global-reader-question-quota");
@@ -205,7 +234,7 @@ async function handleQuestion(request, env, origin) {
     const quotaResponse = await limiter.fetch("https://question-limiter/check", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ visitor })
+      body: JSON.stringify({ action: "reserve", visitor, nonce })
     });
     if (quotaResponse.status === 429) return json({ error: "rate_limited" }, 429, origin);
     if (!quotaResponse.ok) return json({ error: "quota_unavailable" }, 503, origin);
@@ -213,8 +242,8 @@ async function handleQuestion(request, env, origin) {
     return json({ error: "quota_unavailable" }, 503, origin);
   }
   const bodyHash = await sha256Hex(raw);
-  const signature = await hmacHex(env.EDGE_HMAC_SECRET, timestamp + "\n" + visitor + "\n" + bodyHash);
-  const envelope = { __edge: { timestamp, visitor, body: raw, signature } };
+  const signature = await hmacHex(env.EDGE_HMAC_SECRET, timestamp + "\n" + visitor + "\n" + nonce + "\n" + bodyHash);
+  const envelope = { __edge: { timestamp, visitor, nonce, body: raw, signature } };
 
   try {
     const upstream = await fetch(target.toString(), {
@@ -237,6 +266,44 @@ async function handleQuestion(request, env, origin) {
     });
   } catch (_) {
     return json({ error: "upstream_unavailable" }, 502, origin);
+  }
+}
+
+
+async function handleQuestionNonceConsume(request, env) {
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  if (!isConfiguredSecret(env.EDGE_HMAC_SECRET) || !env.QUESTION_LIMITER) {
+    return json({ error: "not_configured" }, 503);
+  }
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength !== null && !isValidContentLength(declaredLength)) {
+    return json({ error: "payload_too_large" }, 413);
+  }
+  let raw;
+  try { raw = await readTextLimited(request.body, 4096); }
+  catch (_) { return json({ error: "payload_too_large" }, 413); }
+  let input;
+  try { input = JSON.parse(raw); } catch (_) { return json({ error: "invalid_json" }, 400); }
+  const timestamp = String(input?.timestamp || "");
+  const nonce = String(input?.nonce || "");
+  if (!isFreshTimestamp(timestamp) || !/^[a-f0-9]{32}$/.test(nonce)) {
+    return json({ error: "invalid_request" }, 401);
+  }
+  const expected = await hmacHex(env.EDGE_HMAC_SECRET, timestamp + "\n" + nonce);
+  if (!safeEqual(expected, input.signature)) return json({ error: "unauthorized" }, 401);
+  try {
+    const limiter = env.QUESTION_LIMITER.get(
+      env.QUESTION_LIMITER.idFromName("global-reader-question-quota")
+    );
+    const result = await limiter.fetch("https://question-limiter/consume", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "consume", nonce })
+    });
+    if (!result.ok) return json({ error: "nonce_invalid_or_replayed" }, 401);
+    return json({ consumed: true });
+  } catch (_) {
+    return json({ error: "nonce_verification_unavailable" }, 503);
   }
 }
 
@@ -308,6 +375,7 @@ export default {
       return handleQuestion(request, env, origin);
     }
     if (url.pathname === "/egress") return handleEgress(request, env);
+    if (url.pathname === "/internal/consume-question") return handleQuestionNonceConsume(request, env);
     return json({ error: "not_found" }, 404);
   }
 };
