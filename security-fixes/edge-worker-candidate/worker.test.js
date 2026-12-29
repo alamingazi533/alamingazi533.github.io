@@ -343,6 +343,8 @@ test("reader-question quota identity is derived from the trusted edge IP, not a 
       headers: {
         "Origin": "https://alamingazi533.github.io",
         "CF-Connecting-IP": ip,
+        "X-Forwarded-For": "198.51.100.77",
+        "X-Real-IP": "192.0.2.99",
         "content-type": "application/json"
       },
       body: JSON.stringify({
