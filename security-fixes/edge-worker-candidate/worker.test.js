@@ -871,3 +871,54 @@ test("Apps Script verifier accepts only a fresh Worker-signed reader-question en
   });
   assert.equal(directResult.error, "edge_auth_required");
 });
+
+
+test("Apps Script consumes question nonce only through the exact signed Worker endpoint", () => {
+  const source = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
+  const start = source.indexOf("function consumeQuestionNonceDurably_(timestamp, nonce) {");
+  const end = source.indexOf("\nfunction verifyEdgeQuestionEnvelope_(envelope)", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const helperSource = source.slice(start, end);
+  const secret = "unit-test-edge-secret-with-at-least-32-bytes";
+  const timestamp = String(Date.now()), nonce = "c".repeat(32);
+  let calls = 0, optionsSeen;
+  const gasBytes = buffer => [...buffer].map(value => value > 127 ? value - 256 : value);
+  const context = {
+    PropertiesService: { getScriptProperties: () => ({ getProperty: name =>
+      name === "EDGE_QUESTION_CONSUME_URL" ? "https://edge.example.com/internal/consume-question" :
+      name === "EDGE_HMAC_SECRET" ? secret : null
+    }) },
+    Utilities: {
+      Charset: { UTF_8: "utf8" },
+      computeHmacSha256Signature: (value, key) =>
+        gasBytes(crypto.createHmac("sha256", key).update(value, "utf8").digest())
+    },
+    UrlFetchApp: { fetch(url, options) {
+      calls++;
+      optionsSeen = options;
+      assert.equal(url, "https://edge.example.com/internal/consume-question");
+      return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ consumed: true }) };
+    } },
+    JSON, String, Date
+  };
+  vm.runInNewContext(helperSource + "\nthis.consumeQuestionNonceDurably_ = consumeQuestionNonceDurably_;", context);
+  assert.equal(context.consumeQuestionNonceDurably_(timestamp, nonce), true);
+  assert.equal(calls, 1);
+  assert.equal(optionsSeen.followRedirects, false);
+  const payload = JSON.parse(optionsSeen.payload);
+  assert.equal(payload.timestamp, timestamp);
+  assert.equal(payload.nonce, nonce);
+  assert.equal(payload.signature,
+    crypto.createHmac("sha256", secret).update(timestamp + "\n" + nonce, "utf8").digest("hex"));
+
+  const unsafeContext = { ...context,
+    PropertiesService: { getScriptProperties: () => ({ getProperty: name =>
+      name === "EDGE_QUESTION_CONSUME_URL" ? "https://edge.example.com.evil/internal/consume-question" :
+      name === "EDGE_HMAC_SECRET" ? secret : null
+    }) }
+  };
+  vm.runInNewContext(helperSource + "\nthis.consumeQuestionNonceDurably_ = consumeQuestionNonceDurably_;", unsafeContext);
+  assert.equal(unsafeContext.consumeQuestionNonceDurably_(timestamp, nonce), false);
+  assert.equal(calls, 1);
+});
