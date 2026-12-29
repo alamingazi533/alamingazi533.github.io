@@ -60,6 +60,17 @@ def classify(url):
     return "External script — manual vendor and update-policy review required"
 
 
+def runtime_has_sri(source, kind, match):
+    """Return whether a literal shared-loader call supplies a valid SRI argument."""
+    if kind != "script-loader-call":
+        return False
+    call = re.match(
+        r"""loadExternalScriptOnce\s*\(\s*(['"])(https?://[^'"]+)\1\s*,\s*(['"])[^'"]*\3\s*,\s*(['"])(sha(?:256|384|512)-[^'"]+)\4""",
+        source[match.start():]
+    )
+    return bool(call and call.group(2) == match.group(1).strip())
+
+
 def main():
     html_files = sorted(p for p in ROOT.rglob("*.html")
                         if p.is_file() and not (set(p.relative_to(ROOT).parts) & SKIP))
@@ -83,16 +94,7 @@ def main():
         for kind, pattern in RUNTIME_PATTERNS:
             for match in pattern.finditer(source):
                 url = match.group(1).strip()
-                has_sri = False
-                if kind == "script-loader-call":
-                    # loadExternalScriptOnce(url, id, integrity) carries SRI
-                    # in its third argument; the URL-only inventory regex
-                    # must not report these verified calls as unprotected.
-                    call = re.match(
-                        r"""loadExternalScriptOnce\s*\(\s*(['"])(https?://[^'"]+)\1\s*,\s*(['"])[^'"]*\3\s*,\s*(['"])(sha(?:256|384|512)-[^'"]+)\4""",
-                        source[match.start():]
-                    )
-                    has_sri = bool(call and call.group(2) == url)
+                has_sri = runtime_has_sri(source, kind, match)
                 if is_external(url):
                     entries.add((path.as_posix(), url, kind, has_sri))
 
@@ -105,8 +107,9 @@ def main():
         for kind, pattern in RUNTIME_PATTERNS:
             for match in pattern.finditer(source):
                 url = match.group(1).strip()
+                has_sri = runtime_has_sri(source, kind, match)
                 if is_external(url):
-                    entries.add((path.as_posix(), url, kind, False))
+                    entries.add((path.as_posix(), url, kind, has_sri))
 
     by_url = defaultdict(list)
     for path, url, kind, has_sri in sorted(entries):
