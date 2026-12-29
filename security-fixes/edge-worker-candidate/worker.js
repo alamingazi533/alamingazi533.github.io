@@ -198,6 +198,20 @@ async function handleQuestion(request, env, origin) {
 
   const timestamp = String(Date.now());
   const visitor = await hmacHex(env.EDGE_HMAC_SECRET, "visitor:" + ip);
+  if (!env.QUESTION_LIMITER) return json({ error: "quota_unavailable" }, 503, origin);
+  try {
+    const limiterId = env.QUESTION_LIMITER.idFromName("global-reader-question-quota");
+    const limiter = env.QUESTION_LIMITER.get(limiterId);
+    const quotaResponse = await limiter.fetch("https://question-limiter/check", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ visitor })
+    });
+    if (quotaResponse.status === 429) return json({ error: "rate_limited" }, 429, origin);
+    if (!quotaResponse.ok) return json({ error: "quota_unavailable" }, 503, origin);
+  } catch (_) {
+    return json({ error: "quota_unavailable" }, 503, origin);
+  }
   const bodyHash = await sha256Hex(raw);
   const signature = await hmacHex(env.EDGE_HMAC_SECRET, timestamp + "\n" + visitor + "\n" + bodyHash);
   const envelope = { __edge: { timestamp, visitor, body: raw, signature } };
