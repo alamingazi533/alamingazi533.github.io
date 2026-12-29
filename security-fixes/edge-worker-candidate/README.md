@@ -7,6 +7,7 @@
 - `POST /egress`: accepts only a short-lived HMAC-authenticated request from Apps Script, enforces an 8 KiB streamed request-body limit (including when `Content-Length` is missing), fetches a public HTTP(S) URL, does not follow redirects, and cancels the response body after reading headers.
 - `POST /api/question`: accepts only the reader-question action, derives a pseudonymous client-IP-derived key from Cloudflare's `CF-Connecting-IP`, checks a durable 15-per-hour client-IP quota in one globally serialized SQLite Durable Object, reserves a random one-time nonce, signs a short-lived envelope, and forwards it to one fixed Apps Script deployment URL.
 - `POST /internal/consume-question`: accepts only a fresh HMAC-signed nonce-consumption request from the Apps Script backend and atomically consumes that nonce in the Durable Object; replay attempts are rejected.
+- `POST /internal/consume-captcha`: accepts a fresh HMAC-signed CAPTCHA nonce from Apps Script and records it once in the same SQLite Durable Object for the six-hour CAPTCHA validity window.
 - Browser origins are exact allowlist entries. No wildcard CORS.
 
 ## Required environment bindings/secrets
@@ -18,7 +19,7 @@
 ## Required Durable Object binding
 
 - `QUESTION_LIMITER`: bind the SQLite-backed `QuestionRateLimiter` class using the included `wrangler.toml` migration. Missing binding fails closed with HTTP 503.
-- The Durable Object stores only an HMAC-derived client-IP key, request timestamps and random one-time nonces; it never stores the raw client IP. This is a network-address abuse limit, not a verified human identity: people sharing a public IP share the quota, and a person whose IP changes may receive a different bucket. It serializes quota checks and writes, allows at most 15 accepted reader questions per client-IP key in a rolling hour, and returns HTTP 429 after the limit. Each signed Apps Script envelope must consume its nonce once through `/internal/consume-question`, so replaying a captured envelope is rejected.
+- The Durable Object stores only an HMAC-derived client-IP key, request timestamps, random question nonces and used CAPTCHA nonces; it never stores the raw client IP. This is a network-address abuse limit, not a verified human identity: people sharing a public IP share the quota, and a person whose IP changes may receive a different bucket. It serializes quota checks and writes, allows at most 15 accepted reader questions per client-IP key in a rolling hour, and returns HTTP 429 after the limit. Each signed Apps Script envelope must consume its nonce once through `/internal/consume-question`, so replaying a captured envelope is rejected. CAPTCHA verification similarly consumes its 16-hex token nonce through `/internal/consume-captcha`; duplicate use is rejected without relying on evictable ScriptCache.
 - A scheduled alarm removes expired timestamps after an idle hour. Storage errors fail closed. The included unit harness simulates concurrent calls; a real Cloudflare deployment test is still required.
 
 ## Security boundaries and unresolved requirements
