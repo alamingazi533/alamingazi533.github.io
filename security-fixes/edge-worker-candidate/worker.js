@@ -1,4 +1,5 @@
 import { AtomicRateCounter } from "./durable-counter.js";
+import { COUNTER_POLICIES } from "./counter-policy.js";
 export { AtomicRateCounter };
 /**
  * Experimental Cloudflare Worker candidate for F-1183 and F-1195.
@@ -361,6 +362,62 @@ async function handleCaptchaNonceConsume(request, env) {
   }
 }
 
+
+
+/**
+ * Authenticated Apps Script -> Worker -> Durable Object counter bridge.
+ * Browser requests cannot supply policy limits or reach the DO binding.
+ * MAC format: timestamp + "\\n" + policyId + "\\n" + bucketKey + "\\n" + requestId
+ */
+async function handleAtomicCounter(request, env) {
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  if (!isConfiguredSecret(env.EDGE_HMAC_SECRET) || !env.RATE_COUNTER) {
+    return json({ error: "counter_unavailable" }, 503);
+  }
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength !== null && !isValidContentLength(declaredLength)) {
+    return json({ error: "payload_too_large" }, 413);
+  }
+  let raw;
+  try { raw = await readTextLimited(request.body, 4096); }
+  catch (_) { return json({ error: "payload_too_large" }, 413); }
+  let input;
+  try { input = JSON.parse(raw); } catch (_) { return json({ error: "invalid_json" }, 400); }
+  const timestamp = String(input?.timestamp || "");
+  const policyId = String(input?.policyId || "");
+  const bucketKey = String(input?.bucketKey || "");
+  const requestId = String(input?.requestId || "");
+  if (!isFreshTimestamp(timestamp) ||
+      !Object.prototype.hasOwnProperty.call(COUNTER_POLICIES, policyId) ||
+      !/^[a-f0-9]{64}$/.test(bucketKey) ||
+      !/^[a-f0-9]{32}$/.test(requestId)) {
+    return json({ error: "invalid_counter_request" }, 400);
+  }
+  const expected = await hmacHex(
+    env.EDGE_HMAC_SECRET,
+    timestamp + "\\n" + policyId + "\\n" + bucketKey + "\\n" + requestId
+  );
+  if (!safeEqual(expected, input.signature)) return json({ error: "unauthorized" }, 401);
+  const policy = COUNTER_POLICIES[policyId];
+  try {
+    const counter = env.RATE_COUNTER.get(env.RATE_COUNTER.idFromName("global-security-counters"));
+    const result = await counter.fetch("https://rate-counter/consume", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "consume", policyId, bucketKey, requestId,
+        limit: policy.limit, windowSeconds: policy.windowSeconds
+      })
+    });
+    const payload = await result.json().catch(() => ({}));
+    if (result.status === 429) return json({ allowed: false, remaining: 0 }, 429);
+    if (!result.ok) return json({ error: "counter_unavailable" }, 503);
+    return json({ allowed: true, remaining: payload.remaining });
+  } catch (_) {
+    return json({ error: "counter_unavailable" }, 503);
+  }
+}
+
 async function handleEgress(request, env) {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   if (!isConfiguredSecret(env.EDGE_HMAC_SECRET)) return json({ error: "not_configured" }, 503);
@@ -429,6 +486,7 @@ export default {
       return handleQuestion(request, env, origin);
     }
     if (url.pathname === "/egress") return handleEgress(request, env);
+    if (url.pathname === "/internal/rate-counter") return handleAtomicCounter(request, env);
     if (url.pathname === "/internal/consume-question") return handleQuestionNonceConsume(request, env);
     if (url.pathname === "/internal/consume-captcha") return handleCaptchaNonceConsume(request, env);
     return json({ error: "not_found" }, 404);
