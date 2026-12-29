@@ -3590,6 +3590,7 @@ function doGet_internal(e) {
   if (p.action === "restoreTrash") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     const rLock = LockService.getScriptLock();
+    let restoredType = "", restoredLabel = "";
     try {
       rLock.waitLock(15000);
       const tr = getTrashSheet_();
@@ -3612,9 +3613,7 @@ function doGet_internal(e) {
       if (type === "post") {
         const ps = getPostSheet(); ensurePostCategoryColumn(ps); ensurePostExtraColumns(ps);
         ps.appendRow(sanitizeRow(payload));
-        clearCache(["cache_getPosts","cache_approvedCommentCounts"]);
-        autoSnapshot_();
-        logAdminActivity_("restore_post", "Restored post " + (payload[1] || ""));
+        restoredLabel = "Restored post " + (payload[1] || "");
       } else if (type === "application") {
         ensureMainWorkflowColumns_(sheet);
         const restoreAppId = String(payload[14] || "").trim();
@@ -3629,24 +3628,35 @@ function doGet_internal(e) {
           return jsonOut({success:false,error:"application id could not be verified"});
         }
         sheet.appendRow(sanitizeRow(payload));
-        clearCache(["cache_getStats","cache_getHomeData"]);
-        logAdminActivity_("restore_application", "Restored application " + (payload[1] || "") + " (" + restoreAppId + ")");
+        restoredLabel = "Restored application " + (payload[1] || "") + " (" + restoreAppId + ")";
       } else if (type === "app") {
         const appId = String(payload[0] || "").trim();
         if (!/^[A-Za-z0-9_-]{1,100}$/.test(appId)) return jsonOut({success:false,error:"invalid app id"});
         const appsSheet = getAppsSheet_();
         if (findAppRowById_(appsSheet, appId)) return jsonOut({success:false,error:"app id already exists"});
         appsSheet.appendRow(sanitizeRow(payload));
-        clearCache(["cache_getPublicApps"]);
-        logAdminActivity_("restore_app", "Restored app " + (payload[1] || "") + " (" + appId + ")");
+        restoredLabel = "Restored app " + (payload[1] || "") + " (" + appId + ")";
       } else {
         return jsonOut({success:false,error:"unsupported type"});
       }
+      // Keep the restored row and Trash deletion atomic. All secondary work runs after lock release.
       tr.deleteRow(row);
-      return jsonOut({success:true,type:type});
+      restoredType = type;
     } finally {
       try { rLock.releaseLock(); } catch (_) {}
     }
+    if (restoredType === "post") {
+      clearCache(["cache_getPosts","cache_approvedCommentCounts"]);
+      autoSnapshot_();
+      logAdminActivity_("restore_post", restoredLabel);
+    } else if (restoredType === "application") {
+      clearCache(["cache_getStats","cache_getHomeData"]);
+      logAdminActivity_("restore_application", restoredLabel);
+    } else if (restoredType === "app") {
+      clearCache(["cache_getPublicApps"]);
+      logAdminActivity_("restore_app", restoredLabel);
+    }
+    return jsonOut({success:true,type:restoredType});
   }
 
   // ============ গুগল ইন্ডেক্স অটো-চেক (আলাদা Checker স্ক্রিপ্টের মাধ্যমে) ============
@@ -4104,11 +4114,12 @@ function doGet_internal(e) {
         postSheet.getRange(rowIndex, 12).setValue("yes");
         notifyItem = {id: getPostId(fresh, rowIndex), title: fresh[1], content: fresh[2]};
       }
-      clearCache(["cache_getPosts", "cache_approvedCommentCounts"]);
-      autoSnapshot_();
     } finally {
       epLock.releaseLock();
     }
+    // Cache invalidation and Drive-backed snapshot are secondary work; never hold the project-wide lock for them.
+    clearCache(["cache_getPosts", "cache_approvedCommentCounts"]);
+    autoSnapshot_();
     if (notifyItem && String(p.silent || "") !== "1") {
       sendPushNotificationForPost(notifyItem.title, notifyItem.content, notifyItem.id);
       sendBlogSubscriberEmails(notifyItem.title, notifyItem.content, notifyItem.id);
