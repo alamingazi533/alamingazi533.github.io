@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hmacHex, safeEqual, validateDestination, sha256Hex, readTextLimited, isValidContentLength, isFreshTimestamp } from "./worker.js";
+import { hmacHex, safeEqual, validateDestination, validateAppsScriptTarget, sha256Hex, readTextLimited, isValidContentLength, isFreshTimestamp } from "./worker.js";
 
 test("destination validation allows ordinary public HTTP(S) hostnames", () => {
   assert.equal(validateDestination("https://example.com/path").ok, true);
@@ -77,4 +77,18 @@ test("egress timestamp validation accepts only fresh 13-digit millisecond timest
   assert.equal(isFreshTimestamp(String(now + 5001), now), false);
   assert.equal(isFreshTimestamp("not-a-timestamp", now), false);
   assert.equal(isFreshTimestamp("123", now), false);
+});
+
+
+test("Apps Script upstream must be the exact HTTPS deployment origin and path", () => {
+  assert.equal(validateAppsScriptTarget("https://script.google.com/macros/s/AbCd_123/exec"), true);
+  for (const url of [
+    "http://script.google.com/macros/s/AbCd_123/exec",
+    "https://user@script.google.com/macros/s/AbCd_123/exec",
+    "https://script.google.com:8443/macros/s/AbCd_123/exec",
+    "https://script.google.com.evil.example/macros/s/AbCd_123/exec",
+    "https://script.google.com/macros/s/AbCd_123/exec?next=https://evil.example",
+    "https://script.google.com/macros/s/AbCd_123/dev",
+    "not a URL"
+  ]) assert.equal(validateAppsScriptTarget(url), false, url);
 });
