@@ -1,0 +1,11 @@
+name = "alamingazi-edge-candidate"
+main = "worker.js"
+compatibility_date = "2026-12-29"
+
+[[durable_objects.bindings]]
+name = "QUESTION_LIMITER"
+class_name = "QuestionRateLimiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["QuestionRateLimiter"]
