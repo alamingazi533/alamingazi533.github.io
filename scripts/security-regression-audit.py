@@ -886,11 +886,18 @@ check("CAPTCHA issuance no longer resets when a CacheService key is absent",
     and 'let times = raw ? JSON.parse(raw) : [];' not in gs,
     "F-1209: CAPTCHA rolling-window state is delegated to durable edge storage; deployed-runtime verification remains open")
 
-check("Registration identity uses durable storage while receipt cache eviction remains an open finding",
+receipt_start = gs.find("function reserveReceiptAttempt_(appId) {")
+receipt_end = gs.find("\n}", receipt_start)
+receipt_code = gs[receipt_start:receipt_end + 2] if receipt_start >= 0 and receipt_end > receipt_start else ""
+check("Registration identity and receipt quotas use durable candidate counters",
     'return consumeDurableCounterCandidate_(' in gs[gs.index('function reserveRegistrationIdentityAttempt_(phone, email)'):gs.index('\n}', gs.index('function reserveRegistrationIdentityAttempt_(phone, email)')) + 2]
-    and 'if (raw === null) return 0;' in gs
-    and 'function reserveReceiptAttempt_(appId)' in gs,
-    "F-1209: registration identity is migrated in the isolated candidate; receipt counters still reset on CacheService eviction and remain open")
+    and bool(receipt_code)
+    and 'consumeDurableCountersCandidate_(' in receipt_code
+    and 'receipt_global' in receipt_code
+    and 'receipt_application' in receipt_code
+    and 'CacheService' not in receipt_code
+    and 'LockService' not in receipt_code,
+    "F-1209: registration identity and both receipt quotas delegate to durable candidate counters; production rollout/runtime verification remains open")
 
 
 # Cross-layer request/response contracts for the five admin APIs changed in PR #226.
