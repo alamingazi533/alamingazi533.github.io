@@ -671,9 +671,6 @@ function makeAtomicCounterState() {
   const sql = {
     exec(statement, ...args) {
       if (statement.startsWith("CREATE TABLE") || statement.startsWith("CREATE INDEX")) return { toArray: () => [] };
-      if (statement === "BEGIN IMMEDIATE") { this.snapshot = events.map(x => ({ ...x })); return { toArray: () => [] }; }
-      if (statement === "COMMIT") { this.snapshot = null; return { toArray: () => [] }; }
-      if (statement === "ROLLBACK") { events.splice(0, events.length, ...(this.snapshot || [])); this.snapshot = null; return { toArray: () => [] }; }
       if (statement.startsWith("DELETE FROM rate_counter_events")) {
         for (let i = events.length - 1; i >= 0; i--) {
           const matches = statement.includes("policy_id = ?") ? events[i].policy_id === args[0] && events[i].created_at <= args[1] : events[i].created_at <= args[0];
@@ -701,6 +698,11 @@ function makeAtomicCounterState() {
     blockConcurrencyWhile(fn) { const next = queue.then(fn); queue = next.catch(() => {}); return next; },
     storage: {
       sql,
+      transactionSync(fn) {
+        const snapshot = events.map(x => ({ ...x }));
+        try { return fn(); }
+        catch (error) { events.splice(0, events.length, ...snapshot); throw error; }
+      },
       async getAlarm() { return alarm; },
       async setAlarm(value) { alarm = value; alarmWrites++; }
     },
