@@ -743,6 +743,35 @@ check("Application status cache and activity work is outside ScriptLock while hi
     "F-1210: keep application history tied to its row mutation, but release shared lock before cache invalidation and admin activity logging")
 
 
+status_message_start = gs.find('if (p.action === "setStatusMessage")')
+status_message_end = gs.find('if (p.action === "deleteTrash")', status_message_start)
+status_message_block = gs[status_message_start:status_message_end] if status_message_start >= 0 and status_message_end > status_message_start else ""
+status_message_release = status_message_block.find("smLock.releaseLock()")
+status_message_before = status_message_block[:status_message_release] if status_message_release >= 0 else status_message_block
+status_message_after = status_message_block[status_message_release:] if status_message_release >= 0 else ""
+check("Status-message sheet mutation stays serialized while admin activity logging runs after lock release",
+    status_message_release >= 0
+    and "sh.appendRow(" in status_message_before
+    and "sh.deleteRow(found)" in status_message_before
+    and "logAdminActivity_(" not in status_message_before
+    and "logAdminActivity_(" in status_message_after
+    and status_message_after.find("logAdminActivity_(") > status_message_after.find("smLock.releaseLock()"),
+    "F-1210: preserve status-message row mutation under lock; move secondary admin activity logging outside")
+
+delete_trash_start = gs.find('if (p.action === "deleteTrash")')
+delete_trash_end = gs.find('// ============', delete_trash_start)
+delete_trash_block = gs[delete_trash_start:delete_trash_end] if delete_trash_start >= 0 and delete_trash_end > delete_trash_start else ""
+delete_trash_release = delete_trash_block.find("dLock.releaseLock()")
+delete_trash_before = delete_trash_block[:delete_trash_release] if delete_trash_release >= 0 else delete_trash_block
+delete_trash_after = delete_trash_block[delete_trash_release:] if delete_trash_release >= 0 else ""
+check("Permanent Trash deletion stays atomic while activity logging runs after lock release",
+    delete_trash_release >= 0
+    and "tr.deleteRow(row)" in delete_trash_before
+    and "logAdminActivity_(" not in delete_trash_before
+    and "logAdminActivity_(" in delete_trash_after
+    and delete_trash_after.find("logAdminActivity_(") > delete_trash_after.find("dLock.releaseLock()"),
+    "F-1210: keep permanent Trash row deletion serialized; move audit logging outside ScriptLock")
+
 check("Backup folder listing is capped and backup creation actions authenticate",
     'backups: bl.slice(0, 30)' in gs
     and 'if (p.action === "backupNow")' in gs
