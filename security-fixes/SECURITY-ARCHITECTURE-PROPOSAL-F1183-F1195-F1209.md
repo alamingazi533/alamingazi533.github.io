@@ -38,7 +38,7 @@ The component that opens the outbound connection must enforce the destination po
 ## F-1195 — Public reader-question quota
 
 ### Security requirement
-Define separate controls for (a) global abuse protection and (b) per-visitor fairness. The server must derive visitor identity from a trusted source; never trust localStorage, a caller-supplied header, or a freely chosen cookie as proof of identity.
+Define separate controls for (a) global abuse protection and (b) per-client-IP fairness. The server must derive visitor identity from a trusted source; never trust localStorage, a caller-supplied header, or a freely chosen cookie as proof of identity.
 
 ### Candidate approaches
 
@@ -46,7 +46,7 @@ Define separate controls for (a) global abuse protection and (b) per-visitor fai
 |---|---|---|---|
 | Trusted edge/proxy identity | Can provide a server-verifiable client identity if the origin accepts traffic only from the trusted edge and strips/replaces spoofable identity headers. | Requires an edge service, origin protection, header trust configuration, privacy review, and free-tier verification. | Preferred if F-1183 also adopts a suitable trusted edge and the same trust boundary can safely serve both needs. |
 | Authenticated account identity | Provides a stable account-level quota key when authentication is already available and verified server-side. | Adds account/login friction and account lifecycle/privacy requirements. | Consider only if an appropriate authentication system already exists or is separately approved. |
-| Project-wide global ceiling only | Retains a coarse abuse backstop, but does not provide per-visitor fairness and can let one actor consume the shared allowance. | No new identity provider; current limit is best-effort due CacheService eviction and non-atomic increments. | Keep temporarily; describe honestly as best-effort, not a per-user quota. |
+| Project-wide global ceiling only | Retains a coarse abuse backstop, but does not provide per-client-IP fairness and can let one actor consume the shared allowance. | No new identity provider; current limit is best-effort due CacheService eviction and non-atomic increments. | Keep temporarily; describe honestly as best-effort, not a per-user quota. |
 
 ### Required validation before closure
 1. Document the exact identity source and prove clients cannot spoof it by direct origin requests.
@@ -146,13 +146,13 @@ A finding may be closed only when its design is approved, the disposable impleme
 Cloudflare's current official documentation confirms that SQLite-backed Durable Objects are available on the Workers Free plan. The current Workers Free account limit is 100,000 Worker requests/day and 10 ms CPU per invocation; Durable Objects have separate request and SQLite row-read/write limits. Exceeding a Free limit can cause operations to fail, so account usage and expected site traffic must be checked before deployment.
 
 The isolated candidate now contains:
-- QuestionRateLimiter, a SQLite-backed Durable Object with one global name. Its serialized critical section enforces at most 15 accepted reader-question requests per HMAC-derived visitor key in a rolling hour.
+- QuestionRateLimiter, a SQLite-backed Durable Object with one global name. Its serialized critical section enforces at most 15 accepted reader-question requests per HMAC-derived client-IP key in a rolling hour. This is a network-address abuse limiter, not a verified human identity: shared public IPs share a bucket and changing IPs can create a new bucket.
 - A scheduled cleanup alarm that removes expired quota timestamps and one-time nonce records.
 - Random per-request nonces reserved with the quota decision. The signed Apps Script envelope includes the nonce; the Apps Script candidate must call /internal/consume-question using a fresh HMAC signature before dispatch. The Durable Object accepts each nonce once and rejects replay.
 - Fail-closed behavior when the Durable Object binding or storage is unavailable. The Worker does not forward the question to Apps Script if quota reservation fails.
 - wrangler.toml with a SQLite Durable Object binding and migration. No account, Worker, secret, route, or deployment was created.
 
-The unit harness simulates concurrent reservations and nonce replay, but this is not a real Cloudflare runtime test. The Apps Script patch is documentation only and has not been applied to the candidate Apps Script project or production. F-1195 remains WARN / OPEN until deployed disposable tests prove the SQLite binding, cross-location quota, replay prevention, direct-origin bypass rejection, and end-to-end behavior. F-1209 and F-1210 remain separate Apps Script blockers.
+The unit harness simulates concurrent reservations and nonce replay, but this is not a real Cloudflare runtime test. The Apps Script patch is documentation only and has not been applied to the candidate Apps Script project or production. F-1195 remains WARN / OPEN until deployed disposable tests prove the SQLite binding, cross-location quota, replay prevention, direct-origin bypass rejection, and end-to-end behavior, and the owner accepts the client-IP fairness limitation or adopts a stronger verified identity. F-1209 and F-1210 remain separate Apps Script blockers.
 
 Official references:
 - https://developers.cloudflare.com/durable-objects/platform/pricing/
