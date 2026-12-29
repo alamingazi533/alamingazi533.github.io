@@ -822,6 +822,17 @@ test("F-1209 counter bridge rejects invalid MAC, unknown policy and raw identifi
 });
 
 
+test("F-1195 Apps Script question handler does not reintroduce a global 15/hour cap", () => {
+  const source = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
+  const start = source.indexOf('if (data.action === "askQuestion")');
+  assert.notEqual(start, -1);
+  const end = source.indexOf('if (data.action === "addComment")', start);
+  assert.notEqual(end, -1);
+  const handler = source.slice(start, end);
+  assert.match(handler, /Worker Durable Object/);
+  assert.doesNotMatch(handler, /globalRateLimited_\(["']askq["']/);
+});
+
 test("Apps Script verifier accepts only a fresh Worker-signed reader-question envelope", () => {
   const source = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
   assert.ok(source.includes('getProperty("EDGE_QUESTION_URL")'));
