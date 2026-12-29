@@ -46,7 +46,7 @@ export class AtomicRateCounter {
         const sql = this.state.storage.sql;
         const now = Date.now();
         const cutoff = now - windowSeconds * 1000;
-        sql.exec("DELETE FROM rate_counter_events WHERE created_at <= ?", cutoff);
+        sql.exec("DELETE FROM rate_counter_events WHERE policy_id = ? AND created_at <= ?", policyId, cutoff);
         const duplicate = sql.exec(
           "SELECT request_id FROM rate_counter_events WHERE policy_id = ? AND request_id = ?",
           policyId, requestId
