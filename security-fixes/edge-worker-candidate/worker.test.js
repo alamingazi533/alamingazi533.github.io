@@ -975,7 +975,7 @@ test("F-1209 atomic counter rejects malformed methods, JSON, actions and out-of-
   assert.equal(badJson.status, 400);
   assert.equal((await atomicCounterCall(counter, { ...atomicCounterPayload("a".repeat(32)), action: "reset" })).status, 400);
   assert.equal((await atomicCounterCall(counter, atomicCounterPayload("b".repeat(32), { windowSeconds: 86401 }))).status, 400);
-  assert.equal((await atomicCounterCall(counter, atomicCounterPayload("c".repeat(32), { limit: 10001 })).status, 400);
+  assert.equal((await atomicCounterCall(counter, atomicCounterPayload("c".repeat(32), { limit: 10001 }))).status, 400);
 });
 
 test("F-1209 Worker counter bridge rejects stale signed requests before Durable Object access", async () => {
