@@ -516,13 +516,13 @@ check("CAPTCHA issuance delegates to the fixed durable Worker counter and fails 
     and 'LockService.' not in captcha_issue_fn
     and 'if (!reserveCaptchaIssue_())' in gs,
     "F-1204/F-1208/F-1209: CAPTCHA issuance must use the fixed 120-per-60-second durable policy; unavailable bridge denies issuance")
-check("Receipt recovery counters reject malformed, partial, and unsafe cache values",
+check("Receipt recovery uses one atomic durable batch for global and per-application quotas",
     'function reserveReceiptAttempt_(appId)' in gs
-    and 'function readCounter_(key)' in gs
-    and '!/^(0|[1-9][0-9]*)$/.test(raw)' in gs
-    and 'globalCount === null || idCount === null' in gs
-    and 'Number.isSafeInteger(value)' in gs,
-    "Receipt recovery throttling must fail closed on corrupt cache state rather than parseInt-truncating or persisting NaN")
+    and 'consumeDurableCountersCandidate_([' in gs
+    and 'policyId: "receipt_global"' in gs
+    and 'policyId: "receipt_application"' in gs
+    and 'No cache fallback' in gs,
+    "F-1209: both receipt limits must be consumed atomically through the fixed-policy Durable Object bridge")
 check("Registration evidence upload validates MIME type and byte size",
     'function validateUpload_(base64Value,fileName,mimeType,maxBytes,allowedTypes)' in gs
     and 'decoded.length>maxBytes' in gs
