@@ -703,3 +703,67 @@ test("F-1209 atomic counter fails closed on storage errors", async () => {
   const counter = new AtomicRateCounter(state);
   assert.equal((await atomicCounterCall(counter, atomicCounterPayload("1".repeat(32)))).status, 503);
 });
+
+
+test("F-1209 authenticated counter bridge resolves fixed policy and calls only internal DO binding", async () => {
+  const secret = "candidate-only-secret-with-sufficient-length";
+  const timestamp = String(Date.now());
+  const policyId = "registration_global";
+  const bucketKey = "a".repeat(64);
+  const requestId = "b".repeat(32);
+  const canonical = timestamp + "\\n" + policyId + "\\n" + bucketKey + "\\n" + requestId;
+  const signature = await hmacHex(secret, canonical);
+  let calls = 0;
+  const binding = {
+    idFromName(name) { assert.equal(name, "global-security-counters"); return name; },
+    get() {
+      return { async fetch(url, init) {
+        assert.equal(url, "https://rate-counter/consume");
+        const payload = JSON.parse(init.body);
+        assert.equal(payload.policyId, policyId);
+        assert.equal(payload.limit, 60);
+        assert.equal(payload.windowSeconds, 3600);
+        assert.equal(payload.bucketKey, bucketKey);
+        assert.equal(payload.requestId, requestId);
+        calls++;
+        return new Response(JSON.stringify({ allowed: true, remaining: 59 }), { status: 200 });
+      }};
+    }
+  };
+  const response = await worker.fetch(new Request("https://worker.test/internal/rate-counter", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ timestamp, policyId, bucketKey, requestId, signature })
+  }), { EDGE_HMAC_SECRET: secret, RATE_COUNTER: binding });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { allowed: true, remaining: 59 });
+  assert.equal(calls, 1);
+});
+
+test("F-1209 counter bridge rejects invalid MAC, unknown policy and raw identifiers before DO access", async () => {
+  let calls = 0;
+  const binding = {
+    idFromName() { return "global"; },
+    get() { return { async fetch() { calls++; return new Response("{}", { status: 200 }); } }; }
+  };
+  const secret = "candidate-only-secret-with-sufficient-length";
+  const timestamp = String(Date.now());
+  const base = { timestamp, policyId: "registration_global", bucketKey: "a".repeat(64), requestId: "b".repeat(32) };
+  const badMac = await worker.fetch(new Request("https://worker.test/internal/rate-counter", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...base, signature: "0".repeat(64) })
+  }), { EDGE_HMAC_SECRET: secret, RATE_COUNTER: binding });
+  assert.equal(badMac.status, 401);
+
+  const unknown = await worker.fetch(new Request("https://worker.test/internal/rate-counter", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...base, policyId: "admin_override", signature: "0".repeat(64) })
+  }), { EDGE_HMAC_SECRET: secret, RATE_COUNTER: binding });
+  assert.equal(unknown.status, 400);
+
+  const rawKey = await worker.fetch(new Request("https://worker.test/internal/rate-counter", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...base, bucketKey: "user@example.com", signature: "0".repeat(64) })
+  }), { EDGE_HMAC_SECRET: secret, RATE_COUNTER: binding });
+  assert.equal(rawKey.status, 400);
+  assert.equal(calls, 0);
+});
