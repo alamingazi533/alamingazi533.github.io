@@ -922,3 +922,44 @@ test("Apps Script consumes question nonce only through the exact signed Worker e
   assert.equal(unsafeContext.consumeQuestionNonceDurably_(timestamp, nonce), false);
   assert.equal(calls, 1);
 });
+
+
+test("F-1209 atomic counter expires events at the exact rolling-window boundary", async () => {
+  const originalNow = Date.now;
+  let now = 1_900_000_000_000;
+  Date.now = () => now;
+  try {
+    const state = makeAtomicCounterState();
+    const counter = new AtomicRateCounter(state);
+    const first = await atomicCounterCall(counter, atomicCounterPayload("1".repeat(32), { limit: 1, windowSeconds: 1 }));
+    assert.equal(first.status, 200);
+    assert.equal(state.events.length, 1);
+    now += 999;
+    const beforeBoundary = await atomicCounterCall(counter, atomicCounterPayload("2".repeat(32), { limit: 1, windowSeconds: 1 }));
+    assert.equal(beforeBoundary.status, 429);
+    now += 1;
+    const atBoundary = await atomicCounterCall(counter, atomicCounterPayload("3".repeat(32), { limit: 1, windowSeconds: 1 }));
+    assert.equal(atBoundary.status, 200);
+    assert.equal(state.events.length, 1);
+  } finally {
+    Date.now = originalNow;
+  }
+});
+
+test("F-1209 atomic counter alarm cleanup removes expired records and does not retain raw identifiers", async () => {
+  const originalNow = Date.now;
+  let now = 1_900_000_000_000;
+  Date.now = () => now;
+  try {
+    const state = makeAtomicCounterState();
+    const counter = new AtomicRateCounter(state);
+    assert.equal((await atomicCounterCall(counter, atomicCounterPayload("4".repeat(32)))).status, 200);
+    assert.equal(state.events.length, 1);
+    assert.equal(JSON.stringify(state.events).includes("@"), false);
+    now += 86400001;
+    await counter.alarm();
+    assert.equal(state.events.length, 0);
+  } finally {
+    Date.now = originalNow;
+  }
+});
