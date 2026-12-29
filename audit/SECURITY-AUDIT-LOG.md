@@ -1497,3 +1497,13 @@ Added a source regression assertion to `scripts/security-regression-audit.py`. T
 - Added candidate unit coverage for simulated runtime DNS/network blocking and unusual IPv4/IPv6 literal encodings.
 - **Evidence boundary:** mocked tests do not prove Cloudflare's deployed DNS resolution behavior, DNS rebinding resistance across resolution/connection, actual egress destination, or redirect handling in a deployed Worker. The Cloudflare documentation is platform behavior evidence, not an execution receipt for this candidate. A deployed isolated Worker test is still required before F-1183 can be closed.
 - No Worker was deployed; no secrets, routes, DNS, billing, Apps Script deployment/properties/triggers, Sheets/Drive data, or production site settings were changed. PR #226 remains Draft/unmerged.
+
+
+## 2026-12-29 — F-1195 Apps Script envelope verification (candidate only)
+
+- Added verifyEdgeQuestionEnvelope_() to the isolated security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs candidate. It validates the 13-digit fresh timestamp, 64-hex pseudonymous visitor key, 32-hex nonce, bounded raw body, 64-hex HMAC, SHA-256 body hash, canonical HMAC message, and the exact askQuestion action.
+- doPost_internal() now rejects unsigned direct askQuestion POSTs. A signed envelope is verified before dispatch; the nonce must then be consumed through the Worker /internal/consume-question endpoint using EDGE_QUESTION_CONSUME_URL and the shared EDGE_HMAC_SECRET. Missing configuration, invalid signature, replay, or unavailable Worker fails closed.
+- Added a regression test to the existing Worker candidate test suite that executes the Apps Script verifier with mocked Apps Script Utilities and covers valid signature, direct/unsigned request, altered body, invalid MAC, malformed visitor key, wrong action, and stale timestamp.
+- Integration gap: current generated/static post-page JavaScript still posts askQuestion directly to the Apps Script URL. It must be migrated to the Worker endpoint in a separately tested frontend candidate before this backend candidate can work end-to-end. No Worker URL or secret has been invented or embedded.
+- Status: F-1195 remains WARN/OPEN. The latest candidate code has not yet passed its new CI run; the test is not yet independently executed in a real Apps Script runtime; no deployed Worker nonce-consumption test or direct-origin bypass proof exists.
+- No production Apps Script deployment, Script Properties, triggers, Worker/DO, secrets, routes, DNS, billing, Sheets/Drive data, email, or live site settings were changed. PR #226 remains Draft/unmerged.
