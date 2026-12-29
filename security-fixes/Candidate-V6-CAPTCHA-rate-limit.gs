@@ -211,6 +211,94 @@ function revokeAdminToken_(t) {
   }
 }
 
+// ============ Cloudflare Durable Counter bridge (F-1209) ============
+// Fixed policy IDs are resolved again by the Worker. Raw identities never leave Apps Script.
+const EDGE_COUNTER_POLICY_IDS_ = Object.freeze({
+  captcha_issue: true, registration_global: true, registration_identity: true,
+  receipt_global: true, receipt_application: true, admin_password_failure: true,
+  totp_failure: true, password_reset_send: true, review: true, review_mail: true,
+  post_view: true, post_click: true, question_mail: true, comment: true,
+  comment_mail: true, applicant_mail: true, status_lookup: true,
+  subscription_confirmation: true, subscribe: true, visit: true,
+  visit_duration: true, search_report_refresh: true
+});
+function edgeCounterHex_(bytes) {
+  return bytes.map(function(b) {
+    const n = b < 0 ? b + 256 : b;
+    return (n < 16 ? "0" : "") + n.toString(16);
+  }).join("");
+}
+function edgeCounterHmac_(message, secret) {
+  return edgeCounterHex_(Utilities.computeHmacSha256Signature(
+    String(message), String(secret), Utilities.Charset.UTF_8
+  ));
+}
+function edgeCounterConfig_() {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const endpoint = new URL(String(props.getProperty("EDGE_RATE_COUNTER_URL") || ""));
+    const question = new URL(String(props.getProperty("EDGE_QUESTION_URL") || ""));
+    const secret = String(props.getProperty("EDGE_HMAC_SECRET") || "");
+    if (endpoint.protocol !== "https:" || question.protocol !== "https:" ||
+        endpoint.origin !== question.origin ||
+        endpoint.pathname !== "/internal/rate-counter" || endpoint.search || endpoint.hash ||
+        endpoint.username || endpoint.password || question.pathname !== "/api/question" ||
+        question.search || question.hash || question.username || question.password ||
+        Utilities.newBlob(secret).getBytes().length < 32) return null;
+    return {url: endpoint.toString(), secret: secret};
+  } catch (err) {
+    return null;
+  }
+}
+// Returns exactly: allowed | limited | unavailable. Worker owns all numeric limits/windows.
+function consumeDurableCountersStatusCandidate_(entries) {
+  if (!Array.isArray(entries) || entries.length < 1 || entries.length > 5) return "unavailable";
+  const config = edgeCounterConfig_();
+  if (!config) return "unavailable";
+  const seen = {};
+  const requests = [];
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i] || {};
+    const policyId = String(entry.policyId || "");
+    const identity = String(entry.identity || "");
+    if (!EDGE_COUNTER_POLICY_IDS_[policyId] || !identity || identity.length > 512 || seen[policyId]) {
+      return "unavailable";
+    }
+    seen[policyId] = true;
+    const requestId = Utilities.getUuid().replace(/-/g, "").toLowerCase();
+    const bucketKey = edgeCounterHmac_("bucket\\n" + policyId + "\\n" + identity, config.secret);
+    requests.push({policyId: policyId, bucketKey: bucketKey, requestId: requestId});
+  }
+  requests.sort(function(a, b) { return a.policyId < b.policyId ? -1 : (a.policyId > b.policyId ? 1 : 0); });
+  const timestamp = String(Date.now());
+  const canonical = timestamp + "\\n" + requests.map(function(item) {
+    return [item.policyId, item.bucketKey, item.requestId].join("\\n");
+  }).join("\\n");
+  const signature = edgeCounterHmac_(canonical, config.secret);
+  try {
+    const response = UrlFetchApp.fetch(config.url, {
+      method: "post",
+      contentType: "application/json",
+      payload: JSON.stringify({timestamp: timestamp, requests: requests, signature: signature}),
+      muteHttpExceptions: true,
+      followRedirects: false
+    });
+    const code = response.getResponseCode();
+    if (code === 429) return "limited";
+    if (code !== 200) return "unavailable";
+    const result = JSON.parse(response.getContentText() || "{}");
+    return result && result.allowed === true ? "allowed" : "unavailable";
+  } catch (err) {
+    return "unavailable";
+  }
+}
+function consumeDurableCountersCandidate_(entries) {
+  return consumeDurableCountersStatusCandidate_(entries) === "allowed";
+}
+function consumeDurableCounterCandidate_(policyId, identity) {
+  return consumeDurableCountersCandidate_([{policyId: policyId, identity: identity}]);
+}
+
 // ============ অ্যাডমিন পাসওয়ার্ড ভুল দেওয়ার সীমা (ব্রুট-ফোর্স ঠেকাতে) ============
 // ১৫ মিনিটে ১০ বার ভুল হলে ১৫ মিনিটের জন্য সব অ্যাডমিন রিকোয়েস্ট বন্ধ থাকে।
 // গুরুত্বপূর্ণ: এই ফাংশন শুধু আসল পাসওয়ার্ড ভুল দেওয়ার ক্ষেত্রে ডাকা উচিত।
