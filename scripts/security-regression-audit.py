@@ -859,8 +859,8 @@ check("Shared endpoint rate limits use fixed durable Worker policies without Cac
     'function globalRateLimited_(name, max, windowSec, failClosed)' in gs
     and 'consumeDurableCountersStatusCandidate_([' in gs
     and 'policyId: "registration_global"' in gs
-    and 'policyId: "status_lookup"' in gs
-    and 'policyId: "visit_duration"' in gs
+    and 'id: "status_lookup"' in gs
+    and 'id: "visit_duration"' in gs
     and 'status === "limited"' in gs
     and 'status === "allowed"' in gs
     and 'const raw = cache.get(key);' not in gs[gs.index('function globalRateLimited_(name, max, windowSec, failClosed)'):gs.index('function reserveRegistrationIdentityAttempt_')],
