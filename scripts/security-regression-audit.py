@@ -20,8 +20,9 @@ check("Durable Counter bridge exists, pseudonymizes identities, signs fixed-poli
     and 'function consumeDurableCountersCandidate_(entries)' in gs
     and 'function consumeDurableCounterCandidate_(policyId, identity)' in gs
     and 'EDGE_RATE_COUNTER_URL' in gs
-    and 'endpoint.pathname !== "/internal/rate-counter"' in gs
-    and 'endpoint.origin !== question.origin' in gs
+    and 'endpointMatch = /^https:' in gs
+    and 'questionMatch = /^https:' in gs
+    and 'endpointMatch[1].toLowerCase() !== questionMatch[1].toLowerCase()' in gs
     and 'bucket\\n' in gs
     and 'Utilities.computeHmacSha256Signature' in gs
     and 'followRedirects: false' in gs
