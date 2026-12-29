@@ -66,9 +66,9 @@ test("Apps Script bridge sends only an HMAC bucket key and signs the Worker cano
   assert.equal(JSON.stringify(sent).includes(identity), false);
   assert.equal("limit" in item, false);
   assert.equal("windowSeconds" in item, false);
-  const expectedBucket = hmac("edge-counter-bucket:v1\\nregistration_identity\\n" + identity);
+  const expectedBucket = hmac("edge-counter-bucket:v1\nregistration_identity\n" + identity);
   assert.equal(item.bucketKey, expectedBucket);
-  const canonical = sent.timestamp + "\\n" + [item.policyId, item.bucketKey, item.requestId].join("\\n");
+  const canonical = sent.timestamp + "\n" + [item.policyId, item.bucketKey, item.requestId].join("\n");
   assert.equal(sent.signature, hmac(canonical));
 });
 
