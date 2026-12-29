@@ -37,6 +37,11 @@ jobs:
           python scripts/four-slow-post-lcp-regression.py
           python scripts/post-responsive-image-audit.py
           python scripts/post-font-loading-regression.py
+      - name: Run edge Worker candidate unit tests
+        run: |
+          node --check security-fixes/edge-worker-candidate/worker.js
+          node --check security-fixes/edge-worker-candidate/worker.test.js
+          node --test security-fixes/edge-worker-candidate/worker.test.js
       - name: Run admin security regression audit
         run: python scripts/security-regression-audit.py
       - name: Run backup and recovery safety audit
