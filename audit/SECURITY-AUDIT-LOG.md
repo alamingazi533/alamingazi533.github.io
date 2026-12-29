@@ -1416,3 +1416,12 @@ Static review found two security-sensitive counters still used permissive `parse
 A malformed/partially numeric cache value could parse to `NaN`; comparisons such as `NaN >= 5` are false, silently bypassing the intended throttle. Updated the candidate source to accept only canonical non-negative decimal integers within JavaScript's safe-integer range. Missing cache entries still begin at zero because CacheService eviction remains a separate durability limitation; malformed entries now fail closed with a temporary-unavailable response.
 
 Added a source regression assertion to `scripts/security-regression-audit.py`. This is a candidate-only hardening change. It does not make CacheService durable, prove early-eviction behavior, or close F-1209. New-head GitHub Actions validation is pending; no production Apps Script, properties, Sheets, Drive, triggers, email, or deployment changed.
+
+
+## F-1236 — Static index sync failure reporting and retry signal — 2026-12-29
+
+- Reviewed `syncStaticPages_()` after a prior fix surfaced failures from hub/index writes. The function writes `posts.html`, `sitemap.xml`, optional `en.html`, `feed.xml`, and category pages. Previously, any failed write could be obscured by an overall success result, preventing the caller from reliably treating the sync as incomplete.
+- Candidate source now collects failed index paths, advances `SG_INDEX_SIG` only when every index write succeeds, stores `SYNC_INDEX_FAILURES` when any fail, and returns `ok:false` with the failed paths so deferred sync can retry.
+- Added a source-regression assertion covering all four named hub/index writes, category-page failures, signature advancement only on full success, failure-state persistence, and the `ok:false` response.
+- **Verification boundary:** this is a static source assertion, not a behavioral Apps Script mock/runtime test. It does not yet prove the deferred trigger actually retries, or that transient GitHub API failures recover in a deployed Apps Script runtime. The new PR-head CI run is queued; no PASS is claimed.
+- No production Apps Script deployment, GitHub token/property, live Sheets/Drive data, trigger, Cloudflare resource, or production site was changed. PR #226 remains Draft/unmerged.
