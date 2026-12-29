@@ -147,8 +147,21 @@ async function handleQuestion(request, env, origin) {
 async function handleEgress(request, env) {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   if (!env.EDGE_HMAC_SECRET) return json({ error: "not_configured" }, 503);
+  // Bound the streamed body even when Content-Length is absent or untrusted.
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength !== null) {
+    if (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > 8192) {
+      return json({ error: "payload_too_large" }, 413);
+    }
+  }
+  let raw;
+  try { raw = await readTextLimited(request.body, 8192); }
+  catch (_) { return json({ error: "payload_too_large" }, 413); }
   let input;
-  try { input = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400); }
+  try { input = JSON.parse(raw); } catch (_) { return json({ error: "invalid_json" }, 400); }
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return json({ error: "invalid_json" }, 400);
+  }
   const timestamp = String(input.timestamp || "");
   const url = String(input.url || "");
   const age = Date.now() - Number(timestamp);
