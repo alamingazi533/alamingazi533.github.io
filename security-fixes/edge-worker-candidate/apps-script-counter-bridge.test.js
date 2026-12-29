@@ -112,7 +112,7 @@ test("F-1209 candidate registration identity throttle delegates to the durable b
   const candidate = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
   const start = candidate.indexOf("function reserveRegistrationIdentityAttempt_(phone, email) {");
   assert.notEqual(start, -1);
-  const end = candidate.indexOf("\\n}", start);
+  const end = candidate.indexOf(String.fromCharCode(10) + "}", start);
   assert.notEqual(end, -1);
   const functionSource = candidate.slice(start, end + 2);
   assert.doesNotMatch(functionSource, /CacheService|LockService/);
@@ -124,7 +124,7 @@ test("F-1209 candidate registration identity throttle delegates to the durable b
       return true;
     }
   };
-  vm.runInNewContext(functionSource + "\\nthis.reserveRegistrationIdentityAttempt_ = reserveRegistrationIdentityAttempt_;", context);
+  vm.runInNewContext(functionSource + String.fromCharCode(10) + "this.reserveRegistrationIdentityAttempt_ = reserveRegistrationIdentityAttempt_;", context);
   assert.equal(context.reserveRegistrationIdentityAttempt_("01700000000", "person@example.test"), true);
   assert.deepEqual(calls, [{
     policyId: "registration_identity",
