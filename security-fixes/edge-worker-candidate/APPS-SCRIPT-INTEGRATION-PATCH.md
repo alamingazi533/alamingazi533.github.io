@@ -49,7 +49,7 @@ function consumeEdgeQuestionNonce_(nonce) {
   var endpoint = PropertiesService.getScriptProperties().getProperty("EDGE_CONSUME_URL");
   if (!endpoint || endpoint.indexOf("https://") !== 0 || !/^[a-f0-9]{32}$/.test(String(nonce))) return false;
   var timestamp = String(Date.now());
-  var signature = edgeHmacHex_(timestamp + "\n" + String(nonce));
+  var signature = edgeHmacHex_(timestamp + String.fromCharCode(10) + String(nonce));
   try {
     var response = UrlFetchApp.fetch(endpoint, {
       method: "post",
