@@ -951,8 +951,8 @@ cache_harness_path = ROOT / "security-fixes" / "ISOLATED-CACHE-CHARACTERIZATION-
 cache_harness = cache_harness_path.read_text(encoding="utf-8") if cache_harness_path.exists() else ""
 # Strip comments before checking API references: documentation may name APIs
 # that the isolated harness explicitly does not invoke.
-cache_harness_code = re.sub(r"/\\*[\\s\\S]*?\\*/", "", cache_harness)
-cache_harness_code = re.sub(r"^\\s*//.*$", "", cache_harness_code, flags=re.MULTILINE)
+cache_harness_code = re.sub(r"/\*[\s\S]*?\*/", "", cache_harness)
+cache_harness_code = re.sub(r"^\s*//.*$", "", cache_harness_code, flags=re.MULTILINE)
 check("Isolated CacheService harness is namespaced and limited to synthetic cache/property operations",
     bool(cache_harness_code)
     and "ISOLATED_CACHE_CHARACTERIZATION_" in cache_harness_code
