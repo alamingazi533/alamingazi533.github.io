@@ -1487,3 +1487,13 @@ Added a source regression assertion to `scripts/security-regression-audit.py`. T
 - **Policy metadata caveat:** registry entries include `failClosed` flags, but the Worker bridge currently fails closed for every policy and does not read those flags. Do not interpret the flags as active per-policy behavior or introduce fail-open behavior until every call site and fallback contract is reconciled.
 - **Remaining evidence:** F-1183 still needs actual runtime/egress and DNS-rebinding evidence; F-1195 needs a separately authorized Apps Script test integration and proof direct endpoint bypass is blocked; F-1209 needs real DO SQLite/restart/concurrency tests and CacheService migration; F-1210 needs real Apps Script overlap and lock wait/hold measurements.
 - **Safety boundary:** no production Worker/DO, secret, route, DNS, billing, Apps Script deployment/property/trigger, production Sheets/Drive data, email, or live site configuration was changed. PR #226 remains Draft and unmerged.
+
+
+## 2026-12-29 — F-1183 outbound egress evidence hardening (candidate only)
+
+- Reviewed current Cloudflare Workers Fetch documentation (updated 2026-12-22). It states that deployed Worker global `fetch()` blocks direct IPv4/IPv6 literals and hostnames resolving to private, loopback, link-local, broadcast, or internal Cloudflare IP ranges. It documents status outcomes including HTTP 530/error 1016 for private/reserved DNS targets and HTTP 409/error 1024 or 1001 for internal Cloudflare ranges. See the official [Workers Fetch documentation](https://developers.cloudflare.com/workers/runtime-apis/fetch/).
+- The candidate egress handler already uses `redirect: "manual"`, so a redirect destination is returned for separate review and is not fetched automatically. Existing mocked unit coverage verifies this behavior.
+- Hardened failure semantics: an outbound fetch exception (including a runtime DNS/private-address block) now returns HTTP 502 with `success:false`; it can no longer be misreported as a successful URL check with `success:true`.
+- Added candidate unit coverage for simulated runtime DNS/network blocking and unusual IPv4/IPv6 literal encodings.
+- **Evidence boundary:** mocked tests do not prove Cloudflare's deployed DNS resolution behavior, DNS rebinding resistance across resolution/connection, actual egress destination, or redirect handling in a deployed Worker. The Cloudflare documentation is platform behavior evidence, not an execution receipt for this candidate. A deployed isolated Worker test is still required before F-1183 can be closed.
+- No Worker was deployed; no secrets, routes, DNS, billing, Apps Script deployment/properties/triggers, Sheets/Drive data, or production site settings were changed. PR #226 remains Draft/unmerged.
