@@ -2581,7 +2581,7 @@ function consumeQuestionNonceDurably_(timestamp, nonce) {
   const endpoint = String(props.getProperty("EDGE_QUESTION_CONSUME_URL") || "");
   const secret = String(props.getProperty("EDGE_HMAC_SECRET") || "");
   if (!/^https:\/\/[a-z0-9.-]+\/internal\/consume-question$/.test(endpoint) ||
-      secret.length < 32 || !/^\\d{13}$/.test(String(timestamp)) ||
+      secret.length < 32 || !/^\d{13}$/.test(String(timestamp)) ||
       !/^[a-f0-9]{32}$/.test(String(nonce))) return false;
   const bytes = Utilities.computeHmacSha256Signature(
     String(timestamp) + String.fromCharCode(10) + String(nonce), secret, Utilities.Charset.UTF_8
