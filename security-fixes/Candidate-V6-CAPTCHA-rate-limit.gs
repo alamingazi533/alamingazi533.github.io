@@ -2237,12 +2237,25 @@ function syncStaticPages_() {
     const ok2 = ghPutFile_("sitemap.xml", sgSitemap(eligible, today, enPosts.length > 0), "Auto update sitemap");
     const ok3 = enPosts.length ? ghPutFile_("en.html", sgEnHubPage(enPosts), "Auto update English list") : true;
     const ok4 = ghPutFile_("feed.xml", sgFeed(eligible), "Auto update RSS feed");
-    let ok5 = true;
+    const indexFailures = [];
+    if (!ok1) indexFailures.push("posts.html");
+    if (!ok2) indexFailures.push("sitemap.xml");
+    if (!ok3) indexFailures.push("en.html");
+    if (!ok4) indexFailures.push("feed.xml");
     const catsList = sgCats(bnPosts);
     catsList.forEach(function (c) {
-      if (!ghPutFile_("c/" + c.slug + ".html", sgCatPage(c.name, c.posts, catsList), "Auto update category: " + c.slug)) ok5 = false;
+      if (!ghPutFile_("c/" + c.slug + ".html", sgCatPage(c.name, c.posts, catsList), "Auto update category: " + c.slug)) {
+        indexFailures.push("c/" + c.slug + ".html");
+      }
     });
-    if (ok1 && ok2 && ok3 && ok4 && ok5) pr.setProperty("SG_INDEX_SIG", sigNow);
+    if (!indexFailures.length) pr.setProperty("SG_INDEX_SIG", sigNow);
+    else pr.setProperty("SYNC_INDEX_FAILURES", JSON.stringify(indexFailures));
+    if (!indexFailures.length) pr.deleteProperty("SYNC_INDEX_FAILURES");
+    // Do not report success when any hub/index write failed: deferred sync must retry.
+    if (indexFailures.length) {
+      const pendingNow = Object.keys(want).filter(function (n) { return keep[n] !== hmap[n]; }).length;
+      return { ok: false, pending: pendingNow, error: "index update failed: " + indexFailures.join(", ") };
+    }
   }
 
   const pending = Object.keys(want).filter(function (n) { return keep[n] !== hmap[n]; }).length;
