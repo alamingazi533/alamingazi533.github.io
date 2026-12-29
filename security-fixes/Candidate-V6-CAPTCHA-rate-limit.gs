@@ -1346,35 +1346,9 @@ function verifyAndConsumeCaptcha_(data) {
  // মুহূর্তের অনুরোধে সামান্য race হতে পারে—তাই এটি একমাত্র security control নয়।
  // CAPTCHA challenge-এর জন্য আলাদা lock-protected rolling-window reservation ব্যবহৃত হয়।
 function reserveCaptchaIssue_() {
-  const lock = LockService.getScriptLock();
-  let locked = false;
-  try {
-    locked = lock.tryLock(3000);
-    if (!locked) return false;
-    const cache = CacheService.getScriptCache();
-    const key = "captcha_issue_recent_v1";
-    const now = Date.now();
-    const cutoff = now - 60000;
-    const raw = cache.get(key);
-    // An early cache eviction makes a missing key look like a fresh window; the quota is best-effort.
-    let times = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(times)) throw new Error("Invalid CAPTCHA rate-limit state");
-    times = times.filter(function(t) {
-      return typeof t === "number" && isFinite(t) && t > cutoff && t <= now;
-    });
-    if (times.length >= 120) {
-      cache.put(key, JSON.stringify(times), 65);
-      return false;
-    }
-    times.push(now);
-    cache.put(key, JSON.stringify(times), 65);
-    return true;
-  } catch (err) {
-    // Lock/Cache/JSON failure fails closed for CAPTCHA issuance only.
-    return false;
-  } finally {
-    if (locked) { try { lock.releaseLock(); } catch (releaseErr) {} }
-  }
+  // Candidate migration: global 120-per-60-second policy is enforced atomically
+  // by the Worker Durable Object. No CacheService fallback; unavailable = deny.
+  return consumeDurableCounterCandidate_("captcha_issue", "global");
 }
 function globalRateLimited_(name, max, windowSec, failClosed) {
   try {
