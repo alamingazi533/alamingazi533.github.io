@@ -64,45 +64,43 @@ function edgeCounterEndpointIsValid_(endpoint) {
  * identity is never included in the request body or logs. Use a stable,
  * purpose-specific server-side identity (or "global" for a global bucket).
  */
-function consumeDurableCounterCandidate_(policyId, identity) {
+function consumeDurableCountersCandidate_(requests) {
   try {
-    policyId = String(policyId || "");
-    if (!Object.prototype.hasOwnProperty.call(EDGE_COUNTER_POLICY_IDS_, policyId)) return false;
-    if (identity === null || identity === undefined) return false;
-    identity = String(identity);
-    if (!identity || identity.length > 512) return false;
-
+    if (!Array.isArray(requests) || requests.length < 1 || requests.length > 5) return false;
     var props = PropertiesService.getScriptProperties();
     var secret = String(props.getProperty("EDGE_HMAC_SECRET") || "");
     var endpoint = String(props.getProperty("EDGE_RATE_COUNTER_URL") || "");
     if (secret.length < 32 || !edgeCounterEndpointIsValid_(endpoint)) return false;
-
-    var bucketMessage = "edge-counter-bucket:v1\n" + policyId + "\n" + identity;
-    var bucketKey = edgeCounterHmacHex_(bucketMessage, secret);
-    var requestId = String(Utilities.getUuid() || "").replace(/-/g, "").toLowerCase();
-    if (!/^[a-f0-9]{64}$/.test(bucketKey) || !/^[a-f0-9]{32}$/.test(requestId)) return false;
-
+    var seen = Object.create(null);
+    var items = requests.map(function (request) {
+      var policyId = String(request && request.policyId || "");
+      var identity = request && request.identity;
+      if (!Object.prototype.hasOwnProperty.call(EDGE_COUNTER_POLICY_IDS_, policyId) ||
+          seen[policyId] || identity === null || identity === undefined) throw new Error("invalid_request");
+      identity = String(identity);
+      if (!identity || identity.length > 512) throw new Error("invalid_identity");
+      seen[policyId] = true;
+      var bucketKey = edgeCounterHmacHex_("edge-counter-bucket:v1\n" + policyId + "\n" + identity, secret);
+      var requestId = String(Utilities.getUuid() || "").replace(/-/g, "").toLowerCase();
+      if (!/^[a-f0-9]{64}$/.test(bucketKey) || !/^[a-f0-9]{32}$/.test(requestId)) throw new Error("invalid_counter");
+      return { policyId: policyId, bucketKey: bucketKey, requestId: requestId };
+    }).sort(function (a, b) { return a.policyId < b.policyId ? -1 : a.policyId > b.policyId ? 1 : 0; });
     var timestamp = String(Date.now());
-    var canonical = timestamp + "\n" + policyId + "\n" + bucketKey + "\n" + requestId;
+    var canonical = timestamp + "\n" + items.map(function (item) {
+      return [item.policyId, item.bucketKey, item.requestId].join("\n");
+    }).join("\n");
     var signature = edgeCounterHmacHex_(canonical, secret);
     var response = UrlFetchApp.fetch(endpoint, {
-      method: "post",
-      contentType: "application/json",
-      payload: JSON.stringify({
-        timestamp: timestamp,
-        policyId: policyId,
-        bucketKey: bucketKey,
-        requestId: requestId,
-        signature: signature
-      }),
-      muteHttpExceptions: true,
-      followRedirects: false
+      method: "post", contentType: "application/json",
+      payload: JSON.stringify({ timestamp: timestamp, requests: items, signature: signature }),
+      muteHttpExceptions: true, followRedirects: false
     });
     if (!response || response.getResponseCode() !== 200) return false;
     var result = JSON.parse(response.getContentText() || "{}");
     return !!result && result.allowed === true;
-  } catch (err) {
-    // Do not log identifiers, signatures, request bodies, or exception payloads.
-    return false;
-  }
+  } catch (err) { return false; }
+}
+
+function consumeDurableCounterCandidate_(policyId, identity) {
+  return consumeDurableCountersCandidate_([{ policyId: policyId, identity: identity }]);
 }
