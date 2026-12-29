@@ -1,0 +1,177 @@
+/**
+ * Experimental Cloudflare Worker candidate for F-1183 and F-1195.
+ * No secrets or production URLs are included. Do not deploy as-is.
+ *
+ * Required secrets/config:
+ *   EDGE_HMAC_SECRET  - random secret shared with Apps Script Script Properties
+ *   APPS_SCRIPT_URL   - exact deployed Apps Script URL (question route only)
+ *   ALLOWED_ORIGINS   - comma-separated exact browser origins
+ *
+ * Routes:
+ *   POST /api/question  Browser -> Worker -> signed Apps Script envelope
+ *   POST /egress         Apps Script -> Worker -> one public URL, no redirects
+ */
+const encoder = new TextEncoder();
+
+export async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(String(value)));
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function hmacHex(secret, message) {
+  const key = await crypto.subtle.importKey(
+    "raw", encoder.encode(String(secret)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(String(message)));
+  return [...new Uint8Array(signature)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+export function safeEqual(a, b) {
+  a = String(a || "");
+  b = String(b || "");
+  if (!/^[a-f0-9]{64}$/i.test(a) || !/^[a-f0-9]{64}$/i.test(b) || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+export function validateDestination(raw) {
+  let u;
+  try { u = new URL(String(raw)); } catch (_) { return { ok: false, reason: "bad_url" }; }
+  if (!["http:", "https:"].includes(u.protocol)) return { ok: false, reason: "scheme" };
+  if (u.username || u.password) return { ok: false, reason: "credentials" };
+  if (u.port && !["80", "443"].includes(u.port)) return { ok: false, reason: "port" };
+  const host = u.hostname.toLowerCase().replace(/\.$/, "");
+  if (!host || host.startsWith("[") || host === "localhost" ||
+      host.endsWith(".localhost") || host.endsWith(".local") ||
+      host.endsWith(".internal") || host === "metadata" ||
+      host === "metadata.google.internal") return { ok: false, reason: "host" };
+  // Reject dotted IPv4, abbreviated/octal/hex/integer IPv4 forms and non-DNS labels.
+  if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host) ||
+      /^(?:0x[0-9a-f]+|\d+)(?:\.(?:0x[0-9a-f]+|\d+))*$/i.test(host) ||
+      !/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host)) {
+    return { ok: false, reason: "ip_or_invalid_host" };
+  }
+  return { ok: true, url: u };
+}
+
+function json(data, status = 200, origin = "") {
+  const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+  if (origin) {
+    headers["access-control-allow-origin"] = origin;
+    headers["access-control-allow-methods"] = "POST, OPTIONS";
+    headers["access-control-allow-headers"] = "content-type";
+    headers["vary"] = "Origin";
+  }
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+function allowedOrigin(request, env) {
+  const origin = request.headers.get("Origin") || "";
+  const allowed = String(env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
+  return allowed.includes(origin) ? origin : "";
+}
+
+async function handleQuestion(request, env, origin) {
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, origin);
+  if (!env.EDGE_HMAC_SECRET || !env.APPS_SCRIPT_URL) return json({ error: "not_configured" }, 503, origin);
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (!ip) return json({ error: "trusted_edge_ip_unavailable" }, 503, origin);
+  const raw = await request.text();
+  if (raw.length > 8192) return json({ error: "payload_too_large" }, 413, origin);
+  let payload;
+  try { payload = JSON.parse(raw); } catch (_) { return json({ error: "invalid_json" }, 400, origin); }
+  if (!payload || payload.action !== "askQuestion") return json({ error: "unsupported_action" }, 400, origin);
+  const target = new URL(env.APPS_SCRIPT_URL);
+  if (target.hostname !== "script.google.com" || !target.pathname.startsWith("/macros/s/") ||
+      !target.pathname.endsWith("/exec")) return json({ error: "invalid_upstream" }, 503, origin);
+
+  const timestamp = String(Date.now());
+  const visitor = await hmacHex(env.EDGE_HMAC_SECRET, "visitor:" + ip);
+  const bodyHash = await sha256Hex(raw);
+  const signature = await hmacHex(env.EDGE_HMAC_SECRET, timestamp + "\n" + visitor + "\n" + bodyHash);
+  const envelope = { __edge: { timestamp, visitor, body: raw, signature } };
+
+  try {
+    const upstream = await fetch(target.toString(), {
+      method: "POST",
+      redirect: "follow", // fixed Google Apps Script deployment only; never user-controlled
+      headers: { "content-type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(envelope),
+      signal: AbortSignal.timeout(10000)
+    });
+    const text = await upstream.text();
+    return new Response(text.slice(0, 16384), {
+      status: upstream.ok ? 200 : 502,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        ...(origin ? { "access-control-allow-origin": origin, "vary": "Origin" } : {})
+      }
+    });
+  } catch (_) {
+    return json({ error: "upstream_unavailable" }, 502, origin);
+  }
+}
+
+async function handleEgress(request, env) {
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  if (!env.EDGE_HMAC_SECRET) return json({ error: "not_configured" }, 503);
+  let input;
+  try { input = await request.json(); } catch (_) { return json({ error: "invalid_json" }, 400); }
+  const timestamp = String(input.timestamp || "");
+  const url = String(input.url || "");
+  const age = Date.now() - Number(timestamp);
+  if (!/^\d{13}$/.test(timestamp) || !Number.isFinite(age) || age < -5000 || age > 30000) {
+    return json({ error: "stale_request" }, 401);
+  }
+  const expected = await hmacHex(env.EDGE_HMAC_SECRET, timestamp + "\n" + url);
+  if (!safeEqual(expected, input.signature)) return json({ error: "unauthorized" }, 401);
+  const checked = validateDestination(url);
+  if (!checked.ok) return json({ error: "destination_not_allowed", reason: checked.reason }, 400);
+
+  try {
+    // Cloudflare global fetch blocks direct IP literals and DNS names resolving
+    // to private, loopback, link-local, broadcast, or internal Cloudflare IPs.
+    // Redirects are intentionally not followed; each hop must be reviewed separately.
+    const response = await fetch(checked.url.toString(), {
+      method: "GET",
+      redirect: "manual",
+      headers: { "user-agent": "LinkCheck/1.0", "range": "bytes=0-0" },
+      signal: AbortSignal.timeout(8000)
+    });
+    const code = response.status;
+    const isRedirect = [301, 302, 303, 307, 308].includes(code);
+    const location = isRedirect ? (response.headers.get("location") || "").slice(0, 2048) : "";
+    try { await response.body?.cancel(); } catch (_) {}
+    return json({ success: true, code, redirectNotFollowed: isRedirect, location });
+  } catch (_) {
+    return json({ success: true, code: 0, error: "fetch_blocked_or_unavailable" });
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === "/api/question") {
+      const origin = allowedOrigin(request, env);
+      if (request.method === "OPTIONS") {
+        if (!origin) return json({ error: "origin_not_allowed" }, 403);
+        return new Response(null, {
+          status: 204,
+          headers: {
+            "access-control-allow-origin": origin,
+            "access-control-allow-methods": "POST, OPTIONS",
+            "access-control-allow-headers": "content-type",
+            "access-control-max-age": "600",
+            "vary": "Origin"
+          }
+        });
+      }
+      if (!origin) return json({ error: "origin_not_allowed" }, 403);
+      return handleQuestion(request, env, origin);
+    }
+    if (url.pathname === "/egress") return handleEgress(request, env);
+    return json({ error: "not_found" }, 404);
+  }
+};
