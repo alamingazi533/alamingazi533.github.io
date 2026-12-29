@@ -1137,7 +1137,7 @@ check("Bulk status activity logging is deferred until after the atomic row/histo
     "F-1210: bulk status rows and row-dependent history remain atomic; activity log runs after release")
 
 
-# F-1235: static hub/index write failures must remain visible to deferred retry.
+# F-1236: static hub/index write failures must remain visible to deferred retry.
 sync_start = gs.find("function syncStaticPages_()")
 sync_end = gs.find("// পোস্ট বদলালে চুপচাপ চেষ্টা করে", sync_start)
 sync_code = gs[sync_start:sync_end] if sync_start >= 0 and sync_end > sync_start else ""
