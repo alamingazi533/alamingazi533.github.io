@@ -252,6 +252,46 @@ test("egress handler rejects private destinations before outbound fetch", async 
   }
 });
 
+
+test("egress handler reports blocked or failed DNS/network fetch as unavailable", async () => {
+  const originalFetch = globalThis.fetch;
+  let outboundCalls = 0;
+  globalThis.fetch = async () => {
+    outboundCalls++;
+    throw new TypeError("simulated runtime DNS/private-address block");
+  };
+  try {
+    const secret = "test-only-secret-with-sufficient-length";
+    const timestamp = String(Date.now());
+    const url = "https://public-looking.example/";
+    const signature = await hmacHex(secret, timestamp + "\\n" + url);
+    const response = await worker.fetch(new Request("https://worker.test/egress", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ timestamp, url, signature })
+    }), { EDGE_HMAC_SECRET: secret });
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), {
+      success: false,
+      code: 0,
+      error: "fetch_blocked_or_unavailable"
+    });
+    assert.equal(outboundCalls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("egress rejects unusual IPv4 encodings and IPv6 literals before fetch", () => {
+  for (const url of [
+    "http://127.0.0.1", "http://127.1", "http://2130706433",
+    "http://0x7f000001", "http://0177.0.0.1", "http://[::1]",
+    "http://[::ffff:127.0.0.1]", "http://[fc00::1]", "http://[fe80::1]"
+  ]) {
+    assert.equal(validateDestination(url).ok, false, url);
+  }
+});
+
 test("question handler uses the validated Apps Script deployment URL", async () => {
   const originalFetch = globalThis.fetch;
   let requestedUrl = "";
