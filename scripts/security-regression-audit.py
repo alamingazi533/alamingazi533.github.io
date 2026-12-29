@@ -742,6 +742,7 @@ check("Global CacheService rate-limit misses reset the bucket and increments are
 check("CAPTCHA replay marker is delegated to durable edge storage",
     'function consumeCaptchaDurably_(nonce)' in gs
     and 'EDGE_CAPTCHA_CONSUME_URL' in gs
+    and 'String.fromCharCode(10)' in gs
     and 'UrlFetchApp.fetch(endpoint' in gs
     and 'return consumeCaptchaDurably_(parts[3]);' in gs
     and 'CacheService.getScriptCache().get("capused_" + parts[3])' not in gs
