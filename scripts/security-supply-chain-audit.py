@@ -64,16 +64,11 @@ def runtime_has_sri(source, kind, match):
     """Return whether a literal shared-loader call supplies a valid SRI argument."""
     if kind != "script-loader-call":
         return False
-    # RUNTIME_PATTERNS[1] starts its match at the URL argument, not at the
-    # function name. Find the enclosing call first; parsing from match.start()
-    # made valid loader SRI invisible to the inventory.
-    call_start = source.rfind("loadExternalScriptOnce", 0, match.start() + 1)
-    if call_start < 0:
-        return False
-    call_source = source[call_start:match.end() + 512]
+    # The loader pattern match starts at the function name and captures the URL
+    # as group 1. Parse from match.start() so multiline arguments are supported.
     call = re.match(
         r"""loadExternalScriptOnce\s*\(\s*(['"])(https?://[^'"]+)\1\s*,\s*(['"])[^'"]*\3\s*,\s*(['"])(sha(?:256|384|512)-[^'"]+)\4\s*\)""",
-        call_source,
+        source[match.start():],
         re.DOTALL
     )
     return bool(call and call.group(2) == match.group(1).strip())
