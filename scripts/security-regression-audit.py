@@ -881,12 +881,17 @@ check("TOTP failure and password-reset send quotas use durable counters",
     and 'cacheR.put("reset_sends"' not in gs,
     "F-1209: TOTP failures and password-reset sends use atomic durable quotas; successful TOTP rotates a server-side epoch to clear prior failures")
 
+reset_start = gs.find('if (p.action === "resetPassword")')
+reset_block = gs[reset_start:reset_start + 2400] if reset_start >= 0 else ""
+
 check("Password-reset OTP failures remain atomic under ScriptLock",
-    (gs.indexOf('if (p.action === "resetPassword")') >= 0)
-    and gs.slice(gs.indexOf('if (p.action === "resetPassword")'), gs.indexOf('if (p.action === "resetPassword")') + 2400).includes('locked = resetLock.tryLock(5000);')
-    and gs.slice(gs.indexOf('if (p.action === "resetPassword")'), gs.indexOf('if (p.action === "resetPassword")') + 2400).includes('props.setProperty("RESET_OTP_TRIES", String(tries + 1));')
-    and gs.slice(gs.indexOf('if (p.action === "resetPassword")'), gs.indexOf('if (p.action === "resetPassword")') + 2400).includes('if (locked) { try { resetLock.releaseLock();')
-    and gs.slice(gs.indexOf('if (p.action === "resetPassword")'), gs.indexOf('if (p.action === "resetPassword")') + 2400).indexOf('resetLock.releaseLock()') < gs.slice(gs.indexOf('if (p.action === "resetPassword")'), gs.indexOf('if (p.action === "resetPassword")') + 2400).indexOf('sendTelegramMessage('),
+    reset_start >= 0
+    and 'locked = resetLock.tryLock(5000);' in reset_block
+    and 'props.setProperty("RESET_OTP_TRIES", String(tries + 1));' in reset_block
+    and 'if (locked) { try { resetLock.releaseLock();' in reset_block
+    and reset_block.find('resetLock.releaseLock()') >= 0
+    and reset_block.find('sendTelegramMessage(') >= 0
+    and reset_block.find('resetLock.releaseLock()') < reset_block.find('sendTelegramMessage('),
     "F-1209/F-1210: OTP try counter and password change remain serialized; Telegram notification runs after lock release")
 
 check("CAPTCHA replay marker is delegated to durable edge storage",
