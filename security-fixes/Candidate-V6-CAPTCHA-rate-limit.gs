@@ -236,16 +236,17 @@ function edgeCounterHmac_(message, secret) {
 function edgeCounterConfig_() {
   try {
     const props = PropertiesService.getScriptProperties();
-    const endpoint = new URL(String(props.getProperty("EDGE_RATE_COUNTER_URL") || ""));
-    const question = new URL(String(props.getProperty("EDGE_QUESTION_URL") || ""));
+    const endpoint = String(props.getProperty("EDGE_RATE_COUNTER_URL") || "");
+    const question = String(props.getProperty("EDGE_QUESTION_URL") || "");
+    const endpointMatch = /^https:\/\/([A-Za-z0-9.-]+)\/internal\/rate-counter$/.exec(endpoint);
+    const questionMatch = /^https:\/\/([A-Za-z0-9.-]+)\/api\/question$/.exec(question);
     const secret = String(props.getProperty("EDGE_HMAC_SECRET") || "");
-    if (endpoint.protocol !== "https:" || question.protocol !== "https:" ||
-        endpoint.origin !== question.origin ||
-        endpoint.pathname !== "/internal/rate-counter" || endpoint.search || endpoint.hash ||
-        endpoint.username || endpoint.password || question.pathname !== "/api/question" ||
-        question.search || question.hash || question.username || question.password ||
+    if (!endpointMatch || !questionMatch ||
+        endpointMatch[1].toLowerCase() !== questionMatch[1].toLowerCase() ||
+        endpointMatch[1].indexOf("..") !== -1 || endpointMatch[1].charAt(0) === "." ||
+        endpointMatch[1].charAt(endpointMatch[1].length - 1) === "." ||
         Utilities.newBlob(secret).getBytes().length < 32) return null;
-    return {url: endpoint.toString(), secret: secret};
+    return {url: endpoint, secret: secret};
   } catch (err) {
     return null;
   }
@@ -266,14 +267,14 @@ function consumeDurableCountersStatusCandidate_(entries) {
     }
     seen[policyId] = true;
     const requestId = Utilities.getUuid().replace(/-/g, "").toLowerCase();
-    const bucketKey = edgeCounterHmac_("bucket\\n" + policyId + "\\n" + identity, config.secret);
+    const bucketKey = edgeCounterHmac_("bucket\n" + policyId + "\n" + identity, config.secret);
     requests.push({policyId: policyId, bucketKey: bucketKey, requestId: requestId});
   }
   requests.sort(function(a, b) { return a.policyId < b.policyId ? -1 : (a.policyId > b.policyId ? 1 : 0); });
   const timestamp = String(Date.now());
-  const canonical = timestamp + "\\n" + requests.map(function(item) {
-    return [item.policyId, item.bucketKey, item.requestId].join("\\n");
-  }).join("\\n");
+  const canonical = timestamp + "\n" + requests.map(function(item) {
+    return [item.policyId, item.bucketKey, item.requestId].join("\n");
+  }).join("\n");
   const signature = edgeCounterHmac_(canonical, config.secret);
   try {
     const response = UrlFetchApp.fetch(config.url, {
