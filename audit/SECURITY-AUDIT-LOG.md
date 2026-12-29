@@ -1425,3 +1425,12 @@ Added a source regression assertion to `scripts/security-regression-audit.py`. T
 - Added a source-regression assertion covering all four named hub/index writes, category-page failures, signature advancement only on full success, failure-state persistence, and the `ok:false` response.
 - **Verification boundary:** this is a static source assertion, not a behavioral Apps Script mock/runtime test. It does not yet prove the deferred trigger actually retries, or that transient GitHub API failures recover in a deployed Apps Script runtime. The new PR-head CI run is queued; no PASS is claimed.
 - No production Apps Script deployment, GitHub token/property, live Sheets/Drive data, trigger, Cloudflare resource, or production site was changed. PR #226 remains Draft/unmerged.
+
+
+## F-1237 — Deferred static-sync retry path — 2026-12-29
+
+- Followed syncStaticPages_() failure result through runDeferredSync_(). A false result is converted into an exception, the failure text is stored in SYNC_LAST_ERROR, and the run claim is released in finally.
+- The handler increments SYNC_RETRY_COUNT and schedules delayed retries for attempts 1–3 (5, 10, and 15 minutes); after the third retry it records a deferred_sync_failed activity event instead of scheduling indefinitely.
+- Added a source-regression assertion covering failure propagation, failure persistence, claim release, the three-retry bound, and retry-exhaustion logging.
+- Verification boundary: static source assertion only; no trigger was created and no Apps Script runtime test was run. Scheduling still depends on Apps Script trigger authorization/quota and successful ScriptApp.newTrigger; the helper returns false if scheduling throws. The assertion does not prove that Google executes a scheduled trigger.
+- No production triggers, Apps Script deployment, properties, Sheets/Drive data, email, Cloudflare resources, or live site were changed. PR #226 remains Draft/unmerged.
