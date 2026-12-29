@@ -2575,8 +2575,64 @@ function parseFollowupDate_(value) {
 
 function isAllowedApplicationStatus_(status) { return ["অপেক্ষমান","কাজ চলছে","সম্পন্ন","বাতিল"].indexOf(String(status == null ? "" : status)) !== -1; }
 
+
+function verifyEdgeQuestionEnvelope_(envelope) {
+  try {
+    if (!envelope || typeof envelope !== "object" || Array.isArray(envelope)) return null;
+    const edge = envelope.__edge;
+    if (!edge || typeof edge !== "object" || Array.isArray(edge)) return null;
+    const timestamp = String(edge.timestamp || "");
+    const visitor = String(edge.visitor || "");
+    const nonce = String(edge.nonce || "");
+    const body = edge.body;
+    const signature = String(edge.signature || "").toLowerCase();
+    if (!/^\d{13}$/.test(timestamp) || !/^[a-f0-9]{64}$/.test(visitor) ||
+        !/^[a-f0-9]{32}$/.test(nonce) || typeof body !== "string" ||
+        body.length > 8192 || !/^[a-f0-9]{64}$/.test(signature)) return null;
+    const age = Date.now() - Number(timestamp);
+    if (!isFinite(age) || age < -5000 || age > 30000) return null;
+    const secret = PropertiesService.getScriptProperties().getProperty("EDGE_HMAC_SECRET") || "";
+    if (String(secret).length < 32) return null;
+    const digestBytes = Utilities.computeDigest(
+      Utilities.DigestAlgorithm.SHA_256, body, Utilities.Charset.UTF_8
+    );
+    const bodyHash = digestBytes.map(function(b) {
+      const n = b < 0 ? b + 256 : b;
+      return (n < 16 ? "0" : "") + n.toString(16);
+    }).join("");
+    const canonical = timestamp + String.fromCharCode(10) + visitor +
+      String.fromCharCode(10) + nonce + String.fromCharCode(10) + bodyHash;
+    const macBytes = Utilities.computeHmacSha256Signature(
+      canonical, String(secret), Utilities.Charset.UTF_8
+    );
+    const expected = macBytes.map(function(b) {
+      const n = b < 0 ? b + 256 : b;
+      return (n < 16 ? "0" : "") + n.toString(16);
+    }).join("");
+    if (expected.length !== signature.length) return null;
+    let diff = 0;
+    for (let i = 0; i < expected.length; i++) {
+      diff |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
+    }
+    if (diff !== 0) return null;
+    const data = JSON.parse(body);
+    if (!data || typeof data !== "object" || Array.isArray(data) ||
+        data.action !== "askQuestion" || data.__edge) return null;
+    return data;
+  } catch (err) {
+    return null;
+  }
+}
+
 function doPost_internal(e) {
-  const data = JSON.parse(e.postData.contents);
+  let data = JSON.parse(e.postData.contents);
+  if (data && data.__edge) {
+    const verifiedQuestion = verifyEdgeQuestionEnvelope_(data);
+    if (!verifiedQuestion) return jsonOut({success:false,error:"edge_auth_required"});
+    data = verifiedQuestion;
+  } else if (data && data.action === "askQuestion") {
+    return jsonOut({success:false,error:"edge_auth_required"});
+  }
 
   // অ্যাডমিন প্যানেল পাসওয়ার্ড URL-এ না পাঠিয়ে POST-এর বডিতে পাঠায়: {__get: true, params: {...}}
   if (data.__get) {
