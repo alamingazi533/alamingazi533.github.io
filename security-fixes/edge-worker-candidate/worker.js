@@ -32,6 +32,9 @@ export class QuestionRateLimiter {
       state.storage.sql.exec(
         "CREATE TABLE IF NOT EXISTS question_nonces (nonce TEXT PRIMARY KEY, issued_at INTEGER NOT NULL, consumed_at INTEGER)"
       );
+      state.storage.sql.exec(
+        "CREATE TABLE IF NOT EXISTS captcha_used (nonce TEXT PRIMARY KEY, used_at INTEGER NOT NULL)"
+      );
     });
   }
 
@@ -42,7 +45,9 @@ export class QuestionRateLimiter {
     catch (_) { return json({ error: "invalid_json" }, 400); }
     const action = String(input?.action || "reserve");
     const nonce = String(input?.nonce || "");
-    if (!/^[a-f0-9]{32}$/.test(nonce)) return json({ error: "invalid_nonce" }, 400);
+    if (action === "consumeCaptcha" ? !/^[a-f0-9]{16}$/.test(nonce) : !/^[a-f0-9]{32}$/.test(nonce)) {
+      return json({ error: "invalid_nonce" }, 400);
+    }
 
     await this.ready;
     const now = Date.now();
@@ -50,6 +55,14 @@ export class QuestionRateLimiter {
     try {
       return await this.state.blockConcurrencyWhile(async () => {
         const sql = this.state.storage.sql;
+        if (action === "consumeCaptcha") {
+          sql.exec("DELETE FROM captcha_used WHERE used_at <= ?", now - 21600000);
+          const used = sql.exec("SELECT used_at FROM captcha_used WHERE nonce = ?", nonce).toArray();
+          if (used.length) return json({ error: "captcha_nonce_replayed" }, 409);
+          sql.exec("INSERT INTO captcha_used(nonce, used_at) VALUES(?, ?)", nonce, now);
+          await this.state.storage.setAlarm(now + 21600000);
+          return json({ consumed: true });
+        }
         if (action === "consume") {
           const issued = sql.exec(
             "SELECT issued_at, consumed_at FROM question_nonces WHERE nonce = ?", nonce
@@ -92,13 +105,17 @@ export class QuestionRateLimiter {
     const cutoff = Date.now() - 3600000;
     this.state.storage.sql.exec("DELETE FROM question_hits WHERE ts <= ?", cutoff);
     this.state.storage.sql.exec("DELETE FROM question_nonces WHERE issued_at <= ?", cutoff);
+    this.state.storage.sql.exec("DELETE FROM captcha_used WHERE used_at <= ?", Date.now() - 21600000);
     const rows = this.state.storage.sql.exec(
       "SELECT COUNT(*) AS count FROM question_hits"
     ).toArray();
     const nonceRows = this.state.storage.sql.exec(
       "SELECT COUNT(*) AS count FROM question_nonces"
     ).toArray();
-    if (Number(rows?.[0]?.count) + Number(nonceRows?.[0]?.count) > 0) {
+    const captchaRows = this.state.storage.sql.exec(
+      "SELECT COUNT(*) AS count FROM captcha_used"
+    ).toArray();
+    if (Number(rows?.[0]?.count) + Number(nonceRows?.[0]?.count) + Number(captchaRows?.[0]?.count) > 0) {
       await this.state.storage.setAlarm(Date.now() + 3600000);
     }
   }
@@ -307,6 +324,44 @@ async function handleQuestionNonceConsume(request, env) {
   }
 }
 
+
+async function handleCaptchaNonceConsume(request, env) {
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  if (!isConfiguredSecret(env.EDGE_HMAC_SECRET) || !env.QUESTION_LIMITER) {
+    return json({ error: "not_configured" }, 503);
+  }
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength !== null && !isValidContentLength(declaredLength)) {
+    return json({ error: "payload_too_large" }, 413);
+  }
+  let raw;
+  try { raw = await readTextLimited(request.body, 4096); }
+  catch (_) { return json({ error: "payload_too_large" }, 413); }
+  let input;
+  try { input = JSON.parse(raw); } catch (_) { return json({ error: "invalid_json" }, 400); }
+  const timestamp = String(input?.timestamp || "");
+  const nonce = String(input?.nonce || "");
+  if (!isFreshTimestamp(timestamp) || !/^[a-f0-9]{16}$/.test(nonce)) {
+    return json({ error: "invalid_request" }, 401);
+  }
+  const expected = await hmacHex(env.EDGE_HMAC_SECRET, timestamp + "\n" + nonce);
+  if (!safeEqual(expected, input.signature)) return json({ error: "unauthorized" }, 401);
+  try {
+    const limiter = env.QUESTION_LIMITER.get(
+      env.QUESTION_LIMITER.idFromName("global-reader-question-quota")
+    );
+    const result = await limiter.fetch("https://question-limiter/consume-captcha", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "consumeCaptcha", nonce })
+    });
+    if (!result.ok) return json({ error: "captcha_nonce_replayed" }, 409);
+    return json({ consumed: true });
+  } catch (_) {
+    return json({ error: "captcha_nonce_unavailable" }, 503);
+  }
+}
+
 async function handleEgress(request, env) {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   if (!isConfiguredSecret(env.EDGE_HMAC_SECRET)) return json({ error: "not_configured" }, 503);
@@ -376,6 +431,7 @@ export default {
     }
     if (url.pathname === "/egress") return handleEgress(request, env);
     if (url.pathname === "/internal/consume-question") return handleQuestionNonceConsume(request, env);
+    if (url.pathname === "/internal/consume-captcha") return handleCaptchaNonceConsume(request, env);
     return json({ error: "not_found" }, 404);
   }
 };
