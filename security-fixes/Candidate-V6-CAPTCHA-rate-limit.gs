@@ -1277,7 +1277,7 @@ function consumeCaptchaDurably_(nonce) {
       !secret || String(secret).length < 32 || !/^[a-f0-9]{16}$/.test(String(nonce))) return false;
   const timestamp = String(Date.now());
   const rawSignature = Utilities.computeHmacSha256Signature(
-    timestamp + "\\n" + String(nonce), String(secret), Utilities.Charset.UTF_8
+    timestamp + String.fromCharCode(10) + String(nonce), String(secret), Utilities.Charset.UTF_8
   );
   const signature = rawSignature.map(function(b) {
     const n = b < 0 ? b + 256 : b;
