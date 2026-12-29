@@ -1468,3 +1468,11 @@ Added a source regression assertion to `scripts/security-regression-audit.py`. T
 - The registry is intentionally standalone and is **not imported by worker.js or Apps Script**. It is a policy contract for the next implementation/test batch, not an active rate limiter. Values for global helper policies must be rechecked against every call site before integration; policies must not be browser-selectable.
 - **Status:** F-1209 remains WARN/OPEN. No generic signed counter endpoint, Apps Script migration, Durable Object runtime test, or real SQLite concurrency proof exists yet. Existing CacheService counters remain in place.
 - No production Worker/DO, secret, route, DNS, billing, Apps Script deployment/property/trigger, Sheets/Drive data, or live site changed. PR #226 remains Draft/unmerged.
+
+
+## 2026-12-29 — F-1209 atomic Durable Object counter core (candidate only)
+- Added `security-fixes/edge-worker-candidate/durable-counter.js` with a serialized SQLite event counter, bounded policy/bucket/request identifiers, per-policy idempotency, rolling-window enforcement, cleanup alarm, and fail-closed storage errors.
+- Exported the class from the isolated Worker candidate and added a separate `RATE_COUNTER` Durable Object binding/migration in its Wrangler candidate config.
+- Added four F-1209 regression tests to the existing Worker candidate test suite: concurrent limit enforcement, policy/bucket isolation, replay/input validation, and storage-error fail-closed behavior.
+- This is a tested-core candidate only. It is NOT connected to a public or Apps Script-facing Worker route, does NOT import or enforce `counter-policy.js`, does NOT migrate any Apps Script CacheService call site, and does NOT prove Cloudflare production SQLite behavior or cross-location concurrency.
+- No Apps Script deployment, production Worker deployment, secrets, routes, DNS, Sheets, Drive, or live site data were changed. F-1209 remains WARN pending authenticated bridge integration, exact policy reconciliation, runtime tests, migration/rollback plan, and independent safety review.
