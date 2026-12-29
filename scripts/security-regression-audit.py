@@ -1162,9 +1162,11 @@ check("Deferred sync converts static-index failure into a bounded scheduled retr
     bool(deferred_code)
     and 'if (!r || !r.ok) throw new Error("static sync: " + ((r && r.error) || "unknown"))' in deferred_code
     and 'pr.setProperty("SYNC_LAST_ERROR", failure)' in deferred_code
-    and 'const retry = Number(pr.getProperty("SYNC_RETRY_COUNT") || 0) + 1' in deferred_code
-    and 'if (retry <= 3) scheduleSync_(Math.min(5 * 60000 * retry, 30 * 60000))' in deferred_code
-    and 'else logAdminActivity_("deferred_sync_failed", "retry limit reached: " + failure)' in deferred_code
+    and 'queueSyncRetry_("runDeferredSync", failure)' in deferred_code
+    and 'function queueSyncRetry_(context, error)' in deferred_code
+    and 'if (retry <= 3)' in deferred_code
+    and 'Math.min(5 * 60000 * retry, 30 * 60000)' in deferred_code
+    and 'retry limit reached: ' in deferred_code
     and 'finally { releaseSyncRun_(owner); }' in deferred_code,
     "F-1237: a failed static sync must release its run claim, record the failure, schedule at most three delayed retries, then log exhaustion")
 
