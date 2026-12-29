@@ -1515,3 +1515,13 @@ Added a source regression assertion to `scripts/security-regression-audit.py`. T
 - Added candidate tests for the Apps Script dispatch rejecting direct unsigned askQuestion requests and for the nonce-consumption helper requiring the exact HTTPS /internal/consume-question path, a signed timestamp/nonce, and redirects disabled.
 - A test run exposed a counter-bridge HMAC canonicalization mismatch (literal backslash-n versus newline); the Worker canonical string was corrected. The next complete unit-test run is queued; do not mark it passed until its result is available.
 - F-1195 remains WARN/OPEN pending passing CI, generated-page runtime validation, deployed Worker/Apps Script integration, real nonce replay test, and direct-origin bypass proof. No production configuration or data was changed.
+
+
+## 2026-12-29 — F-1210 refreshed lock inventory (static candidate review)
+
+- Re-scanned the current isolated Candidate-V6 Apps Script file after the recent candidate edits. Current totals: 51 lock acquisition sites (49 ScriptLock, 2 UserLock, 0 DocumentLock), 32 waitLock calls, 19 tryLock calls, and 51 releaseLock calls.
+- Observed timeout values across lock calls: 2,000 ms ×1; 3,000 ms ×15; 5,000 ms ×4; 10,000 ms ×3; 15,000 ms ×27; 20,000 ms ×4. Maximum configured wait remains 20 seconds.
+- Highest-impact shared ScriptLock users include scheduled publishing (20 s), payment-email outbox enqueue/process (15 s), multiple doPost_internal/doGet_internal mutation paths (10–20 s), approved-comment aggregation (15 s), and application-fee configuration paths (15–20 s). Short fail-closed reservation paths include CAPTCHA issuance (3 s), registration identity (2 s), receipt attempts (3 s), and sync-run coordination (3 s).
+- This is source-level counting only. It does not establish lock hold duration, contention frequency, overlap behavior, throughput, or whether every critical section can safely be narrowed. The doPost_internal/doGet_internal line groups include multiple independent branches, not one continuous critical section.
+- Disposition: F-1210 remains WARN/OPEN. Next safe step is a controlled, disposable Apps Script test harness that measures acquisition wait/hold time and overlapping execution for representative read, write, and outbox paths; no production execution or lock removal is authorized by this static inventory.
+- No production Apps Script deployment, triggers, Sheets/Drive data, Worker, secrets, routes, DNS, billing, or live site settings were changed.
