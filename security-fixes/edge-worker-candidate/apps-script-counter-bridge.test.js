@@ -45,7 +45,7 @@ function makeContext({ secretValue = secret, endpointValue = endpoint, status = 
       }
     }
   };
-  vm.runInNewContext(source + "\nthis.consumeDurableCounterCandidate_ = consumeDurableCounterCandidate_;", context);
+  vm.runInNewContext(source + "\nthis.consumeDurableCounterCandidate_ = consumeDurableCounterCandidate_; this.consumeDurableCountersCandidate_ = consumeDurableCountersCandidate_;", context);
   return { context, calls };
 }
 
@@ -58,15 +58,17 @@ test("Apps Script bridge sends only an HMAC bucket key and signs the Worker cano
   assert.equal(options.method, "post");
   assert.equal(options.followRedirects, false);
   const sent = JSON.parse(options.payload);
-  assert.equal(sent.policyId, "registration_identity");
-  assert.match(sent.bucketKey, /^[a-f0-9]{64}$/);
-  assert.match(sent.requestId, /^[a-f0-9]{32}$/);
+  assert.equal(sent.requests.length, 1);
+  const item = sent.requests[0];
+  assert.equal(item.policyId, "registration_identity");
+  assert.match(item.bucketKey, /^[a-f0-9]{64}$/);
+  assert.match(item.requestId, /^[a-f0-9]{32}$/);
   assert.equal(JSON.stringify(sent).includes(identity), false);
-  assert.equal("limit" in sent, false);
-  assert.equal("windowSeconds" in sent, false);
-  const expectedBucket = hmac("edge-counter-bucket:v1\nregistration_identity\n" + identity);
-  assert.equal(sent.bucketKey, expectedBucket);
-  const canonical = sent.timestamp + "\n" + sent.policyId + "\n" + sent.bucketKey + "\n" + sent.requestId;
+  assert.equal("limit" in item, false);
+  assert.equal("windowSeconds" in item, false);
+  const expectedBucket = hmac("edge-counter-bucket:v1\\nregistration_identity\\n" + identity);
+  assert.equal(item.bucketKey, expectedBucket);
+  const canonical = sent.timestamp + "\\n" + [item.policyId, item.bucketKey, item.requestId].join("\\n");
   assert.equal(sent.signature, hmac(canonical));
 });
 
@@ -151,4 +153,26 @@ test("F-1209 candidate CAPTCHA issuance uses the fixed global Durable Counter po
   vm.runInNewContext(functionSource + String.fromCharCode(10) + "this.reserveCaptchaIssue_ = reserveCaptchaIssue_;", context);
   assert.equal(context.reserveCaptchaIssue_(), false);
   assert.deepEqual(calls, [{ policyId: "captcha_issue", identity: "global" }]);
+});
+
+
+test("F-1209 receipt recovery reserves global and per-application quotas in one bridge call", () => {
+  const candidate = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
+  const start = candidate.indexOf("function reserveReceiptAttempt_(appId) {");
+  const end = candidate.indexOf(String.fromCharCode(10) + "}", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const functionSource = candidate.slice(start, end + 2);
+  assert.doesNotMatch(functionSource, /(?:CacheService|LockService)\\s*\\./);
+  const calls = [];
+  const context = {
+    String,
+    consumeDurableCountersCandidate_: requests => { calls.push(requests); return false; }
+  };
+  vm.runInNewContext(functionSource + "\\nthis.reserveReceiptAttempt_ = reserveReceiptAttempt_;", context);
+  assert.equal(context.reserveReceiptAttempt_("APP-43806720"), false);
+  assert.deepEqual(calls, [[
+    { policyId: "receipt_global", identity: "global" },
+    { policyId: "receipt_application", identity: "APP-43806720" }
+  ]]);
 });
