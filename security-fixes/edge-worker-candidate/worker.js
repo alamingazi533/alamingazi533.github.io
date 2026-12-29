@@ -161,7 +161,11 @@ export async function readTextLimited(stream, limit) {
   return new TextDecoder().decode(joined);
 }
 
-export function isConfiguredSecret(value) {\n  return typeof value === "string" && new TextEncoder().encode(value).byteLength >= 32;\n}\n\nexport function isValidContentLength(value) {
+export function isConfiguredSecret(value) {
+  return typeof value === "string" && new TextEncoder().encode(value).byteLength >= 32;
+}
+
+export function isValidContentLength(value) {
   return /^\d+$/.test(String(value)) && Number(value) <= 8192;
 }
 
