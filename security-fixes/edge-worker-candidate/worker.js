@@ -460,7 +460,8 @@ async function handleEgress(request, env) {
     try { await response.body?.cancel(); } catch (_) {}
     return json({ success: true, code, redirectNotFollowed: isRedirect, location });
   } catch (_) {
-    return json({ success: true, code: 0, error: "fetch_blocked_or_unavailable" });
+    // A blocked or failed outbound request is not a successful URL check.
+    return json({ success: false, code: 0, error: "fetch_blocked_or_unavailable" }, 502);
   }
 }
 
