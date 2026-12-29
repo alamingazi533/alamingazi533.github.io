@@ -1,0 +1,108 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { createHmac } from "node:crypto";
+
+const source = readFileSync(new URL("./AppsScript-Durable-Counter-Bridge-CANDIDATE.gs", import.meta.url), "utf8");
+const secret = "candidate-only-secret-with-sufficient-length";
+const endpoint = "https://edge.example.workers.dev/internal/rate-counter";
+const identity = "applicant-private-identifier-43806720";
+
+function hmac(message, key = secret) {
+  return [...createHmac("sha256", key).update(String(message), "utf8").digest()]
+    .map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function makeContext({ secretValue = secret, endpointValue = endpoint, status = 200, body, throws = false } = {}) {
+  const calls = [];
+  const context = {
+    Date,
+    JSON,
+    Object,
+    String,
+    Number,
+    RegExp,
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: key => key === "EDGE_HMAC_SECRET" ? secretValue :
+          key === "EDGE_RATE_COUNTER_URL" ? endpointValue : null
+      })
+    },
+    Utilities: {
+      computeHmacSha256Signature: (message, key) =>
+        [...createHmac("sha256", String(key)).update(String(message), "utf8").digest()].map(b => b > 127 ? b - 256 : b),
+      getUuid: () => "12345678-1234-1234-1234-123456789abc"
+    },
+    UrlFetchApp: {
+      fetch: (url, options) => {
+        calls.push({ url, options });
+        if (throws) throw new Error("simulated network failure");
+        return {
+          getResponseCode: () => status,
+          getContentText: () => body === undefined ? JSON.stringify({ allowed: true, remaining: 2 }) : body
+        };
+      }
+    }
+  };
+  vm.runInNewContext(source + "\nthis.consumeDurableCounterCandidate_ = consumeDurableCounterCandidate_;", context);
+  return { context, calls };
+}
+
+test("Apps Script bridge sends only an HMAC bucket key and signs the Worker canonical message", () => {
+  const { context, calls } = makeContext();
+  assert.equal(context.consumeDurableCounterCandidate_("registration_identity", identity), true);
+  assert.equal(calls.length, 1);
+  const { url, options } = calls[0];
+  assert.equal(url, endpoint);
+  assert.equal(options.method, "post");
+  assert.equal(options.followRedirects, false);
+  const sent = JSON.parse(options.payload);
+  assert.equal(sent.policyId, "registration_identity");
+  assert.match(sent.bucketKey, /^[a-f0-9]{64}$/);
+  assert.match(sent.requestId, /^[a-f0-9]{32}$/);
+  assert.equal(JSON.stringify(sent).includes(identity), false);
+  assert.equal("limit" in sent, false);
+  assert.equal("windowSeconds" in sent, false);
+  const expectedBucket = hmac("edge-counter-bucket:v1\nregistration_identity\n" + identity);
+  assert.equal(sent.bucketKey, expectedBucket);
+  const canonical = sent.timestamp + "\n" + sent.policyId + "\n" + sent.bucketKey + "\n" + sent.requestId;
+  assert.equal(sent.signature, hmac(canonical));
+});
+
+test("Apps Script bridge rejects unknown policies and invalid identities before network access", () => {
+  const { context, calls } = makeContext();
+  assert.equal(context.consumeDurableCounterCandidate_("attacker_selected_policy", "x"), false);
+  assert.equal(context.consumeDurableCounterCandidate_("review", ""), false);
+  assert.equal(context.consumeDurableCounterCandidate_("review", "x".repeat(513)), false);
+  assert.equal(calls.length, 0);
+});
+
+test("Apps Script bridge fails closed when secret or endpoint configuration is absent or unsafe", () => {
+  for (const config of [
+    { secretValue: "short" },
+    { endpointValue: "http://edge.example.workers.dev/internal/rate-counter" },
+    { endpointValue: "https://edge.example.workers.dev/internal/rate-counter?x=1" },
+    { endpointValue: "https://edge.example.workers.dev:8443/internal/rate-counter" },
+    { endpointValue: "https://127.0.0.1/internal/rate-counter" },
+    { endpointValue: "https://edge.example.workers.dev/other" }
+  ]) {
+    const { context, calls } = makeContext(config);
+    assert.equal(context.consumeDurableCounterCandidate_("review", "global"), false);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("Apps Script bridge fails closed on quota denial, redirects, server errors and malformed responses", () => {
+  for (const config of [
+    { status: 429, body: '{"allowed":false}' },
+    { status: 302, body: '{"allowed":true}' },
+    { status: 503, body: '{"allowed":true}' },
+    { status: 200, body: '{' },
+    { status: 200, body: '{"allowed":"true"}' },
+    { throws: true }
+  ]) {
+    const { context } = makeContext(config);
+    assert.equal(context.consumeDurableCounterCandidate_("review", "global"), false);
+  }
+});
