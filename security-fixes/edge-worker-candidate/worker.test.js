@@ -157,3 +157,88 @@ test("question handler uses the validated Apps Script deployment URL", async () 
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("question route rejects unapproved origins before contacting Apps Script", async () => {
+  const originalFetch = globalThis.fetch;
+  let outboundCalls = 0;
+  globalThis.fetch = async () => {
+    outboundCalls++;
+    return new Response(JSON.stringify({ success: true }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/api/question", {
+      method: "POST",
+      headers: {
+        "Origin": "https://attacker.example",
+        "CF-Connecting-IP": "203.0.113.10",
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ action: "askQuestion", question: "test" })
+    }), {
+      EDGE_HMAC_SECRET: "test-only-secret-with-sufficient-length",
+      APPS_SCRIPT_URL: "https://script.google.com/macros/s/AbCd_123/exec",
+      ALLOWED_ORIGINS: "https://alamingazi533.github.io"
+    });
+    assert.equal(response.status, 403);
+    assert.equal(outboundCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("question route rejects a malformed upstream target before contacting it", async () => {
+  const originalFetch = globalThis.fetch;
+  let outboundCalls = 0;
+  globalThis.fetch = async () => {
+    outboundCalls++;
+    return new Response("unexpected", { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/api/question", {
+      method: "POST",
+      headers: {
+        "Origin": "https://alamingazi533.github.io",
+        "CF-Connecting-IP": "203.0.113.10",
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ action: "askQuestion", question: "test" })
+    }), {
+      EDGE_HMAC_SECRET: "test-only-secret-with-sufficient-length",
+      APPS_SCRIPT_URL: "https://script.google.com.evil.example/macros/s/AbCd_123/exec",
+      ALLOWED_ORIGINS: "https://alamingazi533.github.io"
+    });
+    assert.equal(response.status, 503);
+    assert.equal(outboundCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("question route rejects oversized streamed payloads before upstream fetch", async () => {
+  const originalFetch = globalThis.fetch;
+  let outboundCalls = 0;
+  globalThis.fetch = async () => {
+    outboundCalls++;
+    return new Response("unexpected", { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/api/question", {
+      method: "POST",
+      headers: {
+        "Origin": "https://alamingazi533.github.io",
+        "CF-Connecting-IP": "203.0.113.10",
+        "content-type": "application/json"
+      },
+      body: "x".repeat(8193)
+    }), {
+      EDGE_HMAC_SECRET: "test-only-secret-with-sufficient-length",
+      APPS_SCRIPT_URL: "https://script.google.com/macros/s/AbCd_123/exec",
+      ALLOWED_ORIGINS: "https://alamingazi533.github.io"
+    });
+    assert.equal(response.status, 413);
+    assert.equal(outboundCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
