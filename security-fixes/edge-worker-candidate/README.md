@@ -5,7 +5,8 @@
 ## Scope
 
 - `POST /egress`: accepts only a short-lived HMAC-authenticated request from Apps Script, enforces an 8 KiB streamed request-body limit (including when `Content-Length` is missing), fetches a public HTTP(S) URL, does not follow redirects, and cancels the response body after reading headers.
-- `POST /api/question`: accepts only the reader-question action, derives a pseudonymous visitor key from Cloudflare's `CF-Connecting-IP`, checks a durable 15-per-hour quota in one globally serialized SQLite Durable Object, signs a short-lived envelope, and forwards it to one fixed Apps Script deployment URL.
+- `POST /api/question`: accepts only the reader-question action, derives a pseudonymous visitor key from Cloudflare's `CF-Connecting-IP`, checks a durable 15-per-hour quota in one globally serialized SQLite Durable Object, reserves a random one-time nonce, signs a short-lived envelope, and forwards it to one fixed Apps Script deployment URL.
+- `POST /internal/consume-question`: accepts only a fresh HMAC-signed nonce-consumption request from the Apps Script backend and atomically consumes that nonce in the Durable Object; replay attempts are rejected.
 - Browser origins are exact allowlist entries. No wildcard CORS.
 
 ## Required environment bindings/secrets
@@ -17,14 +18,14 @@
 ## Required Durable Object binding
 
 - `QUESTION_LIMITER`: bind the SQLite-backed `QuestionRateLimiter` class using the included `wrangler.toml` migration. Missing binding fails closed with HTTP 503.
-- The Durable Object stores only the HMAC-derived visitor key and request timestamps; it never stores the raw client IP. It serializes quota checks and writes, allows at most 15 accepted reader questions per visitor key in a rolling hour, and returns HTTP 429 after the limit.
+- The Durable Object stores only the HMAC-derived visitor key, request timestamps and random one-time nonces; it never stores the raw client IP. It serializes quota checks and writes, allows at most 15 accepted reader questions per visitor key in a rolling hour, and returns HTTP 429 after the limit. Each signed Apps Script envelope must consume its nonce once through `/internal/consume-question`, so replaying a captured envelope is rejected.
 - A scheduled alarm removes expired timestamps after an idle hour. Storage errors fail closed. The included unit harness simulates concurrent calls; a real Cloudflare deployment test is still required.
 
 ## Security boundaries and unresolved requirements
 
 1. **F-1183:** the egress worker relies on Cloudflare's documented global-fetch protection against direct IP literals and DNS answers resolving to private, loopback, link-local, broadcast, or internal Cloudflare addresses. It uses manual redirect handling and never follows a redirect. The Apps Script caller still needs a separately reviewed signed-request helper and replacement of its current direct `UrlFetchApp.fetch` call. A deployed Worker test must verify actual behavior for mixed DNS answers, rebinding attempts, redirects, IPv4/IPv6 and timeouts.
 2. **F-1195:** the browser cannot forge the signed visitor envelope, and direct Apps Script calls must be rejected for `askQuestion` unless the envelope verifies. Apps Script web-app event objects do not expose arbitrary request headers reliably, so the signature is carried in a JSON body envelope. The Apps Script candidate must verify timestamp, HMAC, body hash, and action before dispatch, then attach the verified visitor key internally. The existing site JavaScript must send only `askQuestion` through this Worker.
-3. The Worker candidate now includes a SQLite Durable Object quota. This is a candidate mitigation for F-1195, not closure: verify the deployed binding, cross-location concurrency, persistence across restarts, alarm cleanup, quota exhaustion behavior, and direct Apps Script-origin bypass before marking PASS. The existing Apps Script CacheService counters elsewhere remain separate F-1209 concerns.
+3. The Worker candidate now includes a SQLite Durable Object quota. This is a candidate mitigation for F-1195, not closure: verify the deployed binding, cross-location concurrency, persistence across restarts, alarm cleanup, quota exhaustion behavior, one-time nonce consumption/replay rejection, and direct Apps Script-origin bypass before marking PASS. The existing Apps Script CacheService counters elsewhere remain separate F-1209 concerns.
 4. The Worker is public. The single global Durable Object serializes quota checks across locations but is also a throughput dependency; benchmark expected traffic and monitor free-tier SQLite read/write/request limits. Add abuse monitoring and a tested operational alert path before production use. Do not rely on in-memory Worker state for counters.
 5. Apps Script -> Worker egress requests must sign `timestamp + newline + URL` with the same secret. The Apps Script helper is not included in this Worker-only candidate; do not call `/egress` without it.
 6. The question route follows redirects only to the fixed, validated Google Apps Script deployment URL because Apps Script ContentService may return a Google-hosted redirect. This is distinct from arbitrary user-supplied URL fetching.
