@@ -629,6 +629,25 @@ check("Trash restore keeps append/delete atomic and moves cache, snapshot, and a
     and restore_after_release.find("autoSnapshot_()") > restore_after_release.find("rLock.releaseLock()"),
     "F-1210: preserve atomic restore + Trash deletion, but do not hold the project-wide lock for cache, Drive snapshot, or activity log")
 
+registration_lock_start = gs.find("const regLock = LockService.getScriptLock();")
+registration_lock_release = gs.find("regLock.releaseLock()", registration_lock_start)
+registration_notify_start = gs.find('const to = "alamingazi533@gmail.com";', registration_lock_release)
+registration_lock_block = gs[registration_lock_start:registration_lock_release] if registration_lock_start >= 0 and registration_lock_release > registration_lock_start else ""
+registration_after_release = gs[registration_lock_release:registration_notify_start] if registration_lock_release >= 0 and registration_notify_start > registration_lock_release else ""
+registration_notifications = gs[registration_notify_start:gs.find('return jsonOut({status: "success", appId: data.appId});', registration_notify_start)] if registration_notify_start >= 0 else ""
+check("Registration keeps duplicate recheck, private uploads, and row append atomic; notifications run after lock release",
+    registration_lock_start >= 0 and registration_lock_release > registration_lock_start
+    and "findRegistrationDuplicate_(sheet, data)" in registration_lock_block
+    and "file.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE)" in registration_lock_block
+    and "photoFile.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE)" in registration_lock_block
+    and "sheet.appendRow(" in registration_lock_block
+    and "createdUploadIds.forEach(function(id)" in registration_lock_block
+    and "MailApp.sendEmail(to, subject, body)" not in registration_lock_block
+    and "sendTelegramMessage(subject" not in registration_lock_block
+    and "MailApp.sendEmail(to, subject, body)" in registration_notifications
+    and "sendTelegramMessage(subject" in registration_notifications,
+    "F-1210: registration's duplicate check, private Drive uploads, cleanup and append must stay one critical section; email/Telegram notifications must remain outside it")
+
 counter_check = gs.find('function findUniquePostCounterRow_(postSheet, postId)')
 counter_check_end = gs.find('// ============ শীট ফর্মুলা ইনজেকশন প্রতিরোধ', counter_check)
 counter_helper = gs[counter_check:counter_check_end] if counter_check >= 0 and counter_check_end > counter_check else ""
