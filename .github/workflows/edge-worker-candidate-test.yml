@@ -25,4 +25,4 @@ jobs:
         with:
           node-version: "22"
       - name: Run isolated candidate unit tests
-        run: node --test security-fixes/edge-worker-candidate/worker.test.js
+        run: node --test security-fixes/edge-worker-candidate/*.test.js
