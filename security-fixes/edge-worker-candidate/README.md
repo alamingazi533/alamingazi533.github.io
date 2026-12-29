@@ -4,7 +4,7 @@
 
 ## Scope
 
-- `POST /egress`: accepts only a short-lived HMAC-authenticated request from Apps Script, fetches a public HTTP(S) URL, does not follow redirects, and cancels the response body after reading headers.
+- `POST /egress`: accepts only a short-lived HMAC-authenticated request from Apps Script, enforces an 8 KiB streamed request-body limit (including when `Content-Length` is missing), fetches a public HTTP(S) URL, does not follow redirects, and cancels the response body after reading headers.
 - `POST /api/question`: accepts only the reader-question action, derives a pseudonymous visitor key from Cloudflare's `CF-Connecting-IP`, signs a short-lived envelope, and forwards it to one fixed Apps Script deployment URL.
 - Browser origins are exact allowlist entries. No wildcard CORS.
 
