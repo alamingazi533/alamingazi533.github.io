@@ -60,7 +60,7 @@ export async function readTextLimited(stream, limit) {
   return new TextDecoder().decode(joined);
 }
 
-export function isValidContentLength(value) {
+export function isConfiguredSecret(value) {\n  return typeof value === "string" && new TextEncoder().encode(value).byteLength >= 32;\n}\n\nexport function isValidContentLength(value) {
   return /^\d+$/.test(String(value)) && Number(value) <= 8192;
 }
 
@@ -117,7 +117,7 @@ function allowedOrigin(request, env) {
 
 async function handleQuestion(request, env, origin) {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, origin);
-  if (!env.EDGE_HMAC_SECRET || !env.APPS_SCRIPT_URL) return json({ error: "not_configured" }, 503, origin);
+  if (!isConfiguredSecret(env.EDGE_HMAC_SECRET) || !env.APPS_SCRIPT_URL) return json({ error: "not_configured" }, 503, origin);
   const ip = request.headers.get("CF-Connecting-IP");
   if (!ip) return json({ error: "trusted_edge_ip_unavailable" }, 503, origin);
   const declaredLength = request.headers.get("content-length");
@@ -165,7 +165,7 @@ async function handleQuestion(request, env, origin) {
 
 async function handleEgress(request, env) {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  if (!env.EDGE_HMAC_SECRET) return json({ error: "not_configured" }, 503);
+  if (!isConfiguredSecret(env.EDGE_HMAC_SECRET)) return json({ error: "not_configured" }, 503);
   // Bound the streamed body even when Content-Length is absent or untrusted.
   const declaredLength = request.headers.get("content-length");
   if (declaredLength !== null) {
