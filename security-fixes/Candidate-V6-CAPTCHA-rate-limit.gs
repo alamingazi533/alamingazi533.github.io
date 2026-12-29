@@ -1396,27 +1396,13 @@ function globalRateLimited_(name, max, windowSec, failClosed) {
 // Per phone/email registration counter: serialize read-modify-write and fail closed
 // on cache or project-lock trouble. Cache eviction can still reset this temporary limit.
 function reserveRegistrationIdentityAttempt_(phone, email) {
-  const lock = LockService.getScriptLock();
-  let locked = false;
-  try {
-    locked = lock.tryLock(2000);
-    if (!locked) return false;
-    const cache = CacheService.getScriptCache();
-    const key = "reg_rl_" + securityHash_(String(phone || "") + "|" + String(email || "")).slice(0, 32);
-    const raw = cache.get(key);
-    // A missing key after early eviction resets the temporary per-identity limit.
-    const count = raw === null ? 0 : Number(raw);
-    if (!Number.isSafeInteger(count) || count < 0) return false;
-    if (count >= 3) return false;
-    cache.put(key, String(count + 1), 600);
-    return true;
-  } catch (err) {
-    return false;
-  } finally {
-    if (locked) { try { lock.releaseLock(); } catch (releaseErr) {} }
-  }
-}
-// রশিদ পুনরুদ্ধারে একসাথে বহু অনুরোধ এলে rate-limit যেন race condition-এ পাশ কাটানো না যায়।
+  // Candidate migration: durable Worker counter, no CacheService fallback.
+  // Raw identity remains in Apps Script and is HMAC-pseudonymized by the bridge.
+  return consumeDurableCounterCandidate_(
+    "registration_identity",
+    String(phone || "") + "|" + String(email || "")
+  );
+}// রশিদ পুনরুদ্ধারে একসাথে বহু অনুরোধ এলে rate-limit যেন race condition-এ পাশ কাটানো না যায়।
 // প্রতি আবেদন নম্বরে ঘণ্টায় সর্বোচ্চ ৫টি চেষ্টা এবং সব রশিদ মিলিয়ে ঘণ্টায় সর্বোচ্চ ৬০টি চেষ্টা।
 // Lock/Cache ব্যর্থ হলে নিরাপত্তার জন্য অনুরোধ অনুমোদন না করে বন্ধ রাখা হয়।
 function reserveReceiptAttempt_(appId) {
