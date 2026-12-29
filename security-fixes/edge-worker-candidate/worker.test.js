@@ -1109,3 +1109,70 @@ test("F-1209 failed SQLite batch transaction rolls back every counter insert", a
   assert.equal(response.status, 503);
   assert.equal(state.events.length, 0);
 });
+
+
+test("F-1209 Apps Script Durable Counter bridge signs pseudonymous fixed-policy batches and handles quota outcomes", async () => {
+  const source = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
+  const start = source.indexOf("const EDGE_COUNTER_POLICY_IDS_ = Object.freeze({");
+  const endMarker = "// ============ অ্যাডমিন পাসওয়ার্ড ভুল দেওয়ার সীমা";
+  const end = source.indexOf(endMarker, start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const bridgeSource = source.slice(start, end);
+  const secret = "unit-test-edge-counter-secret-with-at-least-32-bytes";
+  let fetchCalls = 0, responseCode = 200, captured = null, uuid = 0;
+  const properties = {
+    EDGE_RATE_COUNTER_URL: "https://edge.example.workers.dev/internal/rate-counter",
+    EDGE_QUESTION_URL: "https://edge.example.workers.dev/api/question",
+    EDGE_HMAC_SECRET: secret
+  };
+  const gasBytes = buffer => [...buffer].map(value => value > 127 ? value - 256 : value);
+  const context = {
+    Object, Array, String, Number, Math, Date, JSON, isFinite,
+    PropertiesService: { getScriptProperties: () => ({ getProperty: name => properties[name] || null }) },
+    Utilities: {
+      Charset: { UTF_8: "utf8" },
+      newBlob: value => ({ getBytes: () => [...Buffer.from(String(value), "utf8")] }),
+      getUuid: () => "00000000-0000-4000-8000-" + String(++uuid).padStart(12, "0"),
+      computeHmacSha256Signature: (value, key) => gasBytes(crypto.createHmac("sha256", key).update(value, "utf8").digest())
+    },
+    UrlFetchApp: {
+      fetch: (url, options) => {
+        fetchCalls++;
+        captured = { url, options, body: JSON.parse(options.payload) };
+        return {
+          getResponseCode: () => responseCode,
+          getContentText: () => JSON.stringify({ allowed: responseCode === 200 })
+        };
+      }
+    }
+  };
+  vm.runInNewContext(bridgeSource + "\nthis.consumeDurableCountersStatusCandidate_ = consumeDurableCountersStatusCandidate_;", context);
+  const consume = context.consumeDurableCountersStatusCandidate_;
+  assert.equal(consume([
+    { policyId: "receipt_application", identity: "APP-PRIVATE-123" },
+    { policyId: "receipt_global", identity: "global" }
+  ]), "allowed");
+  assert.equal(fetchCalls, 1);
+  assert.equal(captured.url, properties.EDGE_RATE_COUNTER_URL);
+  assert.equal(captured.options.followRedirects, false);
+  assert.deepEqual(captured.body.requests.map(x => x.policyId), ["receipt_application", "receipt_global"]);
+  assert.ok(captured.body.requests.every(x => /^[a-f0-9]{64}$/.test(x.bucketKey)));
+  assert.ok(captured.body.requests.every(x => /^[a-f0-9]{32}$/.test(x.requestId)));
+  assert.equal(JSON.stringify(captured.body).includes("APP-PRIVATE-123"), false);
+  const canonical = captured.body.timestamp + "\n" + captured.body.requests.map(
+    x => [x.policyId, x.bucketKey, x.requestId].join("\n")
+  ).join("\n");
+  const expectedMac = crypto.createHmac("sha256", secret).update(canonical, "utf8").digest("hex");
+  assert.equal(captured.body.signature, expectedMac);
+
+  responseCode = 429;
+  assert.equal(consume([{ policyId: "receipt_global", identity: "global" }]), "limited");
+  responseCode = 503;
+  assert.equal(consume([{ policyId: "receipt_global", identity: "global" }]), "unavailable");
+  const beforeInvalid = fetchCalls;
+  assert.equal(consume([{ policyId: "unknown_policy", identity: "x" }]), "unavailable");
+  properties.EDGE_RATE_COUNTER_URL = "https://attacker.example/internal/rate-counter";
+  assert.equal(consume([{ policyId: "receipt_global", identity: "global" }]), "unavailable");
+  assert.equal(fetchCalls, beforeInvalid + 2);
+});
