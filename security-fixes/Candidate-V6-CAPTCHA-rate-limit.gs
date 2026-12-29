@@ -1380,37 +1380,14 @@ function reserveRegistrationIdentityAttempt_(phone, email) {
 // প্রতি আবেদন নম্বরে ঘণ্টায় সর্বোচ্চ ৫টি চেষ্টা এবং সব রশিদ মিলিয়ে ঘণ্টায় সর্বোচ্চ ৬০টি চেষ্টা।
 // Lock/Cache ব্যর্থ হলে নিরাপত্তার জন্য অনুরোধ অনুমোদন না করে বন্ধ রাখা হয়।
 function reserveReceiptAttempt_(appId) {
-  const lock = LockService.getScriptLock();
-  let locked = false;
-  try {
-    locked = lock.tryLock(3000);
-    if (!locked) return false;
-    const cache = CacheService.getScriptCache();
-    const bucket = Math.floor(Date.now() / 3600000);
-    const globalKey = "receipt_all_" + bucket;
-    const idKey = "receipt_id_" + bucket + "_" + String(appId);
-    // Never let malformed or partially numeric cache values weaken receipt throttling.
-    function readCounter_(key) {
-      const raw = cache.get(key);
-      // Missing/evicted keys are indistinguishable from first use; this limit is temporary.
-      if (raw === null) return 0;
-      if (typeof raw !== "string" || !/^(0|[1-9][0-9]*)$/.test(raw)) return null;
-      const value = Number(raw);
-      return Number.isSafeInteger(value) && value >= 0 ? value : null;
-    }
-    const globalCount = readCounter_(globalKey);
-    const idCount = readCounter_(idKey);
-    // Corrupt state fails closed; do not overwrite it with NaN or a truncated value.
-    if (globalCount === null || idCount === null) return false;
-    if (globalCount >= 60 || idCount >= 5) return false;
-    cache.put(globalKey, String(globalCount + 1), 3605);
-    cache.put(idKey, String(idCount + 1), 3605);
-    return true;
-  } catch (err) {
-    return false;
-  } finally {
-    if (locked) { try { lock.releaseLock(); } catch (releaseErr) {} }
-  }
+  // Both global (60/hour) and per-application (5/hour) limits are consumed
+  // in one atomic Durable Object batch. Unavailable = deny; no cache fallback.
+  const id = String(appId || "").trim();
+  if (!id || id.length > 128) return false;
+  return consumeDurableCountersCandidate_([
+    { policyId: "receipt_global", identity: "global" },
+    { policyId: "receipt_application", identity: id }
+  ]);
 }
 // দৈনিক মেইল কোটা প্রায় শেষ হলে অপ্রয়োজনীয় মেইল বন্ধ রাখা হয়, যাতে পাসওয়ার্ড-রিসেট কোডের জন্য কোটা বাকি থাকে
 function mailQuotaOk_(reserve) {
