@@ -2576,6 +2576,34 @@ function parseFollowupDate_(value) {
 function isAllowedApplicationStatus_(status) { return ["অপেক্ষমান","কাজ চলছে","সম্পন্ন","বাতিল"].indexOf(String(status == null ? "" : status)) !== -1; }
 
 
+function consumeQuestionNonceDurably_(timestamp, nonce) {
+  const props = PropertiesService.getScriptProperties();
+  const endpoint = String(props.getProperty("EDGE_QUESTION_CONSUME_URL") || "");
+  const secret = String(props.getProperty("EDGE_HMAC_SECRET") || "");
+  if (!/^https:\/\/[a-z0-9.-]+\/internal\/consume-question$/.test(endpoint) ||
+      secret.length < 32 || !/^\\d{13}$/.test(String(timestamp)) ||
+      !/^[a-f0-9]{32}$/.test(String(nonce))) return false;
+  const bytes = Utilities.computeHmacSha256Signature(
+    String(timestamp) + String.fromCharCode(10) + String(nonce), secret, Utilities.Charset.UTF_8
+  );
+  const signature = bytes.map(function(b) {
+    const n = b < 0 ? b + 256 : b;
+    return (n < 16 ? "0" : "") + n.toString(16);
+  }).join("");
+  try {
+    const response = UrlFetchApp.fetch(endpoint, {
+      method: "post", contentType: "application/json",
+      payload: JSON.stringify({timestamp:String(timestamp), nonce:String(nonce), signature:signature}),
+      muteHttpExceptions: true, followRedirects: false
+    });
+    if (response.getResponseCode() !== 200) return false;
+    const result = JSON.parse(response.getContentText() || "{}");
+    return !!(result && result.consumed === true);
+  } catch (err) {
+    return false;
+  }
+}
+
 function verifyEdgeQuestionEnvelope_(envelope) {
   try {
     if (!envelope || typeof envelope !== "object" || Array.isArray(envelope)) return null;
@@ -2627,8 +2655,12 @@ function verifyEdgeQuestionEnvelope_(envelope) {
 function doPost_internal(e) {
   let data = JSON.parse(e.postData.contents);
   if (data && data.__edge) {
+    const edgeEnvelope = data.__edge;
     const verifiedQuestion = verifyEdgeQuestionEnvelope_(data);
     if (!verifiedQuestion) return jsonOut({success:false,error:"edge_auth_required"});
+    if (!consumeQuestionNonceDurably_(edgeEnvelope.timestamp, edgeEnvelope.nonce)) {
+      return jsonOut({success:false,error:"edge_nonce_invalid_or_unavailable"});
+    }
     data = verifiedQuestion;
   } else if (data && data.action === "askQuestion") {
     return jsonOut({success:false,error:"edge_auth_required"});
