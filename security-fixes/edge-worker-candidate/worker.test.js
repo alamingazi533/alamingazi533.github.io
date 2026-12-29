@@ -814,6 +814,9 @@ test("F-1209 counter bridge rejects invalid MAC, unknown policy and raw identifi
 
 test("Apps Script verifier accepts only a fresh Worker-signed reader-question envelope", () => {
   const source = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
+  assert.ok(source.includes('getProperty("EDGE_QUESTION_URL")'));
+  assert.ok(source.includes("fetch(EQ,{method:'POST'"));
+  assert.equal(source.includes("fetch(SU,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'askQuestion'"), false);
   const start = source.indexOf("function verifyEdgeQuestionEnvelope_(envelope) {");
   const end = source.indexOf("\nfunction doPost_internal(e)", start);
   assert.notEqual(start, -1);
