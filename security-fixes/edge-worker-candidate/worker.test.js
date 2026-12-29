@@ -672,7 +672,7 @@ function makeAtomicCounterState() {
     exec(statement, ...args) {
       if (statement.startsWith("CREATE TABLE") || statement.startsWith("CREATE INDEX")) return { toArray: () => [] };
       if (statement.startsWith("DELETE FROM rate_counter_events")) {
-        for (let i = events.length - 1; i >= 0; i--) if (events[i].created_at <= args[0]) events.splice(i, 1);
+        for (let i = events.length - 1; i >= 0; i--) if (events[i].policy_id === args[0] && events[i].created_at <= args[1]) events.splice(i, 1);
         return { toArray: () => [] };
       }
       if (statement.startsWith("SELECT request_id FROM rate_counter_events")) {
@@ -943,6 +943,29 @@ test("F-1209 atomic counter expires events at the exact rolling-window boundary"
     const atBoundary = await atomicCounterCall(counter, atomicCounterPayload("3".repeat(32), { limit: 1, windowSeconds: 1 }));
     assert.equal(atBoundary.status, 200);
     assert.equal(state.events.length, 1);
+  } finally {
+    Date.now = originalNow;
+  }
+});
+
+
+test("F-1209 short-window cleanup does not erase another policy's longer-window quota", async () => {
+  const originalNow = Date.now;
+  let now = 1_900_000_000_000;
+  Date.now = () => now;
+  try {
+    const state = makeAtomicCounterState();
+    const counter = new AtomicRateCounter(state);
+    const registration = atomicCounterPayload("1".repeat(32), { limit: 1, windowSeconds: 3600 });
+    assert.equal((await atomicCounterCall(counter, registration)).status, 200);
+    now += 120000;
+    const shortWindow = atomicCounterPayload("2".repeat(32), {
+      policyId: "post_view", bucketKey: "c".repeat(64), limit: 1, windowSeconds: 60
+    });
+    assert.equal((await atomicCounterCall(counter, shortWindow)).status, 200);
+    const stillLimited = atomicCounterPayload("3".repeat(32), { limit: 1, windowSeconds: 3600 });
+    assert.equal((await atomicCounterCall(counter, stillLimited)).status, 429);
+    assert.equal(state.events.some(x => x.policy_id === "registration_global"), true);
   } finally {
     Date.now = originalNow;
   }
