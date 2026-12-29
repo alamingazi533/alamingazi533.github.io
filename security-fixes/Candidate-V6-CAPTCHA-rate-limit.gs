@@ -2546,7 +2546,7 @@ function doPost_internal(e) {
     if (data.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     if (!isAllowedApplicationStatus_(data.status)) return jsonOut({success:false,error:"invalid status"});
     const uLock = LockService.getScriptLock();
-    let notificationRow = null, statusChanged = false;
+    let notificationRow = null, statusChanged = false, statusActivity = "";
     try {
       uLock.waitLock(15000);
       const resolved = findUniqueMainApplicationRowById_(sheet, data.id);
@@ -2558,12 +2558,16 @@ function doPost_internal(e) {
         sheet.getRange(rowNum,16).setValue(String(data.status));
         markCompletedAt(sheet,rowNum,String(data.status));
         notificationRow = sheet.getRange(rowNum,1,1,18).getValues()[0];
-        clearCache(["cache_getStats","cache_getHomeData"]);
-        logAdminActivity_("update_status","appId="+resolved.id+", status="+String(data.status));
+        statusActivity = "appId="+resolved.id+", status="+String(data.status);
+        // Keep history row lookup serialized with the application sheet mutation.
         logApplicationHistory_(rowNum,"স্ট্যাটাস পরিবর্তন","স্ট্যাটাস: "+String(data.status));
       }
     } catch (err) { return jsonOut({success:false,error:"update busy or failed"}); }
     finally { try { uLock.releaseLock(); } catch (_) {} }
+    if (statusChanged) {
+      clearCache(["cache_getStats","cache_getHomeData"]);
+      logAdminActivity_("update_status",statusActivity);
+    }
     if (notificationRow) {
       maybeSendReviewRequest(sheet,0,String(data.status),notificationRow);
       sendStatusPushNotification(sheet,0,String(data.status),notificationRow);
@@ -4724,20 +4728,23 @@ function configuredApplicationFee_() {
   if (p.action === "deleteApp") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     const daLock = LockService.getScriptLock();
+    let appTitle = "";
     try {
       daLock.waitLock(15000);
       const sh = getAppsSheet_();
       const row = findAppRowById_(sh, String(p.id || ""));
       if (!row) return jsonOut({success:false,error:"not found"});
       const vals = sh.getRange(row, 1, 1, Math.max(8, sh.getLastColumn())).getValues()[0];
+      appTitle = String(vals[1] || "");
+      // Trash append and source-row deletion remain one atomic critical section.
       moveToTrash_("app", row, vals);
       sh.deleteRow(row);
-      logAdminActivity_("trash_app", String(vals[1] || ""));
-      clearCache(["cache_getPublicApps"]);
-      return jsonOut({success: true, trashed: true});
     } finally {
       daLock.releaseLock();
     }
+    clearCache(["cache_getPublicApps"]);
+    logAdminActivity_("trash_app", appTitle);
+    return jsonOut({success: true, trashed: true});
   }
 
   if (p.action === "listReviews") {
@@ -5215,19 +5222,23 @@ function configuredApplicationFee_() {
   if (p.action === "deleteRow") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
     const delLock=LockService.getScriptLock();
+    let deletedId = "", deletedDetails = "";
     try {
       delLock.waitLock(15000);
       const resolved=findUniqueMainApplicationRowById_(sheet,p.id);
       if(!resolved.success)return jsonOut(resolved);
       const delRow=resolved.row;
       const rowVals=sheet.getRange(delRow,1,1,Math.max(25,sheet.getLastColumn())).getValues()[0];
+      deletedId = resolved.id;
+      deletedDetails = "Moved application to Trash: "+(rowVals[1]||"")+" ("+(rowVals[14]||"")+")";
+      // Trash append and source-row deletion remain atomic under the shared lock.
       moveToTrash_("application",delRow,rowVals);
       sheet.deleteRow(delRow);
-      clearCache(["cache_getStats","cache_getHomeData"]);
-      logAdminActivity_("trash_application","Moved application to Trash: "+(rowVals[1]||"")+" ("+(rowVals[14]||"")+")");
-      return jsonOut({success:true,trashed:true,appId:resolved.id});
     }catch(err){return jsonOut({success:false,error:"delete busy or failed"});}
     finally{try{delLock.releaseLock();}catch(_){}}
+    clearCache(["cache_getStats","cache_getHomeData"]);
+    logAdminActivity_("trash_application",deletedDetails);
+    return jsonOut({success:true,trashed:true,appId:deletedId});
   }
 
   if (p.action === "sendResetCode") {
