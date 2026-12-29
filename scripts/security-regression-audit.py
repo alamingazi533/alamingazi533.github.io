@@ -1106,6 +1106,8 @@ post_payment = gs[gs.find('if (data.action === "updatePaymentStatus")'):gs.find(
 get_payment = gs[gs.find('if (p.action === "updatePaymentStatus")'):gs.find('if (p.action === "updateFollowup")')]
 bulk_status = gs[gs.find('if (p.action === "bulkUpdateStatus")'):gs.find('if (p.action === "updateNote")')]
 note_update = gs[gs.find('if (p.action === "updateNote")'):gs.find('if (p.action === "trackVisit")')]
+post_followup = gs[gs.find('if (data.action === "updateFollowup")'):gs.find('if (data.action === "submitReview")')]
+get_followup = gs[gs.find('if (p.action === "updateFollowup")'):gs.find('if (p.action === "bulkUpdateStatus")')]
 check("Payment and private-note activity logging runs after ScriptLock release while history remains atomic",
     'paymentActivity="appId="+resolved.id' in post_payment
     and post_payment.find('payLock.releaseLock()') < post_payment.find('logAdminActivity_("payment_status",paymentActivity)')
@@ -1118,7 +1120,13 @@ check("Payment and private-note activity logging runs after ScriptLock release w
     and note_update.find('nLock.releaseLock()') < note_update.find('logAdminActivity_("update_note",noteActivity)')
     and 'noteSuccess=true' in note_update
     and note_update.find('noteSuccess=true') < note_update.find('logAdminActivity_("update_note",noteActivity)')
-    and 'logApplicationHistory_' in note_update,
+    and 'logApplicationHistory_' in note_update
+    and 'followupActivity="appId="+resolved.id' in post_followup
+    and post_followup.find('fLock.releaseLock()') < post_followup.find('logAdminActivity_("followup_update",followupActivity)')
+    and 'followupSuccess=true' in post_followup
+    and 'followupActivity="appId="+resolved.id' in get_followup
+    and get_followup.find('fLock.releaseLock()') < get_followup.find('logAdminActivity_("followup_update",followupActivity)')
+    and 'followupSuccess=true' in get_followup,
     "F-1210: secondary activity writes should not extend critical sections; row-index-dependent history stays serialized")
 check("Bulk status activity logging is deferred until after the atomic row/history batch",
     'bulkActivities.push(' in bulk_status
