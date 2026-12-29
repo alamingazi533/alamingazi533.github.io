@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression guards for lazy feature startup and preserved public interactions."""
 from pathlib import Path
+import subprocess
 
 app = Path("site-app.js").read_text(encoding="utf-8")
 qr = Path("receipt-qr-fallback.js").read_text(encoding="utf-8")
@@ -28,6 +29,30 @@ require("let __countryOptionsLoading = false;" in app,
         "country initialization is missing its duplicate-request guard")
 require("if(countrySelect.options.length <= 1) await loadGlobalCountries();" in app,
         "saved application drafts no longer wait for location options")
+
+# Shared excerpts (including dynamic post metadata) must never end on a partial word.
+excerpt_start = app.index("function blogExcerpt(")
+excerpt_end = app.index("\\n}", excerpt_start) + 2
+excerpt_fn = app[excerpt_start:excerpt_end]
+node_test = r"""
+const cases = [
+  ['hello wonderful world', 8, 'hello…'],
+  ['hello wonderful world', 5, 'hello…'],
+  ['longword next', 4, 'longword…'],
+  ['short text', 20, 'short text'],
+  ['বাংলা শব্দের পরীক্ষা', 7, 'বাংলা…'],
+  ['A😀BCD next', 3, 'A😀BCD…']
+];
+for (const [input, limit, expected] of cases) {
+  const actual = blogExcerpt(input, limit);
+  if (actual !== expected) {
+    throw new Error(JSON.stringify({input, limit, expected, actual}));
+  }
+}
+"""
+subprocess.run(["node", "-e", excerpt_fn + "\\n" + node_test], check=True)
+require("const postExcerpt = blogExcerpt(post.content, 155);" in app,
+        "dynamic post metadata no longer uses the shared safe excerpt helper")
 
 # Blog data is route-aware and viewport-aware; explicit post/archive URLs remain immediate.
 require("const __blogRouteRequested" in app and "if(__blogRouteRequested)" in app,

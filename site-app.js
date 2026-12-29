@@ -1935,8 +1935,18 @@ function blogSafeCount(value){
 
 function blogExcerpt(text, len){
   const t = String(text || '').trim();
-  if(t.length <= len) return t;
-  return t.slice(0, len).trim() + '…';
+  const limit = Number.isFinite(Number(len)) ? Math.max(1, Math.floor(Number(len))) : 155;
+  const chars = Array.from(t);
+  if(chars.length <= limit) return t;
+  let cut = chars.slice(0, limit).join('');
+  const boundary = cut.search(/\\s+\\S*$/u);
+  if(boundary > 0){
+    cut = cut.slice(0, boundary);
+  }else{
+    const nextSpace = chars.slice(limit).join('').search(/\\s/u);
+    if(nextSpace >= 0) cut = chars.slice(0, limit + nextSpace).join('');
+  }
+  return cut.trim() + '…';
 }
 
 const BLOG_CATEGORIES = ['রিকভারি','মনিটাইজেশন','টিপস','সতর্কতা','আয়কর ও টিআইএন','সাধারণ আপডেট'];
