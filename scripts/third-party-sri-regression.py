@@ -38,10 +38,13 @@ missing_loader = "loadExternalScriptOnce('https://cdn.example.test/lib.js','lib-
 missing_match = next(scanner.RUNTIME_PATTERNS[1][1].finditer(missing_loader))
 if scanner.runtime_has_sri(missing_loader, "script-loader-call", missing_match):
     raise SystemExit("Inventory scanner incorrectly accepted a loader without SRI.")
-wrong_url_loader = "loadExternalScriptOnce('https://cdn.example.test/other.js','lib-sdk','sha512-abc==');"
-wrong_url_match = next(scanner.RUNTIME_PATTERNS[1][1].finditer(wrong_url_loader))
-if scanner.runtime_has_sri(wrong_url_loader, "script-loader-call", wrong_url_match):
-    raise SystemExit("Inventory scanner accepted SRI from a different URL.")
+adjacent_loader = (
+    "loadExternalScriptOnce('https://cdn.example.test/lib.js','lib-sdk');"
+    "loadExternalScriptOnce('https://cdn.example.test/other.js','other-sdk','sha512-abc==');"
+)
+adjacent_match = next(scanner.RUNTIME_PATTERNS[1][1].finditer(adjacent_loader))
+if scanner.runtime_has_sri(adjacent_loader, "script-loader-call", adjacent_match):
+    raise SystemExit("Inventory scanner borrowed SRI from an adjacent loader call.")
 print("PASS inventory scanner recognizes shared-loader SRI in HTML and JS sources.")
 
 for url, expected in ASSETS.items():
