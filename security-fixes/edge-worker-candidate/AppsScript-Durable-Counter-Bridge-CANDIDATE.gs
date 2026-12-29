@@ -80,15 +80,15 @@ function consumeDurableCountersStatusCandidate_(requests) {
       identity = String(identity);
       if (!identity || identity.length > 512) throw new Error("invalid_identity");
       seen[policyId] = true;
-      var bucketKey = edgeCounterHmacHex_("edge-counter-bucket:v1\\n" + policyId + "\\n" + identity, secret);
+      var bucketKey = edgeCounterHmacHex_("edge-counter-bucket:v1\n" + policyId + "\n" + identity, secret);
       var requestId = String(Utilities.getUuid() || "").replace(/-/g, "").toLowerCase();
       if (!/^[a-f0-9]{64}$/.test(bucketKey) || !/^[a-f0-9]{32}$/.test(requestId)) throw new Error("invalid_counter");
       return { policyId: policyId, bucketKey: bucketKey, requestId: requestId };
     }).sort(function (a, b) { return a.policyId < b.policyId ? -1 : a.policyId > b.policyId ? 1 : 0; });
     var timestamp = String(Date.now());
-    var canonical = timestamp + "\\n" + items.map(function (item) {
-      return [item.policyId, item.bucketKey, item.requestId].join("\\n");
-    }).join("\\n");
+    var canonical = timestamp + "\n" + items.map(function (item) {
+      return [item.policyId, item.bucketKey, item.requestId].join("\n");
+    }).join("\n");
     var signature = edgeCounterHmacHex_(canonical, secret);
     var response = UrlFetchApp.fetch(endpoint, {
       method: "post", contentType: "application/json",
