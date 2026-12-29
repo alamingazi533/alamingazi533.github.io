@@ -3174,18 +3174,28 @@ function doGet_internal(e) {
       return jsonOut({success: false, error: "wrong password"});
     }
     if (twoFactorOn_()) {
-      const otpCache = CacheService.getScriptCache();
-      const otpRaw = otpCache.get("otp_fail");
-      const otpFails = otpRaw === null ? 0 : (/^(0|[1-9][0-9]*)$/.test(String(otpRaw)) && Number.isSafeInteger(Number(otpRaw)) ? Number(otpRaw) : null);
-      // Corrupt/partial cache state must not reset or bypass the TOTP failure lockout.
-      if (otpFails === null) return jsonOut({success: false, error: "temporarily unavailable"});
-      if (otpFails >= 5) return jsonOut({success: false, error: "locked"});
+      const authProps = PropertiesService.getScriptProperties();
       if (!p.otp) return jsonOut({success: false, error: "otp required"});
-      if (!totpVerify_(PropertiesService.getScriptProperties().getProperty("TOTP_SECRET"), p.otp)) {
-        otpCache.put("otp_fail", String(otpFails + 1), 600);
+      // The epoch scopes the durable bucket; rotate it only after a valid TOTP,
+      // preserving the old behavior of clearing failures after successful login.
+      let totpEpoch = String(authProps.getProperty("TOTP_FAILURE_EPOCH") || "");
+      if (!/^[a-f0-9-]{16,64}$/i.test(totpEpoch)) {
+        totpEpoch = Utilities.getUuid();
+        authProps.setProperty("TOTP_FAILURE_EPOCH", totpEpoch);
+      }
+      if (!totpVerify_(authProps.getProperty("TOTP_SECRET"), p.otp)) {
+        const totpQuota = consumeDurableCountersStatusCandidate_([
+          { policyId: "totp_failure", identity: "admin-totp:" + totpEpoch }
+        ]);
+        if (totpQuota === "limited") return jsonOut({success: false, error: "locked"});
+        if (totpQuota !== "allowed") return jsonOut({success: false, error: "temporarily unavailable"});
         return jsonOut({success: false, error: "wrong otp"});
       }
-      otpCache.remove("otp_fail");
+      try {
+        authProps.setProperty("TOTP_FAILURE_EPOCH", Utilities.getUuid());
+      } catch (epochErr) {
+        return jsonOut({success: false, error: "temporarily unavailable"});
+      }
     }
     logAdminActivity_("admin_login_success", twoFactorOn_() ? "TOTP verified" : "Password verified");
     return jsonOut({success: true, token: issueAdminToken_()});
