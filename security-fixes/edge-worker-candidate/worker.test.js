@@ -366,6 +366,31 @@ test("durable question quota allows 15 requests and blocks concurrent excess", a
   assert.equal(state.alarmWrites, 1);
 });
 
+
+
+test("durable question quota isolates visitors and expires old reservations", async () => {
+  const state = makeMemoryDurableObjectState();
+  const limiter = new QuestionRateLimiter(state);
+  const visitorA = "1".repeat(64);
+  const visitorB = "2".repeat(64);
+  const reserve = (visitor, nonce) => limiter.fetch(new Request("https://quota.test/check", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "reserve", visitor, nonce })
+  }));
+
+  for (let i = 0; i < 15; i++) {
+    const response = await reserve(visitorA, (i + 1).toString(16).padStart(32, "0"));
+    assert.equal(response.status, 200);
+  }
+  assert.equal((await reserve(visitorA, "f".repeat(32))).status, 429);
+  assert.equal((await reserve(visitorB, "e".repeat(32))).status, 200);
+
+  const oldCutoff = Date.now() - 3600001;
+  for (const value of state.requests.values()) value.issued_at = oldCutoff;
+  assert.equal((await reserve(visitorA, "d".repeat(32))).status, 200);
+});
+
 test("durable question nonce can be consumed only once", async () => {
   const state = makeMemoryDurableObjectState();
   const limiter = new QuestionRateLimiter(state);
