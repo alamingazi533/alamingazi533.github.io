@@ -2298,6 +2298,26 @@ function releaseSyncRun_(owner) {
     return true;
   } finally { lock.releaseLock(); }
 }
+function logSyncScheduleFailure_(context, ms, error) {
+  const detail = String(context || "sync") + "; delayMs=" + Number(ms || 0) + "; triggerError=" + String(error || "unknown").slice(0, 120);
+  try { PropertiesService.getScriptProperties().setProperty("SYNC_LAST_ERROR", detail.slice(0, 180)); } catch (e0) {}
+  try { logAdminActivity_("sync_retry_schedule_failed", detail); } catch (e1) {}
+}
+function queueSyncRetry_(context, error) {
+  const pr = PropertiesService.getScriptProperties();
+  const retry = Number(pr.getProperty("SYNC_RETRY_COUNT") || 0) + 1;
+  pr.setProperty("SYNC_RETRY_COUNT", String(retry));
+  const failure = String(context || "sync") + ": " + String(error || "unknown").slice(0, 140);
+  pr.setProperty("SYNC_LAST_ERROR", failure.slice(0, 180));
+  if (retry <= 3) {
+    const delay = Math.min(5 * 60000 * retry, 30 * 60000);
+    if (scheduleSync_(delay)) return true;
+    try { logAdminActivity_("deferred_sync_retry_unqueued", failure + "; retry=" + retry); } catch (e0) {}
+    return false;
+  }
+  try { logAdminActivity_("deferred_sync_failed", "retry limit reached: " + failure); } catch (e1) {}
+  return false;
+}
 function scheduleSync_(ms) {
   try {
     const trs = ScriptApp.getProjectTriggers();
@@ -2306,7 +2326,10 @@ function scheduleSync_(ms) {
     }
     ScriptApp.newTrigger("runDeferredSync_").timeBased().after(ms).create();
     return true;
-  } catch (e) { return false; }
+  } catch (e) {
+    logSyncScheduleFailure_("runDeferredSync_", ms, e);
+    return false;
+  }
 }
 function autoSnapshot_() {
   let hasToken = false;
@@ -2314,8 +2337,20 @@ function autoSnapshot_() {
   if (!hasToken) return;
   try { PropertiesService.getScriptProperties().deleteProperty("SYNC_CHAIN"); } catch (e1) {}
   if (scheduleSync_(5000)) return;
-  try { publishSnapshotToGithub_(); } catch (err) {}
-  try { syncStaticPages_(); } catch (err2) {}
+  try {
+    const snap = publishSnapshotToGithub_();
+    if (!snap || !snap.ok) throw new Error("snapshot: " + ((snap && snap.error) || "unknown"));
+    const sync = syncStaticPages_();
+    if (!sync || !sync.ok) throw new Error("static sync: " + ((sync && sync.error) || "unknown"));
+    const pr = PropertiesService.getScriptProperties();
+    pr.deleteProperty("SYNC_LAST_ERROR");
+    pr.deleteProperty("SYNC_RETRY_COUNT");
+    if ((sync.pending || 0) > 0 && !scheduleSync_(60000)) {
+      queueSyncRetry_("autoSnapshot pending pages", "follow-up trigger could not be queued");
+    }
+  } catch (err) {
+    queueSyncRetry_("autoSnapshot fallback", err);
+  }
 }
 function runDeferredSync_() {
   const pr = PropertiesService.getScriptProperties();
@@ -2325,7 +2360,12 @@ function runDeferredSync_() {
     });
   } catch (e0) {}
   const claim = claimSyncRun_();
-  if (!claim.ok) { scheduleSync_(60000); return; }
+  if (!claim.ok) {
+    if (!scheduleSync_(60000)) {
+      try { pr.setProperty("SYNC_LAST_ERROR", "sync claim unavailable and retry trigger could not be queued"); } catch (e1) {}
+    }
+    return;
+  }
   const owner = claim.owner;
   let pending = 0, failure = "";
   try {
@@ -2337,19 +2377,18 @@ function runDeferredSync_() {
     pr.deleteProperty("SYNC_LAST_ERROR");
     pr.deleteProperty("SYNC_RETRY_COUNT");
   } catch (err) {
-    failure = String(err).slice(0,180);
+    failure = String(err).slice(0, 180);
     pr.setProperty("SYNC_LAST_ERROR", failure);
   } finally { releaseSyncRun_(owner); }
   if (failure) {
-    const retry = Number(pr.getProperty("SYNC_RETRY_COUNT") || 0) + 1;
-    pr.setProperty("SYNC_RETRY_COUNT", String(retry));
-    if (retry <= 3) scheduleSync_(Math.min(5 * 60000 * retry, 30 * 60000));
-    else logAdminActivity_("deferred_sync_failed", "retry limit reached: " + failure);
+    queueSyncRetry_("runDeferredSync", failure);
     return;
   }
   const chain = Number(pr.getProperty("SYNC_CHAIN") || 0);
-  if (pending > 0 && chain < 12) { pr.setProperty("SYNC_CHAIN", String(chain + 1)); scheduleSync_(60000); }
-  else { pr.deleteProperty("SYNC_CHAIN"); }
+  if (pending > 0 && chain < 12) {
+    pr.setProperty("SYNC_CHAIN", String(chain + 1));
+    if (!scheduleSync_(60000)) queueSyncRetry_("runDeferredSync pending pages", "follow-up trigger could not be queued");
+  } else { pr.deleteProperty("SYNC_CHAIN"); }
 }
 
 function getAppsSheet_() {
@@ -4721,10 +4760,17 @@ function configuredApplicationFee_() {
       } while (pending > 0 && Date.now() - t0 < 100000);
     } catch (e2) { err = String(e2).slice(0, 120); }
     finally { releaseSyncRun_(owner); }
-    if (pending > 0) { try { scheduleSync_(30000); } catch (e3) {} }
-    logAdminActivity_("admin_sync_all", "pending=" + pending + " rounds=" + rounds + (err ? " err=" + err : ""));
+    let retryQueued = true;
+    if (pending > 0) retryQueued = scheduleSync_(30000);
+    logAdminActivity_("admin_sync_all", "pending=" + pending + " rounds=" + rounds + (err ? " err=" + err : "") + (!retryQueued ? " retry trigger failed" : ""));
     if (err) return jsonOut({success:false, error:"সিঙ্ক ব্যর্থ: " + err, pending: pending});
-    return jsonOut({success:true, pending: pending, rounds: rounds});
+    if (!retryQueued) {
+      const retryError = "adminSyncAll: pending pages remain but retry trigger could not be queued";
+      try { pr.setProperty("SYNC_LAST_ERROR", retryError); } catch (e4) {}
+      try { logAdminActivity_("admin_sync_all_retry_failed", retryError); } catch (e5) {}
+      return jsonOut({success:false, error:"সিঙ্ক আংশিক হয়েছে; বাকি পেজের স্বয়ংক্রিয় Retry নির্ধারণ করা যায়নি।", pending:pending, retryScheduled:false});
+    }
+    return jsonOut({success:true, pending: pending, rounds: rounds, retryScheduled: pending > 0});
   }
   if (p.action === "publishSnapshot") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
