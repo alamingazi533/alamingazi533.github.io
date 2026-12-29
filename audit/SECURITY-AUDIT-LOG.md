@@ -1434,3 +1434,9 @@ Added a source regression assertion to `scripts/security-regression-audit.py`. T
 - Added a source-regression assertion covering failure propagation, failure persistence, claim release, the three-retry bound, and retry-exhaustion logging.
 - Verification boundary: static source assertion only; no trigger was created and no Apps Script runtime test was run. Scheduling still depends on Apps Script trigger authorization/quota and successful ScriptApp.newTrigger; the helper returns false if scheduling throws. The assertion does not prove that Google executes a scheduled trigger.
 - No production triggers, Apps Script deployment, properties, Sheets/Drive data, email, Cloudflare resources, or live site were changed. PR #226 remains Draft/unmerged.
+
+### F-1239 — Retry scheduling failures and swallowed fallback results
+- **Finding:** `scheduleSync_()` returned false without recording why; `autoSnapshot_()` swallowed snapshot and static-sync failures in its synchronous fallback; `adminSyncAll` could report success with pending pages even when no continuation trigger was queued.
+- **Fix in candidate:** persist and activity-log trigger creation failures; validate snapshot and static-sync result objects in the fallback; route fallback failures through bounded retry accounting; surface claim/continuation scheduling failures; return an explicit partial-failure response from Admin Sync All when pending work cannot be queued.
+- **Validation:** added static source regression checks for all three paths. This is source-level coverage only; it does not prove Apps Script trigger authorization/quota or live scheduler execution.
+- **Production impact:** none. Candidate code only; no Apps Script deployment, triggers, Sheets, Drive, or live site data changed.
