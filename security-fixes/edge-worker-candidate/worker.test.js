@@ -469,6 +469,37 @@ test("internal question nonce endpoint rejects invalid signatures before Durable
 });
 
 
+
+
+test("Durable Object alarm removes expired question and CAPTCHA rows", async () => {
+  const state = makeMemoryDurableObjectState();
+  const limiter = new QuestionRateLimiter(state);
+  const old = Date.now() - 7 * 60 * 60 * 1000;
+  state.requests.set("a".repeat(32), { visitor: "b".repeat(64), issued_at: old, consumed_at: null });
+  state.captchaUsed.set("c".repeat(16), old);
+
+  await limiter.alarm();
+
+  assert.equal(state.requests.size, 0);
+  assert.equal(state.captchaUsed.size, 0);
+  assert.equal(state.alarmWrites, 0);
+});
+
+test("Durable Object alarm schedules another cleanup while live rows remain", async () => {
+  const state = makeMemoryDurableObjectState();
+  const limiter = new QuestionRateLimiter(state);
+  state.requests.set("d".repeat(32), {
+    visitor: "e".repeat(64),
+    issued_at: Date.now(),
+    consumed_at: null
+  });
+
+  await limiter.alarm();
+
+  assert.equal(state.requests.size, 1);
+  assert.equal(state.alarmWrites, 1);
+});
+
 test("durable CAPTCHA nonce is accepted once and replay is rejected", async () => {
   const state = makeMemoryDurableObjectState();
   const limiter = new QuestionRateLimiter(state);
