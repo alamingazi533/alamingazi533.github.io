@@ -1,6 +1,58 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { hmacHex, safeEqual, validateDestination, validateAppsScriptTarget, sha256Hex, readTextLimited, isValidContentLength, isFreshTimestamp, isConfiguredSecret } from "./worker.js";
+import worker, { hmacHex, safeEqual, validateDestination, validateAppsScriptTarget, sha256Hex, readTextLimited, isValidContentLength, isFreshTimestamp, isConfiguredSecret, QuestionRateLimiter } from "./worker.js";
+
+function makeQuestionLimiterBinding(status = 200) {
+  return {
+    idFromName(name) {
+      assert.equal(name, "global-reader-question-quota");
+      return name;
+    },
+    get() {
+      return {
+        async fetch() {
+          return new Response(JSON.stringify({ allowed: status === 200 }), { status });
+        }
+      };
+    }
+  };
+}
+
+function makeMemoryDurableObjectState() {
+  const hits = [];
+  let queue = Promise.resolve();
+  const sql = {
+    exec(statement, ...args) {
+      if (statement.startsWith("CREATE TABLE") || statement.startsWith("CREATE INDEX")) {
+        return { toArray: () => [] };
+      }
+      if (statement.startsWith("DELETE FROM question_hits WHERE ts <=")) {
+        for (let i = hits.length - 1; i >= 0; i--) if (hits[i].ts <= args[0]) hits.splice(i, 1);
+        return { toArray: () => [] };
+      }
+      if (statement.startsWith("SELECT COUNT(*) AS count FROM question_hits WHERE visitor")) {
+        return { toArray: () => [{ count: hits.filter(x => x.visitor === args[0] && x.ts > args[1]).length }] };
+      }
+      if (statement.startsWith("INSERT INTO question_hits")) {
+        hits.push({ visitor: args[0], ts: args[1] });
+        return { toArray: () => [] };
+      }
+      if (statement.startsWith("SELECT COUNT(*) AS count FROM question_hits")) {
+        return { toArray: () => [{ count: hits.length }] };
+      }
+      throw new Error("unexpected_sql");
+    }
+  };
+  return {
+    hits,
+    blockConcurrencyWhile(callback) {
+      const next = queue.then(callback);
+      queue = next.catch(() => {});
+      return next;
+    },
+    storage: { sql, async setAlarm() {} }
+  };
+}
 
 test("destination validation allows ordinary public HTTP(S) hostnames", () => {
   assert.equal(validateDestination("https://example.com/path").ok, true);
@@ -149,7 +201,8 @@ test("question handler uses the validated Apps Script deployment URL", async () 
     }), {
       EDGE_HMAC_SECRET: "test-only-secret-with-sufficient-length",
       APPS_SCRIPT_URL: deployment,
-      ALLOWED_ORIGINS: "https://alamingazi533.github.io"
+      ALLOWED_ORIGINS: "https://alamingazi533.github.io",
+      QUESTION_LIMITER: makeQuestionLimiterBinding()
     });
     assert.equal(response.status, 200);
     assert.equal(requestedUrl, deployment);
@@ -258,4 +311,59 @@ test("egress route fails closed when the configured HMAC secret is weak", async 
     body: JSON.stringify({ timestamp: String(Date.now()), url: "https://example.com/", signature: "0".repeat(64) })
   }), { EDGE_HMAC_SECRET: "too-short" });
   assert.equal(response.status, 503);
+});
+
+
+test("durable question quota allows 15 requests and blocks concurrent excess", async () => {
+  const state = makeMemoryDurableObjectState();
+  const limiter = new QuestionRateLimiter(state);
+  const visitor = "a".repeat(64);
+  const responses = await Promise.all(Array.from({ length: 20 }, () =>
+    limiter.fetch(new Request("https://quota.test/check", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ visitor })
+    }))
+  ));
+  assert.equal(responses.filter(r => r.status === 200).length, 15);
+  assert.equal(responses.filter(r => r.status === 429).length, 5);
+  assert.equal(state.hits.length, 15);
+});
+
+test("durable question quota rejects malformed visitor keys", async () => {
+  const limiter = new QuestionRateLimiter(makeMemoryDurableObjectState());
+  const response = await limiter.fetch(new Request("https://quota.test/check", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ visitor: "not-a-hash" })
+  }));
+  assert.equal(response.status, 400);
+});
+
+test("question route fails closed when durable quota binding is missing", async () => {
+  const originalFetch = globalThis.fetch;
+  let outboundCalls = 0;
+  globalThis.fetch = async () => {
+    outboundCalls++;
+    return new Response(JSON.stringify({ success: true }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/api/question", {
+      method: "POST",
+      headers: {
+        "Origin": "https://alamingazi533.github.io",
+        "CF-Connecting-IP": "203.0.113.10",
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ action: "askQuestion", question: "test" })
+    }), {
+      EDGE_HMAC_SECRET: "test-only-secret-with-sufficient-length",
+      APPS_SCRIPT_URL: "https://script.google.com/macros/s/AbCd_123/exec",
+      ALLOWED_ORIGINS: "https://alamingazi533.github.io"
+    });
+    assert.equal(response.status, 503);
+    assert.equal(outboundCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
