@@ -14,7 +14,7 @@
 ## Required environment bindings/secrets
 
 - `EDGE_HMAC_SECRET`: high-entropy secret; provision independently in Worker secrets and Apps Script Script Properties. Never commit it.
-- Apps Script Script Properties must also set `EDGE_QUESTION_CONSUME_URL` to the exact Worker `/internal/consume-question` endpoint. The Apps Script candidate rejects the request if this endpoint or the shared secret is missing.
+- Apps Script Script Properties must also set `EDGE_QUESTION_CONSUME_URL` to the exact Worker `/internal/consume-question` endpoint and `EDGE_QUESTION_URL` to the exact Worker `/api/question` endpoint. The generated post-page question form uses only `EDGE_QUESTION_URL` and fails closed when it is missing; it does not fall back to the direct Apps Script URL. The Apps Script candidate rejects the request if the consume endpoint or shared secret is missing.
 - `APPS_SCRIPT_URL`: exact Apps Script deployment URL; do not place it in a public config file if that is undesirable.
 - `ALLOWED_ORIGINS`: exact comma-separated site origins.
 
