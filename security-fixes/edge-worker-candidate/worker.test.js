@@ -1,4 +1,7 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import crypto from "node:crypto";
 import assert from "node:assert/strict";
 import worker, { hmacHex, safeEqual, validateDestination, validateAppsScriptTarget, sha256Hex, readTextLimited, isValidContentLength, isFreshTimestamp, isConfiguredSecret, QuestionRateLimiter } from "./worker.js";
 
@@ -806,4 +809,45 @@ test("F-1209 counter bridge rejects invalid MAC, unknown policy and raw identifi
   }), { EDGE_HMAC_SECRET: secret, RATE_COUNTER: binding });
   assert.equal(rawKey.status, 400);
   assert.equal(calls, 0);
+});
+
+
+test("Apps Script verifier accepts only a fresh Worker-signed reader-question envelope", () => {
+  const source = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
+  const start = source.indexOf("function verifyEdgeQuestionEnvelope_(envelope) {");
+  const end = source.indexOf("\\nfunction doPost_internal(e)", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const verifierSource = source.slice(start, end);
+  const secret = "unit-test-edge-secret-with-at-least-32-bytes";
+  const gasBytes = buffer => [...buffer].map(value => value > 127 ? value - 256 : value);
+  const context = {
+    PropertiesService: { getScriptProperties: () => ({ getProperty: name => name === "EDGE_HMAC_SECRET" ? secret : null }) },
+    Utilities: {
+      DigestAlgorithm: { SHA_256: "sha256" }, Charset: { UTF_8: "utf8" },
+      computeDigest: (_algorithm, value) => gasBytes(crypto.createHash("sha256").update(value, "utf8").digest()),
+      computeHmacSha256Signature: (value, key) => gasBytes(crypto.createHmac("sha256", key).update(value, "utf8").digest())
+    },
+    Date, JSON, String, Number, Array, isFinite
+  };
+  vm.runInNewContext(verifierSource + "\\nthis.verifyEdgeQuestionEnvelope_ = verifyEdgeQuestionEnvelope_;", context);
+  const verify = context.verifyEdgeQuestionEnvelope_;
+  const timestamp = String(Date.now()), visitor = "a".repeat(64), nonce = "b".repeat(32);
+  const body = JSON.stringify({ action: "askQuestion", question: "A sufficiently long reader question?" });
+  const bodyHash = crypto.createHash("sha256").update(body, "utf8").digest("hex");
+  const canonical = [timestamp, visitor, nonce, bodyHash].join("\\n");
+  const signature = crypto.createHmac("sha256", secret).update(canonical, "utf8").digest("hex");
+  const envelope = { __edge: { timestamp, visitor, nonce, body, signature } };
+  assert.equal(verify(envelope).action, "askQuestion");
+  assert.equal(verify({ action: "askQuestion", question: "direct call" }), null);
+  assert.equal(verify({ __edge: { ...envelope.__edge, body: body + " " } }), null);
+  assert.equal(verify({ __edge: { ...envelope.__edge, signature: "0".repeat(64) } }), null);
+  assert.equal(verify({ __edge: { ...envelope.__edge, visitor: "bad" } }), null);
+  const otherBody = JSON.stringify({ action: "likePost" });
+  const otherHash = crypto.createHash("sha256").update(otherBody, "utf8").digest("hex");
+  const otherMac = crypto.createHmac("sha256", secret).update([timestamp, visitor, nonce, otherHash].join("\\n"), "utf8").digest("hex");
+  assert.equal(verify({ __edge: { timestamp, visitor, nonce, body: otherBody, signature: otherMac } }), null);
+  const stale = String(Date.now() - 31000);
+  const staleMac = crypto.createHmac("sha256", secret).update([stale, visitor, nonce, bodyHash].join("\\n"), "utf8").digest("hex");
+  assert.equal(verify({ __edge: { timestamp: stale, visitor, nonce, body, signature: staleMac } }), null);
 });
