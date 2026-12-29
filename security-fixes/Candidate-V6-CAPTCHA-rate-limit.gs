@@ -3076,7 +3076,10 @@ function doGet_internal(e) {
     }
     if (twoFactorOn_()) {
       const otpCache = CacheService.getScriptCache();
-      const otpFails = parseInt(otpCache.get("otp_fail") || "0", 10);
+      const otpRaw = otpCache.get("otp_fail");
+      const otpFails = otpRaw === null ? 0 : (/^(0|[1-9][0-9]*)$/.test(String(otpRaw)) && Number.isSafeInteger(Number(otpRaw)) ? Number(otpRaw) : null);
+      // Corrupt/partial cache state must not reset or bypass the TOTP failure lockout.
+      if (otpFails === null) return jsonOut({success: false, error: "temporarily unavailable"});
       if (otpFails >= 5) return jsonOut({success: false, error: "locked"});
       if (!p.otp) return jsonOut({success: false, error: "otp required"});
       if (!totpVerify_(PropertiesService.getScriptProperties().getProperty("TOTP_SECRET"), p.otp)) {
@@ -5219,7 +5222,10 @@ function configuredApplicationFee_() {
       if (lastSent > 0 && now - lastSent < 60 * 1000) {
         return jsonOut({success: false, error: "too soon"});
       }
-      const sends = parseInt(cacheR.get("reset_sends") || "0", 10);
+      const sendsRaw = cacheR.get("reset_sends");
+      const sends = sendsRaw === null ? 0 : (/^(0|[1-9][0-9]*)$/.test(String(sendsRaw)) && Number.isSafeInteger(Number(sendsRaw)) ? Number(sendsRaw) : null);
+      // Malformed/partial cache state must fail closed, not turn NaN into a fresh quota.
+      if (sends === null) return jsonOut({success: false, error: "temporarily unavailable"});
       if (sends >= 5) return jsonOut({success: false, error: "too many"});
       // CAPTCHA one-time marker must be stored successfully before any reset state changes.
       if (!consumeCaptcha_(p)) return jsonOut({success: false, error: "temporarily unavailable"});
