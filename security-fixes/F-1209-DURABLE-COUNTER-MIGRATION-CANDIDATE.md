@@ -97,3 +97,14 @@ atomic operation, rather than creating one Durable Object per counter:
 replay marker is a partial remediation; the counters above still depend on
 CacheService. This inventory is the implementation contract for the next
 isolated code-and-test batch.
+
+
+## Authenticated Worker bridge candidate (2026-12-29)
+- Worker route: `POST /internal/rate-counter` (candidate only).
+- Authentication: HMAC-SHA256 over the exact UTF-8 canonical string `timestamp + "\\n" + policyId + "\\n" + bucketKey + "\\n" + requestId`, using the candidate shared secret. Timestamp freshness is limited by the existing Worker helper (30 seconds old / 5 seconds future).
+- Allowed policy IDs and numeric limits are resolved inside Worker from `counter-policy.js`; the caller cannot choose limits/windows or fail-open behavior.
+- Bucket keys must be 64-character lowercase hex pseudonyms; request IDs must be 32-character lowercase hex random nonces. Raw email, phone, IP, application ID, or other identifiers are rejected by shape validation and must never be sent to this endpoint.
+- Worker invokes only the internal `RATE_COUNTER` binding; it does not expose the Durable Object binding to browsers. The Durable Object itself performs atomic count-and-insert and returns fail-closed storage errors.
+- Tests added for a valid signed call with fixed policy resolution, invalid MAC, unknown policy, and raw identifier rejection.
+- Apps Script integration remains intentionally absent: no live handler call sites were edited. Before integration, implement server-side HMAC pseudonym generation with a separately scoped purpose string, request nonce generation, and signed POST transport; verify the exact current Apps Script property/secret handling and response semantics. Never put the shared secret in browser code.
+- The route remains publicly addressable but cryptographically gated. This is not a production-ready authorization boundary until secret provisioning, rotation, replay behavior, abuse monitoring, and Apps Script caller verification are reviewed.
