@@ -949,20 +949,24 @@ check("Follow-up datetime contract accepts validated ISO UTC timestamps and lega
 
 cache_harness_path = ROOT / "security-fixes" / "ISOLATED-CACHE-CHARACTERIZATION-HARNESS.gs"
 cache_harness = cache_harness_path.read_text(encoding="utf-8") if cache_harness_path.exists() else ""
+# Strip comments before checking API references: documentation may name APIs
+# that the isolated harness explicitly does not invoke.
+cache_harness_code = re.sub(r"/\\*[\\s\\S]*?\\*/", "", cache_harness)
+cache_harness_code = re.sub(r"^\\s*//.*$", "", cache_harness_code, flags=re.MULTILINE)
 check("Isolated CacheService harness is namespaced and limited to synthetic cache/property operations",
-    bool(cache_harness)
-    and "ISOLATED_CACHE_CHARACTERIZATION_" in cache_harness
-    and "CacheService.getScriptCache()" in cache_harness
-    and "PropertiesService.getScriptProperties()" in cache_harness
-    and "cache.remove(key)" in cache_harness
-    and "isolatedCacheCleanup()" in cache_harness
-    and "SpreadsheetApp" not in cache_harness
-    and "DriveApp" not in cache_harness
-    and "MailApp" not in cache_harness
-    and "UrlFetchApp" not in cache_harness
-    and "ScriptApp" not in cache_harness
-    and "production" in cache_harness.lower(),
-    "F-1209: isolated cache harness must use synthetic namespaced state only and must not access production integrations")
+    bool(cache_harness_code)
+    and "ISOLATED_CACHE_CHARACTERIZATION_" in cache_harness_code
+    and '"SYNTHETIC_ONLY"' in cache_harness_code
+    and "CacheService.getScriptCache()" in cache_harness_code
+    and "PropertiesService.getScriptProperties()" in cache_harness_code
+    and "cache.remove(key)" in cache_harness_code
+    and "isolatedCacheCleanup()" in cache_harness_code
+    and "SpreadsheetApp" not in cache_harness_code
+    and "DriveApp" not in cache_harness_code
+    and "MailApp" not in cache_harness_code
+    and "UrlFetchApp" not in cache_harness_code
+    and "ScriptApp" not in cache_harness_code,
+    "F-1209: executable harness code must use synthetic namespaced state only and must not call production integrations")
 
 
 failed = [item for item in checks if not item[1]]
