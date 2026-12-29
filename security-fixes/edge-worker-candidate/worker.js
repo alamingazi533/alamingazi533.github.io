@@ -120,8 +120,10 @@ async function handleQuestion(request, env, origin) {
   if (!env.EDGE_HMAC_SECRET || !env.APPS_SCRIPT_URL) return json({ error: "not_configured" }, 503, origin);
   const ip = request.headers.get("CF-Connecting-IP");
   if (!ip) return json({ error: "trusted_edge_ip_unavailable" }, 503, origin);
-  const declaredLength = Number(request.headers.get("content-length") || "0");
-  if (declaredLength > 8192) return json({ error: "payload_too_large" }, 413, origin);
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength !== null && !isValidContentLength(declaredLength)) {
+    return json({ error: "payload_too_large" }, 413, origin);
+  }
   let raw;
   try { raw = await readTextLimited(request.body, 8192); }
   catch (_) { return json({ error: "payload_too_large" }, 413, origin); }
