@@ -106,3 +106,28 @@ test("Apps Script bridge fails closed on quota denial, redirects, server errors 
     assert.equal(context.consumeDurableCounterCandidate_("review", "global"), false);
   }
 });
+
+
+test("F-1209 candidate registration identity throttle delegates to the durable bridge without CacheService or ScriptLock", () => {
+  const candidate = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
+  const start = candidate.indexOf("function reserveRegistrationIdentityAttempt_(phone, email) {");
+  assert.notEqual(start, -1);
+  const end = candidate.indexOf("\\n}", start);
+  assert.notEqual(end, -1);
+  const functionSource = candidate.slice(start, end + 2);
+  assert.doesNotMatch(functionSource, /CacheService|LockService/);
+  const calls = [];
+  const context = {
+    String,
+    consumeDurableCounterCandidate_: (policyId, identity) => {
+      calls.push({ policyId, identity });
+      return true;
+    }
+  };
+  vm.runInNewContext(functionSource + "\\nthis.reserveRegistrationIdentityAttempt_ = reserveRegistrationIdentityAttempt_;", context);
+  assert.equal(context.reserveRegistrationIdentityAttempt_("01700000000", "person@example.test"), true);
+  assert.deepEqual(calls, [{
+    policyId: "registration_identity",
+    identity: "01700000000|person@example.test"
+  }]);
+});
