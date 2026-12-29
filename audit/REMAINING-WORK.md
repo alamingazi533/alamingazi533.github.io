@@ -1,18 +1,18 @@
 # Remaining Work — PR #226
 
-## Current-head verification — 2026-12-29
+## Current-head verification — 2026-12-29 (latest reconciliation)
 
-- Exact PR head: `30ea91ed7d2e5eabcd532174915bf4ad9709ea5a`.
-- All five workflows attached to this exact head completed successfully:
-  - Workflow security policy — SUCCESS (run `52444327881`).
-  - Edge Worker Candidate Unit Tests — SUCCESS; all 26 tests passed (run `52444327962`).
-  - Lighthouse performance audit — SUCCESS; all 16 report/summary steps completed and the report artifact was uploaded (run `52444327948`).
-  - DevTools-throttled LCP verification — SUCCESS (run `52444328064`).
-  - Site safety checks — SUCCESS (run `52444327931`).
-- Lighthouse's optional wait for a merged GitHub Pages deployment was skipped because this PR is not merged; the PR-local comparisons and reports completed successfully.
-- These CI results validate the candidate branch and lab checks only. They do not validate the separately deployed Apps Script project, live Sheets/Drive/MailApp behavior, DNS rebinding at real egress, or production concurrency.
-- PR #226 remains Draft/open/unmerged. F-1183, F-1195, F-1209 and F-1210 remain WARN/OPEN. The isolated Apps Script/admin integration tests and final safety review remain outstanding. No production deployment or live data mutation was performed.
-
+- Exact PR head: `da31f983534f8ded35f4142a782397497b6eba76`.
+- Confirmed on this exact head:
+  - Edge Worker Candidate Unit Tests — SUCCESS (run `52449060725`; the immediately preceding duplicate run `52449055844` also passed).
+  - Workflow Security Policy — SUCCESS (run `52449060750`).
+  - DevTools-throttled LCP verification — SUCCESS (run `52449060783`).
+  - Site Safety Checks — IN PROGRESS at last check (run `52449060753`).
+  - Lighthouse performance audit — IN PROGRESS at last check (run `52449060784`).
+  - Dynamic PR CodeQL analysis — actions and python jobs SUCCESS; javascript-typescript still IN PROGRESS (run `52449055103`).
+- The Worker unit suite includes visitor quota isolation, the 15-request rolling-window boundary, expiry, and Durable Object cleanup alarm coverage. These are mocked/local candidate tests, not deployed Cloudflare integration evidence.
+- Static checks and lab performance workflows do not validate the separately deployed Apps Script project, live Sheets/Drive/MailApp behavior, DNS rebinding at real egress, or production concurrency.
+- PR #226 remains Draft/open/unmerged. F-1183, F-1195, F-1209 and F-1210 remain WARN/OPEN. Isolated Apps Script/admin integration tests and final safety review remain outstanding. No production deployment or live data mutation was performed.
 
 Last reconciled: 2026-12-28
 Branch: audit/final-remediation-batch-2026-12-27
