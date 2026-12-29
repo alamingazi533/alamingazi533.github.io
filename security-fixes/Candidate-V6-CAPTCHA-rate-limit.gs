@@ -959,6 +959,31 @@ function findUniquePostRowByStableId_(postSheet, postId) {
   }
   return found ? {success:true,row:found} : {success:false,error:"not found"};
 }
+
+/**
+ * Resolve a post counter target while the caller holds ScriptLock.
+ * Read only the stable-ID column, not every column in the Posts sheet.
+ * Legacy rN identifiers are accepted only when the corresponding row's ID
+ * cell is blank; duplicate stored IDs fail closed.
+ */
+function findUniquePostCounterRow_(postSheet, postId) {
+  const id = String(postId || "").trim();
+  if (!id || id.length > 100) return {success:false,error:"invalid post id"};
+  const last = postSheet.getLastRow();
+  if (last < 2) return {success:false,error:"not found"};
+  const ids = postSheet.getRange(2, 4, last - 1, 1).getValues();
+  let found = 0;
+  for (let i = 0; i < ids.length; i++) {
+    const rowIndex = i + 2;
+    const storedId = String(ids[i][0] || "").trim();
+    const candidate = storedId || ("r" + rowIndex);
+    if (candidate === id) {
+      if (found) return {success:false,error:"duplicate post id"};
+      found = rowIndex;
+    }
+  }
+  return found ? {success:true,row:found} : {success:false,error:"not found"};
+}
 // ============ শীট ফর্মুলা ইনজেকশন প্রতিরোধ ============
 // কেউ যদি নাম/মন্তব্য ইত্যাদি ঘরে "=...", "+...", "-...", "@..." দিয়ে টেক্সট
 // শুরু করে, Google Sheets সেটাকে ফর্মুলা হিসেবে চালানোর চেষ্টা করতে পারে।
@@ -2779,15 +2804,12 @@ function doPost_internal(e) {
       lock.waitLock(10000);
       const postSheet = getPostSheet();
       ensurePostExtraColumns(postSheet);
-      const values = postSheet.getDataRange().getValues();
-      for (let i = 1; i < values.length; i++) {
-        if (getPostId(values[i], i + 1) === postId) {
-          const updated = (Number(values[i][9]) || 0) + 1;
-          postSheet.getRange(i + 1, 10).setValue(updated);
-          return jsonOut({success: true, views: updated});
-        }
-      }
-      return jsonOut({success: false, error: "not found"});
+      const resolved = findUniquePostCounterRow_(postSheet, postId);
+      if (!resolved.success) return jsonOut(resolved);
+      const counterCell = postSheet.getRange(resolved.row, 10);
+      const updated = (Number(counterCell.getValue()) || 0) + 1;
+      counterCell.setValue(updated);
+      return jsonOut({success: true, views: updated});
     } finally {
       lock.releaseLock();
     }
@@ -2803,15 +2825,12 @@ function doPost_internal(e) {
       lock.waitLock(10000);
       const postSheet = getPostSheet();
       ensurePostExtraColumns(postSheet);
-      const values = postSheet.getDataRange().getValues();
-      for (let i = 1; i < values.length; i++) {
-        if (getPostId(values[i], i + 1) === postId) {
-          const updated = (Number(values[i][10]) || 0) + 1;
-          postSheet.getRange(i + 1, 11).setValue(updated);
-          return jsonOut({success: true, clicks: updated});
-        }
-      }
-      return jsonOut({success: false, error: "not found"});
+      const resolved = findUniquePostCounterRow_(postSheet, postId);
+      if (!resolved.success) return jsonOut(resolved);
+      const counterCell = postSheet.getRange(resolved.row, 11);
+      const updated = (Number(counterCell.getValue()) || 0) + 1;
+      counterCell.setValue(updated);
+      return jsonOut({success: true, clicks: updated});
     } finally {
       lock.releaseLock();
     }
@@ -2828,16 +2847,12 @@ function doPost_internal(e) {
       lock.waitLock(10000);
       const postSheet = getPostSheet();
       ensurePostLikesColumn(postSheet);
-      const values = postSheet.getDataRange().getValues();
-      for (let i = 1; i < values.length; i++) {
-        if (getPostId(values[i], i + 1) === postId) {
-          const current = Number(values[i][6]) || 0;
-          const updated = current + 1;
-          postSheet.getRange(i + 1, 7).setValue(updated);
-          return jsonOut({success: true, likes: updated});
-        }
-      }
-      return jsonOut({success: false, error: "not found"});
+      const resolved = findUniquePostCounterRow_(postSheet, postId);
+      if (!resolved.success) return jsonOut(resolved);
+      const counterCell = postSheet.getRange(resolved.row, 7);
+      const updated = (Number(counterCell.getValue()) || 0) + 1;
+      counterCell.setValue(updated);
+      return jsonOut({success: true, likes: updated});
     } finally {
       lock.releaseLock();
     }
