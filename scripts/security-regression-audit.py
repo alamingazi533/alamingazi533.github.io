@@ -866,14 +866,16 @@ check("Shared endpoint rate limits use fixed durable Worker policies without Cac
     and 'const raw = cache.get(key);' not in gs[gs.index('function globalRateLimited_(name, max, windowSec, failClosed)'):gs.index('function reserveRegistrationIdentityAttempt_')],
     "F-1209: all generic global rate-limit callers must resolve to fixed Durable Object policies; dynamic IDs are HMAC-pseudonymized and outage behavior remains endpoint-specific")
 
-check("TOTP and password-reset cache counters fail closed on malformed values",
+check("TOTP failure counter is validated and password-reset sends use the durable counter",
     'const otpRaw = otpCache.get("otp_fail");' in gs
     and 'if (otpFails === null) return jsonOut({success: false, error: "temporarily unavailable"});' in gs
-    and 'const sendsRaw = cacheR.get("reset_sends");' in gs
-    and 'if (sends === null) return jsonOut({success: false, error: "temporarily unavailable"});' in gs
-    and 'parseInt(otpCache.get("otp_fail") || "0", 10)' not in gs
-    and 'parseInt(cacheR.get("reset_sends") || "0", 10)' not in gs,
-    "F-1209: malformed/partial cache values must not become NaN and silently disable OTP/reset throttles")
+    and 'policyId: "password_reset_send"' in gs
+    and 'identity: "global-reset-code"' in gs
+    and 'resetQuota === "limited"' in gs
+    and 'resetQuota !== "allowed"' in gs
+    and 'cacheR.get("reset_sends")' not in gs
+    and 'cacheR.put("reset_sends"' not in gs,
+    "F-1209: password-reset send quota is atomic/durable and fails closed; TOTP cache counter remains separately documented pending safe reset semantics")
 
 check("CAPTCHA replay marker is delegated to durable edge storage",
     'function consumeCaptchaDurably_(nonce)' in gs
