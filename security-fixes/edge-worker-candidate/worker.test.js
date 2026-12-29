@@ -429,8 +429,8 @@ test("internal question nonce endpoint authenticates and consumes a nonce", asyn
   const binding = {
     idFromName(name) { assert.equal(name, "global-reader-question-quota"); return name; },
     get() {
-      return { async fetch(request) {
-        const body = await request.json();
+      return { async fetch(_input, init = {}) {
+        const body = JSON.parse(init.body);
         assert.equal(body.action, "consume");
         assert.equal(body.nonce, "d".repeat(32));
         consumed++;
@@ -490,8 +490,8 @@ test("internal CAPTCHA nonce endpoint verifies signature before durable consume"
   const binding = {
     idFromName(name) { assert.equal(name, "global-reader-question-quota"); return name; },
     get() {
-      return { async fetch(request) {
-        const body = await request.json();
+      return { async fetch(_input, init = {}) {
+        const body = JSON.parse(init.body);
         assert.equal(body.action, "consumeCaptcha");
         assert.equal(body.nonce, nonce);
         calls++;
