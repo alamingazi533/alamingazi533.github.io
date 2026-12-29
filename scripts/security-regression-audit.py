@@ -1156,7 +1156,7 @@ check("Static sync fails closed and preserves retry state when any hub/index wri
 
 # F-1237: deferred sync must schedule bounded retries after static index failure.
 deferred_start = gs.find("function runDeferredSync_()")
-deferred_end = gs.find("\\nfunction getAppsSheet_()", deferred_start)
+deferred_end = gs.find("function getAppsSheet_()", deferred_start)
 deferred_code = gs[deferred_start:deferred_end] if deferred_start >= 0 and deferred_end > deferred_start else ""
 check("Deferred sync converts static-index failure into a bounded scheduled retry",
     bool(deferred_code)
