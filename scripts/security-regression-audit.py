@@ -49,14 +49,15 @@ check("Admin API requests disable browser caching and referrers",
     "cache: 'no-store', referrerPolicy: 'no-referrer'" in admin,
     "admin fetch wrapper must apply no-store and no-referrer")
 
-check("Admin lockout rejects malformed cache counters without blocking a correct password",
-    'if (pw === getAdminPassword()) {' in gs
-    and 'cache.remove("adm_fail");' in gs
-    and 'const rawFails = cache.get("adm_fail");' in gs
-    and '!/^(0|[1-9][0-9]*)$/.test(rawFails)' in gs
-    and 'Number.isSafeInteger(parsedFails) || parsedFails < 0' in gs
-    and 'error: "temporarily unavailable"' in gs,
-    "F-ADMIN-AUTH: malformed, partial, negative, fractional, or unsafe lockout counters must fail closed; a correct password must still clear the counter and authenticate")
+check("Admin password failure throttle uses the authenticated durable counter",
+    'if (pw === getAdminPassword()) return null;' in gs
+    and 'policyId: "admin_password_failure"' in gs
+    and 'counterStatus === "limited"' in gs
+    and 'counterStatus !== "allowed"' in gs
+    and 'error: "temporarily unavailable"' in gs
+    and 'cache.get("adm_fail")' not in gs
+    and 'cache.put("adm_fail"' not in gs,
+    "F-ADMIN-AUTH: correct password must authenticate without being lockout-blocked; incorrect attempts use the fixed durable policy and bridge outages fail closed without CacheService fallback")
 check("Admin stores the server-issued token in sessionStorage",
     "sessionStorage.setItem('adminPw', data.token)" in admin
     and "localStorage.setItem('adminPw'" not in admin
