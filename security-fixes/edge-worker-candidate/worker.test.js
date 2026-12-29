@@ -447,7 +447,7 @@ test("durable question quota allows 15 requests and blocks concurrent excess", a
   assert.equal(responses.filter(r => r.status === 200).length, 15);
   assert.equal(responses.filter(r => r.status === 429).length, 5);
   assert.equal(state.requests.size, 15);
-  assert.equal(state.alarmWrites, 1);
+  assert.equal(state.alarmWrites, 15, "each accepted reservation refreshes the cleanup alarm");
 });
 
 
