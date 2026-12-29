@@ -1166,6 +1166,27 @@ test("F-1209 Apps Script Durable Counter bridge signs pseudonymous fixed-policy 
   const expectedMac = crypto.createHmac("sha256", secret).update(canonical, "utf8").digest("hex");
   assert.equal(captured.body.signature, expectedMac);
 
+  // Feed the exact payload emitted by the Apps Script helper into the real Worker
+  // route and the isolated Durable Object implementation (no network/deployment).
+  const durableState = makeAtomicCounterState();
+  const durableCounter = new AtomicRateCounter(durableState);
+  const binding = {
+    idFromName(name) { assert.equal(name, "global-security-counters"); return name; },
+    get() { return { fetch: (url, init) => durableCounter.fetch(new Request(url, init)) }; }
+  };
+  const workerResponse = await worker.fetch(new Request(captured.url, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify(captured.body)
+  }), { EDGE_HMAC_SECRET: secret, RATE_COUNTER: binding });
+  assert.equal(workerResponse.status, 200);
+  assert.deepEqual(await workerResponse.json(), { allowed: true, remaining: 4 });
+  assert.equal(durableState.events.length, 2);
+  const replayResponse = await worker.fetch(new Request(captured.url, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify(captured.body)
+  }), { EDGE_HMAC_SECRET: secret, RATE_COUNTER: binding });
+  assert.equal(replayResponse.status, 503, "replayed signed batch must fail closed");
+
   responseCode = 429;
   assert.equal(consume([{ policyId: "receipt_global", identity: "global" }]), "limited");
   responseCode = 503;
