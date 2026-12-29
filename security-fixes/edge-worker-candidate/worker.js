@@ -395,7 +395,7 @@ async function handleAtomicCounter(request, env) {
   }
   const expected = await hmacHex(
     env.EDGE_HMAC_SECRET,
-    timestamp + "\\n" + policyId + "\\n" + bucketKey + "\\n" + requestId
+    timestamp + "\n" + policyId + "\n" + bucketKey + "\n" + requestId
   );
   if (!safeEqual(expected, input.signature)) return json({ error: "unauthorized" }, 401);
   const policy = COUNTER_POLICIES[policyId];
