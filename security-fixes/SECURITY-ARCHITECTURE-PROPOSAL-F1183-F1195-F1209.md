@@ -158,3 +158,10 @@ Official references:
 - https://developers.cloudflare.com/durable-objects/platform/pricing/
 - https://developers.cloudflare.com/durable-objects/platform/limits/
 - https://developers.cloudflare.com/workers/platform/limits/
+
+
+## CAPTCHA replay marker durable-store candidate — 2026-12-29
+
+The SQLite Durable Object candidate now also stores one-time CAPTCHA nonce usage for the existing 16-hex nonce in the candidate token. Apps Script validates the signed challenge and answer, then calls a signed Worker endpoint to atomically consume the nonce. Duplicate use is rejected; storage or network failure fails closed. The candidate removes the shared ScriptLock around CAPTCHA verification/consumption because the Durable Object serializes the one-time insert.
+
+This is only a partial F-1209 mitigation. CAPTCHA issuance rolling-window state, registration identity attempts, receipt-attempt counters and other CacheService buckets remain evictable or approximate. The Apps Script candidate now depends on EDGE_CAPTCHA_CONSUME_URL and EDGE_HMAC_SECRET; no production properties were added. Deployed Cloudflare SQLite behavior, Apps Script UrlFetchApp authorization, concurrency, error handling, and cleanup still require disposable runtime tests. F-1209 remains WARN / OPEN. The lock change removes one ScriptLock use but does not close F-1210.
