@@ -1476,3 +1476,14 @@ Added a source regression assertion to `scripts/security-regression-audit.py`. T
 - Added four F-1209 regression tests to the existing Worker candidate test suite: concurrent limit enforcement, policy/bucket isolation, replay/input validation, and storage-error fail-closed behavior.
 - This is a tested-core candidate only. It is NOT connected to a public or Apps Script-facing Worker route, does NOT import or enforce `counter-policy.js`, does NOT migrate any Apps Script CacheService call site, and does NOT prove Cloudflare production SQLite behavior or cross-location concurrency.
 - No Apps Script deployment, production Worker deployment, secrets, routes, DNS, Sheets, Drive, or live site data were changed. F-1209 remains WARN pending authenticated bridge integration, exact policy reconciliation, runtime tests, migration/rollback plan, and independent safety review.
+
+
+## 2026-12-29 — PR #226 current-head CI and F-1209 bridge review
+
+- **Verified commit:** `f6bd298d3a8c65b2acb75f664ce1982680a3e476`.
+- **Current-head CI:** Site safety checks, Edge Worker Candidate Unit Tests, Workflow Security Policy, DevTools-throttled LCP verification, and Lighthouse performance audit all completed with **success**.
+- **Worker candidate tests:** 36/36 passed, including atomic counter concurrency, policy/bucket isolation, replay/input validation, storage-error fail-closed behavior, and authenticated bridge checks. Tests use an in-memory SQLite mock; they do not prove real Cloudflare Durable Object persistence or cross-location concurrency.
+- **F-1209 bridge review:** the authenticated `POST /internal/rate-counter` route resolves fixed limits from the candidate policy registry, rejects unknown policies and malformed/raw bucket identifiers, verifies HMAC, and returns 503 on missing binding/storage errors. The Apps Script caller and its production handler call sites are still not integrated.
+- **Policy metadata caveat:** registry entries include `failClosed` flags, but the Worker bridge currently fails closed for every policy and does not read those flags. Do not interpret the flags as active per-policy behavior or introduce fail-open behavior until every call site and fallback contract is reconciled.
+- **Remaining evidence:** F-1183 still needs actual runtime/egress and DNS-rebinding evidence; F-1195 needs a separately authorized Apps Script test integration and proof direct endpoint bypass is blocked; F-1209 needs real DO SQLite/restart/concurrency tests and CacheService migration; F-1210 needs real Apps Script overlap and lock wait/hold measurements.
+- **Safety boundary:** no production Worker/DO, secret, route, DNS, billing, Apps Script deployment/property/trigger, production Sheets/Drive data, email, or live site configuration was changed. PR #226 remains Draft and unmerged.
