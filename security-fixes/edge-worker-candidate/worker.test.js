@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hmacHex, safeEqual, validateDestination, validateAppsScriptTarget, sha256Hex, readTextLimited, isValidContentLength, isFreshTimestamp } from "./worker.js";
+import worker, { hmacHex, safeEqual, validateDestination, validateAppsScriptTarget, sha256Hex, readTextLimited, isValidContentLength, isFreshTimestamp } from "./worker.js";
 
 test("destination validation allows ordinary public HTTP(S) hostnames", () => {
   assert.equal(validateDestination("https://example.com/path").ok, true);
@@ -91,4 +91,69 @@ test("Apps Script upstream must be the exact HTTPS deployment origin and path", 
     "https://script.google.com/macros/s/AbCd_123/dev",
     "not a URL"
   ]) assert.equal(validateAppsScriptTarget(url), false, url);
+});
+
+
+test("egress handler authenticates timestamp and URL before outbound fetch", async () => {
+  const originalFetch = globalThis.fetch;
+  let outboundCalls = 0;
+  globalThis.fetch = async () => {
+    outboundCalls++;
+    return new Response(null, { status: 200 });
+  };
+  try {
+    const secret = "test-only-secret-with-sufficient-length";
+    const timestamp = String(Date.now());
+    const url = "https://example.com/";
+    const signature = await hmacHex(secret, timestamp + "\\n" + url);
+    const good = await worker.fetch(new Request("https://worker.test/egress", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ timestamp, url, signature })
+    }), { EDGE_HMAC_SECRET: secret });
+    assert.equal(good.status, 200);
+    assert.equal((await good.json()).success, true);
+    assert.equal(outboundCalls, 1);
+
+    const bad = await worker.fetch(new Request("https://worker.test/egress", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ timestamp, url, signature: "0".repeat(64) })
+    }), { EDGE_HMAC_SECRET: secret });
+    assert.equal(bad.status, 401);
+    assert.equal(outboundCalls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("question handler uses the validated Apps Script deployment URL", async () => {
+  const originalFetch = globalThis.fetch;
+  let requestedUrl = "";
+  globalThis.fetch = async (url) => {
+    requestedUrl = String(url);
+    return new Response(JSON.stringify({ success: true }), {
+      status: 200, headers: { "content-type": "application/json" }
+    });
+  };
+  try {
+    const deployment = "https://script.google.com/macros/s/AbCd_123/exec";
+    const response = await worker.fetch(new Request("https://worker.test/api/question", {
+      method: "POST",
+      headers: {
+        "Origin": "https://alamingazi533.github.io",
+        "CF-Connecting-IP": "203.0.113.10",
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ action: "askQuestion", question: "test" })
+    }), {
+      EDGE_HMAC_SECRET: "test-only-secret-with-sufficient-length",
+      APPS_SCRIPT_URL: deployment,
+      ALLOWED_ORIGINS: "https://alamingazi533.github.io"
+    });
+    assert.equal(response.status, 200);
+    assert.equal(requestedUrl, deployment);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
