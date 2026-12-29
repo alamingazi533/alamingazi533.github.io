@@ -1450,3 +1450,12 @@ Added a source regression assertion to `scripts/security-regression-audit.py`. T
 - **Worker test boundary:** the Node.js unit suite uses an in-memory SQLite mock. It verifies candidate logic but does not prove Cloudflare SQLite/Durable Object persistence, cross-location concurrency, alarm execution, real DNS rebinding protection, or actual network egress behavior.
 - **Open findings:** F-1183, F-1195, F-1209, and F-1210 remain WARN/OPEN. F-1195 additionally requires the candidate Apps Script integration to be installed and exercised in a separately authorized test deployment; the patch remains candidate-only. F-1209 still includes CacheService-backed counters beyond CAPTCHA replay. F-1210 still requires real Apps Script overlapping-execution and lock wait/hold measurements.
 - **Safety:** no production Worker, route, DNS record, Worker secret, Apps Script deployment/property/trigger, production Sheet/Drive data, email, or live site configuration was changed. PR #226 remains Draft and unmerged.
+
+
+## 2026-12-29 — F-1209 durable counter migration inventory
+
+- Added `security-fixes/F-1209-DURABLE-COUNTER-MIGRATION-CANDIDATE.md` (commit `0995aa867197f0254fcd03a89410df927acc2cbb`).
+- Inventory covers CAPTCHA issuance, generic global rate-limit buckets and their call-site policies, registration identity attempts, receipt global/per-application attempts, admin password failures, TOTP failures, and password-reset send throttling. Performance-only response caches are explicitly excluded.
+- Defined a signed, allowlisted, atomic SQLite Durable Object counter API contract, privacy constraints, migration order, and required real-runtime/concurrency/expiry/replay/fail-closed tests.
+- **Implementation boundary:** this is an inventory and migration contract, not a live handler migration. Existing Worker DO does not yet expose this generic counter API; Apps Script handlers still use CacheService for the listed counters. F-1209 remains WARN/OPEN.
+- No production Worker, DO namespace, secret, route, DNS, billing, Apps Script deployment/property/trigger, Sheet/Drive data, or live site changed. PR #226 remains Draft/unmerged.
