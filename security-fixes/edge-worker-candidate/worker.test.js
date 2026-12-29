@@ -963,3 +963,37 @@ test("F-1209 atomic counter alarm cleanup removes expired records and does not r
     Date.now = originalNow;
   }
 });
+
+
+test("F-1209 atomic counter rejects malformed methods, JSON, actions and out-of-range windows", async () => {
+  const counter = new AtomicRateCounter(makeAtomicCounterState());
+  const wrongMethod = await counter.fetch(new Request("https://counter.internal/consume", { method: "GET" }));
+  assert.equal(wrongMethod.status, 405);
+  const badJson = await counter.fetch(new Request("https://counter.internal/consume", {
+    method: "POST", body: "{", headers: { "content-type": "application/json" }
+  }));
+  assert.equal(badJson.status, 400);
+  assert.equal((await atomicCounterCall(counter, { ...atomicCounterPayload("a".repeat(32)), action: "reset" })).status, 400);
+  assert.equal((await atomicCounterCall(counter, atomicCounterPayload("b".repeat(32), { windowSeconds: 86401 })).status, 400);
+  assert.equal((await atomicCounterCall(counter, atomicCounterPayload("c".repeat(32), { limit: 10001 })).status, 400);
+});
+
+test("F-1209 Worker counter bridge rejects stale signed requests before Durable Object access", async () => {
+  let calls = 0;
+  const binding = {
+    idFromName() { return "global"; },
+    get() { return { async fetch() { calls++; return new Response("{}", { status: 200 }); } }; }
+  };
+  const secret = "candidate-only-secret-with-sufficient-length";
+  const timestamp = String(Date.now() - 31000);
+  const policyId = "registration_global";
+  const bucketKey = "a".repeat(64);
+  const requestId = "b".repeat(32);
+  const signature = await hmacHex(secret, timestamp + "\n" + policyId + "\n" + bucketKey + "\n" + requestId);
+  const response = await worker.fetch(new Request("https://worker.test/internal/rate-counter", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ timestamp, policyId, bucketKey, requestId, signature })
+  }), { EDGE_HMAC_SECRET: secret, RATE_COUNTER: binding });
+  assert.equal(response.status, 400);
+  assert.equal(calls, 0);
+});
