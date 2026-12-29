@@ -866,16 +866,20 @@ check("Shared endpoint rate limits use fixed durable Worker policies without Cac
     and 'const raw = cache.get(key);' not in gs[gs.index('function globalRateLimited_(name, max, windowSec, failClosed)'):gs.index('function reserveRegistrationIdentityAttempt_')],
     "F-1209: all generic global rate-limit callers must resolve to fixed Durable Object policies; dynamic IDs are HMAC-pseudonymized and outage behavior remains endpoint-specific")
 
-check("TOTP failure counter is validated and password-reset sends use the durable counter",
-    'const otpRaw = otpCache.get("otp_fail");' in gs
-    and 'if (otpFails === null) return jsonOut({success: false, error: "temporarily unavailable"});' in gs
+check("TOTP failure and password-reset send quotas use durable counters",
+    'policyId: "totp_failure"' in gs
+    and 'identity: "admin-totp:" + totpEpoch' in gs
+    and 'authProps.setProperty("TOTP_FAILURE_EPOCH", Utilities.getUuid())' in gs
+    and 'totpQuota === "limited"' in gs
+    and 'totpQuota !== "allowed"' in gs
     and 'policyId: "password_reset_send"' in gs
     and 'identity: "global-reset-code"' in gs
     and 'resetQuota === "limited"' in gs
     and 'resetQuota !== "allowed"' in gs
+    and 'otpCache.get("otp_fail")' not in gs
     and 'cacheR.get("reset_sends")' not in gs
     and 'cacheR.put("reset_sends"' not in gs,
-    "F-1209: password-reset send quota is atomic/durable and fails closed; TOTP cache counter remains separately documented pending safe reset semantics")
+    "F-1209: TOTP failures and password-reset sends use atomic durable quotas; successful TOTP rotates a server-side epoch to clear prior failures")
 
 check("CAPTCHA replay marker is delegated to durable edge storage",
     'function consumeCaptchaDurably_(nonce)' in gs
