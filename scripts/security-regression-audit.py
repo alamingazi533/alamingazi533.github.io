@@ -858,7 +858,7 @@ check("Reader-question quota is enforced per visitor by the trusted edge Worker"
 check("Shared endpoint rate limits use fixed durable Worker policies without CacheService fallback",
     'function globalRateLimited_(name, max, windowSec, failClosed)' in gs
     and 'consumeDurableCountersStatusCandidate_([' in gs
-    and 'policyId: "registration_global"' in gs
+    and 'id: "registration_global"' in gs
     and 'id: "status_lookup"' in gs
     and 'id: "visit_duration"' in gs
     and 'status === "limited"' in gs
