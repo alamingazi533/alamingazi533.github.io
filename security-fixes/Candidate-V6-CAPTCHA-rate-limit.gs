@@ -219,44 +219,18 @@ function revokeAdminToken_(t) {
 // পাঠানো হয়, যাতে ব্যাকগ্রাউন্ড অটো-রিফ্রেশ টাইমারগুলো বারবার এই গণনা না বাড়ায়
 // (আগে এই বাগের কারণেই মাঝেমধ্যে পুরো অ্যাডমিন প্যানেল ১৫ মিনিটের জন্য লক হয়ে যেত)।
 function adminAuthGuard_(pw) {
-  const cache = CacheService.getScriptCache();
-  const lock = LockService.getScriptLock();
-  let locked = false;
-  try {
-    // একই সময়ে একাধিক ভুল পাসওয়ার্ড এলে কাউন্টার যেন হারিয়ে না যায়।
-    locked = lock.tryLock(3000);
-    if (!locked) return jsonOut({success: false, error: "temporarily unavailable"});
-    // Always check the real password before applying the failure throttle.
-    // A public attacker may fill the shared counter, but must never be able
-    // to block the legitimate administrator who supplies the correct password.
-    if (pw === getAdminPassword()) {
-      cache.remove("adm_fail");
-      return null;
-    }
-    // Corrupt or partially numeric cache state must not disable the lockout.
-    const rawFails = cache.get("adm_fail");
-    let fails = 0;
-    if (rawFails !== null) {
-      if (typeof rawFails !== "string" || !/^(0|[1-9][0-9]*)$/.test(rawFails)) {
-        return jsonOut({success: false, error: "temporarily unavailable"});
-      }
-      const parsedFails = Number(rawFails);
-      if (!Number.isSafeInteger(parsedFails) || parsedFails < 0) {
-        return jsonOut({success: false, error: "temporarily unavailable"});
-      }
-      fails = parsedFails;
-    }
-    if (fails >= 10) return jsonOut({success: false, error: "locked"});
-    cache.put("adm_fail", String(fails + 1), 900);
-    return jsonOut({success: false, error: "wrong password"});
-  } catch (err) {
-    // নিরাপত্তা যাচাই ব্যর্থ হলে পাসওয়ার্ড-ভিত্তিক অনুরোধ অনুমোদন করা হবে না।
-    return jsonOut({success: false, error: "temporarily unavailable"});
-  } finally {
-    if (locked) { try { lock.releaseLock(); } catch (releaseErr) {} }
-  }
+  // Always verify a correct password before consulting the shared failure quota.
+  // A public attacker must not be able to lock out the legitimate administrator.
+  if (pw === getAdminPassword()) return null;
+  // Durable Worker counter: 10 wrong attempts per rolling 15 minutes.
+  // A quota denial is distinct from bridge/storage unavailability.
+  const counterStatus = consumeDurableCountersStatusCandidate_([
+    { policyId: "admin_password_failure", identity: "global-admin-password" }
+  ]);
+  if (counterStatus === "limited") return jsonOut({success: false, error: "locked"});
+  if (counterStatus !== "allowed") return jsonOut({success: false, error: "temporarily unavailable"});
+  return jsonOut({success: false, error: "wrong password"});
 }
-
 // ============ টোকেন/পাসওয়ার্ড যাচাই একসাথে, তবে ব্রুট-ফোর্স গণনা থেকে টোকেন-এক্সপায়ারি আলাদা রেখে ============
 // রিটার্ন করে: null (সব ঠিক আছে, এগিয়ে যাও) অথবা একটা error response (সাথে সাথে রিটার্ন করে দাও)
 function authCheckValue_(rawAuth) {
