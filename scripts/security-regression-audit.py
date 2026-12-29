@@ -578,6 +578,22 @@ post_image_end = gs.find('if (data.action === "addPost")', post_image_start)
 post_image_block = gs[post_image_start:post_image_end] if post_image_start >= 0 and post_image_end > post_image_start else ""
 post_image_release = post_image_block.find("uLock.releaseLock()")
 post_image_after_release = post_image_block[post_image_release:] if post_image_release >= 0 else ""
+post_image_lock_start = post_image_block.find("uLock.waitLock(15000)")
+post_image_lock_end = post_image_block.find("uLock.releaseLock()")
+post_image_prelock = post_image_block[:post_image_lock_start] if post_image_lock_start >= 0 else ""
+post_image_critical = post_image_block[post_image_lock_start:post_image_lock_end] if post_image_lock_start >= 0 and post_image_lock_end > post_image_lock_start else ""
+check("Post-image payload preparation is outside ScriptLock while duplicate check and file reference remain atomic",
+    post_image_lock_start >= 0 and post_image_lock_end > post_image_lock_start
+    and "Utilities.base64Decode(" in post_image_prelock
+    and "imgDigest_(decoded)" in post_image_prelock
+    and "Utilities.newBlob(" in post_image_prelock
+    and 'getOrCreateFolder("Blog Post Media")' in post_image_prelock
+    and all(term not in post_image_critical for term in ("Utilities.base64Decode(", "imgDigest_(", "Utilities.newBlob(", "getOrCreateFolder("))
+    and "imgFindDup_(uHash)" in post_image_critical
+    and "folder.createFile(blob)" in post_image_critical
+    and 'pSheet.getRange(rowIdx, 5).setValue(f.getId())' in post_image_critical,
+    "F-1210: decode/hash/blob/folder preparation before lock; preserve duplicate re-check, Drive create, and Sheet reference write inside the critical section")
+
 check("Post-image cache/snapshot/logging work runs after releasing ScriptLock",
     post_image_release >= 0
     and "autoSnapshot_()" not in post_image_block[:post_image_release]
