@@ -50,10 +50,16 @@ function edgeCounterEndpointIsValid_(endpoint) {
   var match = endpoint.match(/^https:\/\/((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\/internal\/rate-counter$/i);
   if (!match) return false;
   var host = match[1].toLowerCase();
-  if (host === "localhost" || host.endsWith(".localhost") ||
+  if (host.length > 253 || host.indexOf(".") < 1 ||
+      /^(?:[0-9.]+|(?:0x[0-9a-f]+|[0-9]+)(?:\.(?:0x[0-9a-f]+|[0-9]+))*)$/i.test(host) ||
+      host === "localhost" || host.endsWith(".localhost") ||
       host.endsWith(".local") || host.endsWith(".internal") ||
-      /^(?:\d{1,3}\.){3}\d{1,3}$/.test(host)) return false;
-  return true;
+      host.endsWith(".test") || host.endsWith(".invalid") ||
+      host.endsWith(".example")) return false;
+  return host.split(".").every(function(label) {
+    return label.length >= 1 && label.length <= 63 &&
+      /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label);
+  });
 }
 
 /**
