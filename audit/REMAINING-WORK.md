@@ -1,3 +1,18 @@
+# Current-head reconciliation — 2026-12-29 (supersedes older status snapshots below)
+
+- Exact candidate commit: `1485b11c38c4d53b083160f998a86525db1a8797` — [commit](https://github.com/alamingazi533/alamingazi533.github.io/commit/1485b11c38c4d53b083160f998a86525db1a8797).
+- PR #226 remains OPEN, Draft, and unmerged. No production deployment or live Apps Script/Sheets/Drive mutation.
+- Verified on this exact candidate commit:
+  - Site Safety Checks run `52452403925`: SUCCESS (job `validate` completed).
+  - Workflow Security Policy run `52452403909`: SUCCESS.
+  - Edge Worker Candidate Unit Tests run `52452403950`: SUCCESS.
+  - DevTools-throttled LCP verification run `52452403948`: SUCCESS.
+  - Lighthouse performance audit run `52452403916`: IN PROGRESS at reconciliation; monitored-post LCP comparison was running, mobile/desktop audits and report upload had not yet completed. Do not mark Lighthouse complete until the run concludes.
+  - CodeQL run `52452399661`: JavaScript/TypeScript, Python, and Actions jobs all SUCCESS.
+- These completed checks are removed from the active work list; their run IDs and commit SHA remain here as evidence. Do not repeat them unless a later commit changes relevant code or a workflow fails.
+- Active blockers remain unchanged: F-1183 SSRF/DNS rebinding, F-1195 public question quota identity/origin bypass, F-1209 CacheService durability/atomicity, F-1210 ScriptLock contention; disposable Apps Script/admin integration tests; final safety review. The Worker tests are local unit tests, not deployed Cloudflare or Apps Script integration proof.
+- Last reconciled: 2026-12-29.
+
 # Remaining Work — PR #226
 
 ## Current-head verification — 2026-12-29 (latest reconciliation)
