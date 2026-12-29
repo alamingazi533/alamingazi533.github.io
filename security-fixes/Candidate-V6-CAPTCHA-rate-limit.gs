@@ -1250,7 +1250,7 @@ function checkCaptcha_(data) {
       const aText = String(data.captchaA == null ? "" : data.captchaA).trim();
       const bText = String(data.captchaB == null ? "" : data.captchaB).trim();
       const answerText = String(data.captchaAns == null ? "" : data.captchaAns).trim();
-      if (!/^\\d{1,2}$/.test(aText) || !/^\\d{1,2}$/.test(bText) || !/^\\d{1,2}$/.test(answerText)) return false;
+      if (!/^\d{1,2}$/.test(aText) || !/^\d{1,2}$/.test(bText) || !/^\d{1,2}$/.test(answerText)) return false;
       const a = Number(aText), b = Number(bText);
       return a > 0 && b > 0 && Number(answerText) === a + b;
     }
@@ -1264,7 +1264,7 @@ function checkCaptcha_(data) {
   const age = Date.now() - ts;
   if (age > 6 * 3600 * 1000 || age < -60000) return false;
   const answerText = String(data.captchaAns == null ? "" : data.captchaAns).trim();
-  if (!/^\\d{1,2}$/.test(answerText) || Number(answerText) !== a + b) return false;
+  if (!/^\d{1,2}$/.test(answerText) || Number(answerText) !== a + b) return false;
   // Replay protection is handled atomically by the SQLite Durable Object in consumeCaptcha_.
   return true;
 }
