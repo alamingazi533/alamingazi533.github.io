@@ -946,6 +946,25 @@ check("Follow-up datetime contract accepts validated ISO UTC timestamps and lega
     and '.toISOString()' in admin,
     "datetime-local UI sends ISO UTC; both POST and compatibility GET routes must accept strictly validated timestamps while retaining date-only compatibility")
 
+
+cache_harness_path = ROOT / "security-fixes" / "ISOLATED-CACHE-CHARACTERIZATION-HARNESS.gs"
+cache_harness = cache_harness_path.read_text(encoding="utf-8") if cache_harness_path.exists() else ""
+check("Isolated CacheService harness is namespaced and limited to synthetic cache/property operations",
+    bool(cache_harness)
+    and "ISOLATED_CACHE_CHARACTERIZATION_" in cache_harness
+    and "CacheService.getScriptCache()" in cache_harness
+    and "PropertiesService.getScriptProperties()" in cache_harness
+    and "cache.remove(key)" in cache_harness
+    and "isolatedCacheCleanup()" in cache_harness
+    and "SpreadsheetApp" not in cache_harness
+    and "DriveApp" not in cache_harness
+    and "MailApp" not in cache_harness
+    and "UrlFetchApp" not in cache_harness
+    and "ScriptApp" not in cache_harness
+    and "production" in cache_harness.lower(),
+    "F-1209: isolated cache harness must use synthetic namespaced state only and must not access production integrations")
+
+
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
     print(f"{'PASS' if ok else 'FAIL'}: {name}")
