@@ -1136,6 +1136,24 @@ check("Bulk status activity logging is deferred until after the atomic row/histo
     and 'clearCache(' in bulk_status,
     "F-1210: bulk status rows and row-dependent history remain atomic; activity log runs after release")
 
+
+# F-1235: static hub/index write failures must remain visible to deferred retry.
+sync_start = gs.find("function syncStaticPages_()")
+sync_end = gs.find("// পোস্ট বদলালে চুপচাপ চেষ্টা করে", sync_start)
+sync_code = gs[sync_start:sync_end] if sync_start >= 0 and sync_end > sync_start else ""
+check("Static sync fails closed and preserves retry state when any hub/index write fails",
+    bool(sync_code)
+    and 'const indexFailures = [];' in sync_code
+    and 'if (!ok1) indexFailures.push("posts.html")' in sync_code
+    and 'if (!ok2) indexFailures.push("sitemap.xml")' in sync_code
+    and 'if (!ok3) indexFailures.push("en.html")' in sync_code
+    and 'if (!ok4) indexFailures.push("feed.xml")' in sync_code
+    and 'if (!ghPutFile_("c/" + c.slug + ".html"' in sync_code
+    and 'if (!indexFailures.length) pr.setProperty("SG_INDEX_SIG", sigNow)' in sync_code
+    and 'else pr.setProperty("SYNC_INDEX_FAILURES", JSON.stringify(indexFailures))' in sync_code
+    and 'return { ok: false, pending: pendingNow, error: "index update failed: " + indexFailures.join(", ") }' in sync_code,
+    "F-1235: any failed hub/sitemap/RSS/category write must return ok:false and must not advance the successful index signature")
+
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
     print(f"{'PASS' if ok else 'FAIL'}: {name}")
