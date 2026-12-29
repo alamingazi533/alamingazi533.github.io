@@ -739,6 +739,15 @@ check("Global CacheService rate-limit misses reset the bucket and increments are
     and 'cache.put(key, String(n + 1), windowSec + 5);' in gs,
     "F-1195/F-1209: missing cache entries are treated as zero; this helper has no lock-protected read-modify-write")
 
+check("TOTP and password-reset cache counters fail closed on malformed values",
+    'const otpRaw = otpCache.get("otp_fail");' in gs
+    and 'if (otpFails === null) return jsonOut({success: false, error: "temporarily unavailable"});' in gs
+    and 'const sendsRaw = cacheR.get("reset_sends");' in gs
+    and 'if (sends === null) return jsonOut({success: false, error: "temporarily unavailable"});' in gs
+    and 'parseInt(otpCache.get("otp_fail") || "0", 10)' not in gs
+    and 'parseInt(cacheR.get("reset_sends") || "0", 10)' not in gs,
+    "F-1209: malformed/partial cache values must not become NaN and silently disable OTP/reset throttles")
+
 check("CAPTCHA replay marker is delegated to durable edge storage",
     'function consumeCaptchaDurably_(nonce)' in gs
     and 'EDGE_CAPTCHA_CONSUME_URL' in gs
