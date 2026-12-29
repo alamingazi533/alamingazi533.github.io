@@ -13,6 +13,69 @@
  */
 const encoder = new TextEncoder();
 
+
+/**
+ * Durable, globally serialized reader-question quota.
+ * Stores only the HMAC-derived visitor key and timestamps; never raw IPs.
+ * One named Durable Object provides a strict cross-location per-visitor window.
+ */
+export class QuestionRateLimiter {
+  constructor(state) {
+    this.state = state;
+    this.ready = state.blockConcurrencyWhile(() => {
+      state.storage.sql.exec(
+        "CREATE TABLE IF NOT EXISTS question_hits (visitor TEXT NOT NULL, ts INTEGER NOT NULL)"
+      );
+      state.storage.sql.exec(
+        "CREATE INDEX IF NOT EXISTS question_hits_visitor_ts ON question_hits(visitor, ts)"
+      );
+    });
+  }
+
+  async fetch(request) {
+    if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+    let input;
+    try { input = await request.json(); }
+    catch (_) { return json({ error: "invalid_json" }, 400); }
+    const visitor = String(input?.visitor || "");
+    if (!/^[a-f0-9]{64}$/.test(visitor)) return json({ error: "invalid_visitor" }, 400);
+
+    await this.ready;
+    const now = Date.now();
+    const cutoff = now - 3600000;
+    try {
+      return await this.state.blockConcurrencyWhile(async () => {
+        const sql = this.state.storage.sql;
+        sql.exec("DELETE FROM question_hits WHERE ts <= ?", cutoff);
+        const rows = sql.exec(
+          "SELECT COUNT(*) AS count FROM question_hits WHERE visitor = ? AND ts > ?",
+          visitor, cutoff
+        ).toArray();
+        const count = Number(rows?.[0]?.count);
+        if (!Number.isSafeInteger(count) || count < 0) {
+          return json({ error: "quota_state_unavailable" }, 503);
+        }
+        if (count >= 15) return json({ allowed: false, remaining: 0 }, 429);
+        sql.exec("INSERT INTO question_hits(visitor, ts) VALUES(?, ?)", visitor, now);
+        await this.state.storage.setAlarm(now + 3600000);
+        return json({ allowed: true, remaining: 14 - count });
+      });
+    } catch (_) {
+      // Fail closed: quota storage errors must never silently bypass the limit.
+      return json({ error: "quota_state_unavailable" }, 503);
+    }
+  }
+
+  async alarm() {
+    const cutoff = Date.now() - 3600000;
+    this.state.storage.sql.exec("DELETE FROM question_hits WHERE ts <= ?", cutoff);
+    const rows = this.state.storage.sql.exec("SELECT COUNT(*) AS count FROM question_hits").toArray();
+    if (Number(rows?.[0]?.count) > 0) {
+      await this.state.storage.setAlarm(Date.now() + 3600000);
+    }
+  }
+}
+
 export async function sha256Hex(value) {
   const digest = await crypto.subtle.digest("SHA-256", encoder.encode(String(value)));
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
