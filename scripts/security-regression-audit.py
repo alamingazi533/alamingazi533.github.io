@@ -14,6 +14,21 @@ checks = []
 def check(name, condition, detail):
     checks.append((name, bool(condition), detail))
 
+# F-1209: candidate Apps Script must contain the complete authenticated Durable Counter bridge.
+check("Durable Counter bridge exists, pseudonymizes identities, signs fixed-policy requests, and fails closed on transport errors",
+    'function consumeDurableCountersStatusCandidate_(entries)' in gs
+    and 'function consumeDurableCountersCandidate_(entries)' in gs
+    and 'function consumeDurableCounterCandidate_(policyId, identity)' in gs
+    and 'EDGE_RATE_COUNTER_URL' in gs
+    and 'endpoint.pathname !== "/internal/rate-counter"' in gs
+    and 'endpoint.origin !== question.origin' in gs
+    and 'bucket\\\\n' in gs
+    and 'Utilities.computeHmacSha256Signature' in gs
+    and 'followRedirects: false' in gs
+    and 'if (code === 429) return "limited"' in gs
+    and 'return "unavailable"' in gs,
+    "F-1209: every referenced bridge helper must exist; identities must be HMAC-pseudonymized, Worker URL must be same-origin and exact-path, and bridge failures must be explicit")
+
 # Generated public-page templates must retain a semantic main landmark.
 # This guards the Apps Script generator; committed static HTML is checked
 # separately by the browser regression workflow.
