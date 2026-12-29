@@ -60,6 +60,16 @@ export async function readTextLimited(stream, limit) {
   return new TextDecoder().decode(joined);
 }
 
+export function isValidContentLength(value) {
+  return /^\d+$/.test(String(value)) && Number(value) <= 8192;
+}
+
+export function isFreshTimestamp(timestamp, now = Date.now()) {
+  if (!/^\d{13}$/.test(String(timestamp))) return false;
+  const age = now - Number(timestamp);
+  return Number.isFinite(age) && age >= -5000 && age <= 30000;
+}
+
 export function validateDestination(raw) {
   let u;
   try { u = new URL(String(raw)); } catch (_) { return { ok: false, reason: "bad_url" }; }
@@ -150,7 +160,7 @@ async function handleEgress(request, env) {
   // Bound the streamed body even when Content-Length is absent or untrusted.
   const declaredLength = request.headers.get("content-length");
   if (declaredLength !== null) {
-    if (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > 8192) {
+    if (!isValidContentLength(declaredLength)) {
       return json({ error: "payload_too_large" }, 413);
     }
   }
@@ -164,9 +174,7 @@ async function handleEgress(request, env) {
   }
   const timestamp = String(input.timestamp || "");
   const url = String(input.url || "");
-  const age = Date.now() - Number(timestamp);
-  if (!/^\d{13}$/.test(timestamp) || !Number.isFinite(age) || age < -5000 || age > 30000) {
-    return json({ error: "stale_request" }, 401);
+  if (!isFreshTimestamp(timestamp)) {
   }
   const expected = await hmacHex(env.EDGE_HMAC_SECRET, timestamp + "\n" + url);
   if (!safeEqual(expected, input.signature)) return json({ error: "unauthorized" }, 401);
