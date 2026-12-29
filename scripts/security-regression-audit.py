@@ -9,6 +9,7 @@ admin = (ROOT / "admin.html").read_text(encoding="utf-8")
 site = (ROOT / "site-app.js").read_text(encoding="utf-8")
 seo_tools = (ROOT / "seo-admin-tools.js").read_text(encoding="utf-8")
 gs = (ROOT / "security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs").read_text(encoding="utf-8")
+edge_bridge = (ROOT / "security-fixes/edge-worker-candidate/AppsScript-Durable-Counter-Bridge-CANDIDATE.gs").read_text(encoding="utf-8")
 checks = []
 
 def check(name, condition, detail):
@@ -42,6 +43,18 @@ check("Durable Counter endpoint host rejects IP literals and non-public/reserved
     and 'edgeCounterHostIsValid_(endpointMatch[1])' in gs
     and 'edgeCounterHostIsValid_(questionMatch[1])' in gs,
     "F-1209/F-1183: Script Properties endpoints must be valid public DNS hostnames, not IPv4/alternate numeric forms or local/reserved names")
+
+check("Standalone Durable Counter bridge applies the same strict endpoint-host validation",
+    "host.indexOf(\".\") < 1" in edge_bridge
+    and 'host.endsWith(".localhost")' in edge_bridge
+    and 'host.endsWith(".local")' in edge_bridge
+    and 'host.endsWith(".internal")' in edge_bridge
+    and 'host.endsWith(".test")' in edge_bridge
+    and 'host.endsWith(".invalid")' in edge_bridge
+    and 'host.endsWith(".example")' in edge_bridge
+    and '0x[0-9a-f]+' in edge_bridge
+    and 'return host.split(".").every' in edge_bridge,
+    "F-1209: the standalone copyable bridge patch must reject the same local/reserved and alternate numeric host forms as the integrated candidate")
 
 # Generated public-page templates must retain a semantic main landmark.
 # This guards the Apps Script generator; committed static HTML is checked
