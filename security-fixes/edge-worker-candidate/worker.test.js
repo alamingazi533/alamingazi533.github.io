@@ -672,7 +672,10 @@ function makeAtomicCounterState() {
     exec(statement, ...args) {
       if (statement.startsWith("CREATE TABLE") || statement.startsWith("CREATE INDEX")) return { toArray: () => [] };
       if (statement.startsWith("DELETE FROM rate_counter_events")) {
-        for (let i = events.length - 1; i >= 0; i--) if (events[i].policy_id === args[0] && events[i].created_at <= args[1]) events.splice(i, 1);
+        for (let i = events.length - 1; i >= 0; i--) {
+          const matches = statement.includes("policy_id = ?") ? events[i].policy_id === args[0] && events[i].created_at <= args[1] : events[i].created_at <= args[0];
+          if (matches) events.splice(i, 1);
+        }
         return { toArray: () => [] };
       }
       if (statement.startsWith("SELECT request_id FROM rate_counter_events")) {
