@@ -5,7 +5,7 @@
 ## Scope
 
 - `POST /egress`: accepts only a short-lived HMAC-authenticated request from Apps Script, enforces an 8 KiB streamed request-body limit (including when `Content-Length` is missing), fetches a public HTTP(S) URL, does not follow redirects, and cancels the response body after reading headers.
-- `POST /api/question`: accepts only the reader-question action, derives a pseudonymous visitor key from Cloudflare's `CF-Connecting-IP`, signs a short-lived envelope, and forwards it to one fixed Apps Script deployment URL.
+- `POST /api/question`: accepts only the reader-question action, derives a pseudonymous visitor key from Cloudflare's `CF-Connecting-IP`, checks a durable 15-per-hour quota in one globally serialized SQLite Durable Object, signs a short-lived envelope, and forwards it to one fixed Apps Script deployment URL.
 - Browser origins are exact allowlist entries. No wildcard CORS.
 
 ## Required environment bindings/secrets
@@ -14,12 +14,18 @@
 - `APPS_SCRIPT_URL`: exact Apps Script deployment URL; do not place it in a public config file if that is undesirable.
 - `ALLOWED_ORIGINS`: exact comma-separated site origins.
 
+## Required Durable Object binding
+
+- `QUESTION_LIMITER`: bind the SQLite-backed `QuestionRateLimiter` class using the included `wrangler.toml` migration. Missing binding fails closed with HTTP 503.
+- The Durable Object stores only the HMAC-derived visitor key and request timestamps; it never stores the raw client IP. It serializes quota checks and writes, allows at most 15 accepted reader questions per visitor key in a rolling hour, and returns HTTP 429 after the limit.
+- A scheduled alarm removes expired timestamps after an idle hour. Storage errors fail closed. The included unit harness simulates concurrent calls; a real Cloudflare deployment test is still required.
+
 ## Security boundaries and unresolved requirements
 
 1. **F-1183:** the egress worker relies on Cloudflare's documented global-fetch protection against direct IP literals and DNS answers resolving to private, loopback, link-local, broadcast, or internal Cloudflare addresses. It uses manual redirect handling and never follows a redirect. The Apps Script caller still needs a separately reviewed signed-request helper and replacement of its current direct `UrlFetchApp.fetch` call. A deployed Worker test must verify actual behavior for mixed DNS answers, rebinding attempts, redirects, IPv4/IPv6 and timeouts.
 2. **F-1195:** the browser cannot forge the signed visitor envelope, and direct Apps Script calls must be rejected for `askQuestion` unless the envelope verifies. Apps Script web-app event objects do not expose arbitrary request headers reliably, so the signature is carried in a JSON body envelope. The Apps Script candidate must verify timestamp, HMAC, body hash, and action before dispatch, then attach the verified visitor key internally. The existing site JavaScript must send only `askQuestion` through this Worker.
-3. The worker's HMAC proves that the envelope was created by this Worker; it does not itself implement a durable per-visitor quota. Existing CacheService eviction and non-atomic global counters remain separate F-1209/F-1195 concerns. Do not mark F-1195 PASS until the per-visitor quota is atomic, tested, and the direct-origin bypass test passes.
-4. The Worker is public. Rate limiting and abuse monitoring at the edge must be evaluated before production use. Do not rely on in-memory Worker state for counters.
+3. The Worker candidate now includes a SQLite Durable Object quota. This is a candidate mitigation for F-1195, not closure: verify the deployed binding, cross-location concurrency, persistence across restarts, alarm cleanup, quota exhaustion behavior, and direct Apps Script-origin bypass before marking PASS. The existing Apps Script CacheService counters elsewhere remain separate F-1209 concerns.
+4. The Worker is public. The single global Durable Object serializes quota checks across locations but is also a throughput dependency; benchmark expected traffic and monitor free-tier SQLite read/write/request limits. Add abuse monitoring and a tested operational alert path before production use. Do not rely on in-memory Worker state for counters.
 5. Apps Script -> Worker egress requests must sign `timestamp + newline + URL` with the same secret. The Apps Script helper is not included in this Worker-only candidate; do not call `/egress` without it.
 6. The question route follows redirects only to the fixed, validated Google Apps Script deployment URL because Apps Script ContentService may return a Google-hosted redirect. This is distinct from arbitrary user-supplied URL fetching.
 
@@ -31,11 +37,11 @@ Run with Node 22:
 node --test security-fixes/edge-worker-candidate/worker.test.js
 ```
 
-These are pure unit tests for URL validation and signing primitives. They do **not** replace deployed Cloudflare integration tests or Apps Script runtime tests.
+The unit suite includes a simulated 20-request concurrency test that expects exactly 15 accepted requests and 5 rate-limited requests for one visitor. The in-memory SQL mock validates candidate logic only; it does **not** replace deployed Cloudflare SQLite/Durable Object integration tests or Apps Script runtime tests.
 
 ## Free-tier and operational notes
 
-Cloudflare's published Workers Free limits include 100,000 requests/day and 10 ms CPU per invocation (account-wide). Configure security-critical routing to fail closed; do not use a fail-open bypass for the question endpoint. Re-check current limits and terms before deployment.
+Cloudflare documents SQLite-backed Durable Objects as available on the Workers Free plan. The current published Workers Free limits include 100,000 Worker requests/day and 10 ms CPU per invocation; Durable Objects have separate request, SQLite row-read/write and storage limits. Exceeding Free limits can cause operations to fail, so verify current account limits and expected traffic before deployment. Configure security-critical routing to fail closed; do not use a fail-open bypass for the question endpoint.
 
 ## No production actions
 
