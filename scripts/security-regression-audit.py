@@ -224,11 +224,16 @@ check("Snapshot and full-sync actions report snapshot/static-sync failures",
     and 'throw new Error("snapshot publish failed:' in gs,
     "successful snapshot publication must not hide a failed static page sync")
 
+retry_helper_start = gs.find("function queueSyncRetry_(context, error)")
+retry_helper_end = gs.find("function scheduleSync_(ms)", retry_helper_start)
+retry_helper = gs[retry_helper_start:retry_helper_end] if retry_helper_start >= 0 and retry_helper_end > retry_helper_start else ""
 check("Deferred sync records failures and schedules bounded retries",
     'pr.setProperty("SYNC_LAST_ERROR", failure)' in gs
-    and 'pr.setProperty("SYNC_RETRY_COUNT", String(retry))' in gs
-    and "if (retry <= 3) scheduleSync_" in gs
-    and 'pr.deleteProperty("SYNC_LAST_ERROR")' in gs,
+    and 'pr.deleteProperty("SYNC_LAST_ERROR")' in gs
+    and 'function queueSyncRetry_(context, error)' in retry_helper
+    and 'pr.setProperty("SYNC_RETRY_COUNT", String(retry))' in retry_helper
+    and 'if (retry <= 3)' in retry_helper
+    and 'scheduleSync_(delay)' in retry_helper,
     "deferred failures must be visible and retried only a bounded number of times")
 
 check("Skipped backup does not refresh actual backup timestamp",
@@ -1163,15 +1168,15 @@ check("Deferred sync converts static-index failure into a bounded scheduled retr
     and 'if (!r || !r.ok) throw new Error("static sync: " + ((r && r.error) || "unknown"))' in deferred_code
     and 'pr.setProperty("SYNC_LAST_ERROR", failure)' in deferred_code
     and 'queueSyncRetry_("runDeferredSync", failure)' in deferred_code
-    and 'function queueSyncRetry_(context, error)' in deferred_code
-    and 'if (retry <= 3)' in deferred_code
-    and 'Math.min(5 * 60000 * retry, 30 * 60000)' in deferred_code
-    and 'retry limit reached: ' in deferred_code
-    and 'finally { releaseSyncRun_(owner); }' in deferred_code,
+    and 'finally { releaseSyncRun_(owner); }' in deferred_code
+    and 'function queueSyncRetry_(context, error)' in retry_helper
+    and 'if (retry <= 3)' in retry_helper
+    and 'Math.min(5 * 60000 * retry, 30 * 60000)' in retry_helper
+    and 'retry limit reached: ' in retry_helper,
     "F-1237: a failed static sync must release its run claim, record the failure, schedule at most three delayed retries, then log exhaustion")
 
 # F-1239: every static-sync retry path must surface scheduling failures and never report false success.
-schedule_start = gs.find("function scheduleSync_(ms)")
+schedule_start = gs.find("function logSyncScheduleFailure_(context, ms, error)")
 schedule_end = gs.find("function getAppsSheet_()", schedule_start)
 schedule_code = gs[schedule_start:schedule_end] if schedule_start >= 0 and schedule_end > schedule_start else ""
 admin_sync_start = gs.find('if (p.action === "adminSyncAll")')
