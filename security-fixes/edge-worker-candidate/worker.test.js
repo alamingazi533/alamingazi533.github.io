@@ -19,18 +19,38 @@ function makeQuestionLimiterBinding(status = 200) {
 }
 
 function makeMemoryDurableObjectState() {
-  const hits = [];
-  const nonces = new Map();
+  const requests = new Map();
   const captchaUsed = new Map();
   let queue = Promise.resolve();
+  let alarmAt = null;
   const sql = {
     exec(statement, ...args) {
       if (statement.startsWith("CREATE TABLE") || statement.startsWith("CREATE INDEX")) {
         return { toArray: () => [] };
       }
-      if (statement.startsWith("DELETE FROM question_hits WHERE ts <=")) {
-        for (let i = hits.length - 1; i >= 0; i--) if (hits[i].ts <= args[0]) hits.splice(i, 1);
+      if (statement.startsWith("DELETE FROM question_requests WHERE issued_at <=")) {
+        for (const [nonce, value] of requests) if (value.issued_at <= args[0]) requests.delete(nonce);
         return { toArray: () => [] };
+      }
+      if (statement.startsWith("SELECT issued_at, consumed_at FROM question_requests")) {
+        const value = requests.get(args[0]);
+        return { toArray: () => value ? [{ issued_at: value.issued_at, consumed_at: value.consumed_at }] : [] };
+      }
+      if (statement.startsWith("UPDATE question_requests SET consumed_at")) {
+        const value = requests.get(args[1]);
+        if (value) value.consumed_at = args[0];
+        return { toArray: () => [] };
+      }
+      if (statement.startsWith("INSERT INTO question_requests")) {
+        if (requests.has(args[0])) throw new Error("duplicate_nonce");
+        requests.set(args[0], { visitor: args[1], issued_at: args[2], consumed_at: null });
+        return { toArray: () => [] };
+      }
+      if (statement.startsWith("SELECT COUNT(*) AS count FROM question_requests WHERE visitor")) {
+        return { toArray: () => [{ count: [...requests.values()].filter(x => x.visitor === args[0] && x.issued_at > args[1]).length }] };
+      }
+      if (statement.startsWith("SELECT COUNT(*) AS count FROM question_requests")) {
+        return { toArray: () => [{ count: requests.size }] };
       }
       if (statement.startsWith("DELETE FROM captcha_used WHERE used_at <=")) {
         for (const [nonce, value] of captchaUsed) if (value <= args[0]) captchaUsed.delete(nonce);
@@ -48,50 +68,22 @@ function makeMemoryDurableObjectState() {
       if (statement.startsWith("SELECT COUNT(*) AS count FROM captcha_used")) {
         return { toArray: () => [{ count: captchaUsed.size }] };
       }
-      if (statement.startsWith("DELETE FROM question_nonces WHERE issued_at <=")) {
-        for (const [nonce, value] of nonces) if (value.issued_at <= args[0]) nonces.delete(nonce);
-        return { toArray: () => [] };
-      }
-      if (statement.startsWith("SELECT issued_at, consumed_at FROM question_nonces")) {
-        const value = nonces.get(args[0]);
-        return { toArray: () => value ? [{ issued_at: value.issued_at, consumed_at: value.consumed_at }] : [] };
-      }
-      if (statement.startsWith("INSERT INTO question_nonces")) {
-        if (nonces.has(args[0])) throw new Error("duplicate_nonce");
-        nonces.set(args[0], { issued_at: args[1], consumed_at: null });
-        return { toArray: () => [] };
-      }
-      if (statement.startsWith("UPDATE question_nonces SET consumed_at")) {
-        const value = nonces.get(args[1]);
-        if (value) value.consumed_at = args[0];
-        return { toArray: () => [] };
-      }
-      if (statement.startsWith("SELECT COUNT(*) AS count FROM question_nonces")) {
-        return { toArray: () => [{ count: nonces.size }] };
-      }
-      if (statement.startsWith("SELECT COUNT(*) AS count FROM question_hits WHERE visitor")) {
-        return { toArray: () => [{ count: hits.filter(x => x.visitor === args[0] && x.ts > args[1]).length }] };
-      }
-      if (statement.startsWith("INSERT INTO question_hits")) {
-        hits.push({ visitor: args[0], ts: args[1] });
-        return { toArray: () => [] };
-      }
-      if (statement.startsWith("SELECT COUNT(*) AS count FROM question_hits")) {
-        return { toArray: () => [{ count: hits.length }] };
-      }
       throw new Error("unexpected_sql");
     }
   };
   return {
-    hits,
-    nonces,
+    requests,
     captchaUsed,
     blockConcurrencyWhile(callback) {
       const next = queue.then(callback);
       queue = next.catch(() => {});
       return next;
     },
-    storage: { sql, async setAlarm() {} }
+    storage: {
+      sql,
+      async getAlarm() { return alarmAt; },
+      async setAlarm(value) { alarmAt = value; }
+    }
   };
 }
 
@@ -368,8 +360,7 @@ test("durable question quota allows 15 requests and blocks concurrent excess", a
   ));
   assert.equal(responses.filter(r => r.status === 200).length, 15);
   assert.equal(responses.filter(r => r.status === 429).length, 5);
-  assert.equal(state.hits.length, 15);
-  assert.equal(state.nonces.size, 15);
+  assert.equal(state.requests.size, 15);
 });
 
 test("durable question nonce can be consumed only once", async () => {
