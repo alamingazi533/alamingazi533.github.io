@@ -1,8 +1,8 @@
 /**
  * F-1209 fixed policy registry — candidate specification.
  *
- * This is deliberately a standalone, non-imported file until the Worker and
- * Apps Script bridge are implemented and tested together. Never accept limit,
+ * Imported by worker.js and paired with the Apps Script Durable Counter bridge.
+ * Never accept limit,
  * window, policy ID, or fail-open/fail-closed behavior from a browser request.
  *
  * Keys are policy identifiers only. The Apps Script caller must derive the
@@ -48,5 +48,7 @@ export const COUNTER_POLICIES = Object.freeze({
  * IMPORTANT: values above are transcribed from the candidate source call sites
  * where explicit values exist. TOTP/password-reset values must be re-confirmed
  * against their complete handler semantics before migration. This registry is
- * not yet imported by worker.js or Candidate-V6-CAPTCHA-rate-limit.gs.
+ * This registry is imported by worker.js. Apps Script sends only policy IDs,
+ * HMAC-pseudonymized bucket keys, request IDs, timestamp, and request MAC; the
+ * Worker resolves the fixed numeric policy values before calling the Durable Object.
  */
