@@ -1440,3 +1440,13 @@ Added a source regression assertion to `scripts/security-regression-audit.py`. T
 - **Fix in candidate:** persist and activity-log trigger creation failures; validate snapshot and static-sync result objects in the fallback; route fallback failures through bounded retry accounting; surface claim/continuation scheduling failures; return an explicit partial-failure response from Admin Sync All when pending work cannot be queued.
 - **Validation:** added static source regression checks for all three paths. This is source-level coverage only; it does not prove Apps Script trigger authorization/quota or live scheduler execution.
 - **Production impact:** none. Candidate code only; no Apps Script deployment, triggers, Sheets, Drive, or live site data changed.
+
+
+## 2026-12-29 — PR #226 current-head CI verification after Worker test integration
+
+- **Verified commit:** `a4b02abe47d4a309b00c33e00baa373c3ccac30b`.
+- **Current-head workflows:** Site safety checks, Edge Worker Candidate Unit Tests, Workflow Security Policy, DevTools-throttled LCP verification, and Lighthouse performance audit all completed successfully.
+- **Site Safety detail:** the `Run edge Worker candidate unit tests` step passed, followed by the admin security regression audit and backup/recovery safety audit; all remaining validation steps also passed.
+- **Worker test boundary:** the Node.js unit suite uses an in-memory SQLite mock. It verifies candidate logic but does not prove Cloudflare SQLite/Durable Object persistence, cross-location concurrency, alarm execution, real DNS rebinding protection, or actual network egress behavior.
+- **Open findings:** F-1183, F-1195, F-1209, and F-1210 remain WARN/OPEN. F-1195 additionally requires the candidate Apps Script integration to be installed and exercised in a separately authorized test deployment; the patch remains candidate-only. F-1209 still includes CacheService-backed counters beyond CAPTCHA replay. F-1210 still requires real Apps Script overlapping-execution and lock wait/hold measurements.
+- **Safety:** no production Worker, route, DNS record, Worker secret, Apps Script deployment/property/trigger, production Sheet/Drive data, email, or live site configuration was changed. PR #226 remains Draft and unmerged.
