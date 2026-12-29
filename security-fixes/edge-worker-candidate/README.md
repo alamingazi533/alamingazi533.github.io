@@ -43,7 +43,7 @@ The unit suite includes a simulated 20-request concurrency test that expects exa
 
 ## Free-tier and operational notes
 
-Cloudflare documents SQLite-backed Durable Objects as available on the Workers Free plan. The current published Workers Free limits include 100,000 Worker requests/day and 10 ms CPU per invocation; Durable Objects have separate request, SQLite row-read/write and storage limits. Exceeding Free limits can cause operations to fail, so verify current account limits and expected traffic before deployment. Configure security-critical routing to fail closed; do not use a fail-open bypass for the question endpoint.
+Cloudflare documents SQLite-backed Durable Objects as available on the Workers Free plan. Current published limits: Workers Free 100,000 requests/day and 10 ms CPU/invocation; Durable Objects Free 100,000 requests/day, 5 million SQLite rows read/day, 100,000 rows written/day, and 5 GB total SQL storage. Each accepted question uses a Durable Object reservation plus a one-time consume (two DO requests and two row writes); a CAPTCHA consume adds one more DO request and one row write. Therefore the practical ceiling is below 50,000 complete question submissions/day without CAPTCHA and below about 33,000/day if every submission also consumes a CAPTCHA, before cleanup overhead. These are platform ceilings, not a target capacity guarantee. Exceeding Free limits can make operations fail, so verify current account usage and expected traffic before deployment. Configure security-critical routing to fail closed; do not use a fail-open bypass for the question endpoint.
 
 ## No production actions
 
