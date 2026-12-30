@@ -191,7 +191,7 @@ test("Apps Script upstream must be the exact HTTPS deployment origin and path", 
 });
 
 
-test("egress handler authenticates timestamp and URL before outbound fetch", async () => {
+test("egress handler authenticates timestamp and URL, then fails closed pending DNS pinning", async () => {
   const originalFetch = globalThis.fetch;
   let outboundCalls = 0;
   let outboundOptions;
@@ -213,18 +213,15 @@ test("egress handler authenticates timestamp and URL before outbound fetch", asy
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ timestamp, url, signature })
     }), { EDGE_HMAC_SECRET: secret });
-    assert.equal(good.status, 200);
+    assert.equal(good.status, 503);
     assert.deepEqual(await good.json(), {
-      success: true,
-      code: 302,
-      redirectNotFollowed: true,
-      location: "https://redirect.example/private-target"
+      success: false,
+      code: 0,
+      error: "egress_disabled_pending_dns_pinning"
     });
-    assert.equal(outboundCalls, 1);
-    assert.equal(outboundOptions.method, "GET");
-    assert.equal(outboundOptions.redirect, "manual");
-    assert.equal(outboundOptions.headers.range, "bytes=0-0");
-    assert.ok(outboundOptions.signal instanceof AbortSignal);
+    // The route authenticates first, then fails closed without any network call.
+    assert.equal(outboundCalls, 0);
+    assert.equal(outboundOptions, undefined);
 
     const bad = await worker.fetch(new Request("https://worker.test/egress", {
       method: "POST",
@@ -263,7 +260,7 @@ test("egress handler rejects private destinations before outbound fetch", async 
 });
 
 
-test("egress handler reports blocked or failed DNS/network fetch as unavailable", async () => {
+test("egress handler does not attempt DNS/network fetch until destination pinning exists", async () => {
   const originalFetch = globalThis.fetch;
   let outboundCalls = 0;
   globalThis.fetch = async () => {
@@ -280,13 +277,13 @@ test("egress handler reports blocked or failed DNS/network fetch as unavailable"
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ timestamp, url, signature })
     }), { EDGE_HMAC_SECRET: secret });
-    assert.equal(response.status, 502);
+    assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), {
       success: false,
       code: 0,
-      error: "fetch_blocked_or_unavailable"
+      error: "egress_disabled_pending_dns_pinning"
     });
-    assert.equal(outboundCalls, 1);
+    assert.equal(outboundCalls, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -1252,7 +1249,7 @@ test("F-1209 Apps Script Durable Counter bridge signs pseudonymous fixed-policy 
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify(captured.body)
   }), { EDGE_HMAC_SECRET: secret, RATE_COUNTER: binding });
-  assert.equal(replayResponse.status, 503, "replayed signed batch must fail closed");
+  assert.equal(replayResponse.status, 409, "replayed signed batch must be rejected explicitly");
 
   responseCode = 429;
   assert.equal(consume([{ policyId: "receipt_global", identity: "global" }]), "limited");
