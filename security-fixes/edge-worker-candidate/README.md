@@ -4,7 +4,7 @@
 
 ## Scope
 
-- `POST /egress`: accepts only a short-lived HMAC-authenticated request from Apps Script, enforces an 8 KiB streamed request-body limit (including when `Content-Length` is missing), fetches a public HTTP(S) URL, does not follow redirects, and cancels the response body after reading headers.
+- `POST /egress`: accepts only a short-lived HMAC-authenticated request from Apps Script, enforces an 8 KiB streamed request-body limit (including when `Content-Length` is missing), validates URL syntax, and deliberately returns HTTP 503 for every destination. It performs **no outbound fetch**, does not resolve DNS, and does not follow redirects until a reviewed DNS-resolution-and-IP-pinning transport exists.
 - `POST /api/question`: accepts only the reader-question action, derives a pseudonymous client-IP-derived key from Cloudflare's `CF-Connecting-IP`, checks a durable 15-per-hour client-IP quota in one globally serialized SQLite Durable Object, reserves a random one-time nonce, signs a short-lived envelope, and forwards it to one fixed Apps Script deployment URL.
 - The Apps Script candidate verifies the envelope HMAC, timestamp, visitor-key shape, nonce, exact body hash and `askQuestion` action; it then consumes the one-time nonce through `/internal/consume-question` before dispatch. Direct, unsigned `askQuestion` POSTs are rejected.
 - `POST /internal/consume-question`: accepts only a fresh HMAC-signed nonce-consumption request from the Apps Script backend and atomically consumes that nonce in the Durable Object; replay attempts are rejected.
@@ -27,7 +27,7 @@
 
 ## Security boundaries and unresolved requirements
 
-1. **F-1183:** the egress worker relies on Cloudflare's documented global-fetch protection against direct IP literals and DNS answers resolving to private, loopback, link-local, broadcast, or internal Cloudflare addresses. It uses manual redirect handling and never follows a redirect. The Apps Script caller still needs a separately reviewed signed-request helper and replacement of its current direct `UrlFetchApp.fetch` call. A deployed Worker test must verify actual behavior for mixed DNS answers, rebinding attempts, redirects, IPv4/IPv6 and timeouts.
+1. **F-1183 — OPEN / FAIL-CLOSED:** the current `/egress` handler authenticates the request, checks URL syntax, and returns HTTP 503 before any DNS lookup or outbound network call. It does not claim to prevent DNS rebinding by resolving or pinning an IP; it makes egress unavailable. Cloudflare documents that deployed global `fetch()` blocks direct IP literals and hostnames resolving to private/internal ranges, and supports rejecting redirects, but that is not an application-visible IP-pinning contract. Do not remove the 503 guard based only on platform protections. Closure requires a reviewed transport that validates every A/AAAA answer, rejects mixed public/private answer sets, connects to the validated address without a second uncontrolled DNS lookup, preserves TLS SNI/Host validation, and revalidates every redirect hop (or rejects redirects). Test rebinding, mixed answers, IPv4/IPv6, redirects, timeouts and connection failures in an isolated deployed environment. The Apps Script caller also needs its separately reviewed signed-request helper before the route can be enabled.
 2. **F-1195:** the candidate Apps Script now verifies the timestamp, HMAC, body hash, visitor-key shape, nonce and action; it also consumes the one-time nonce through the Worker before dispatch and rejects direct unsigned `askQuestion` POSTs. The generated post-page JavaScript now sends `askQuestion` only to the configured `EDGE_QUESTION_URL`; it does not fall back to Apps Script. The separate `likePost` action continues using its existing Apps Script URL. Validate the generated page in an isolated candidate and test the deployed Worker/nonce-consumption path before considering closure.
 3. The Worker candidate now includes a SQLite Durable Object quota. This is a candidate mitigation for F-1195, not closure: verify the deployed binding, cross-location concurrency, persistence across restarts, alarm cleanup, quota exhaustion behavior, one-time nonce consumption/replay rejection, and direct Apps Script-origin bypass before marking PASS. The existing Apps Script CacheService counters elsewhere remain separate F-1209 concerns.
 4. The Worker is public. The single global Durable Object serializes quota checks across locations but is also a throughput dependency; benchmark expected traffic and monitor free-tier SQLite read/write/request limits. Add abuse monitoring and a tested operational alert path before production use. Do not rely on in-memory Worker state for counters.
@@ -51,7 +51,7 @@ Cloudflare documents SQLite-backed Durable Objects as available on the Workers F
 
 ## No production actions
 
-No account, zone, DNS route, Worker secret, Apps Script property, deployment, Sheet, Drive file, or live website route was created or modified.
+No account, zone, DNS route, Worker secret, Apps Script property, deployment, Sheet, Drive file, or live website route was created or modified. The egress endpoint remains deliberately unavailable (HTTP 503) for all destinations.
 
 ## F-1209 binding/property reconciliation (current candidate source)
 
