@@ -1047,6 +1047,33 @@ test("Apps Script verifier accepts only a fresh Worker-signed reader-question en
     postData: { contents: JSON.stringify({ action: "askQuestion", question: "unsigned direct call" }) }
   });
   assert.equal(directResult.error, "edge_auth_required");
+
+  // A caller cannot bypass the envelope verifier by supplying a visitor marker.
+  const forgedVisitorResult = dispatchContext.doPost_internal({
+    postData: { contents: JSON.stringify({
+      action: "askQuestion",
+      question: "forged visitor",
+      __trustedVisitor: "a".repeat(64)
+    }) }
+  });
+  assert.equal(forgedVisitorResult.error, "edge_auth_required");
+
+  // A caller-supplied envelope with no valid HMAC is rejected before nonce consumption.
+  let nonceConsumeCalls = 0;
+  dispatchContext.consumeQuestionNonceDurably_ = () => { nonceConsumeCalls++; return true; };
+  const forgedEnvelopeResult = dispatchContext.doPost_internal({
+    postData: { contents: JSON.stringify({
+      __edge: {
+        timestamp: String(Date.now()),
+        visitor: "a".repeat(64),
+        nonce: "b".repeat(32),
+        body: JSON.stringify({ action: "askQuestion", question: "forged envelope" }),
+        signature: "0".repeat(64)
+      }
+    }) }
+  });
+  assert.equal(forgedEnvelopeResult.error, "edge_auth_required");
+  assert.equal(nonceConsumeCalls, 0);
 });
 
 
