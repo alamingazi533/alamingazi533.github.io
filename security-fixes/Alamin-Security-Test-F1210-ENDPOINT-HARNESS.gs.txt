@@ -1,0 +1,138 @@
+/**
+ * Alamin Security Test — F-1210 isolated endpoint-lock test harness
+ *
+ * Run ONLY in the disposable "Alamin Security Test" Apps Script project.
+ * Never paste into the production Apps Script project.
+ * Uses ScriptProperties + time triggers in this test project only.
+ *
+ * Tests:
+ * 1) Concurrent requests to a representative atomic read/modify/write section.
+ * 2) Bounded lock timeout behavior (busy lock must fail closed).
+ * 3) Exception path releases the lock so a subsequent request can proceed.
+ *
+ * This is a synthetic endpoint-pattern test, NOT proof that production endpoints
+ * pass. Production endpoint mapping and live integration evidence remain required.
+ */
+
+const F1210_TEST = {
+  prefix: "F1210_ISOLATED_",
+  workers: 12,
+  holdMs: 180,
+  timeoutMs: 1500,
+  workerHandler: "f1210IsolatedWorker_"
+};
+
+function f1210TestReset() {
+  f1210TestCleanup();
+  const p = PropertiesService.getScriptProperties();
+  p.setProperties({
+    [F1210_TEST.prefix + "run"]: Utilities.getUuid(),
+    [F1210_TEST.prefix + "expected"]: String(F1210_TEST.workers),
+    [F1210_TEST.prefix + "completed"]: "0",
+    [F1210_TEST.prefix + "counter"]: "0",
+    [F1210_TEST.prefix + "waits"]: "[]",
+    [F1210_TEST.prefix + "errors"]: "[]",
+    [F1210_TEST.prefix + "started"]: new Date().toISOString()
+  }, false);
+  return {status:"RESET", runId:p.getProperty(F1210_TEST.prefix+"run"), workers:F1210_TEST.workers};
+}
+
+function f1210TestStartConcurrentWave() {
+  const p = PropertiesService.getScriptProperties();
+  if (!p.getProperty(F1210_TEST.prefix+"run")) throw new Error("Run f1210TestReset first.");
+  const ids = [];
+  for (let i=0;i<F1210_TEST.workers;i++) {
+    ids.push(ScriptApp.newTrigger(F1210_TEST.workerHandler)
+      .timeBased().after(1000 + (i % 4) * 100).create().getUniqueId());
+  }
+  p.setProperty(F1210_TEST.prefix+"triggerIds", JSON.stringify(ids));
+  return {status:"SCHEDULED", expected:F1210_TEST.workers, triggerIds:ids};
+}
+
+function f1210IsolatedWorker_() {
+  const p = PropertiesService.getScriptProperties();
+  const runId = p.getProperty(F1210_TEST.prefix+"run");
+  const lock = LockService.getScriptLock();
+  const start = Date.now();
+  let acquired = false;
+  try {
+    lock.waitLock(F1210_TEST.timeoutMs);
+    acquired = true;
+    const waited = Date.now()-start;
+    // Representative endpoint critical section: atomic counter update.
+    const before = Number(p.getProperty(F1210_TEST.prefix+"counter") || 0);
+    Utilities.sleep(F1210_TEST.holdMs);
+    p.setProperty(F1210_TEST.prefix+"counter", String(before+1));
+    const waits = JSON.parse(p.getProperty(F1210_TEST.prefix+"waits") || "[]");
+    waits.push({runId, waitMs:waited, worker:Utilities.getUuid()});
+    p.setProperty(F1210_TEST.prefix+"waits", JSON.stringify(waits));
+  } catch (e) {
+    const errors = JSON.parse(p.getProperty(F1210_TEST.prefix+"errors") || "[]");
+    errors.push(String(e && e.message || e));
+    p.setProperty(F1210_TEST.prefix+"errors", JSON.stringify(errors));
+  } finally {
+    if (acquired) lock.releaseLock();
+    p.setProperty(F1210_TEST.prefix+"completed",
+      String(Number(p.getProperty(F1210_TEST.prefix+"completed") || 0)+1));
+  }
+}
+
+function f1210TestCollectConcurrentWave() {
+  const p=PropertiesService.getScriptProperties();
+  const expected=Number(p.getProperty(F1210_TEST.prefix+"expected")||0);
+  const completed=Number(p.getProperty(F1210_TEST.prefix+"completed")||0);
+  const waits=JSON.parse(p.getProperty(F1210_TEST.prefix+"waits")||"[]");
+  const errors=JSON.parse(p.getProperty(F1210_TEST.prefix+"errors")||"[]");
+  const values=waits.map(x=>x.waitMs).sort((a,b)=>a-b);
+  return {
+    status:completed===expected && errors.length===0 && Number(p.getProperty(F1210_TEST.prefix+"counter"))===expected ? "PASS" : "PENDING_OR_FAIL",
+    expected,completed,counter:Number(p.getProperty(F1210_TEST.prefix+"counter")||0),
+    acquired:waits.length,errors,
+    minWaitMs:values.length?values[0]:null,
+    maxWaitMs:values.length?values[values.length-1]:null,
+    averageWaitMs:values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length):null
+  };
+}
+
+/** Bounded timeout: hold ScriptLock and confirm tryLock(1) refuses access. */
+function f1210TestBoundedTimeout() {
+  const lock=LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    const acquired=lock.tryLock(1);
+    if (acquired) { lock.releaseLock(); return {status:"FAIL",reason:"same execution unexpectedly reacquired lock"}; }
+    return {status:"PASS", result:"busy lock was not acquired within 1ms; caller must fail closed"};
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Exception path: release in finally, then a fresh lock acquisition must succeed. */
+function f1210TestExceptionRelease() {
+  const lock=LockService.getScriptLock();
+  let injected=false;
+  try {
+    lock.waitLock(5000);
+    throw new Error("F1210_INJECTED_TEST_EXCEPTION");
+  } catch(e) {
+    injected=String(e.message||e).indexOf("F1210_INJECTED_TEST_EXCEPTION")>=0;
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+  const reacquired=lock.tryLock(1000);
+  if (reacquired) lock.releaseLock();
+  return {status:injected && reacquired ? "PASS":"FAIL", injectedExceptionObserved:injected, subsequentAcquisition:reacquired};
+}
+
+function f1210TestCleanup() {
+  const p=PropertiesService.getScriptProperties();
+  const ids=JSON.parse(p.getProperty(F1210_TEST.prefix+"triggerIds")||"[]");
+  let deleted=0;
+  ScriptApp.getProjectTriggers().forEach(t=>{
+    if (t.getHandlerFunction()===F1210_TEST.workerHandler || ids.indexOf(t.getUniqueId())>=0) {
+      ScriptApp.deleteTrigger(t); deleted++;
+    }
+  });
+  Object.keys(p.getProperties()).filter(k=>k.indexOf(F1210_TEST.prefix)===0).forEach(k=>p.deleteProperty(k));
+  return {status:"CLEANED",deletedTriggers:deleted};
+}
