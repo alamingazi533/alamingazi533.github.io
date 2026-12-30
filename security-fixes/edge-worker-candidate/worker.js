@@ -445,23 +445,7 @@ async function handleEgress(request, env) {
   // a complete SSRF boundary.
   return json({ success: false, code: 0, error: "egress_disabled_pending_dns_pinning" }, 503);
 
-  try {
-    // Redirects are intentionally not followed; each hop must be reviewed separately.
-    const response = await fetch(checked.url.toString(), {
-      method: "GET",
-      redirect: "manual",
-      headers: { "user-agent": "LinkCheck/1.0", "range": "bytes=0-0" },
-      signal: AbortSignal.timeout(8000)
-    });
-    const code = response.status;
-    const isRedirect = [301, 302, 303, 307, 308].includes(code);
-    const location = isRedirect ? (response.headers.get("location") || "").slice(0, 2048) : "";
-    try { await response.body?.cancel(); } catch (_) {}
-    return json({ success: true, code, redirectNotFollowed: isRedirect, location });
-  } catch (_) {
-    // A blocked or failed outbound request is not a successful URL check.
-    return json({ success: false, code: 0, error: "fetch_blocked_or_unavailable" }, 502);
-  }
+
 }
 
 export default {
