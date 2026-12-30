@@ -369,7 +369,7 @@ async function handleCaptchaNonceConsume(request, env) {
  */
 async function handleAtomicCounter(request, env) {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  if (!isConfiguredSecret(env.EDGE_HMAC_SECRET) || !env.RATE_COUNTER) return json({ error: "counter_unavailable" }, 503);
+  if (!isConfiguredSecret(env.EDGE_HMAC_SECRET)) return json({ error: "counter_unavailable" }, 503);
   const declaredLength = request.headers.get("content-length");
   if (declaredLength !== null && !isValidContentLength(declaredLength)) return json({ error: "payload_too_large" }, 413);
   let raw;
@@ -396,6 +396,13 @@ async function handleAtomicCounter(request, env) {
   ).join("\n");
   const expected = await hmacHex(env.EDGE_HMAC_SECRET, canonical);
   if (!safeEqual(expected, input.signature)) return json({ error: "unauthorized" }, 401);
+  // Only authenticated, valid low-risk analytics batches may fail open.
+  // Security-sensitive or mixed batches always fail closed.
+  const mayFailOpen = requests.every(item => COUNTER_POLICIES[item.policyId].failClosed === false);
+  const unavailable = () => mayFailOpen
+    ? json({ allowed: true, remaining: null, degraded: true })
+    : json({ error: "counter_unavailable" }, 503);
+  if (!env.RATE_COUNTER) return unavailable();
   try {
     const counter = env.RATE_COUNTER.get(env.RATE_COUNTER.idFromName("global-security-counters"));
     const result = await counter.fetch("https://rate-counter/consume", {
@@ -407,9 +414,9 @@ async function handleAtomicCounter(request, env) {
     // Preserve the Durable Object replay decision; do not disguise a client
     // replay as an infrastructure outage.
     if (result.status === 409 && payload.error === "request_replayed") return json({ error: "request_replayed" }, 409);
-    if (!result.ok || payload.allowed !== true) return json({ error: "counter_unavailable" }, 503);
+    if (!result.ok || payload.allowed !== true) return unavailable();
     return json({ allowed: true, remaining: payload.remaining });
-  } catch (_) { return json({ error: "counter_unavailable" }, 503); }
+  } catch (_) { return unavailable(); }
 }
 
 async function handleEgress(request, env) {
