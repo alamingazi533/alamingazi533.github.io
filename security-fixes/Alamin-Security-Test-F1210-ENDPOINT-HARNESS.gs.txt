@@ -66,14 +66,14 @@ function f1210IsolatedWorker_() {
     const waits = JSON.parse(p.getProperty(F1210_TEST.prefix+"waits") || "[]");
     waits.push({runId, waitMs:waited, worker:Utilities.getUuid()});
     p.setProperty(F1210_TEST.prefix+"waits", JSON.stringify(waits));
+    p.setProperty(F1210_TEST.prefix+"completed",
+      String(Number(p.getProperty(F1210_TEST.prefix+"completed") || 0)+1));
   } catch (e) {
     const errors = JSON.parse(p.getProperty(F1210_TEST.prefix+"errors") || "[]");
     errors.push(String(e && e.message || e));
     p.setProperty(F1210_TEST.prefix+"errors", JSON.stringify(errors));
   } finally {
     if (acquired) lock.releaseLock();
-    p.setProperty(F1210_TEST.prefix+"completed",
-      String(Number(p.getProperty(F1210_TEST.prefix+"completed") || 0)+1));
   }
 }
 
