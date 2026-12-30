@@ -319,11 +319,13 @@ test("F-1183 DNS-rebinding-style public hostnames never trigger outbound fetch w
     assert.equal(outboundCalls, 0, "DNS-rebinding candidates must never reach fetch");
   } finally { globalThis.fetch = originalFetch; }
 });
-test("question handler uses the validated Apps Script deployment URL", async () => {
+test("question handler sends a signed POST envelope to the fixed Apps Script URL and follows its ContentService redirect", async () => {
   const originalFetch = globalThis.fetch;
   let requestedUrl = "";
-  globalThis.fetch = async (url) => {
+  let requestOptions = null;
+  globalThis.fetch = async (url, options) => {
     requestedUrl = String(url);
+    requestOptions = options;
     return new Response(JSON.stringify({ success: true }), {
       status: 200, headers: { "content-type": "application/json" }
     });
@@ -346,6 +348,15 @@ test("question handler uses the validated Apps Script deployment URL", async () 
     });
     assert.equal(response.status, 200);
     assert.equal(requestedUrl, deployment);
+    assert.equal(requestOptions.method, "POST");
+    assert.equal(requestOptions.redirect, "follow");
+    assert.equal(requestOptions.headers["content-type"], "text/plain;charset=utf-8");
+    const envelope = JSON.parse(requestOptions.body);
+    assert.equal(typeof envelope.__edge.timestamp, "string");
+    assert.match(envelope.__edge.visitor, /^[a-f0-9]{64}$/);
+    assert.match(envelope.__edge.nonce, /^[a-f0-9]{32}$/);
+    assert.equal(envelope.__edge.body, JSON.stringify({ action: "askQuestion", question: "test" }));
+    assert.match(envelope.__edge.signature, /^[a-f0-9]{64}$/);
   } finally {
     globalThis.fetch = originalFetch;
   }
