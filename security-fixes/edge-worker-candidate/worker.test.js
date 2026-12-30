@@ -299,6 +299,26 @@ test("egress rejects unusual IPv4 encodings and IPv6 literals before fetch", () 
   }
 });
 
+test("F-1183 DNS-rebinding-style public hostnames never trigger outbound fetch while pinning is unavailable", async () => {
+  const originalFetch = globalThis.fetch;
+  let outboundCalls = 0;
+  globalThis.fetch = async () => { outboundCalls++; throw new Error("outbound fetch must remain disabled"); };
+  try {
+    const secret = "test-only-secret-with-sufficient-length";
+    for (const url of ["http://127.0.0.1.nip.io/private", "https://127.0.0.1.sslip.io/metadata", "https://public-looking.example/rebind"]) {
+      assert.equal(validateDestination(url).ok, true, url);
+      const timestamp = String(Date.now());
+      const signature = await hmacHex(secret, timestamp + "\n" + url);
+      const response = await worker.fetch(new Request("https://worker.test/egress", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ timestamp, url, signature })
+      }), { EDGE_HMAC_SECRET: secret });
+      assert.equal(response.status, 503, url);
+      assert.deepEqual(await response.json(), { success: false, code: 0, error: "egress_disabled_pending_dns_pinning" });
+    }
+    assert.equal(outboundCalls, 0, "DNS-rebinding candidates must never reach fetch");
+  } finally { globalThis.fetch = originalFetch; }
+});
 test("question handler uses the validated Apps Script deployment URL", async () => {
   const originalFetch = globalThis.fetch;
   let requestedUrl = "";
