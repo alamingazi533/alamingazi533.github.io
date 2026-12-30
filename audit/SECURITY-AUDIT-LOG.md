@@ -1535,3 +1535,14 @@ Added a source regression assertion to `scripts/security-regression-audit.py`. T
 - **Verification boundary:** candidate source and regression tests updated; the new PR-head CI run must pass before this refinement is considered test-verified. The test harness uses an in-memory SQLite mock and does not prove deployed Cloudflare behavior, real SQLite persistence, or cross-location concurrency.
 - **Status:** F-1195 remains WARN/OPEN pending passing CI, generated-page/runtime validation, separately authorized Worker/Apps Script integration, replay test against the deployed isolated environment, and direct-origin bypass proof.
 - **Safety:** candidate branch only. No production Worker, Durable Object, secret, route, DNS, billing, Apps Script deployment/property/trigger, production Sheets/Drive data, email, or live site configuration was changed. PR #226 remains Draft and unmerged.
+
+
+## F-1210 — Isolated ScriptLock contention runtime evidence (2026-12-30)
+
+- **Environment:** brand-new disposable Apps Script project `Alamin Security Test`; synthetic harness only. No production Apps Script deployment, production spreadsheet, Drive file, email, live URL, or production trigger was used.
+- **Harness run ID:** `cd90588a-7585-4998-87c0-e3695e4082e1`.
+- **Observed result:** `CONTENTION_OBSERVED`; expected workers 12, observed 12, completed 12, lock timeouts 0, errors 0; 11 workers waited at least 50 ms; total wait 1,295 ms; maximum wait 486 ms; average wait 108 ms.
+- **Cleanup:** `isolatedLockTestCleanup` returned `{"status":"CLEANED"}`; only harness-prefixed ScriptProperties and triggers with handler `isolatedLockTestWorker_` were targeted.
+- **Interpretation:** PASS for the narrow claim that 12 synthetic executions in the disposable project contended on the same ScriptLock and all completed without timeout/error. This is not a measurement of production traffic or a proof of endpoint-level correctness, lock hold-time impact, or effectiveness of candidate lock-scope changes.
+- **Candidate source review:** the current candidate still contains multiple project-wide ScriptLock users; e.g. `publishScheduledPosts` retains its atomic sheet scan/notification-flag update under the lock and moves cache invalidation, snapshot and notifications outside it. Shared-sheet read/modify/write sections must remain atomic unless endpoint-specific concurrency tests prove a safe alternative.
+- **Disposition:** F-1210 remains **WARN / OPEN** pending mapping of representative production candidate critical sections to isolated endpoint-level overlap tests, bounded-timeout/failure-path tests, and lock wait/hold measurements for those paths. Do not infer production contention frequency from this synthetic wave. No production data, credentials, deployment, or live integrations were changed.
