@@ -855,6 +855,32 @@ test("F-1209 authenticated counter bridge resolves fixed policies for one atomic
   assert.equal(calls, 1);
 });
 
+test("F-1209 authenticated low-risk analytics counters fail open only when storage is unavailable", async () => {
+  const secret = "candidate-only-secret-with-sufficient-length";
+  const timestamp = String(Date.now());
+  const makeSignedRequest = async policyId => {
+    const requests = [{ policyId, bucketKey: "a".repeat(64), requestId: "b".repeat(32) }];
+    const canonical = timestamp + "\\n" + requests.map(item =>
+      [item.policyId, item.bucketKey, item.requestId].join("\\n")
+    ).join("\\n");
+    const signature = await hmacHex(secret, canonical);
+    return new Request("https://worker.test/internal/rate-counter", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ timestamp, requests, signature })
+    });
+  };
+  const analytics = await worker.fetch(await makeSignedRequest("visit"), { EDGE_HMAC_SECRET: secret });
+  assert.equal(analytics.status, 200);
+  assert.deepEqual(await analytics.json(), { allowed: true, remaining: null, degraded: true });
+
+  const security = await worker.fetch(await makeSignedRequest("registration_global"), { EDGE_HMAC_SECRET: secret });
+  assert.equal(security.status, 503);
+  assert.deepEqual(await security.json(), { error: "counter_unavailable" });
+
+  const mixed = await worker.fetch(await makeSignedRequest("review_mail"), { EDGE_HMAC_SECRET: secret });
+  assert.equal(mixed.status, 503);
+});
+
 test("F-1209 counter bridge rejects invalid MAC, unknown policy and raw identifiers before DO access", async () => {
   let calls = 0;
   const binding = {
