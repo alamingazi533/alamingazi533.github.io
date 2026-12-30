@@ -884,6 +884,49 @@ test("F-1209 authenticated low-risk analytics counters fail open only when stora
   assert.deepEqual(await review.json(), { allowed: true, remaining: null, degraded: true });
 });
 
+test("F-1209 authenticated counter bridge applies fail-open only to all-analytics batches when the bound DO returns 503", async () => {
+  const secret = "candidate-only-secret-with-sufficient-length";
+  const timestamp = String(Date.now());
+  const makeRequest = async policyIds => {
+    const requests = policyIds.map((policyId, index) => ({
+      policyId, bucketKey: String(index + 1).repeat(64),
+      requestId: (index + 1).toString(16).padStart(32, "0")
+    })).sort((a, b) => a.policyId.localeCompare(b.policyId));
+    const canonical = timestamp + "\\n" + requests.map(item =>
+      [item.policyId, item.bucketKey, item.requestId].join("\\n")
+    ).join("\\n");
+    const signature = await hmacHex(secret, canonical);
+    return new Request("https://worker.test/internal/rate-counter", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ timestamp, requests, signature })
+    });
+  };
+  const failingBinding = {
+    idFromName(name) { assert.equal(name, "global-security-counters"); return name; },
+    get() { return { async fetch() {
+      return new Response(JSON.stringify({ error: "counter_unavailable" }), { status: 503 });
+    }}; }
+  };
+
+  const analytics = await worker.fetch(await makeRequest(["visit"]), {
+    EDGE_HMAC_SECRET: secret, RATE_COUNTER: failingBinding
+  });
+  assert.equal(analytics.status, 200);
+  assert.deepEqual(await analytics.json(), { allowed: true, remaining: null, degraded: true });
+
+  const security = await worker.fetch(await makeRequest(["registration_global"]), {
+    EDGE_HMAC_SECRET: secret, RATE_COUNTER: failingBinding
+  });
+  assert.equal(security.status, 503);
+  assert.deepEqual(await security.json(), { error: "counter_unavailable" });
+
+  const mixed = await worker.fetch(await makeRequest(["visit", "registration_global"]), {
+    EDGE_HMAC_SECRET: secret, RATE_COUNTER: failingBinding
+  });
+  assert.equal(mixed.status, 503);
+  assert.deepEqual(await mixed.json(), { error: "counter_unavailable" });
+});
+
 test("F-1209 counter bridge rejects invalid MAC, unknown policy and raw identifiers before DO access", async () => {
   let calls = 0;
   const binding = {
