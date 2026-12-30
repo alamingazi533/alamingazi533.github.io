@@ -9,12 +9,13 @@
 - The Apps Script candidate verifies the envelope HMAC, timestamp, visitor-key shape, nonce, exact body hash and `askQuestion` action; it then consumes the one-time nonce through `/internal/consume-question` before dispatch. Direct, unsigned `askQuestion` POSTs are rejected.
 - `POST /internal/consume-question`: accepts only a fresh HMAC-signed nonce-consumption request from the Apps Script backend and atomically consumes that nonce in the Durable Object; replay attempts are rejected.
 - `POST /internal/consume-captcha`: accepts a fresh HMAC-signed CAPTCHA nonce from Apps Script and records it once in the same SQLite Durable Object for the six-hour CAPTCHA validity window.
+- `POST /internal/rate-counter`: accepts a signed batch of opaque HMAC-derived bucket keys and fixed policy IDs from the Apps Script counter bridge; limits and windows are resolved by the Worker registry, not supplied by the browser.
 - Browser origins are exact allowlist entries. No wildcard CORS.
 
 ## Required environment bindings/secrets
 
 - `EDGE_HMAC_SECRET`: high-entropy secret; provision independently in Worker secrets and Apps Script Script Properties. Never commit it.
-- Apps Script Script Properties must also set `EDGE_QUESTION_CONSUME_URL` to the exact Worker `/internal/consume-question` endpoint and `EDGE_QUESTION_URL` to the exact Worker `/api/question` endpoint. The generated post-page question form uses only `EDGE_QUESTION_URL` and fails closed when it is missing; it does not fall back to the direct Apps Script URL. The Apps Script candidate rejects the request if the consume endpoint or shared secret is missing.
+- Apps Script Script Properties are candidate-specific and must be configured consistently with the exact helper being tested: `EDGE_EGRESS_URL` for `/egress`, `EDGE_CONSUME_URL` for `/internal/consume-question`, `EDGE_CAPTCHA_CONSUME_URL` for `/internal/consume-captcha`, and `EDGE_RATE_COUNTER_URL` for `/internal/rate-counter`. The question-page routing patch separately expects `EDGE_QUESTION_URL` for `/api/question` and `EDGE_QUESTION_CONSUME_URL` for `/internal/consume-question`. Do not mix these names or combine snippets blindly: select one matching candidate revision, verify every property read in that exact Apps Script source, and keep all values in Script Properties only. Missing configuration must fail closed.
 - `APPS_SCRIPT_URL`: exact Apps Script deployment URL; do not place it in a public config file if that is undesirable.
 - `ALLOWED_ORIGINS`: exact comma-separated site origins.
 
@@ -30,8 +31,9 @@
 2. **F-1195:** the candidate Apps Script now verifies the timestamp, HMAC, body hash, visitor-key shape, nonce and action; it also consumes the one-time nonce through the Worker before dispatch and rejects direct unsigned `askQuestion` POSTs. The generated post-page JavaScript now sends `askQuestion` only to the configured `EDGE_QUESTION_URL`; it does not fall back to Apps Script. The separate `likePost` action continues using its existing Apps Script URL. Validate the generated page in an isolated candidate and test the deployed Worker/nonce-consumption path before considering closure.
 3. The Worker candidate now includes a SQLite Durable Object quota. This is a candidate mitigation for F-1195, not closure: verify the deployed binding, cross-location concurrency, persistence across restarts, alarm cleanup, quota exhaustion behavior, one-time nonce consumption/replay rejection, and direct Apps Script-origin bypass before marking PASS. The existing Apps Script CacheService counters elsewhere remain separate F-1209 concerns.
 4. The Worker is public. The single global Durable Object serializes quota checks across locations but is also a throughput dependency; benchmark expected traffic and monitor free-tier SQLite read/write/request limits. Add abuse monitoring and a tested operational alert path before production use. Do not rely on in-memory Worker state for counters.
-5. Apps Script -> Worker egress requests must sign `timestamp + newline + URL` with the same secret. The Apps Script helper is not included in this Worker-only candidate; do not call `/egress` without it.
-6. The question route follows redirects only to the fixed, validated Google Apps Script deployment URL because Apps Script ContentService may return a Google-hosted redirect. This is distinct from arbitrary user-supplied URL fetching.
+5. Apps Script -> Worker egress requests must sign `timestamp + newline + URL` with the same secret. The Apps Script helper is separate and must be tested in a disposable project; do not call `/egress` without it.
+6. F-1209's Apps Script counter bridge signs a canonical sorted batch and posts it to `/internal/rate-counter`; its Script Property is `EDGE_RATE_COUNTER_URL`. The Worker resolves fixed limits from `counter-policy.js`. Verify the exact Apps Script candidate reads this same property before testing.
+7. The question route follows redirects only to the fixed, validated Google Apps Script deployment URL because Apps Script ContentService may return a Google-hosted redirect. This is distinct from arbitrary user-supplied URL fetching.
 
 ## Tests
 
