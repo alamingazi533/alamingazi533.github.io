@@ -108,3 +108,25 @@ isolated code-and-test batch.
 - Tests added for a valid signed call with fixed policy resolution, invalid MAC, unknown policy, and raw identifier rejection.
 - Apps Script integration remains intentionally absent: no live handler call sites were edited. Before integration, implement server-side HMAC pseudonym generation with a separately scoped purpose string, request nonce generation, and signed POST transport; verify the exact current Apps Script property/secret handling and response semantics. Never put the shared secret in browser code.
 - The route remains publicly addressable but cryptographically gated. This is not a production-ready authorization boundary until secret provisioning, rotation, replay behavior, abuse monitoring, and Apps Script caller verification are reviewed.
+
+
+## 2026-12-30 — Candidate implementation reconciliation (exact PR head f9093118)
+
+The earlier “inventory only / not wired” statements above are historical and are superseded for the current PR candidate by the implementation review below. This does **not** mean F-1209 is production-closed.
+
+### Current candidate wiring verified
+
+- Apps Script candidate now has a signed batch bridge: `consumeDurableCountersStatusCandidate_()` reads `EDGE_RATE_COUNTER_URL` and `EDGE_HMAC_SECRET`, accepts only fixed allowlisted policy IDs, derives purpose-scoped opaque HMAC bucket keys, creates unique request IDs, signs a canonical timestamped batch, disables redirects, and returns only `allowed`, `limited`, or `unavailable`.
+- Worker route `POST /internal/rate-counter` verifies the signature/freshness, resolves fixed numeric policy values from `counter-policy.js`, rejects unknown policies/raw identifiers, and calls the private `RATE_COUNTER` binding. The Durable Object performs bounded atomic count-and-insert operations in SQLite and fails closed on storage errors.
+- Candidate Apps Script call sites now use the durable bridge for CAPTCHA issuance; registration global and identity attempts; receipt global and per-application attempts; the fixed `globalRateLimited_()` policies (registration, review/mail, post view/click, question/comment/applicant mail, status lookup, subscription confirmation, subscribe, visit, visit-duration, and search-report refresh); admin password failures; TOTP failures; and password-reset sends.
+- A source scan of the exact candidate found the remaining ScriptCache reads/writes are performance response caching (`searchReport`, approved comment counts, `cachedJsonOut`) plus cache invalidation/cleanup. No active `capused_`, `captcha_issue_recent_v1`, `reg_rl_`, `receipt_all_`, `receipt_id_`, `otp_fail`, or `reset_sends` enforcement counter remains. The `adm_fail` occurrence is cleanup after successful password reset, not an active limiter.
+- Low-risk analytics policies preserve their prior fail-open behavior only when the durable bridge is unavailable; security-sensitive policies fail closed. Unknown or mismatched policy calls are rejected rather than letting callers select their own limit/window.
+
+### Candidate tests and residual requirements
+
+- The current Worker suite contains coverage for concurrent atomic boundaries, policy/bucket isolation, replay and malformed inputs, storage failure, fixed-policy signed bridge behavior, fail-open analytics policy behavior, stale MAC requests, exact rolling-window expiry, alarm cleanup, batch atomicity/rollback, and Apps Script bridge request signing.
+- The latest exact-head CI for `f9093118b077b1deb42a41310a59a88da2162987` passed all five workflows (Worker unit tests, workflow security policy, site safety, Lighthouse, and throttled LCP verification).
+- These are candidate/unit and source-level checks. Real Cloudflare SQLite Durable Object restart/persistence, deployed cross-isolate concurrency, alarm behavior, and disposable Apps Script execution/property wiring have not yet been proven end-to-end. Verify policy values against every handler's legacy semantics and validate all failure modes before production migration.
+- No production Worker, Apps Script deployment, Script Properties, CacheService, Sheets, Drive, secrets, triggers, DNS, or live website was changed.
+
+**Disposition: F-1209 remains WARN / OPEN pending disposable deployed Durable Object + Apps Script runtime validation and separate safety review.**
