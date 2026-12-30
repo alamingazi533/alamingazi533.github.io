@@ -185,7 +185,7 @@ test("F-1209 TOTP and password-reset-send policies are explicitly allowlisted an
     assert.equal(calls.length, 1);
     const sent = JSON.parse(calls[0].options.payload);
     assert.equal(sent.requests[0].policyId, policyId);
-    assert.equal(sent.requests[0].bucketKey, hmac("edge-counter-bucket:v1\\n" + policyId + "\\ntest-identity"));
+    assert.equal(sent.requests[0].bucketKey, hmac("edge-counter-bucket:v1\n" + policyId + "\ntest-identity"));
     assert.equal("limit" in sent.requests[0], false);
     assert.equal("windowSeconds" in sent.requests[0], false);
   }
