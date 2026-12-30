@@ -281,7 +281,7 @@ function consumeDurableCountersStatusCandidate_(entries) {
     }
     seen[policyId] = true;
     const requestId = Utilities.getUuid().replace(/-/g, "").toLowerCase();
-    const bucketKey = edgeCounterHmac_("bucket\n" + policyId + "\n" + identity, config.secret);
+    const bucketKey = edgeCounterHmac_("edge-counter-bucket:v1\n" + policyId + "\n" + identity, config.secret);
     requests.push({policyId: policyId, bucketKey: bucketKey, requestId: requestId});
   }
   requests.sort(function(a, b) { return a.policyId < b.policyId ? -1 : (a.policyId > b.policyId ? 1 : 0); });
