@@ -22,6 +22,11 @@ const F1210_TEST = {
   workerHandler: "f1210IsolatedWorker_"
 };
 
+function f1210LogResult_(name, result) {
+  Logger.log("[F-1210] " + name + " => " + JSON.stringify(result));
+  return result;
+}
+
 function f1210TestReset() {
   f1210TestCleanup();
   const p = PropertiesService.getScriptProperties();
@@ -34,7 +39,7 @@ function f1210TestReset() {
     [F1210_TEST.prefix + "errors"]: "[]",
     [F1210_TEST.prefix + "started"]: new Date().toISOString()
   }, false);
-  return {status:"RESET", runId:p.getProperty(F1210_TEST.prefix+"run"), workers:F1210_TEST.workers};
+  return f1210LogResult_("RESET", {status:"RESET", runId:p.getProperty(F1210_TEST.prefix+"run"), workers:F1210_TEST.workers});
 }
 
 function f1210TestStartConcurrentWave() {
@@ -46,7 +51,7 @@ function f1210TestStartConcurrentWave() {
       .timeBased().after(1000 + (i % 4) * 100).create().getUniqueId());
   }
   p.setProperty(F1210_TEST.prefix+"triggerIds", JSON.stringify(ids));
-  return {status:"SCHEDULED", expected:F1210_TEST.workers, triggerIds:ids};
+  return f1210LogResult_("START_CONCURRENT_WAVE", {status:"SCHEDULED", expected:F1210_TEST.workers, triggerIds:ids});
 }
 
 function f1210IsolatedWorker_() {
@@ -84,14 +89,14 @@ function f1210TestCollectConcurrentWave() {
   const waits=JSON.parse(p.getProperty(F1210_TEST.prefix+"waits")||"[]");
   const errors=JSON.parse(p.getProperty(F1210_TEST.prefix+"errors")||"[]");
   const values=waits.map(x=>x.waitMs).sort((a,b)=>a-b);
-  return {
+  return f1210LogResult_("COLLECT_CONCURRENT_WAVE", {
     status:completed===expected && errors.length===0 && Number(p.getProperty(F1210_TEST.prefix+"counter"))===expected ? "PASS" : "PENDING_OR_FAIL",
     expected,completed,counter:Number(p.getProperty(F1210_TEST.prefix+"counter")||0),
     acquired:waits.length,errors,
     minWaitMs:values.length?values[0]:null,
     maxWaitMs:values.length?values[values.length-1]:null,
     averageWaitMs:values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length):null
-  };
+  });
 }
 
 /** Bounded timeout: hold ScriptLock and confirm tryLock(1) refuses access. */
@@ -100,8 +105,8 @@ function f1210TestBoundedTimeout() {
   lock.waitLock(5000);
   try {
     const acquired=lock.tryLock(1);
-    if (acquired) { lock.releaseLock(); return {status:"FAIL",reason:"same execution unexpectedly reacquired lock"}; }
-    return {status:"PASS", result:"busy lock was not acquired within 1ms; caller must fail closed"};
+    if (acquired) { lock.releaseLock(); return f1210LogResult_("BOUNDED_TIMEOUT", {status:"FAIL",reason:"same execution unexpectedly reacquired lock"}); }
+    return f1210LogResult_("BOUNDED_TIMEOUT", {status:"PASS", result:"busy lock was not acquired within 1ms; caller must fail closed"});
   } finally {
     lock.releaseLock();
   }
@@ -121,7 +126,7 @@ function f1210TestExceptionRelease() {
   }
   const reacquired=lock.tryLock(1000);
   if (reacquired) lock.releaseLock();
-  return {status:injected && reacquired ? "PASS":"FAIL", injectedExceptionObserved:injected, subsequentAcquisition:reacquired};
+  return f1210LogResult_("EXCEPTION_RELEASE", {status:injected && reacquired ? "PASS":"FAIL", injectedExceptionObserved:injected, subsequentAcquisition:reacquired});
 }
 
 function f1210TestCleanup() {
@@ -134,5 +139,5 @@ function f1210TestCleanup() {
     }
   });
   Object.keys(p.getProperties()).filter(k=>k.indexOf(F1210_TEST.prefix)===0).forEach(k=>p.deleteProperty(k));
-  return {status:"CLEANED",deletedTriggers:deleted};
+  return f1210LogResult_("CLEANUP", {status:"CLEANED",deletedTriggers:deleted});
 }
