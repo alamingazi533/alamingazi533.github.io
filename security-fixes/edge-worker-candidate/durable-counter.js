@@ -11,6 +11,7 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
 export class AtomicRateCounter {
   constructor(state) {
     this.state = state;
+    this.alarmSetup = null;
     this.ready = Promise.resolve().then(() => state.blockConcurrencyWhile(() => {
       state.storage.sql.exec(
         "CREATE TABLE IF NOT EXISTS rate_counter_events (policy_id TEXT NOT NULL, bucket_key TEXT NOT NULL, request_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(policy_id, request_id))"
@@ -73,8 +74,8 @@ export class AtomicRateCounter {
           if (count >= item.limit) return json({ allowed: false, deniedPolicy: item.policyId, remaining: 0 }, 429);
           decisions.push({ ...item, count });
         }
-        // No awaits between validation and inserts: the whole batch is serialized
-        // by blockConcurrencyWhile, and any SQL failure is surfaced as unavailable.
+        // No awaits between quota checks and inserts: the synchronous SQL section
+        // runs to completion in one DO turn before another request can interleave.
         this.state.storage.transactionSync(() => {
           for (const item of decisions) {
             sql.exec(
@@ -83,9 +84,21 @@ export class AtomicRateCounter {
             );
           }
         });
-        if (await this.state.storage.getAlarm() === null) {
-          const maxWindow = Math.max(...items.map(item => item.windowSeconds));
-          await this.state.storage.setAlarm(now + maxWindow * 1000);
+        // Coalesce concurrent alarm checks. The quota event is already committed;
+        // an alarm API failure must not turn that committed consume into a 503,
+        // which would make a client retry look like a failed request/replay.
+        if (!this.alarmSetup) {
+          this.alarmSetup = (async () => {
+            if (await this.state.storage.getAlarm() === null) {
+              const maxWindow = Math.max(...items.map(item => item.windowSeconds));
+              await this.state.storage.setAlarm(now + maxWindow * 1000);
+            }
+          })().finally(() => { this.alarmSetup = null; });
+        }
+        try {
+          await this.alarmSetup;
+        } catch (alarmError) {
+          console.error("rate_counter_alarm_schedule_failed", alarmError);
         }
         return json({ allowed: true, remaining: Math.min(...decisions.map(item => item.limit - item.count - 1)) });
       }
