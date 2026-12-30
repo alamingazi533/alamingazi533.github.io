@@ -50,7 +50,9 @@ export class AtomicRateCounter {
 
     try {
       await this.ready;
-      return await this.state.blockConcurrencyWhile(async () => {
+      // DO storage SQL statements are synchronous. Keep the quota check and
+      // inserts in one uninterrupted turn; blockConcurrencyWhile is only for init.
+      {
         const sql = this.state.storage.sql;
         const now = Date.now();
         const decisions = [];
@@ -86,7 +88,7 @@ export class AtomicRateCounter {
           await this.state.storage.setAlarm(now + maxWindow * 1000);
         }
         return json({ allowed: true, remaining: Math.min(...decisions.map(item => item.limit - item.count - 1)) });
-      });
+      }
     } catch (_) {
       return json({ error: "counter_state_unavailable" }, 503);
     }
