@@ -17,7 +17,7 @@ const F1210_TEST = {
   workerHandler: "f1210IsolatedWorker_",
   timeoutHolderHandler: "f1210TimeoutHolder_",
   timeoutCheckerHandler: "f1210TimeoutChecker_",
-  timeoutHoldMs: 15000
+  timeoutHoldMs: 30000
 };
 
 function f1210LogResult_(name, result) {
@@ -140,7 +140,7 @@ function f1210TestStartBoundedTimeout() {
   const holderId = ScriptApp.newTrigger(F1210_TEST.timeoutHolderHandler)
     .timeBased().after(1000).create().getUniqueId();
   const checkerId = ScriptApp.newTrigger(F1210_TEST.timeoutCheckerHandler)
-    .timeBased().after(3000).create().getUniqueId();
+    .timeBased().after(1000).create().getUniqueId();
   f1210RememberTriggerIds_([holderId, checkerId]);
   return f1210LogResult_("START_BOUNDED_TIMEOUT", {
     status: "SCHEDULED", holderId, checkerId,
@@ -158,7 +158,13 @@ function f1210TimeoutHolder_() {
     p.setProperty(F1210_TEST.prefix + "timeoutHolder", JSON.stringify({
       acquiredAt: Date.now(), runId: p.getProperty(F1210_TEST.prefix + "run")
     }));
-    Utilities.sleep(F1210_TEST.timeoutHoldMs);
+    // Hold until the independent checker records its result, rather than
+    // assuming the trigger scheduler starts it within a fixed time window.
+    const checkerDeadline = Date.now() + F1210_TEST.timeoutHoldMs;
+    while (Date.now() < checkerDeadline &&
+           !p.getProperty(F1210_TEST.prefix + "timeoutResult")) {
+      Utilities.sleep(200);
+    }
   } catch (e) {
     p.setProperty(F1210_TEST.prefix + "timeoutHolder", JSON.stringify({
       error: String(e && e.message || e), runId: p.getProperty(F1210_TEST.prefix + "run")
@@ -171,7 +177,7 @@ function f1210TimeoutHolder_() {
 
 function f1210TimeoutChecker_() {
   const p = PropertiesService.getScriptProperties();
-  const deadline = Date.now() + 10000;
+  const deadline = Date.now() + 25000;
   let holder = null;
   while (Date.now() < deadline) {
     const raw = p.getProperty(F1210_TEST.prefix + "timeoutHolder");
@@ -188,12 +194,6 @@ function f1210TimeoutChecker_() {
     return;
   }
   const elapsedMs = Date.now() - holder.acquiredAt;
-  if (elapsedMs >= F1210_TEST.timeoutHoldMs) {
-    const result = {status: "INCONCLUSIVE", reason: "checker ran after holder release window", elapsedMs};
-    p.setProperty(F1210_TEST.prefix + "timeoutResult", JSON.stringify(result));
-    Logger.log("[F-1210] TIMEOUT_CHECK => " + JSON.stringify(result));
-    return;
-  }
   const lock = LockService.getScriptLock();
   const acquired = lock.tryLock(250);
   if (acquired) lock.releaseLock();
