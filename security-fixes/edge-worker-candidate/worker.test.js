@@ -892,9 +892,9 @@ test("F-1209 authenticated counter bridge applies fail-open only to all-analytic
       policyId, bucketKey: String(index + 1).repeat(64),
       requestId: (index + 1).toString(16).padStart(32, "0")
     })).sort((a, b) => a.policyId.localeCompare(b.policyId));
-    const canonical = timestamp + "\\n" + requests.map(item =>
-      [item.policyId, item.bucketKey, item.requestId].join("\\n")
-    ).join("\\n");
+    const canonical = timestamp + "\n" + requests.map(item =>
+      [item.policyId, item.bucketKey, item.requestId].join("\n")
+    ).join("\n");
     const signature = await hmacHex(secret, canonical);
     return new Request("https://worker.test/internal/rate-counter", {
       method: "POST", headers: { "content-type": "application/json" },
