@@ -176,3 +176,26 @@ test("F-1209 receipt recovery reserves global and per-application quotas in one 
     { policyId: "receipt_application", identity: "APP-43806720" }
   ]]));
 });
+
+
+test("F-1209 TOTP and password-reset-send policies are explicitly allowlisted and signed by the bridge", () => {
+  for (const policyId of ["totp_failure", "password_reset_send"]) {
+    const { context, calls } = makeContext();
+    assert.equal(context.consumeDurableCounterCandidate_(policyId, "test-identity"), true);
+    assert.equal(calls.length, 1);
+    const sent = JSON.parse(calls[0].options.payload);
+    assert.equal(sent.requests[0].policyId, policyId);
+    assert.equal(sent.requests[0].bucketKey, hmac("edge-counter-bucket:v1\\n" + policyId + "\\ntest-identity"));
+    assert.equal("limit" in sent.requests[0], false);
+    assert.equal("windowSeconds" in sent.requests[0], false);
+  }
+});
+
+test("F-1209 TOTP and password-reset-send bridge requests fail closed on unavailable counters", () => {
+  for (const policyId of ["totp_failure", "password_reset_send"]) {
+    for (const config of [{ status: 503 }, { throws: true }, { status: 429, body: '{"allowed":false}' }]) {
+      const { context } = makeContext(config);
+      assert.equal(context.consumeDurableCounterCandidate_(policyId, "test-identity"), false);
+    }
+  }
+});
