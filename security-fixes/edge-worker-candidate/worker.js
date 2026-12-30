@@ -404,6 +404,9 @@ async function handleAtomicCounter(request, env) {
     });
     const payload = await result.json().catch(() => ({}));
     if (result.status === 429) return json({ allowed: false, remaining: 0 }, 429);
+    // Preserve the Durable Object replay decision; do not disguise a client
+    // replay as an infrastructure outage.
+    if (result.status === 409 && payload.error === "request_replayed") return json({ error: "request_replayed" }, 409);
     if (!result.ok || payload.allowed !== true) return json({ error: "counter_unavailable" }, 503);
     return json({ allowed: true, remaining: payload.remaining });
   } catch (_) { return json({ error: "counter_unavailable" }, 503); }
@@ -435,9 +438,14 @@ async function handleEgress(request, env) {
   const checked = validateDestination(url);
   if (!checked.ok) return json({ error: "destination_not_allowed", reason: checked.reason }, 400);
 
+  // Fail closed until an egress provider can resolve, validate, and pin the
+  // destination IP for the actual connection. A hostname-only check followed
+  // by global fetch does not prove DNS-rebinding resistance (for example, nip.io).
+  // Keep this route unavailable rather than treating platform fetch behavior as
+  // a complete SSRF boundary.
+  return json({ success: false, code: 0, error: "egress_disabled_pending_dns_pinning" }, 503);
+
   try {
-    // Cloudflare global fetch blocks direct IP literals and DNS names resolving
-    // to private, loopback, link-local, broadcast, or internal Cloudflare IPs.
     // Redirects are intentionally not followed; each hop must be reviewed separately.
     const response = await fetch(checked.url.toString(), {
       method: "GET",
