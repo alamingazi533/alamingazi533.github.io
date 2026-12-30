@@ -35,7 +35,9 @@ The generic helper resolves these to a fixed local map and forwards only the pol
 
 ## Remaining scope — not migrated / not proven
 
-- The candidate policy registry contains `totp_failure` and `password_reset_send`, but this source review did not establish that the complete TOTP and password-reset failure/send paths call the durable bridge. Registry presence is not integration evidence. Keep both out of the completed-migration count until their exact handler paths and semantics are traced and tested.
+- **TOTP failure is wired to the durable bridge:** in the `login` action, after a failed `totpVerify_`, the code calls `consumeDurableCountersStatusCandidate_` with policy `totp_failure` and identity `admin-totp:<epoch>`. The configured policy is 5 attempts per 600 seconds; a limited result returns `locked`, and an unavailable result returns `temporarily unavailable`. A successful TOTP rotates the epoch, clearing the prior bucket scope. This is static call-site evidence, not a deployed Apps Script integration test.
+- **Password-reset send is wired to the durable bridge:** in `sendResetCode`, after CAPTCHA validation/consumption and the existing 60-second cooldown check, the code calls the bridge with policy `password_reset_send` and identity `global-reset-code`. The configured policy is 5 sends per 3600 seconds; limited returns `too many`, unavailable returns `temporarily unavailable`. The existing project ScriptLock protects the surrounding reservation flow. This is static call-site evidence, not a deployed Apps Script integration test.
+- `resetPassword` does not use the `password_reset_send` policy: it has a separate OTP-tries counter in Script Properties under the project lock. This distinction should remain explicit; do not claim the OTP verification-attempt counter was migrated.
 - The reader-question quota is separately handled by the Worker question limiter; this review does not establish a trusted per-visitor identity for the Apps Script public endpoint. That remains F-1195, not a reason to count `reader_question` as an integrated generic Apps Script counter.
 - The source still has five `CacheService.getScriptCache()` references (lines 3938, 4112, 5561, 5678, 5713 in this exact source). They are not all enforcement counters: line 3938 is a search-report response cache; line 4112 and line 5678 require contextual classification before any deletion; lines 5561 and 5713 are cache cleanup/invalidation operations. Do not remove these wholesale.
 - The source has 47 `LockService.getScriptLock()` references and two `getUserLock()` references. These protect multiple non-counter sheet, payment, backup, and mutation critical sections. Their presence is not proof that all rate counters still use locks, nor is it authorization to remove locks. F-1210 remains a separate contention/runtime-validation finding.
@@ -46,10 +48,11 @@ The Worker policy registry includes `failClosed` metadata, but the current gener
 
 ## Required next steps
 
-1. Trace the exact TOTP and password-reset call sites and confirm their current lockout/send semantics before adding migrations.
-2. Classify the remaining CacheService reads individually; preserve response caches and cleanup behavior.
-3. Add integration tests for each migrated Apps Script call site using a disposable Apps Script project and real Worker/SQLite Durable Object, including exact N/N+1 boundaries, concurrent batches, expiry, replay, unavailable storage, and no CacheService fallback.
-4. Resolve the policy outage behavior for each policy and test it.
-5. Keep F-1209 WARN/OPEN until the above evidence exists. Static source mapping and Node VM tests do not establish deployed Apps Script integration or production durability.
+1. Keep the TOTP and password-reset-send mappings as statically verified candidate call sites; add disposable Apps Script integration tests for valid/invalid TOTP, epoch rotation, reset CAPTCHA/cooldown, exact N/N+1 limits, and unavailable Worker behavior.
+2. Separately assess the `resetPassword` OTP-tries Script Properties counter. Do not migrate it without confirming lockout semantics, persistence/quota constraints, and recovery behavior.
+3. Classify the remaining CacheService reads individually; preserve response caches and cleanup behavior.
+4. Add integration tests for every migrated Apps Script call site using a disposable Apps Script project and real Worker/SQLite Durable Object, including exact N/N+1 boundaries, concurrent batches, expiry, replay, unavailable storage, and no CacheService fallback.
+5. Resolve the policy outage behavior for each policy and test it.
+6. Keep F-1209 WARN/OPEN until the above evidence exists. Static source mapping and Node VM tests do not establish deployed Apps Script integration or production durability.
 
 No production Apps Script, Script Properties, triggers, Sheets, Drive data, Worker routes, or production deployment was changed during this review.
