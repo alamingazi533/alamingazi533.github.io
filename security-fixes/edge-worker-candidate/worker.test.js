@@ -229,7 +229,7 @@ test("egress handler authenticates timestamp and URL, then fails closed pending 
       body: JSON.stringify({ timestamp, url, signature: "0".repeat(64) })
     }), { EDGE_HMAC_SECRET: secret });
     assert.equal(bad.status, 401);
-    assert.equal(outboundCalls, 1);
+    assert.equal(outboundCalls, 0, "invalid signatures must never trigger outbound fetch");
   } finally {
     globalThis.fetch = originalFetch;
   }
