@@ -323,6 +323,55 @@ async function handleQuestionNonceConsume(request, env) {
 }
 
 
+/**
+ * Isolated-test-only nonce reservation bridge.
+ * HMAC-authenticated Apps Script caller; never accepts browser requests.
+ * Request MAC: timestamp + "\nreserve\n" + visitor + "\n" + nonce
+ */
+async function handleTestQuestionNonceReserve(request, env) {
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  if (!isConfiguredSecret(env.EDGE_HMAC_SECRET) || !env.QUESTION_LIMITER) {
+    return json({ error: "not_configured" }, 503);
+  }
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength !== null && !isValidContentLength(declaredLength)) {
+    return json({ error: "payload_too_large" }, 413);
+  }
+  let raw;
+  try { raw = await readTextLimited(request.body, 4096); }
+  catch (_) { return json({ error: "payload_too_large" }, 413); }
+  let input;
+  try { input = JSON.parse(raw); } catch (_) { return json({ error: "invalid_json" }, 400); }
+  const timestamp = String(input?.timestamp || "");
+  const visitor = String(input?.visitor || "");
+  const nonce = String(input?.nonce || "");
+  if (!isFreshTimestamp(timestamp) ||
+      !/^[a-f0-9]{64}$/.test(visitor) ||
+      !/^[a-f0-9]{32}$/.test(nonce)) {
+    return json({ error: "invalid_request" }, 400);
+  }
+  const expected = await hmacHex(
+    env.EDGE_HMAC_SECRET,
+    timestamp + "\nreserve\n" + visitor + "\n" + nonce
+  );
+  if (!safeEqual(expected, input.signature)) return json({ error: "unauthorized" }, 401);
+  try {
+    const limiter = env.QUESTION_LIMITER.get(
+      env.QUESTION_LIMITER.idFromName("global-reader-question-quota")
+    );
+    const result = await limiter.fetch("https://question-limiter/reserve-test", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "reserve", visitor, nonce })
+    });
+    const payload = await result.json().catch(() => ({}));
+    if (!result.ok) return json(payload, result.status);
+    return json({ allowed: payload.allowed === true, remaining: payload.remaining, testOnly: true });
+  } catch (_) {
+    return json({ error: "quota_unavailable" }, 503);
+  }
+}
+
 async function handleCaptchaNonceConsume(request, env) {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   if (!isConfiguredSecret(env.EDGE_HMAC_SECRET) || !env.QUESTION_LIMITER) {
@@ -478,6 +527,7 @@ export default {
     }
     if (url.pathname === "/egress") return handleEgress(request, env);
     if (url.pathname === "/internal/rate-counter") return handleAtomicCounter(request, env);
+    if (url.pathname === "/internal/test-reserve-question") return handleTestQuestionNonceReserve(request, env);
     if (url.pathname === "/internal/consume-question") return handleQuestionNonceConsume(request, env);
     if (url.pathname === "/internal/consume-captcha") return handleCaptchaNonceConsume(request, env);
     return json({ error: "not_found" }, 404);
