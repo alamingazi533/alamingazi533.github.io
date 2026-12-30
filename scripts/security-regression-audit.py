@@ -24,7 +24,7 @@ check("Durable Counter bridge exists, pseudonymizes identities, signs fixed-poli
     and 'endpointMatch = /^https:' in gs
     and 'questionMatch = /^https:' in gs
     and 'endpointMatch[1].toLowerCase() !== questionMatch[1].toLowerCase()' in gs
-    and 'bucket\\n' in gs
+    and 'edge-counter-bucket:v1\\n' in gs
     and 'Utilities.computeHmacSha256Signature' in gs
     and 'followRedirects: false' in gs
     and 'if (code === 429) return "limited"' in gs
