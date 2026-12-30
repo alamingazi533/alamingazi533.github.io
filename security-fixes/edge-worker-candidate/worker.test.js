@@ -1302,8 +1302,8 @@ test("F-1209 standalone and embedded Apps Script policy allowlists match the Wor
   const standaloneStart = standalone.indexOf("var EDGE_COUNTER_POLICY_IDS_ = Object.freeze({");
   const embeddedBlock = embedded.slice(embeddedStart, embedded.indexOf("});", embeddedStart) + 3);
   const standaloneBlock = standalone.slice(standaloneStart, standalone.indexOf("});", standaloneStart) + 3);
-  const extractTrueKeys = source => [...source.matchAll(/\\b([a-z][a-z0-9_]+)\\s*:\\s*true\\b/g)].map(match => match[1]).sort();
-  const workerKeys = [...policySource.matchAll(/^\\s*([a-z][a-z0-9_]+):\\s*\\{/gm)].map(match => match[1]).filter(key => key !== "reader_question").sort();
+  const extractTrueKeys = source => [...source.matchAll(/\b([a-z][a-z0-9_]+)\s*:\s*true\b/g)].map(match => match[1]).sort();
+  const workerKeys = [...policySource.matchAll(/^\s*([a-z][a-z0-9_]+):\s*\{/gm)].map(match => match[1]).filter(key => key !== "reader_question").sort();
   assert.notEqual(embeddedStart, -1);
   assert.notEqual(standaloneStart, -1);
   assert.deepEqual(extractTrueKeys(embeddedBlock), workerKeys);
@@ -1357,7 +1357,7 @@ test("F-1209 Apps Script Durable Counter bridge signs pseudonymous fixed-policy 
   assert.equal(captured.options.followRedirects, false);
   assert.deepEqual(captured.body.requests.map(x => x.policyId), ["receipt_application", "receipt_global"]);
   assert.ok(captured.body.requests.every(x => /^[a-f0-9]{64}$/.test(x.bucketKey)));
-  const expectedBucket = crypto.createHmac("sha256", secret).update("edge-counter-bucket:v1\\nreceipt_application\\nAPP-PRIVATE-123", "utf8").digest("hex");
+  const expectedBucket = crypto.createHmac("sha256", secret).update("edge-counter-bucket:v1\nreceipt_application\nAPP-PRIVATE-123", "utf8").digest("hex");
   assert.equal(captured.body.requests.find(x => x.policyId === "receipt_application").bucketKey, expectedBucket, "Apps Script bucket derivation must use the versioned namespace");
   assert.ok(captured.body.requests.every(x => /^[a-f0-9]{32}$/.test(x.requestId)));
   assert.equal(JSON.stringify(captured.body).includes("APP-PRIVATE-123"), false);
@@ -1445,7 +1445,7 @@ test("F-1209 Apps Script Durable Counter bridge signs pseudonymous fixed-policy 
   assert.equal(captured.options.followRedirects, false);
   assert.deepEqual(captured.body.requests.map(x => x.policyId), ["receipt_application", "receipt_global"]);
   assert.ok(captured.body.requests.every(x => /^[a-f0-9]{64}$/.test(x.bucketKey)));
-  const expectedBucket = crypto.createHmac("sha256", secret).update("edge-counter-bucket:v1\\nreceipt_application\\nAPP-PRIVATE-123", "utf8").digest("hex");
+  const expectedBucket = crypto.createHmac("sha256", secret).update("edge-counter-bucket:v1\nreceipt_application\nAPP-PRIVATE-123", "utf8").digest("hex");
   assert.equal(captured.body.requests.find(x => x.policyId === "receipt_application").bucketKey, expectedBucket, "Apps Script bucket derivation must use the versioned namespace");
   assert.ok(captured.body.requests.every(x => /^[a-f0-9]{32}$/.test(x.requestId)));
   assert.equal(JSON.stringify(captured.body).includes("APP-PRIVATE-123"), false);
