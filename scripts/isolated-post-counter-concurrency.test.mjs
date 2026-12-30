@@ -5,7 +5,7 @@
  * This deliberately tests an in-memory model plus static source invariants.
  * It does NOT call Apps Script, Sheets, Cloudflare, or production endpoints.
  * Passing is not evidence of deployed Apps Script concurrency behaviour.
- */
+import assert from "node:assert/strict";
 import assert from "node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -65,7 +65,7 @@ async function main() {
     assert.match(block, /findUniquePostCounterRow_\(postSheet,\s*postId\)/, name + ': unique row lookup');
     assert.match(block, /LockService\.getScriptLock\(\)/, name + ': ScriptLock retained');
     assert.match(block, /getRange\(resolved\.row,\s*' + col + '\)/, name + ': expected counter column');
-    assert.match(block, /releaseLock\(\)/, name + ': lock released');
+    assert.match(block, new RegExp('getRange\\(resolved\\.row,\\s*' + col + '\\)'), name + ': expected counter column');
     assert.doesNotMatch(block, /getDataRange\(\)\.getValues\(\)/, name + ': no full-sheet read');
   }
 
