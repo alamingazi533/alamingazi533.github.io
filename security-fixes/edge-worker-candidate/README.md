@@ -52,3 +52,14 @@ Cloudflare documents SQLite-backed Durable Objects as available on the Workers F
 ## No production actions
 
 No account, zone, DNS route, Worker secret, Apps Script property, deployment, Sheet, Drive file, or live website route was created or modified.
+
+## F-1209 binding/property reconciliation (current candidate source)
+
+The exact current candidate uses **two separate Durable Object bindings** in `wrangler.toml`:
+
+- `QUESTION_LIMITER` → `QuestionRateLimiter` for reader-question quotas and one-time question/CAPTCHA nonce consumption.
+- `RATE_COUNTER` → `AtomicRateCounter` for the signed F-1209 policy-counter bridge.
+
+Both class migrations are declared in the same file (`v1` and `v2`). Do not configure only `QUESTION_LIMITER` when testing F-1209; the Worker returns HTTP 503 if `RATE_COUNTER` is absent. The Apps Script bridge reads exactly `EDGE_RATE_COUNTER_URL` and `EDGE_HMAC_SECRET` from Script Properties. The F-1209 Worker endpoint is exactly `/internal/rate-counter` on the candidate Worker origin. The `EDGE_EGRESS_URL`, `EDGE_CONSUME_URL`, `EDGE_CAPTCHA_CONSUME_URL`, `EDGE_QUESTION_URL`, and `EDGE_QUESTION_CONSUME_URL` names belong to separate helper paths/revisions and are not substitutes for `EDGE_RATE_COUNTER_URL`.
+
+This section is authoritative for the current `wrangler.toml`, `worker.js`, and `AppsScript-Durable-Counter-Bridge-CANDIDATE.gs` files. Bindings and properties remain candidate-only; none should be added to production before the isolated integration and safety reviews pass.
