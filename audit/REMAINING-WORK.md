@@ -1,11 +1,18 @@
 # Active Remaining Work — PR #226
 
-Last reconciled: 2026-12-31
+Last reconciled: 2026-12-31 10:16 +06:00
 PR: https://github.com/alamingazi533/alamingazi533.github.io/pull/226
 Branch: `audit/final-remediation-batch-2026-12-27`
-Current candidate head: `a6835d901d31d347cfe49b6a21b20905c00cc9ed`
+Current candidate head: `ca6ec1ed85027ca5ec6c2b7f18160de095711e57`
 
 This file lists unfinished work only. Earlier verification history is retained below. Do not rerun completed checks unless relevant code changes or a workflow fails.
+
+## Latest candidate regression evidence — 2026-12-31
+
+- Commit `14390f6bf8a31ab1b138c1cc3a2b175e5bd1d596` added `apps-script-question-envelope.test.js`: six source-level tests for signed-envelope acceptance, tampering/stale timestamp/action rejection, nonce consumption, fail-closed Worker errors/redirects, and the direct unsigned `askQuestion` guard.
+- Edge Worker Candidate Unit Tests run [52890714918](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52890714918) completed **SUCCESS** on that test commit.
+- Commit `ca6ec1ed85027ca5ec6c2b7f18160de095711e57` updates the documented test command to `node --test security-fixes/edge-worker-candidate/*.test.js` and describes the new suite. This docs-only commit has not yet returned a separate workflow run.
+- These tests execute extracted Apps Script candidate functions in an isolated Node VM. They are source-level regression tests, not a live Apps Script runtime or deployed Worker→Apps Script integration test. F-1195 therefore remains OPEN.
 
 ## Latest exact-head verification — 2026-12-31
 
@@ -33,7 +40,7 @@ The passing run explicitly reports `SYNTHETIC_MODEL_AND_STATIC_SOURCE_ONLY`: 80 
 ### Active blockers
 
 1. **F-1183 — SSRF / DNS rebinding:** egress remains disabled and returns 503 before outbound fetch. DNS answer validation/IP pinning and isolated deployed transport tests are not complete.
-2. **F-1195 — reader-question identity / direct bypass:** candidate signed bridge is not deployed; real Worker→Apps Script integration, direct unsigned bypass rejection, nonce replay and trusted identity/quota behavior remain unverified.
+2. **F-1195 — reader-question identity / direct bypass:** candidate now has six passing source-level Apps Script bridge regression tests, including the direct unsigned `askQuestion` guard and nonce fail-closed behavior. The signed bridge is not deployed; real Worker→Apps Script integration, runtime direct-bypass rejection, nonce replay and trusted identity/quota behavior remain unverified.
 3. **F-1209 — durable atomic counters:** current Worker handler consults policy `failClosed` and only permits degraded success for authenticated batches where every policy is explicitly `failClosed:false`; mixed/security-sensitive batches fail closed. Node tests cover these branches. Full Apps Script call-site migration and deployed Apps Script + Cloudflare SQLite integration evidence remain outstanding.
 4. **F-1210 — ScriptLock contention:** synthetic counter model passed, but real Apps Script lock wait/hold/timeout and representative concurrent runtime evidence remain outstanding.
 
