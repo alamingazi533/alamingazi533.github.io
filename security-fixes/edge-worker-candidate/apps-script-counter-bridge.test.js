@@ -203,24 +203,39 @@ test("F-1209 TOTP and password-reset-send bridge requests fail closed on unavail
 
 test("F-1210 V6 ScriptLock sections release locks and avoid outbound I/O while held", () => {
   const candidate = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
-  const lines = candidate.split(/\\r?\\n/);
+  const lines = candidate.split("\n");
   const acquisitions = [];
+  const forbidden = ["UrlFetchApp.fetch(", "MailApp.sendEmail(", "GmailApp.sendEmail(", "Utilities.sleep("];
   for (let i = 0; i < lines.length; i++) {
-    const match = lines[i].match(/(?:const|let|var)\\s+(\\w+)\\s*=\\s*LockService\\.getScriptLock\\(\\)/);
-    if (!match) continue;
-    const name = match[1];
+    const marker = "LockService.getScriptLock()";
+    const lockAt = lines[i].indexOf(marker);
+    if (lockAt < 0) continue;
+    const left = lines[i].slice(0, lockAt).trim().split(" ").filter(Boolean);
+    let name = left[left.length - 1];
+    if (name === "=") name = left[left.length - 2];
+    if (name.endsWith("=")) name = name.slice(0, -1);
     let release = -1;
     for (let j = i + 1; j < Math.min(lines.length, i + 151); j++) {
       if (lines[j].includes(name + ".releaseLock()")) { release = j; break; }
     }
     assert.notEqual(release, -1, "unmatched ScriptLock acquisition at line " + (i + 1));
-    const section = lines.slice(i, release + 1).join("\\n");
+    const sectionLines = lines.slice(i, release + 1);
+    const section = sectionLines.join("\n");
     assert.ok(section.includes(name + ".tryLock(") || section.includes(name + ".waitLock("),
       "lock section has no bounded acquisition at line " + (i + 1));
-    assert.doesNotMatch(section, /UrlFetchApp\\.fetch\\s*\\(|MailApp\\.sendEmail\\s*\\(|GmailApp\\.sendEmail\\s*\\(|Utilities\\.sleep\\s*\\(/,
-      "outbound I/O or sleep while ScriptLock is held at line " + (i + 1));
-    const waits = [...section.matchAll(/(?:tryLock|waitLock)\\((\\d+)\\)/g)].map(item => Number(item[1]));
-    assert.ok(waits.length > 0 && waits.every(ms => ms > 0 && ms <= 20000),
+    for (const token of forbidden) {
+      assert.ok(!section.includes(token), "outbound I/O or sleep while ScriptLock is held at line " + (i + 1));
+    }
+    const waits = [];
+    for (const line of sectionLines) {
+      for (const method of [".tryLock(", ".waitLock("]) {
+        const start = line.indexOf(method);
+        if (start < 0) continue;
+        const end = line.indexOf(")", start + method.length);
+        if (end > start) waits.push(Number(line.slice(start + method.length, end)));
+      }
+    }
+    assert.ok(waits.length > 0 && waits.every(ms => Number.isInteger(ms) && ms > 0 && ms <= 20000),
       "lock wait must be bounded to 20 seconds at line " + (i + 1));
     acquisitions.push({ name, line: i + 1 });
   }
