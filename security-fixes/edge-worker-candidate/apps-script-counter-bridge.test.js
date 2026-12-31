@@ -206,7 +206,7 @@ test("F-1209 V6 source call sites are mapped to fixed Durable Counter policies",
   const registry = readFileSync(new URL("./counter-policy.js", import.meta.url), "utf8");
   const policyIds = [...registry.matchAll(/^\\s{2}([a-z][a-z0-9_]+):/gm)].map(match => match[1]);
   const start = candidate.indexOf("function globalRateLimited_(name, max, windowSec, failClosed) {");
-  const end = candidate.indexOf("\\nfunction reserveRegistrationIdentityAttempt_", start);
+  const end = candidate.indexOf("function reserveRegistrationIdentityAttempt_", start);
   assert.notEqual(start, -1, "V6 globalRateLimited_ must exist");
   assert.notEqual(end, -1, "V6 fixed-policy map must have a clear function boundary");
   const limiter = candidate.slice(start, end);
