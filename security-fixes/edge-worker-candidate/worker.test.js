@@ -1524,7 +1524,7 @@ test("F-1183 valid signed public destinations remain disabled and never invoke o
     const secret = "f1183-regression-secret-with-at-least-32-bytes";
     const timestamp = String(Date.now());
     const url = "https://public.example/path";
-    const signature = await hmacHex(secret, timestamp + "\\n" + url);
+    const signature = await hmacHex(secret, timestamp + "\n" + url);
     const response = await worker.fetch(new Request("https://worker.test/egress", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -1546,7 +1546,7 @@ test("F-1183 rejects invalid and private destinations before the disabled-egress
   const secret = "f1183-regression-secret-with-at-least-32-bytes";
   for (const url of ["http://127.0.0.1/", "http://10.0.0.1/", "file:///etc/passwd"]) {
     const timestamp = String(Date.now());
-    const signature = await hmacHex(secret, timestamp + "\\n" + url);
+    const signature = await hmacHex(secret, timestamp + "\n" + url);
     const response = await worker.fetch(new Request("https://worker.test/egress", {
       method: "POST",
       headers: { "content-type": "application/json" },
