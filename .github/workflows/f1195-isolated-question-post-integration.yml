@@ -26,17 +26,24 @@ jobs:
             throw new Error("Worker URL must be the isolated workers.dev origin only");
           }
           NODE
-      - name: POST a no-storage integration sentinel through the isolated Worker
+      - name: POST a no-storage integration sentinel and report bounded diagnostics
         env:
           WORKER_URL: https://alamin-security-isolated-20261230.alamingazi533.workers.dev
         run: |
           set -euo pipefail
-          response="$(curl --silent --show-error --fail-with-body \
-            --max-time 25 --request POST "${WORKER_URL}/api/question" \
+          response="$(curl --silent --show-error --max-time 25 --request POST "${WORKER_URL}/api/question" \
             --header 'Origin: https://alamingazi533.github.io' \
             --header 'Content-Type: application/json' \
-            --data '{"action":"askQuestion","question":"Isolated integration probe; no user submission.","__integrationTest":"question-bridge-v1"}')"
-          printf '%s' "$response" | node -e '
+            --data '{"action":"askQuestion","question":"Isolated integration probe; no user submission.","__integrationTest":"question-bridge-v1"}' \
+            --write-out $'\\n__HTTP_STATUS__:%{http_code}' || true)"
+          status="${response##*__HTTP_STATUS__:}"
+          body="${response%$'\\n__HTTP_STATUS__:'*}"
+          printf 'HTTP status: %s\\n' "${status:-unknown}"
+          printf 'Response body (max 2 KiB):\\n'
+          printf '%s' "$body" | head -c 2048
+          printf '\\n'
+          test "$status" = "200" || { echo "FAIL: isolated Worker did not return HTTP 200"; exit 1; }
+          printf '%s' "$body" | node -e '
             let raw = "";
             process.stdin.setEncoding("utf8");
             process.stdin.on("data", chunk => raw += chunk);
