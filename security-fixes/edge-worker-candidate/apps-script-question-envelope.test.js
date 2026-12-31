@@ -135,3 +135,17 @@ test("Apps Script candidate blocks direct unsigned askQuestion and verifies enve
   assert.match(handler, /else if\s*\(data\s*&&\s*data\.action\s*===\s*"askQuestion"\)\s*\{\s*return jsonOut\(\{success:false,error:"edge_auth_required"\}\)/);
   assert.ok(handler.indexOf("verifyEdgeQuestionEnvelope_(data)") < handler.indexOf("consumeQuestionNonceDurably_(edgeEnvelope.timestamp, edgeEnvelope.nonce)"));
 });
+
+test("V6 candidate exposes only the current edge bridge Script Property contract", () => {
+  const propertyNames = [...source.matchAll(/getProperty\(["'](EDGE_[A-Z_]+)["']\)/g)].map(match => match[1]);
+  const actual = [...new Set(propertyNames)].sort();
+  assert.deepEqual(actual, [
+    "EDGE_CAPTCHA_CONSUME_URL",
+    "EDGE_HMAC_SECRET",
+    "EDGE_QUESTION_CONSUME_URL",
+    "EDGE_QUESTION_URL",
+    "EDGE_RATE_COUNTER_URL"
+  ]);
+  assert.equal(source.includes('getProperty("EDGE_CONSUME_URL")'), false);
+  assert.equal(source.includes('getProperty("EDGE_EGRESS_URL")'), false);
+});
