@@ -290,7 +290,7 @@ test("F-1209 Apps Script bridge allowlist exactly matches the Worker fixed polic
     source.indexOf("});", source.indexOf("var EDGE_COUNTER_POLICY_IDS_ = Object.freeze({")) + 3
   );
   assert.ok(allowlistBlock.includes("EDGE_COUNTER_POLICY_IDS_"), "missing Apps Script bridge allowlist");
-  const bridgeIds = [...allowlistBlock.matchAll(/^\s{2}([a-z][a-z0-9_]+): true,/gm)]
+  const bridgeIds = [...allowlistBlock.matchAll(/^\s{2}([a-z][a-z0-9_]+): true,?$/gm)]
     .map(match => match[1]).sort();
   const registryIds = [...registry.matchAll(/^\s{2}([a-z][a-z0-9_]+):\s+\{/gm)]
     .map(match => match[1]).sort();
