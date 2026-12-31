@@ -199,3 +199,44 @@ test("F-1209 TOTP and password-reset-send bridge requests fail closed on unavail
     }
   }
 });
+
+
+test("F-1209 V6 source call sites are mapped to fixed Durable Counter policies", () => {
+  const candidate = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
+  const registry = readFileSync(new URL("./counter-policy.js", import.meta.url), "utf8");
+  const policyIds = [...registry.matchAll(/^\\s{2}([a-z][a-z0-9_]+):/gm)].map(match => match[1]);
+  const start = candidate.indexOf("function globalRateLimited_(name, max, windowSec, failClosed) {");
+  const end = candidate.indexOf("\\nfunction reserveRegistrationIdentityAttempt_", start);
+  assert.notEqual(start, -1, "V6 globalRateLimited_ must exist");
+  assert.notEqual(end, -1, "V6 fixed-policy map must have a clear function boundary");
+  const limiter = candidate.slice(start, end);
+  const mappedIds = [...limiter.matchAll(/id:\\s*"([a-z][a-z0-9_]+)"/g)].map(match => match[1]);
+  assert.deepEqual([...new Set(mappedIds)].sort(), [...new Set(mappedIds)].sort());
+  for (const id of mappedIds) assert.ok(policyIds.includes(id), "unregistered V6 policy: " + id);
+
+  const directRequired = [
+    "captcha_issue", "registration_identity", "receipt_global",
+    "receipt_application", "admin_password_failure", "totp_failure",
+    "password_reset_send"
+  ];
+  for (const id of directRequired) {
+    assert.ok(policyIds.includes(id), "policy missing from Worker registry: " + id);
+    assert.ok(candidate.includes('policyId: "' + id + '"') || candidate.includes('"' + id + '"'),
+      "V6 candidate does not reference required policy: " + id);
+  }
+
+  const callerNames = [
+    "registration", "review", "reviewmail", "postview", "postclick",
+    "askqmail", "comment", "commentmail", "applicantmail",
+    "confirm_subscription", "subscribe", "search_report_force_refresh", "visit"
+  ];
+  for (const name of callerNames) {
+    assert.ok(candidate.includes('globalRateLimited_("' + name + '"'),
+      "V6 global rate-limit call site missing: " + name);
+  }
+  assert.match(candidate, /globalRateLimited_\\(statusBucket, 10, 60, true\\)/);
+  assert.match(candidate, /globalRateLimited_\\("visit_duration_" \\+ vid, 8, 60, true\\)/);
+  assert.match(candidate, /function adminAuthGuard_\\(pw\\)[\\s\\S]*?policyId: "admin_password_failure"/);
+  assert.match(candidate, /policyId: "totp_failure"/);
+  assert.match(candidate, /policyId: "password_reset_send"/);
+});
