@@ -1,9 +1,9 @@
 # Active Remaining Work — PR #226
 
-Last reconciled: 2026-12-31 10:16 +06:00
+Last reconciled: 2026-12-31 10:22 +06:00
 PR: https://github.com/alamingazi533/alamingazi533.github.io/pull/226
 Branch: `audit/final-remediation-batch-2026-12-27`
-Current candidate head: `ca6ec1ed85027ca5ec6c2b7f18160de095711e57`
+Current candidate head: `dd6eec62936358b3d9ebe59e5ab1a8c8d7cc3ba2`
 
 This file lists unfinished work only. Earlier verification history is retained below. Do not rerun completed checks unless relevant code changes or a workflow fails.
 
@@ -13,6 +13,15 @@ This file lists unfinished work only. Earlier verification history is retained b
 - Edge Worker Candidate Unit Tests run [52890714918](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52890714918) completed **SUCCESS** on that test commit.
 - Commit `ca6ec1ed85027ca5ec6c2b7f18160de095711e57` updates the documented test command to `node --test security-fixes/edge-worker-candidate/*.test.js` and describes the new suite. This docs-only commit has not yet returned a separate workflow run.
 - These tests execute extracted Apps Script candidate functions in an isolated Node VM. They are source-level regression tests, not a live Apps Script runtime or deployed Worker→Apps Script integration test. F-1195 therefore remains OPEN.
+
+## Apps Script upstream diagnostic hardening — 2026-12-31
+
+- Commit `bf17a769e126bc4252fcf14c293ea8ccf29a4cfb` changes the Worker question route to reject non-JSON Apps Script responses instead of forwarding HTML as JSON.
+- Failure responses now expose only safe metadata: upstream HTTP status, redirect flag, content type, and final hostname. The final redirect URL is deliberately never returned because Google's one-time ContentService URL may contain a sensitive content key.
+- Commit `0d1e8748c59bd7b97fba79af523705d1a2585add` adds regression tests for an upstream HTTP 401 HTML response and an HTTP 200 HTML response.
+- Commit `dd6eec62936358b3d9ebe59e5ab1a8c8d7cc3ba2` documents the behavior.
+- GitHub has not yet returned a workflow run for the latest PR head at reconciliation time. These new tests are therefore **pending CI**, not PASS.
+- This is diagnostic hardening, not a fix for an unknown Google deployment/authentication cause. No live Worker, Apps Script deployment, production data, or site route was changed. F-1195 remains OPEN.
 
 ## Latest exact-head verification — 2026-12-31
 
