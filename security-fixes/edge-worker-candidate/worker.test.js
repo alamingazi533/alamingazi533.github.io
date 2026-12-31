@@ -1476,3 +1476,38 @@ test("reader-question route rejects a successful HTTP response that is not JSON"
     globalThis.fetch = originalFetch;
   }
 });
+
+test("reader-question route fails closed on HTTP 200 quota denial or malformed quota response", async () => {
+  const originalFetch = globalThis.fetch;
+  let outboundCalls = 0;
+  globalThis.fetch = async () => {
+    outboundCalls++;
+    return new Response(JSON.stringify({ success: true }), { status: 200 });
+  };
+  try {
+    for (const quotaBody of ['{"allowed":false}', "not-json", "{}"]) {
+      const response = await worker.fetch(new Request("https://worker.test/api/question", {
+        method: "POST",
+        headers: {
+          "Origin": "https://alamingazi533.github.io",
+          "CF-Connecting-IP": "203.0.113.21",
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({ action: "askQuestion", question: "A sufficiently long question?" })
+      }), {
+        EDGE_HMAC_SECRET: "test-only-secret-with-sufficient-length",
+        APPS_SCRIPT_URL: "https://script.google.com/macros/s/AbCd_123/exec",
+        ALLOWED_ORIGINS: "https://alamingazi533.github.io",
+        QUESTION_LIMITER: {
+          idFromName(name) { return name; },
+          get() { return { async fetch() { return new Response(quotaBody, { status: 200 }); } }; }
+        }
+      });
+      assert.equal(response.status, 503);
+      assert.equal((await response.json()).error, "quota_unavailable");
+    }
+    assert.equal(outboundCalls, 0, "Apps Script must not be contacted when quota is not explicitly allowed");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
