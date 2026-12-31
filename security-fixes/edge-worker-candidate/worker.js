@@ -271,8 +271,37 @@ async function handleQuestion(request, env, origin) {
     let text;
     try { text = await readTextLimited(upstream.body, 16384); }
     catch (_) { return json({ error: "upstream_response_too_large" }, 502, origin); }
-    return new Response(text, {
-      status: upstream.ok ? 200 : 502,
+
+    // Apps Script ContentService may redirect to a Google-hosted response URL.
+    // Never expose that URL (it can contain a one-time content key), but retain
+    // safe response metadata so an auth page/redirect failure is diagnosable.
+    const contentType = String(upstream.headers.get("content-type") || "").toLowerCase();
+    const responseHost = (() => {
+      try { return new URL(upstream.url).hostname.toLowerCase(); }
+      catch (_) { return ""; }
+    })();
+    let parsed;
+    try { parsed = JSON.parse(text); }
+    catch (_) {
+      return json({
+        error: "upstream_invalid_response",
+        upstreamStatus: upstream.status,
+        upstreamRedirected: upstream.redirected === true,
+        upstreamContentType: contentType.split(";")[0].slice(0, 80),
+        upstreamHost: responseHost
+      }, 502, origin);
+    }
+    if (!upstream.ok) {
+      return json({
+        error: "upstream_rejected",
+        upstreamStatus: upstream.status,
+        upstreamRedirected: upstream.redirected === true,
+        upstreamContentType: contentType.split(";")[0].slice(0, 80),
+        upstreamHost: responseHost
+      }, 502, origin);
+    }
+    return new Response(JSON.stringify(parsed), {
+      status: 200,
       headers: {
         "content-type": "application/json; charset=utf-8",
         "cache-control": "no-store",
