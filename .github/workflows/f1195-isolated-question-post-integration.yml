@@ -16,7 +16,7 @@ jobs:
           const raw = process.env.WORKER_URL || "";
           let u;
           try { u = new URL(raw); } catch { throw new Error("Missing or invalid ISOLATED_QUESTION_WORKER_URL secret"); }
-          if (u.protocol !== "https:" || !/^[a-z0-9-]+\.workers\.dev$/.test(u.hostname) ||
+          if (u.protocol !== "https:" || u.hostname !== "alamin-security-isolated-20261230.alamingazi533.workers.dev" ||
               u.pathname !== "/" || u.search || u.hash || u.username || u.password) {
             throw new Error("Worker URL must be the isolated workers.dev origin only");
           }
