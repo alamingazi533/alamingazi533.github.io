@@ -2703,8 +2703,12 @@ function doPost_internal(e) {
     data = verifiedQuestion;
     // Isolated integration-test sentinel: enabled only by an explicit Script Property.
     // It proves Worker -> Apps Script envelope + nonce consumption without touching Sheets.
-    if (data.__integrationTest === "question-bridge-v1" &&
-        PropertiesService.getScriptProperties().getProperty("EDGE_INTEGRATION_TEST_MODE") === "on") {
+    if (data.__integrationTest === "question-bridge-v1") {
+      // Never let an integration probe fall through into normal question storage.
+      // If the isolated-only switch is absent, reject before any Sheet access.
+      if (PropertiesService.getScriptProperties().getProperty("EDGE_INTEGRATION_TEST_MODE") !== "on") {
+        return jsonOut({success:false,error:"integration_test_disabled"});
+      }
       return jsonOut({success:true,testOnly:true,nonceConsumed:true});
     }
   } else if (data && data.action === "askQuestion") {
