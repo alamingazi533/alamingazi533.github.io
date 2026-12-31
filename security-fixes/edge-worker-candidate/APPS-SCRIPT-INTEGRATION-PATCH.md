@@ -4,9 +4,8 @@
 > - `EDGE_QUESTION_CONSUME_URL` (Worker `/internal/consume-question`)
 > - `EDGE_CAPTCHA_CONSUME_URL` (Worker `/internal/consume-captcha`)
 > - `EDGE_RATE_COUNTER_URL` (Worker `/internal/rate-counter`)
-> - `EDGE_EGRESS_URL` (Worker `/egress`)
->
-> The current V6 source uses `verifyEdgeQuestionEnvelope_(envelope)`, `consumeQuestionNonceDurably_(timestamp, nonce)`, and validates/rejects unsigned `askQuestion` in `doPost_internal(e)`. Do not copy the legacy `unwrapTrustedEdgeQuestion_` / `EDGE_CONSUME_URL` snippets below into V6. The current V6 question path verifies the envelope and consumes the nonce inside `doPost_internal`; use the V6 source and its tests as the authoritative implementation. This document's remaining snippets are retained as historical context only until fully reconciled. Never mix revisions or apply this patch to production without a separate review.
+> >
+> The current V6 source uses `verifyEdgeQuestionEnvelope_(envelope)`, `consumeQuestionNonceDurably_(timestamp, nonce)`, and validates/rejects unsigned `askQuestion` in `doPost_internal(e)`. Its current Script Properties do **not** include `EDGE_EGRESS_URL`; egress remains disabled in the Worker. `EDGE_EGRESS_URL` and `EDGE_CONSUME_URL` below are legacy-only names. Do not copy the legacy `unwrapTrustedEdgeQuestion_` snippets or any old property list below into V6. The current V6 question path verifies the envelope and consumes the nonce inside `doPost_internal`; use the V6 source and its tests as the authoritative implementation. This document's remaining snippets are retained as historical context only until fully reconciled. Never mix revisions or apply this patch to production without a separate review.
 
 # Apps Script integration patch — edge worker candidate
 
