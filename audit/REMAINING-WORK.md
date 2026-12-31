@@ -22,6 +22,17 @@ This is CI/lab verification only; it does not close the four security/runtime fi
 - Commit `ca6ec1ed85027ca5ec6c2b7f18160de095711e57` updates the documented test command to `node --test security-fixes/edge-worker-candidate/*.test.js` and describes the new suite. This docs-only commit has not yet returned a separate workflow run.
 - These tests execute extracted Apps Script candidate functions in an isolated Node VM. They are source-level regression tests, not a live Apps Script runtime or deployed Worker→Apps Script integration test. F-1195 therefore remains OPEN.
 
+## Isolated Worker deployment drift check — 2026-12-31
+
+Cloudflare account inspection confirmed the isolated Worker `alamin-security-isolated-20261230` exists and is deployed at 100% on version **11** (`4c4b9af4-f72d-4190-8483-c657bb0efaa9`). The current deployed version's annotation is **"Updated variable: APPS_SCRIPT_URL"**; it retains both SQLite Durable Object exports (`QuestionRateLimiter` and `AtomicRateCounter`) and the question/nonce routes.
+
+A read-only download of the deployed Worker source exposed code drift versus the reviewed repository candidate:
+- Deployed `handleQuestion` forwards the upstream response text as JSON without parsing it or validating that the upstream body is JSON.
+- The reviewed repository candidate on `main` parses JSON and returns a generic 502 with safe metadata for HTML/auth/error responses.
+- The deployed version still uses the fixed Apps Script URL with `redirect: "follow"`; that redirect is expected for the trusted ContentService flow, but the missing JSON validation means an HTML sign-in/error response can be relabelled as JSON.
+
+This is an **isolated test Worker**, not evidence of production website deployment. No Worker version, secret, binding, route, Apps Script deployment, or production data was changed during this read-only check. Do not treat F-1195 as closed. Before another end-to-end test, align the isolated Worker with the exact reviewed candidate, rerun its tests, then verify signed Worker→Apps Script success, unsigned direct bypass rejection, and nonce replay rejection. Keep the current fail-closed release gate.
+
 ## Apps Script upstream diagnostic hardening — 2026-12-31
 
 - Commit `bf17a769e126bc4252fcf14c293ea8ccf29a4cfb` changes the Worker question route to reject non-JSON Apps Script responses instead of forwarding HTML as JSON.
