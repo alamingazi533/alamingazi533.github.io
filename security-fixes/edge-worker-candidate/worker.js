@@ -252,7 +252,10 @@ async function handleQuestion(request, env, origin) {
       body: JSON.stringify({ action: "reserve", visitor, nonce })
     });
     if (quotaResponse.status === 429) return json({ error: "rate_limited" }, 429, origin);
-    if (!quotaResponse.ok) return json({ error: "quota_unavailable" }, 503, origin);
+    const quotaResult = await quotaResponse.json().catch(() => null);
+    if (!quotaResponse.ok || !quotaResult || quotaResult.allowed !== true) {
+      return json({ error: "quota_unavailable" }, 503, origin);
+    }
   } catch (_) {
     return json({ error: "quota_unavailable" }, 503, origin);
   }
