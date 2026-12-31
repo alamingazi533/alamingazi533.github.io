@@ -272,7 +272,7 @@ test("isolated integration sentinel is property-gated and returns before any She
   const start = source.indexOf("function doPost_internal(e) {");
   const end = source.indexOf("\nfunction ", start + 10);
   const handler = source.slice(start, end);
-  const sentinel = handler.indexOf('data.__integrationTest === "question-bridge-v1"');
+  const sentinel = handler.indexOf('Object.prototype.hasOwnProperty.call(data, "__integrationTest")');
   const sheet = handler.indexOf("const sheet = getMainSheet()");
   assert.ok(sentinel >= 0, "missing isolated integration sentinel");
   assert.ok(handler.indexOf("consumeQuestionNonceDurably_(edgeEnvelope.timestamp, edgeEnvelope.nonce)") < sentinel,
