@@ -290,9 +290,9 @@ test("F-1209 Apps Script bridge allowlist exactly matches the Worker fixed polic
     source.indexOf("});", source.indexOf("var EDGE_COUNTER_POLICY_IDS_ = Object.freeze({")) + 3
   );
   assert.ok(allowlistBlock.includes("EDGE_COUNTER_POLICY_IDS_"), "missing Apps Script bridge allowlist");
-  const bridgeIds = [...allowlistBlock.matchAll(/^\\s{2}([a-z][a-z0-9_]+): true,/gm)]
+  const bridgeIds = [...allowlistBlock.matchAll(/^\s{2}([a-z][a-z0-9_]+): true,/gm)]
     .map(match => match[1]).sort();
-  const registryIds = [...registry.matchAll(/^\\s{2}([a-z][a-z0-9_]+):\\s+\\{/gm)]
+  const registryIds = [...registry.matchAll(/^\s{2}([a-z][a-z0-9_]+):\s+\{/gm)]
     .map(match => match[1]).sort();
 
   assert.ok(bridgeIds.length > 0, "no bridge policy IDs found");
@@ -300,13 +300,13 @@ test("F-1209 Apps Script bridge allowlist exactly matches the Worker fixed polic
     "Apps Script must not accept a policy the Worker does not recognize, or omit a Worker policy");
 
   for (const id of registryIds) {
-    const line = registry.split("\\n").find(value => value.trim().startsWith(id + ":"));
+    const line = registry.split("\n").find(value => value.trim().startsWith(id + ":"));
     assert.ok(line, "missing policy definition: " + id);
-    assert.match(line, /limit:\\s*[1-9][0-9]*/);
-    assert.match(line, /windowSeconds:\\s*[1-9][0-9]*/);
-    assert.match(line, /failClosed:\\s*(?:true|false)/);
-    assert.match(line, /priority:\\s*"(?:critical|high|medium|low)"/);
+    assert.match(line, /limit:\s*[1-9][0-9]*/);
+    assert.match(line, /windowSeconds:\s*[1-9][0-9]*/);
+    assert.match(line, /failClosed:\s*(?:true|false)/);
+    assert.match(line, /priority:\s*"(?:critical|high|medium|low)"/);
   }
-  assert.match(worker, /Object\\.prototype\\.hasOwnProperty\\.call\\(COUNTER_POLICIES, policyId\\)/,
+  assert.match(worker, /Object\.prototype\.hasOwnProperty\.call\(COUNTER_POLICIES, policyId\)/,
     "Worker must validate policy IDs against its own fixed registry");
 });
