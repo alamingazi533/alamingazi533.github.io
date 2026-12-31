@@ -199,3 +199,30 @@ test("F-1209 TOTP and password-reset-send bridge requests fail closed on unavail
     }
   }
 });
+
+
+test("F-1210 V6 ScriptLock sections release locks and avoid outbound I/O while held", () => {
+  const candidate = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
+  const lines = candidate.split(/\\r?\\n/);
+  const acquisitions = [];
+  for (let i = 0; i < lines.length; i++) {
+    const match = lines[i].match(/(?:const|let|var)\\s+(\\w+)\\s*=\\s*LockService\\.getScriptLock\\(\\)/);
+    if (!match) continue;
+    const name = match[1];
+    let release = -1;
+    for (let j = i + 1; j < Math.min(lines.length, i + 151); j++) {
+      if (lines[j].includes(name + ".releaseLock()")) { release = j; break; }
+    }
+    assert.notEqual(release, -1, "unmatched ScriptLock acquisition at line " + (i + 1));
+    const section = lines.slice(i, release + 1).join("\\n");
+    assert.ok(section.includes(name + ".tryLock(") || section.includes(name + ".waitLock("),
+      "lock section has no bounded acquisition at line " + (i + 1));
+    assert.doesNotMatch(section, /UrlFetchApp\\.fetch\\s*\\(|MailApp\\.sendEmail\\s*\\(|GmailApp\\.sendEmail\\s*\\(|Utilities\\.sleep\\s*\\(/,
+      "outbound I/O or sleep while ScriptLock is held at line " + (i + 1));
+    const waits = [...section.matchAll(/(?:tryLock|waitLock)\\((\\d+)\\)/g)].map(item => Number(item[1]));
+    assert.ok(waits.length > 0 && waits.every(ms => ms > 0 && ms <= 20000),
+      "lock wait must be bounded to 20 seconds at line " + (i + 1));
+    acquisitions.push({ name, line: i + 1 });
+  }
+  assert.ok(acquisitions.length >= 40, "unexpectedly few ScriptLock sections were audited");
+});
