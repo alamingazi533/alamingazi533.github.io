@@ -142,6 +142,7 @@ test("V6 candidate exposes only the current edge bridge Script Property contract
   assert.deepEqual(actual, [
     "EDGE_CAPTCHA_CONSUME_URL",
     "EDGE_HMAC_SECRET",
+    "EDGE_INTEGRATION_TEST_MODE",
     "EDGE_QUESTION_CONSUME_URL",
     "EDGE_QUESTION_URL",
     "EDGE_RATE_COUNTER_URL"
