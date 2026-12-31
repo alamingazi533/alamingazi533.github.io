@@ -189,3 +189,80 @@ test("V6 generated reader-question form routes only through EDGE_QUESTION_URL an
   assert.ok(!generator.includes("fetch(SU,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'askQuestion'"));
   assert.ok(generator.includes("action:'likePost'"));
 });
+
+test("F-1195 actual doPost_internal accepts signed question only after nonce consumption", () => {
+  const { context, calls } = makeContext();
+  const rows = [];
+  context.jsonOut = value => value;
+  context.authCheckValue_ = () => null;
+  context.isValidAdminToken_ = () => false;
+  context.getMainSheet = () => ({});
+  context.getQuestionSheet_ = () => ({
+    getLastRow: () => 1,
+    appendRow: row => rows.push(row)
+  });
+  context.sanitizeRow = row => row;
+  context.isLikelySpamComment = () => false;
+  context.mailQuotaOk_ = () => false;
+  vm.runInContext(extractFunction("doPost_internal"), context);
+
+  const envelope = makeEnvelope();
+  const result = context.doPost_internal({
+    postData: { contents: JSON.stringify(envelope) }
+  });
+  assert.equal(result.success, true);
+  assert.equal(calls.length, 1, "nonce must be consumed exactly once");
+  assert.equal(rows.length, 1, "question must be stored exactly once");
+  assert.equal(rows[0][3], "A sufficiently long test question?");
+});
+
+test("F-1195 actual doPost_internal rejects direct unsigned question without storage or nonce call", () => {
+  const { context, calls } = makeContext();
+  const rows = [];
+  context.jsonOut = value => value;
+  context.authCheckValue_ = () => null;
+  context.isValidAdminToken_ = () => false;
+  context.getMainSheet = () => ({});
+  context.getQuestionSheet_ = () => ({
+    getLastRow: () => 1,
+    appendRow: row => rows.push(row)
+  });
+  context.sanitizeRow = row => row;
+  context.isLikelySpamComment = () => false;
+  context.mailQuotaOk_ = () => false;
+  vm.runInContext(extractFunction("doPost_internal"), context);
+
+  const result = context.doPost_internal({
+    postData: { contents: JSON.stringify({
+      action: "askQuestion",
+      question: "A sufficiently long unsigned question?"
+    }) }
+  });
+  assert.equal(result.error, "edge_auth_required");
+  assert.equal(calls.length, 0, "unsigned request must not call nonce service");
+  assert.equal(rows.length, 0, "unsigned request must not reach question storage");
+});
+
+test("F-1195 actual doPost_internal fails closed when nonce is replayed or unavailable", () => {
+  const { context, calls } = makeContext({ fetchBody: '{"consumed":false}' });
+  const rows = [];
+  context.jsonOut = value => value;
+  context.authCheckValue_ = () => null;
+  context.isValidAdminToken_ = () => false;
+  context.getMainSheet = () => ({});
+  context.getQuestionSheet_ = () => ({
+    getLastRow: () => 1,
+    appendRow: row => rows.push(row)
+  });
+  context.sanitizeRow = row => row;
+  context.isLikelySpamComment = () => false;
+  context.mailQuotaOk_ = () => false;
+  vm.runInContext(extractFunction("doPost_internal"), context);
+
+  const result = context.doPost_internal({
+    postData: { contents: JSON.stringify(makeEnvelope()) }
+  });
+  assert.equal(result.error, "edge_nonce_invalid_or_unavailable");
+  assert.equal(calls.length, 1);
+  assert.equal(rows.length, 0, "replayed nonce must not reach question storage");
+});
