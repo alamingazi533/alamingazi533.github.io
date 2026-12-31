@@ -142,6 +142,7 @@ test("V6 candidate exposes only the current edge bridge Script Property contract
   assert.deepEqual(actual, [
     "EDGE_CAPTCHA_CONSUME_URL",
     "EDGE_HMAC_SECRET",
+    "EDGE_INTEGRATION_TEST_MODE",
     "EDGE_QUESTION_CONSUME_URL",
     "EDGE_QUESTION_URL",
     "EDGE_RATE_COUNTER_URL"
@@ -265,4 +266,18 @@ test("F-1195 actual doPost_internal fails closed when nonce is replayed or unava
   assert.equal(result.error, "edge_nonce_invalid_or_unavailable");
   assert.equal(calls.length, 1);
   assert.equal(rows.length, 0, "replayed nonce must not reach question storage");
+});
+
+test("isolated integration sentinel is property-gated and returns before any Sheet access", () => {
+  const start = source.indexOf("function doPost_internal(e) {");
+  const end = source.indexOf("\nfunction ", start + 10);
+  const handler = source.slice(start, end);
+  const sentinel = handler.indexOf('data.__integrationTest === "question-bridge-v1"');
+  const sheet = handler.indexOf("const sheet = getMainSheet()");
+  assert.ok(sentinel >= 0, "missing isolated integration sentinel");
+  assert.ok(handler.indexOf("consumeQuestionNonceDurably_(edgeEnvelope.timestamp, edgeEnvelope.nonce)") < sentinel,
+    "nonce must be consumed before test acknowledgement");
+  assert.ok(sentinel < sheet, "test acknowledgement must return before Sheet access");
+  assert.match(handler.slice(sentinel, sheet), /EDGE_INTEGRATION_TEST_MODE/);
+  assert.match(handler.slice(sentinel, sheet), /testOnly:true,nonceConsumed:true/);
 });
