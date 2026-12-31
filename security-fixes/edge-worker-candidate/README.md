@@ -34,6 +34,7 @@
 5. Apps Script -> Worker egress requests must sign `timestamp + newline + URL` with the same secret. The Apps Script helper is separate and must be tested in a disposable project; do not call `/egress` without it.
 6. F-1209's Apps Script counter bridge signs a canonical sorted batch and posts it to `/internal/rate-counter`; its Script Property is `EDGE_RATE_COUNTER_URL`. The Worker resolves fixed limits from `counter-policy.js`. Verify the exact Apps Script candidate reads this same property before testing.
 7. The question route follows redirects only to the fixed, validated Google Apps Script deployment URL because Apps Script ContentService may return a Google-hosted redirect. This is distinct from arbitrary user-supplied URL fetching.
+8. The question route rejects non-JSON upstream bodies (including HTML sign-in/error pages) and returns only safe diagnostics: upstream HTTP status, redirect flag, content-type and final hostname. It never exposes the final redirect URL because Google's one-time ContentService URL may contain a sensitive content key.
 
 ## Tests
 
