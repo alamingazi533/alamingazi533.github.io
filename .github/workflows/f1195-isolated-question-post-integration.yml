@@ -5,11 +5,15 @@ on:
       - main
     paths:
       - ".github/workflows/f1195-isolated-question-post-integration.yml"
+      - "security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs"
+      - "security-fixes/edge-worker-candidate/apps-script-question-envelope.test.js"
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   isolated-question-post:
+    # Do not POST while installing this workflow; run only on the dedicated integration PR.
+    if: github.event_name != 'pull_request' || github.event.pull_request.number == 244
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
