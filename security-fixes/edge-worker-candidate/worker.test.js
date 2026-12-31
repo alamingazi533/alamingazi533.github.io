@@ -1511,3 +1511,48 @@ test("reader-question route fails closed on HTTP 200 quota denial or malformed q
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("F-1183 valid signed public destinations remain disabled and never invoke outbound fetch", async () => {
+  const originalFetch = globalThis.fetch;
+  let outboundCalls = 0;
+  globalThis.fetch = async () => {
+    outboundCalls++;
+    throw new Error("outbound fetch must remain unreachable");
+  };
+  try {
+    const secret = "f1183-regression-secret-with-at-least-32-bytes";
+    const timestamp = String(Date.now());
+    const url = "https://public.example/path";
+    const signature = await hmacHex(secret, timestamp + "\\n" + url);
+    const response = await worker.fetch(new Request("https://worker.test/egress", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ timestamp, url, signature })
+    }), { EDGE_HMAC_SECRET: secret });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), {
+      success: false,
+      code: 0,
+      error: "egress_disabled_pending_dns_pinning"
+    });
+    assert.equal(outboundCalls, 0, "valid signatures must not enable unpinned outbound requests");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("F-1183 rejects invalid and private destinations before the disabled-egress response", async () => {
+  const secret = "f1183-regression-secret-with-at-least-32-bytes";
+  for (const url of ["http://127.0.0.1/", "http://10.0.0.1/", "file:///etc/passwd"]) {
+    const timestamp = String(Date.now());
+    const signature = await hmacHex(secret, timestamp + "\\n" + url);
+    const response = await worker.fetch(new Request("https://worker.test/egress", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ timestamp, url, signature })
+    }), { EDGE_HMAC_SECRET: secret });
+    assert.equal(response.status, 400, url);
+    assert.equal((await response.json()).error, "destination_not_allowed");
+  }
+});
