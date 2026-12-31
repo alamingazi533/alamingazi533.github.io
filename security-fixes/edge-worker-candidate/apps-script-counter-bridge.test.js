@@ -199,3 +199,84 @@ test("F-1209 TOTP and password-reset-send bridge requests fail closed on unavail
     }
   }
 });
+
+
+test("F-1209 V6 source call sites are mapped to fixed Durable Counter policies", () => {
+  const candidate = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
+  const registry = readFileSync(new URL("./counter-policy.js", import.meta.url), "utf8");
+  const start = candidate.indexOf("function globalRateLimited_(name, max, windowSec, failClosed) {");
+  const end = candidate.indexOf("function reserveRegistrationIdentityAttempt_", start);
+  assert.notEqual(start, -1, "V6 globalRateLimited_ must exist");
+  assert.notEqual(end, -1, "V6 fixed-policy map must have a clear function boundary");
+  const limiter = candidate.slice(start, end);
+  const mappedIds = [...limiter.matchAll(/id: "([a-z][a-z0-9_]+)"/g)].map(match => match[1]);
+  assert.equal(new Set(mappedIds).size, mappedIds.length, "duplicate policy key in V6 fixed-policy map");
+  for (const id of mappedIds) assert.ok(registry.includes(id + ":"), "unregistered V6 policy: " + id);
+
+  const directRequired = [
+    "captcha_issue", "registration_identity", "receipt_global",
+    "receipt_application", "admin_password_failure", "totp_failure",
+    "password_reset_send"
+  ];
+  for (const id of directRequired) {
+    assert.ok(registry.includes(id + ":"), "policy missing from Worker registry: " + id);
+    assert.ok(candidate.includes('policyId: "' + id + '"') || candidate.includes('"' + id + '"'),
+      "V6 candidate does not reference required policy: " + id);
+  }
+
+  const callerNames = [
+    "registration", "review", "reviewmail", "postview", "postclick",
+    "askqmail", "comment", "commentmail", "applicantmail",
+    "confirm_subscription", "subscribe", "search_report_force_refresh", "visit"
+  ];
+  for (const name of callerNames) {
+    assert.ok(candidate.includes('globalRateLimited_("' + name + '"'),
+      "V6 global rate-limit call site missing: " + name);
+  }
+  assert.ok(candidate.includes("globalRateLimited_(statusBucket, 10, 60, true)"));
+  assert.ok(candidate.includes('globalRateLimited_("visit_duration_" + vid, 8, 60, true)'));
+  assert.ok(candidate.includes('policyId: "admin_password_failure"'));
+  assert.ok(candidate.includes('policyId: "totp_failure"'));
+  assert.ok(candidate.includes('policyId: "password_reset_send"'));
+});
+
+test("F-1210 V6 ScriptLock sections release locks and avoid outbound I/O while held", () => {
+  const candidate = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
+  const lines = candidate.split("\n");
+  const acquisitions = [];
+  const forbidden = ["UrlFetchApp.fetch(", "MailApp.sendEmail(", "GmailApp.sendEmail(", "Utilities.sleep("];
+  for (let i = 0; i < lines.length; i++) {
+    const marker = "LockService.getScriptLock()";
+    const lockAt = lines[i].indexOf(marker);
+    if (lockAt < 0) continue;
+    const left = lines[i].slice(0, lockAt).trim().split(" ").filter(Boolean);
+    let name = left[left.length - 1];
+    if (name === "=") name = left[left.length - 2];
+    if (name.endsWith("=")) name = name.slice(0, -1);
+    let release = -1;
+    for (let j = i + 1; j < Math.min(lines.length, i + 151); j++) {
+      if (lines[j].includes(name + ".releaseLock()")) { release = j; break; }
+    }
+    assert.notEqual(release, -1, "unmatched ScriptLock acquisition at line " + (i + 1));
+    const sectionLines = lines.slice(i, release + 1);
+    const section = sectionLines.join("\n");
+    assert.ok(section.includes(name + ".tryLock(") || section.includes(name + ".waitLock("),
+      "lock section has no bounded acquisition at line " + (i + 1));
+    for (const token of forbidden) {
+      assert.ok(!section.includes(token), "outbound I/O or sleep while ScriptLock is held at line " + (i + 1));
+    }
+    const waits = [];
+    for (const line of sectionLines) {
+      for (const method of [".tryLock(", ".waitLock("]) {
+        const start = line.indexOf(method);
+        if (start < 0) continue;
+        const end = line.indexOf(")", start + method.length);
+        if (end > start) waits.push(Number(line.slice(start + method.length, end)));
+      }
+    }
+    assert.ok(waits.length > 0 && waits.every(ms => Number.isInteger(ms) && ms > 0 && ms <= 20000),
+      "lock wait must be bounded to 20 seconds at line " + (i + 1));
+    acquisitions.push({ name, line: i + 1 });
+  }
+  assert.ok(acquisitions.length >= 40, "unexpectedly few ScriptLock sections were audited");
+});
