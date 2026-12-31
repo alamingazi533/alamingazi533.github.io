@@ -1,11 +1,19 @@
-# Active Remaining Work — PR #226
+# Active Remaining Work — Post-merge security validation
 
-Last reconciled: 2026-12-31 10:22 +06:00
-PR: https://github.com/alamingazi533/alamingazi533.github.io/pull/226
-Branch: `audit/final-remediation-batch-2026-12-27`
-Current candidate head: `dd6eec62936358b3d9ebe59e5ab1a8c8d7cc3ba2`
+Last reconciled: 2026-12-31 (Bangladesh time)
+PR #226: https://github.com/alamingazi533/alamingazi533.github.io/pull/226 — **MERGED** at `2ce17f2ffbfbf58014cc815ed33bf82fa1185588`.
+Default branch: `main`; verified HEAD equals the merge commit above. Candidate branch `audit/final-remediation-batch-2026-12-27` is now one merge commit behind `main`.
 
-This file lists unfinished work only. Earlier verification history is retained below. Do not rerun completed checks unless relevant code changes or a workflow fails.
+This file lists unfinished work only. Historical evidence below is retained as audit history; references that say PR #226 is open/unmerged describe earlier states and are superseded by this reconciliation. Do not rerun completed checks unless relevant code changes or a workflow fails.
+
+## Post-merge CI verification — 2026-12-31
+
+All three push workflows on merge commit `2ce17f2ffbfbf58014cc815ed33bf82fa1185588` completed **SUCCESS**:
+- Workflow security policy — run `52903676138`.
+- DevTools-throttled LCP verification — run `52903676120`.
+- Lighthouse performance audit — run `52903676123`.
+
+This is CI/lab verification only; it does not close the four security/runtime findings below.
 
 ## Latest candidate regression evidence — 2026-12-31
 
