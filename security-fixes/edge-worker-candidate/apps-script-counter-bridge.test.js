@@ -204,7 +204,7 @@ test("F-1209 TOTP and password-reset-send bridge requests fail closed on unavail
 test("F-1209 V6 source call sites are mapped to fixed Durable Counter policies", () => {
   const candidate = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
   const registry = readFileSync(new URL("./counter-policy.js", import.meta.url), "utf8");
-  const policyIds = [...registry.matchAll(/^\\s{2}([a-z][a-z0-9_]+):/gm)].map(match => match[1]);
+  const policyIds = [...registry.matchAll(/([a-z][a-z0-9_]+):\\s*\\{/g)].map(match => match[1]);
   const start = candidate.indexOf("function globalRateLimited_(name, max, windowSec, failClosed) {");
   const end = candidate.indexOf("function reserveRegistrationIdentityAttempt_", start);
   assert.notEqual(start, -1, "V6 globalRateLimited_ must exist");
