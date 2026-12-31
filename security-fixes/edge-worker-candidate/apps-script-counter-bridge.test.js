@@ -211,7 +211,7 @@ test("F-1209 V6 source call sites are mapped to fixed Durable Counter policies",
   assert.notEqual(end, -1, "V6 fixed-policy map must have a clear function boundary");
   const limiter = candidate.slice(start, end);
   const mappedIds = [...limiter.matchAll(/id:\\s*"([a-z][a-z0-9_]+)"/g)].map(match => match[1]);
-  assert.deepEqual([...new Set(mappedIds)].sort(), [...new Set(mappedIds)].sort());
+  assert.equal(new Set(mappedIds).size, mappedIds.length, "duplicate policy key in V6 fixed-policy map");
   for (const id of mappedIds) assert.ok(policyIds.includes(id), "unregistered V6 policy: " + id);
 
   const directRequired = [
