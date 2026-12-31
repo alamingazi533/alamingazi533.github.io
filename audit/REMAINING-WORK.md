@@ -1,11 +1,19 @@
-# Active Remaining Work — PR #226
+# Active Remaining Work — Post-merge security validation
 
-Last reconciled: 2026-12-31 10:22 +06:00
-PR: https://github.com/alamingazi533/alamingazi533.github.io/pull/226
-Branch: `audit/final-remediation-batch-2026-12-27`
-Current candidate head: `dd6eec62936358b3d9ebe59e5ab1a8c8d7cc3ba2`
+Last reconciled: 2026-12-31 (Bangladesh time)
+PR #226: https://github.com/alamingazi533/alamingazi533.github.io/pull/226 — **MERGED** at `2ce17f2ffbfbf58014cc815ed33bf82fa1185588`.
+Default branch: `main`; verified HEAD equals the merge commit above. Candidate branch `audit/final-remediation-batch-2026-12-27` is now one merge commit behind `main`.
 
-This file lists unfinished work only. Earlier verification history is retained below. Do not rerun completed checks unless relevant code changes or a workflow fails.
+This file lists unfinished work only. Historical evidence below is retained as audit history; references that say PR #226 is open/unmerged describe earlier states and are superseded by this reconciliation. Do not rerun completed checks unless relevant code changes or a workflow fails.
+
+## Post-merge CI verification — 2026-12-31
+
+All three push workflows on merge commit `2ce17f2ffbfbf58014cc815ed33bf82fa1185588` completed **SUCCESS**:
+- Workflow security policy — run `52903676138`.
+- DevTools-throttled LCP verification — run `52903676120`.
+- Lighthouse performance audit — run `52903676123`.
+
+This is CI/lab verification only; it does not close the four security/runtime findings below.
 
 ## Latest candidate regression evidence — 2026-12-31
 
@@ -13,6 +21,17 @@ This file lists unfinished work only. Earlier verification history is retained b
 - Edge Worker Candidate Unit Tests run [52890714918](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52890714918) completed **SUCCESS** on that test commit.
 - Commit `ca6ec1ed85027ca5ec6c2b7f18160de095711e57` updates the documented test command to `node --test security-fixes/edge-worker-candidate/*.test.js` and describes the new suite. This docs-only commit has not yet returned a separate workflow run.
 - These tests execute extracted Apps Script candidate functions in an isolated Node VM. They are source-level regression tests, not a live Apps Script runtime or deployed Worker→Apps Script integration test. F-1195 therefore remains OPEN.
+
+## Isolated Worker deployment drift check — 2026-12-31
+
+Cloudflare account inspection confirmed the isolated Worker `alamin-security-isolated-20261230` exists and is deployed at 100% on version **11** (`4c4b9af4-f72d-4190-8483-c657bb0efaa9`). The current deployed version's annotation is **"Updated variable: APPS_SCRIPT_URL"**; it retains both SQLite Durable Object exports (`QuestionRateLimiter` and `AtomicRateCounter`) and the question/nonce routes.
+
+A read-only download of the deployed Worker source exposed code drift versus the reviewed repository candidate:
+- Deployed `handleQuestion` forwards the upstream response text as JSON without parsing it or validating that the upstream body is JSON.
+- The reviewed repository candidate on `main` parses JSON and returns a generic 502 with safe metadata for HTML/auth/error responses.
+- The deployed version still uses the fixed Apps Script URL with `redirect: "follow"`; that redirect is expected for the trusted ContentService flow, but the missing JSON validation means an HTML sign-in/error response can be relabelled as JSON.
+
+This is an **isolated test Worker**, not evidence of production website deployment. No Worker version, secret, binding, route, Apps Script deployment, or production data was changed during this read-only check. Do not treat F-1195 as closed. Before another end-to-end test, align the isolated Worker with the exact reviewed candidate, rerun its tests, then verify signed Worker→Apps Script success, unsigned direct bypass rejection, and nonce replay rejection. Keep the current fail-closed release gate.
 
 ## Apps Script upstream diagnostic hardening — 2026-12-31
 
@@ -55,7 +74,7 @@ The passing run explicitly reports `SYNTHETIC_MODEL_AND_STATIC_SOURCE_ONLY`: 80 
 
 ### Release gate
 
-PR #226 remains **OPEN / Draft / unmerged**. Keep it that way while any security/runtime blocker or required test remains open. No production Apps Script, Worker, Sheets, Drive data, secrets, triggers, or live website configuration was changed. Merge/deploy only after the four findings are resolved with appropriate evidence and a separate safety review passes.
+PR #226 is already **MERGED** at `2ce17f2ffbfbf58014cc815ed33bf82fa1185588`; its merge status must not be confused with resolution of the four findings. Keep F-1183, F-1195, F-1209, and F-1210 open until their required runtime evidence is complete. Do not enable egress or deploy further Worker/Apps Script changes until the relevant findings are resolved and a separate safety review passes. No production Apps Script deployment, production Sheets/Drive data, secrets, triggers, or unrelated external settings were changed during this validation.
 
 ---
 
