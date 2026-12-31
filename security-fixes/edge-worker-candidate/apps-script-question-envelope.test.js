@@ -174,3 +174,18 @@ test("Worker forwards only the signed envelope to the fixed Apps Script target",
   assert.match(workerSource, /redirect:\s*"follow"/);
   assert.match(source, /data\.action\s*===\s*"askQuestion"[\s\S]{0,100}edge_auth_required/);
 });
+
+
+test("V6 generated reader-question form routes only through EDGE_QUESTION_URL and fails closed when unset", () => {
+  const start = source.indexOf("function sgPostExtras(post, title, url, en) {");
+  assert.notEqual(start, -1, "missing V6 generated post-page function");
+  const end = source.indexOf("\nfunction ", start + 10);
+  assert.notEqual(end, -1, "could not isolate sgPostExtras");
+  const generator = source.slice(start, end);
+  assert.ok(generator.includes('getProperty("EDGE_QUESTION_URL")'));
+  assert.ok(generator.includes("if(!EQ)"));
+  assert.ok(generator.includes("Question service is not configured yet."));
+  assert.ok(generator.includes("fetch(EQ,{method:'POST'"));
+  assert.ok(!generator.includes("fetch(SU,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'askQuestion'"));
+  assert.ok(generator.includes("action:'likePost'"));
+});

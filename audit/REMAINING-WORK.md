@@ -22,6 +22,15 @@ This is CI/lab verification only; it does not close the four security/runtime fi
 - Commit `ca6ec1ed85027ca5ec6c2b7f18160de095711e57` updates the documented test command to `node --test security-fixes/edge-worker-candidate/*.test.js` and describes the new suite. This docs-only commit has not yet returned a separate workflow run.
 - These tests execute extracted Apps Script candidate functions in an isolated Node VM. They are source-level regression tests, not a live Apps Script runtime or deployed Worker→Apps Script integration test. F-1195 therefore remains OPEN.
 
+## Cross-runtime contract checks — 2026-12-31 (latest)
+
+- PR #234 is **MERGED** at `576320d1097985d88bf6d4bfe498b6268051dab2`; verified `main` HEAD equals this merge commit.
+- PR #234 added three cross-source regression checks for Worker/V6 envelope canonicalization, UTF-8 body hashing, nonce-consumption MAC/endpoint, and the signed-only fixed Apps Script forwarding contract.
+- Exact-head checks: Edge Worker Candidate Unit Tests run `52919014568`, Workflow Security Policy run `52919014463`, Site Safety Checks run `52919014442` all **SUCCESS**. Lighthouse PR run `52919014462` completed after merge; post-merge Lighthouse run `52919445652` and Workflow Security Policy run `52919445674` both **SUCCESS**.
+- Read-only Cloudflare source inspection reconfirmed the deployed isolated Worker is still on the older implementation that forwards upstream response text without JSON parsing. The repository candidate already rejects non-JSON Apps Script responses with safe 502 metadata. This is deployment drift; no Worker code or configuration was changed.
+- The contract checks are source-level assertions, not an actual cross-runtime POST. The earlier Apps Script self-POST 401 is not evidence of Worker→Apps Script failure. A real deployed Worker→Apps Script `doPost(e)` success, unsigned direct-call rejection, and nonce replay rejection are still not demonstrated. **F-1195 remains OPEN.**
+- PRs #231, #232, #233 and #234 are merged; their merge states do not close any of the four runtime security findings.
+
 ## Isolated Worker deployment drift check — 2026-12-31
 
 Cloudflare account inspection confirmed the isolated Worker `alamin-security-isolated-20261230` exists and is deployed at 100% on version **11** (`4c4b9af4-f72d-4190-8483-c657bb0efaa9`). The current deployed version's annotation is **"Updated variable: APPS_SCRIPT_URL"**; it retains both SQLite Durable Object exports (`QuestionRateLimiter` and `AtomicRateCounter`) and the question/nonce routes.
@@ -132,6 +141,7 @@ All five workflows attached to the exact current head completed SUCCESS:
 
 - **F-1183 — SSRF / DNS rebinding:** candidate Worker has local unit-test coverage only. Cloudflare's documented deployed global `fetch()` protections reject direct IP literals and requests resolving to private, loopback, link-local, broadcast or internal Cloudflare ranges. Still needs an isolated deployed test for mixed DNS answers, rebinding, IPv4/IPv6, redirects, timeouts and actual egress behavior.
 - **F-1195 — reader-question quota identity / origin bypass:** candidate Worker and SQLite Durable Object are not deployed. Prove the deployed quota survives restarts, enforces cross-location concurrency, rejects nonce replay, and direct Apps Script origin calls cannot bypass edge verification or forge visitor identity.
+  - **Frontend routing split confirmed 2026-12-31:** the current `main:site-app.js` reader form still posts `askQuestion` directly to `SCRIPT_URL`. Separately, the Candidate V6 static-page generator (`sgPostExtras`) already reads `EDGE_QUESTION_URL`, sends generated-page questions only to that configured endpoint, and fails closed when it is blank; `likePost` remains on its existing Apps Script URL. This is a source-level candidate path, not proof that the deployed generator has the property configured or that Worker → Apps Script `doPost(e)` succeeds. Keep both frontends unchanged until the isolated end-to-end path, direct-call rejection, nonce replay, response handling and rollback are verified. F-1195 remains OPEN.
 - **F-1209 — CacheService durability / atomicity:** CacheService can evict before TTL; the prepared characterization harness can measure ordinary read/write and a simulated miss only. It cannot force or prove real platform eviction. Test a durable atomic alternative with quota, concurrency, cleanup and latency evidence in a disposable Apps Script project.
 - **F-1210 — ScriptLock contention:** prepared harness measures lock wait only when executed in a disposable Apps Script project. Real concurrency/hold-time/timeout evidence remains outstanding. Do not replace locks mechanically or weaken cross-user atomicity.
 
