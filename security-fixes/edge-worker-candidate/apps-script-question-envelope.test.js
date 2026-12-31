@@ -304,7 +304,7 @@ test("isolated integration sentinel rejects when disabled and never falls throug
     const timestamp = String(Date.now()), visitor = "a".repeat(64), nonce = "c".repeat(32);
     const bodyHash = createHash("sha256").update(body, "utf8").digest("hex");
     const signature = createHmac("sha256", secret)
-      .update([timestamp, visitor, nonce, bodyHash].join("\\n"), "utf8").digest("hex");
+      .update([timestamp, visitor, nonce, bodyHash].join("\n"), "utf8").digest("hex");
     const result = context.doPost_internal({
       postData: { contents: JSON.stringify({ __edge: { timestamp, visitor, nonce, body, signature } }) }
     });
