@@ -179,7 +179,7 @@ test("Worker forwards only the signed envelope to the fixed Apps Script target",
 test("V6 generated reader-question form routes only through EDGE_QUESTION_URL and fails closed when unset", () => {
   const start = source.indexOf("function sgPostExtras(post, title, url, en) {");
   assert.notEqual(start, -1, "missing V6 generated post-page function");
-  const end = source.indexOf("\\nfunction ", start + 10);
+  const end = source.indexOf("\nfunction ", start + 10);
   assert.notEqual(end, -1, "could not isolate sgPostExtras");
   const generator = source.slice(start, end);
   assert.ok(generator.includes('getProperty("EDGE_QUESTION_URL")'));
