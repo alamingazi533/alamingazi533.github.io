@@ -3,7 +3,9 @@
 
 A post is considered orphaned only when no checked-in HTML page contains a
 static same-site link resolving to its generated /p/*.html URL. Sitemap
-discovery is deliberately not counted as an internal link. No files are changed.
+discovery is deliberately not counted as an internal link. Explicit noindex
+posts are excluded from orphan analysis because they are intentionally not
+search-index landing pages. No files are changed.
 """
 from collections import Counter, defaultdict
 from html.parser import HTMLParser
@@ -23,9 +25,18 @@ class PageParser(HTMLParser):
         self.jsonld = []
         self.current = None
         self.links = []
+        self.noindex = False
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        if tag == "meta" and (a.get("name") or "").strip().lower() == "robots":
+            directives = {
+                item.strip().lower()
+                for item in (a.get("content") or "").split(",")
+                if item.strip()
+            }
+            if "noindex" in directives:
+                self.noindex = True
         if tag == "script" and (a.get("type") or "").lower() == "application/ld+json":
             self.current = []
         if tag in {"a", "area"} and a.get("href"):
@@ -79,6 +90,7 @@ def main():
     )
     inbound_sources = defaultdict(set)
     breadcrumb_missing = []
+    noindex_posts = set()
     parse_errors = []
 
     for page in html_pages:
@@ -88,6 +100,9 @@ def main():
         except (OSError, UnicodeError) as exc:
             parse_errors.append(f"{page.relative_to(ROOT)}: {exc}")
             continue
+
+        if page.resolve() in known and parser.noindex:
+            noindex_posts.add(page.resolve())
 
         for raw in parser.jsonld:
             try:
@@ -107,16 +122,23 @@ def main():
             if target and target != page.resolve():
                 inbound_sources[target].add(page.relative_to(ROOT).as_posix())
 
-    orphaned = [p.relative_to(ROOT).as_posix() for p in posts if not inbound_sources[p.resolve()]]
-    linked = len(posts) - len(orphaned)
+    indexable_posts = [p for p in posts if p.resolve() not in noindex_posts]
+    orphaned = [
+        p.relative_to(ROOT).as_posix()
+        for p in indexable_posts
+        if not inbound_sources[p.resolve()]
+    ]
+    linked = len(indexable_posts) - len(orphaned)
     print(f"Generated post pages: {len(posts)}")
+    print(f"Indexable post pages (no explicit noindex): {len(indexable_posts)}")
+    print(f"Explicit noindex posts excluded from orphan analysis: {len(noindex_posts)}")
     print(f"HTML pages scanned for static internal links: {len(html_pages)}")
     print(f"Posts with BreadcrumbList JSON-LD: {len(posts) - len(breadcrumb_missing)}/{len(posts)}")
     print(f"Posts missing BreadcrumbList JSON-LD: {len(breadcrumb_missing)}")
     for path in breadcrumb_missing[:100]:
         print(f"  BREADCRUMB_MISSING {path}")
-    print(f"Posts with at least one inbound static HTML link: {linked}/{len(posts)}")
-    print(f"Potential orphan posts (zero inbound static HTML links): {len(orphaned)}")
+    print(f"Indexable posts with at least one inbound static HTML link: {linked}/{len(indexable_posts)}")
+    print(f"Potential orphan indexable posts (zero inbound static HTML links): {len(orphaned)}")
     for path in orphaned[:100]:
         print(f"  ORPHAN_CANDIDATE {path}")
     print("Note: sitemap inclusion, JavaScript-generated links, search results, and external links are not counted as inbound static HTML links.")

@@ -1,0 +1,21 @@
+name: F-1210 Disposable Post Counter Concurrency
+on:
+  pull_request:
+    paths:
+      - 'security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs'
+      - 'scripts/isolated-post-counter-concurrency.test.mjs'
+      - '.github/workflows/f1210-post-counter-concurrency.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-concurrency-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run isolated synthetic concurrency and source-contract tests
+        run: node scripts/isolated-post-counter-concurrency.test.mjs

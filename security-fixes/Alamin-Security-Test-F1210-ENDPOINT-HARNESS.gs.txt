@@ -1,0 +1,262 @@
+/**
+ * Alamin Security Test — F-1210 isolated endpoint-lock test harness
+ *
+ * Run ONLY in the disposable "Alamin Security Test" Apps Script project.
+ * Never paste into the production Apps Script project.
+ * Uses ScriptProperties + time triggers in this test project only.
+ *
+ * Synthetic tests only; these do NOT prove production endpoint behavior.
+ * Production endpoint mapping and live integration evidence remain required.
+ */
+
+const F1210_TEST = {
+  prefix: "F1210_ISOLATED_",
+  workers: 12,
+  holdMs: 180,
+  timeoutMs: 10000,
+  workerHandler: "f1210IsolatedWorker_",
+  timeoutHolderHandler: "f1210TimeoutHolder_",
+  timeoutCheckerHandler: "f1210TimeoutChecker_",
+  timeoutHoldMs: 30000
+};
+
+function f1210LogResult_(name, result) {
+  Logger.log("[F-1210] " + name + " => " + JSON.stringify(result));
+  return result;
+}
+
+function f1210RememberTriggerIds_(ids) {
+  const p = PropertiesService.getScriptProperties();
+  const key = F1210_TEST.prefix + "triggerIds";
+  const current = JSON.parse(p.getProperty(key) || "[]");
+  p.setProperty(key, JSON.stringify(current.concat(ids)));
+}
+
+function f1210TestReset() {
+  f1210TestCleanup();
+  const p = PropertiesService.getScriptProperties();
+  const runId = Utilities.getUuid();
+  p.setProperties({
+    [F1210_TEST.prefix + "run"]: runId,
+    [F1210_TEST.prefix + "expected"]: String(F1210_TEST.workers),
+    [F1210_TEST.prefix + "counter"]: "0",
+    [F1210_TEST.prefix + "started"]: new Date().toISOString()
+  }, false);
+  return f1210LogResult_("RESET", {
+    status: "RESET", runId, workers: F1210_TEST.workers
+  });
+}
+
+function f1210TestStartConcurrentWave() {
+  const p = PropertiesService.getScriptProperties();
+  if (!p.getProperty(F1210_TEST.prefix + "run")) {
+    throw new Error("Run f1210TestReset first.");
+  }
+  const ids = [];
+  for (let i = 0; i < F1210_TEST.workers; i++) {
+    ids.push(ScriptApp.newTrigger(F1210_TEST.workerHandler)
+      .timeBased().after(1000 + (i % 4) * 250).create().getUniqueId());
+  }
+  f1210RememberTriggerIds_(ids);
+  return f1210LogResult_("START_CONCURRENT_WAVE", {
+    status: "SCHEDULED", expected: F1210_TEST.workers, triggerIds: ids
+  });
+}
+
+/**
+ * Each trigger writes its own result property. This avoids lost updates in a
+ * shared JSON array when workers time out or catch errors outside the lock.
+ */
+function f1210IsolatedWorker_(event) {
+  const p = PropertiesService.getScriptProperties();
+  const runId = p.getProperty(F1210_TEST.prefix + "run");
+  const triggerUid = event && event.triggerUid ? String(event.triggerUid) : Utilities.getUuid();
+  const resultKey = F1210_TEST.prefix + "worker_" + triggerUid;
+  const lock = LockService.getScriptLock();
+  const start = Date.now();
+  let acquired = false;
+  let result;
+  try {
+    lock.waitLock(F1210_TEST.timeoutMs);
+    acquired = true;
+    const waitMs = Date.now() - start;
+    const before = Number(p.getProperty(F1210_TEST.prefix + "counter") || 0);
+    Utilities.sleep(F1210_TEST.holdMs);
+    p.setProperty(F1210_TEST.prefix + "counter", String(before + 1));
+    result = {runId, triggerUid, status: "ACQUIRED", waitMs};
+  } catch (e) {
+    result = {
+      runId, triggerUid, status: "LOCK_TIMEOUT_OR_ERROR",
+      waitMs: Date.now() - start, error: String(e && e.message || e)
+    };
+  } finally {
+    if (acquired && lock.hasLock()) lock.releaseLock();
+  }
+  // Unique key per trigger: no read-modify-write race between error handlers.
+  p.setProperty(resultKey, JSON.stringify(result));
+  Logger.log("[F-1210] WORKER => " + JSON.stringify(result));
+}
+
+function f1210TestCollectConcurrentWave() {
+  const p = PropertiesService.getScriptProperties();
+  const all = p.getProperties();
+  const runId = p.getProperty(F1210_TEST.prefix + "run");
+  const expected = Number(p.getProperty(F1210_TEST.prefix + "expected") || 0);
+  const results = Object.keys(all)
+    .filter(k => k.indexOf(F1210_TEST.prefix + "worker_") === 0)
+    .map(k => {
+      try { return JSON.parse(all[k]); } catch (e) { return null; }
+    })
+    .filter(x => x && x.runId === runId);
+  const acquired = results.filter(x => x.status === "ACQUIRED");
+  const errors = results.filter(x => x.status !== "ACQUIRED");
+  const pending = Math.max(0, expected - results.length);
+  const waits = acquired.map(x => x.waitMs).sort((a, b) => a - b);
+  const counter = Number(p.getProperty(F1210_TEST.prefix + "counter") || 0);
+  let status = "PENDING";
+  if (pending === 0) status = errors.length === 0 && counter === expected ? "PASS" : "FAIL";
+  return f1210LogResult_("COLLECT_CONCURRENT_WAVE", {
+    status, expected, completed: results.length, pending,
+    counter, acquired: acquired.length, errors,
+    minWaitMs: waits.length ? waits[0] : null,
+    maxWaitMs: waits.length ? waits[waits.length - 1] : null,
+    averageWaitMs: waits.length
+      ? Math.round(waits.reduce((a, b) => a + b, 0) / waits.length) : null
+  });
+}
+
+/**
+ * Real contention test across TWO trigger executions.
+ * The holder owns ScriptLock while the checker, in another execution,
+ * attempts a short acquisition. A same-execution reacquisition is not tested.
+ */
+function f1210TestStartBoundedTimeout() {
+  const p = PropertiesService.getScriptProperties();
+  if (!p.getProperty(F1210_TEST.prefix + "run")) {
+    throw new Error("Run f1210TestReset first.");
+  }
+  p.deleteProperty(F1210_TEST.prefix + "timeoutHolder");
+  p.deleteProperty(F1210_TEST.prefix + "timeoutResult");
+  const holderId = ScriptApp.newTrigger(F1210_TEST.timeoutHolderHandler)
+    .timeBased().after(1000).create().getUniqueId();
+  const checkerId = ScriptApp.newTrigger(F1210_TEST.timeoutCheckerHandler)
+    .timeBased().after(1000).create().getUniqueId();
+  f1210RememberTriggerIds_([holderId, checkerId]);
+  return f1210LogResult_("START_BOUNDED_TIMEOUT", {
+    status: "SCHEDULED", holderId, checkerId,
+    holdMs: F1210_TEST.timeoutHoldMs, checkerWaitMs: 250
+  });
+}
+
+function f1210TimeoutHolder_() {
+  const p = PropertiesService.getScriptProperties();
+  const lock = LockService.getScriptLock();
+  let acquired = false;
+  try {
+    lock.waitLock(5000);
+    acquired = true;
+    p.setProperty(F1210_TEST.prefix + "timeoutHolder", JSON.stringify({
+      acquiredAt: Date.now(), runId: p.getProperty(F1210_TEST.prefix + "run")
+    }));
+    // Hold until the independent checker records its result, rather than
+    // assuming the trigger scheduler starts it within a fixed time window.
+    const checkerDeadline = Date.now() + F1210_TEST.timeoutHoldMs;
+    while (Date.now() < checkerDeadline &&
+           !p.getProperty(F1210_TEST.prefix + "timeoutResult")) {
+      Utilities.sleep(200);
+    }
+  } catch (e) {
+    p.setProperty(F1210_TEST.prefix + "timeoutHolder", JSON.stringify({
+      error: String(e && e.message || e), runId: p.getProperty(F1210_TEST.prefix + "run")
+    }));
+  } finally {
+    if (acquired && lock.hasLock()) lock.releaseLock();
+    p.setProperty(F1210_TEST.prefix + "timeoutHolderReleasedAt", String(Date.now()));
+  }
+}
+
+function f1210TimeoutChecker_() {
+  const p = PropertiesService.getScriptProperties();
+  const deadline = Date.now() + 25000;
+  let holder = null;
+  while (Date.now() < deadline) {
+    const raw = p.getProperty(F1210_TEST.prefix + "timeoutHolder");
+    if (raw) {
+      try { holder = JSON.parse(raw); } catch (e) {}
+      if (holder) break;
+    }
+    Utilities.sleep(200);
+  }
+  if (!holder || !holder.acquiredAt) {
+    const result = {status: "FAIL", reason: "holder did not confirm lock acquisition"};
+    p.setProperty(F1210_TEST.prefix + "timeoutResult", JSON.stringify(result));
+    Logger.log("[F-1210] TIMEOUT_CHECK => " + JSON.stringify(result));
+    return;
+  }
+  const elapsedMs = Date.now() - holder.acquiredAt;
+  const lock = LockService.getScriptLock();
+  const acquired = lock.tryLock(250);
+  if (acquired) lock.releaseLock();
+  const result = {
+    status: acquired ? "FAIL" : "PASS",
+    checkerAcquired: acquired,
+    elapsedMs,
+    expected: "separate execution must fail to acquire the busy ScriptLock"
+  };
+  p.setProperty(F1210_TEST.prefix + "timeoutResult", JSON.stringify(result));
+  Logger.log("[F-1210] TIMEOUT_CHECK => " + JSON.stringify(result));
+}
+
+function f1210TestCollectBoundedTimeout() {
+  const raw = PropertiesService.getScriptProperties()
+    .getProperty(F1210_TEST.prefix + "timeoutResult");
+  if (!raw) return f1210LogResult_("COLLECT_BOUNDED_TIMEOUT", {
+    status: "PENDING", reason: "checker trigger has not recorded a result"
+  });
+  let result;
+  try { result = JSON.parse(raw); } catch (e) {
+    return f1210LogResult_("COLLECT_BOUNDED_TIMEOUT", {status: "FAIL", reason: "invalid result JSON"});
+  }
+  return f1210LogResult_("COLLECT_BOUNDED_TIMEOUT", result);
+}
+
+/** Exception path: release in finally, then a fresh execution may acquire. */
+function f1210TestExceptionRelease() {
+  const lock = LockService.getScriptLock();
+  let injected = false;
+  try {
+    lock.waitLock(5000);
+    throw new Error("F1210_INJECTED_TEST_EXCEPTION");
+  } catch (e) {
+    injected = String(e.message || e).indexOf("F1210_INJECTED_TEST_EXCEPTION") >= 0;
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+  const reacquired = lock.tryLock(1000);
+  if (reacquired) lock.releaseLock();
+  return f1210LogResult_("EXCEPTION_RELEASE", {
+    status: injected && reacquired ? "PASS" : "FAIL",
+    injectedExceptionObserved: injected, subsequentAcquisition: reacquired
+  });
+}
+
+function f1210TestCleanup() {
+  const p = PropertiesService.getScriptProperties();
+  const ids = JSON.parse(p.getProperty(F1210_TEST.prefix + "triggerIds") || "[]");
+  let deleted = 0;
+  const handlers = [
+    F1210_TEST.workerHandler,
+    F1210_TEST.timeoutHolderHandler,
+    F1210_TEST.timeoutCheckerHandler
+  ];
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (handlers.indexOf(t.getHandlerFunction()) >= 0 || ids.indexOf(t.getUniqueId()) >= 0) {
+      ScriptApp.deleteTrigger(t);
+      deleted++;
+    }
+  });
+  Object.keys(p.getProperties())
+    .filter(k => k.indexOf(F1210_TEST.prefix) === 0)
+    .forEach(k => p.deleteProperty(k));
+  return f1210LogResult_("CLEANUP", {status: "CLEANED", deletedTriggers: deleted});
+}

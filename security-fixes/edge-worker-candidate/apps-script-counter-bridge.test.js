@@ -1,0 +1,201 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { createHmac } from "node:crypto";
+
+const source = readFileSync(new URL("./AppsScript-Durable-Counter-Bridge-CANDIDATE.gs", import.meta.url), "utf8");
+const secret = "candidate-only-secret-with-sufficient-length";
+const endpoint = "https://edge.example.workers.dev/internal/rate-counter";
+const identity = "applicant-private-identifier-43806720";
+
+function hmac(message, key = secret) {
+  return [...createHmac("sha256", key).update(String(message), "utf8").digest()]
+    .map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function makeContext({ secretValue = secret, endpointValue = endpoint, status = 200, body, throws = false } = {}) {
+  const calls = [];
+  const context = {
+    Date,
+    JSON,
+    Object,
+    String,
+    Number,
+    RegExp,
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: key => key === "EDGE_HMAC_SECRET" ? secretValue :
+          key === "EDGE_RATE_COUNTER_URL" ? endpointValue : null
+      })
+    },
+    Utilities: {
+      computeHmacSha256Signature: (message, key) =>
+        [...createHmac("sha256", String(key)).update(String(message), "utf8").digest()].map(b => b > 127 ? b - 256 : b),
+      getUuid: () => "12345678-1234-1234-1234-123456789abc"
+    },
+    UrlFetchApp: {
+      fetch: (url, options) => {
+        calls.push({ url, options });
+        if (throws) throw new Error("simulated network failure");
+        return {
+          getResponseCode: () => status,
+          getContentText: () => body === undefined ? JSON.stringify({ allowed: true, remaining: 2 }) : body
+        };
+      }
+    }
+  };
+  vm.runInNewContext(source + "\nthis.consumeDurableCounterCandidate_ = consumeDurableCounterCandidate_; this.consumeDurableCountersCandidate_ = consumeDurableCountersCandidate_;", context);
+  return { context, calls };
+}
+
+test("Apps Script bridge sends only an HMAC bucket key and signs the Worker canonical message", () => {
+  const { context, calls } = makeContext();
+  assert.equal(context.consumeDurableCounterCandidate_("registration_identity", identity), true);
+  assert.equal(calls.length, 1);
+  const { url, options } = calls[0];
+  assert.equal(url, endpoint);
+  assert.equal(options.method, "post");
+  assert.equal(options.followRedirects, false);
+  const sent = JSON.parse(options.payload);
+  assert.equal(sent.requests.length, 1);
+  const item = sent.requests[0];
+  assert.equal(item.policyId, "registration_identity");
+  assert.match(item.bucketKey, /^[a-f0-9]{64}$/);
+  assert.match(item.requestId, /^[a-f0-9]{32}$/);
+  assert.equal(JSON.stringify(sent).includes(identity), false);
+  assert.equal("limit" in item, false);
+  assert.equal("windowSeconds" in item, false);
+  const expectedBucket = hmac("edge-counter-bucket:v1\nregistration_identity\n" + identity);
+  assert.equal(item.bucketKey, expectedBucket);
+  const canonical = sent.timestamp + "\n" + [item.policyId, item.bucketKey, item.requestId].join("\n");
+  assert.equal(sent.signature, hmac(canonical));
+});
+
+test("Apps Script bridge rejects unknown policies and invalid identities before network access", () => {
+  const { context, calls } = makeContext();
+  assert.equal(context.consumeDurableCounterCandidate_("attacker_selected_policy", "x"), false);
+  assert.equal(context.consumeDurableCounterCandidate_("review", ""), false);
+  assert.equal(context.consumeDurableCounterCandidate_("review", "x".repeat(513)), false);
+  assert.equal(calls.length, 0);
+});
+
+test("Apps Script bridge fails closed when secret or endpoint configuration is absent or unsafe", () => {
+  for (const config of [
+    { secretValue: "short" },
+    { endpointValue: "http://edge.example.workers.dev/internal/rate-counter" },
+    { endpointValue: "https://edge.example.workers.dev/internal/rate-counter?x=1" },
+    { endpointValue: "https://edge.example.workers.dev:8443/internal/rate-counter" },
+    { endpointValue: "https://127.0.0.1/internal/rate-counter" },
+    { endpointValue: "https://edge.example.workers.dev/other" }
+  ]) {
+    const { context, calls } = makeContext(config);
+    assert.equal(context.consumeDurableCounterCandidate_("review", "global"), false);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("Apps Script bridge fails closed on quota denial, redirects, server errors and malformed responses", () => {
+  for (const config of [
+    { status: 429, body: '{"allowed":false}' },
+    { status: 302, body: '{"allowed":true}' },
+    { status: 503, body: '{"allowed":true}' },
+    { status: 200, body: '{' },
+    { status: 200, body: '{"allowed":"true"}' },
+    { throws: true }
+  ]) {
+    const { context } = makeContext(config);
+    assert.equal(context.consumeDurableCounterCandidate_("review", "global"), false);
+  }
+});
+
+
+test("F-1209 candidate registration identity throttle delegates to the durable bridge without CacheService or ScriptLock", () => {
+  const candidate = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
+  const start = candidate.indexOf("function reserveRegistrationIdentityAttempt_(phone, email) {");
+  assert.notEqual(start, -1);
+  const end = candidate.indexOf(String.fromCharCode(10) + "}", start);
+  assert.notEqual(end, -1);
+  const functionSource = candidate.slice(start, end + 2);
+  assert.doesNotMatch(functionSource, /(?:CacheService|LockService)\\s*\\./);
+  const calls = [];
+  const context = {
+    String,
+    consumeDurableCounterCandidate_: (policyId, identity) => {
+      calls.push({ policyId, identity });
+      return true;
+    }
+  };
+  vm.runInNewContext(functionSource + String.fromCharCode(10) + "this.reserveRegistrationIdentityAttempt_ = reserveRegistrationIdentityAttempt_;", context);
+  assert.equal(context.reserveRegistrationIdentityAttempt_("01700000000", "person@example.test"), true);
+  assert.deepEqual(calls, [{
+    policyId: "registration_identity",
+    identity: "01700000000|person@example.test"
+  }]);
+});
+
+
+test("F-1209 candidate CAPTCHA issuance uses the fixed global Durable Counter policy", () => {
+  const candidate = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
+  const start = candidate.indexOf("function reserveCaptchaIssue_() {");
+  assert.notEqual(start, -1);
+  const end = candidate.indexOf(String.fromCharCode(10) + "}", start);
+  assert.notEqual(end, -1);
+  const functionSource = candidate.slice(start, end + 2);
+  assert.doesNotMatch(functionSource, /(?:CacheService|LockService)\\s*\\./);
+  const calls = [];
+  const context = {
+    consumeDurableCounterCandidate_: (policyId, identity) => {
+      calls.push({ policyId, identity });
+      return false;
+    }
+  };
+  vm.runInNewContext(functionSource + String.fromCharCode(10) + "this.reserveCaptchaIssue_ = reserveCaptchaIssue_;", context);
+  assert.equal(context.reserveCaptchaIssue_(), false);
+  assert.deepEqual(calls, [{ policyId: "captcha_issue", identity: "global" }]);
+});
+
+
+test("F-1209 receipt recovery reserves global and per-application quotas in one bridge call", () => {
+  const candidate = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
+  const start = candidate.indexOf("function reserveReceiptAttempt_(appId) {");
+  const end = candidate.indexOf(String.fromCharCode(10) + "}", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const functionSource = candidate.slice(start, end + 2);
+  assert.doesNotMatch(functionSource, /(?:CacheService|LockService)\\s*\\./);
+  const calls = [];
+  const context = {
+    String,
+    consumeDurableCountersCandidate_: requests => { calls.push(requests); return false; }
+  };
+  vm.runInNewContext(functionSource + String.fromCharCode(10) + "this.reserveReceiptAttempt_ = reserveReceiptAttempt_;", context);
+  assert.equal(context.reserveReceiptAttempt_("APP-43806720"), false);
+  assert.equal(JSON.stringify(calls), JSON.stringify([[
+    { policyId: "receipt_global", identity: "global" },
+    { policyId: "receipt_application", identity: "APP-43806720" }
+  ]]));
+});
+
+
+test("F-1209 TOTP and password-reset-send policies are explicitly allowlisted and signed by the bridge", () => {
+  for (const policyId of ["totp_failure", "password_reset_send"]) {
+    const { context, calls } = makeContext();
+    assert.equal(context.consumeDurableCounterCandidate_(policyId, "test-identity"), true);
+    assert.equal(calls.length, 1);
+    const sent = JSON.parse(calls[0].options.payload);
+    assert.equal(sent.requests[0].policyId, policyId);
+    assert.equal(sent.requests[0].bucketKey, hmac("edge-counter-bucket:v1\n" + policyId + "\ntest-identity"));
+    assert.equal("limit" in sent.requests[0], false);
+    assert.equal("windowSeconds" in sent.requests[0], false);
+  }
+});
+
+test("F-1209 TOTP and password-reset-send bridge requests fail closed on unavailable counters", () => {
+  for (const policyId of ["totp_failure", "password_reset_send"]) {
+    for (const config of [{ status: 503 }, { throws: true }, { status: 429, body: '{"allowed":false}' }]) {
+      const { context } = makeContext(config);
+      assert.equal(context.consumeDurableCounterCandidate_(policyId, "test-identity"), false);
+    }
+  }
+});

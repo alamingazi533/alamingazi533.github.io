@@ -1,0 +1,28 @@
+name: Edge Worker Candidate Unit Tests
+
+on:
+  push:
+    branches:
+      - audit/final-remediation-batch-2026-12-27
+    paths:
+      - "security-fixes/edge-worker-candidate/**"
+      - ".github/workflows/edge-worker-candidate-test.yml"
+  pull_request:
+    paths:
+      - "security-fixes/edge-worker-candidate/**"
+      - ".github/workflows/edge-worker-candidate-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run isolated candidate unit tests
+        run: node --test security-fixes/edge-worker-candidate/*.test.js

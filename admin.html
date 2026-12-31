@@ -1433,8 +1433,8 @@ function __renderAdminPostsData(data, listEl){
               (isPriv ? '<button onclick="makePostPublic(' + safeRow + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--forest); color:#fff; font-size:12.5px; font-weight:700;">🌐 পাবলিক করুন</button>' : '') +
               (!isPriv && !isDraft && !isScheduled ? '<button onclick="makePostPrivate(' + safeRow + ')" style="padding:6px 12px; border:1px solid #4a2b7a; border-radius:6px; background:var(--card-bg); color:#4a2b7a; font-size:12.5px;">🔒 আনপাবলিক করুন</button>' : '') +
               (isDraft ? '<button onclick="publishDraftNow(' + safeRow + ')" style="padding:6px 12px; border:1px solid var(--forest); border-radius:6px; background:var(--forest); color:#fff; font-size:12.5px; font-weight:700;">প্রকাশ করুন</button>' : '') +
-              (isScheduled ? '<button onclick="publishPostNow(' + safeRow + ')" style="padding:6px 12px; border:1px solid #8a6100; border-radius:6px; background:var(--card-bg); color:#8a6100; font-size:12.5px;">এখনই প্রকাশ করুন</button>' : '') +
-              '<button onclick="deletePost(' + safeRow + ')" style="padding:6px 12px; border:1px solid var(--maroon); border-radius:6px; background:var(--card-bg); color:var(--maroon); font-size:12.5px;">মুছুন</button>' +
+              (isScheduled ? '<button onclick="publishPostNow(' + safeRow + (p.id && !/^r\d+$/.test(String(p.id)) ? ',' + safeIdArg : '') + ')" style="padding:6px 12px; border:1px solid #8a6100; border-radius:6px; background:var(--card-bg); color:#8a6100; font-size:12.5px;">এখনই প্রকাশ করুন</button>' : '') +
+              '<button onclick="deletePost(' + safeRow + (p.id && !/^r\d+$/.test(String(p.id)) ? ',' + safeIdArg : '') + ')" style="padding:6px 12px; border:1px solid var(--maroon); border-radius:6px; background:var(--card-bg); color:var(--maroon); font-size:12.5px;">মুছুন</button>' +
             '</div>' +
           '</div>' +
         '</div>';
@@ -2306,11 +2306,13 @@ function publishDraftNow(rowIndex){
     .catch(() => alert('সংযোগে সমস্যা হয়েছে।'));
 }
 
-function publishPostNow(rowIndex){
+function publishPostNow(rowIndex, postId){
   if(!confirm('এই পোস্টটি এখনই প্রকাশ করতে চান?')) return;
   const pw = sessionStorage.getItem('adminPw') || '';
+  const stableId = String(postId || '').trim();
   fetch(SCRIPT_URL + '?action=editPost&password=' + encodeURIComponent(pw) +
     '&row=' + encodeURIComponent(rowIndex) +
+    (stableId ? '&id=' + encodeURIComponent(stableId) : '') +
     '&publishAt=')
     .then(r => r.json())
     .then(data => {
@@ -2323,10 +2325,11 @@ function publishPostNow(rowIndex){
     .catch(() => alert('সংযোগে সমস্যা হয়েছে।'));
 }
 
-function deletePost(rowIndex){
+function deletePost(rowIndex, postId){
   if(!confirm('এই পোস্টটি মুছে ফেলতে চান?')) return;
   const pw = sessionStorage.getItem('adminPw') || '';
-  fetch(SCRIPT_URL + '?action=deletePost&password=' + encodeURIComponent(pw) + '&row=' + encodeURIComponent(rowIndex))
+  const stableId = String(postId || '').trim();
+  fetch(SCRIPT_URL + '?action=deletePost&password=' + encodeURIComponent(pw) + '&row=' + encodeURIComponent(rowIndex) + (stableId ? '&id=' + encodeURIComponent(stableId) : ''))
     .then(r => r.json())
     .then(data => {
       if(data.success){
@@ -2885,10 +2888,30 @@ function loadEntries(){
         }
         window.__lastEntriesSig = sig;
         allRows = data.rows;
-        fetch(SCRIPT_URL + '?action=getStatusMessages&password=' + encodeURIComponent(pw))
-          .then(r => r.json()).then(m => { if(m && m.success) window.__statusMsgs = m.messages || {}; })
+        const statusLoadId = (window.__statusMsgLoadId || 0) + 1;
+        window.__statusMsgLoadId = statusLoadId;
+        (async function(){
+          const merged = {};
+          let offset = 0, total = null, pages = 0;
+          while(pages < 10000){
+            const url = SCRIPT_URL + '?action=getStatusMessages&password=' + encodeURIComponent(pw) + '&offset=' + offset + '&limit=200';
+            const response = await fetch(url);
+            const page = await response.json();
+            if(!page || !page.success || !page.messages || typeof page.messages !== 'object') throw new Error('status page failed');
+            Object.keys(page.messages).forEach(id => { if(!Object.prototype.hasOwnProperty.call(merged,id)) merged[id] = page.messages[id]; });
+            if(total === null) total = Number(page.total);
+            if(!Number.isSafeInteger(total) || total < 0) throw new Error('invalid status total');
+            if(!page.hasMore) break;
+            const next = Number(page.nextOffset);
+            if(!Number.isSafeInteger(next) || next <= offset || next > total) throw new Error('invalid status cursor');
+            offset = next;
+            pages++;
+          }
+          if(pages >= 10000) throw new Error('status page limit exceeded');
+          if(window.__statusMsgLoadId === statusLoadId) window.__statusMsgs = merged;
+        })()
           .catch(()=>{})
-          .then(() => { applyCurrentFilter(); });
+          .finally(() => { if(window.__statusMsgLoadId === statusLoadId) applyCurrentFilter(); });
         fetchPersistentStats();
         const now = new Date();
         document.getElementById('lastUpdated').textContent = 'সবশেষ আপডেট: ' + now.toLocaleTimeString('bn-BD');
@@ -3337,7 +3360,7 @@ if(sessionStorage.getItem('adminPw')){
       box.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div><label style="display:block;font-size:11.5px;color:var(--muted);margin-bottom:4px;">💳 Payment Verification</label><select class="wpPayment" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);font-family:inherit;">'+PAYMENTS.slice(1).map(x=>'<option value="'+esc(x)+'"'+(x===String(row.paymentStatus||'অযাচাইকৃত')?' selected':'')+'>'+x+'</option>').join('')+'</select><button class="wpPaySave" style="margin-top:5px;width:100%;padding:7px;border:1px solid var(--forest);border-radius:7px;background:var(--card-bg);color:var(--forest);font-weight:700;">পেমেন্ট সেভ</button></div><div><label style="display:block;font-size:11.5px;color:var(--muted);margin-bottom:4px;">⏰ Follow-up / Reminder</label><input class="wpFollow" type="datetime-local" value="'+esc(fmtInput(row.followupDate))+'" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);font-family:inherit;"><button class="wpFollowSave" style="margin-top:5px;width:100%;padding:7px;border:1px solid var(--forest);border-radius:7px;background:var(--card-bg);color:var(--forest);font-weight:700;">রিমাইন্ডার সেভ</button></div></div>'+(followupDue(row)?'<div style="margin-top:7px;color:var(--maroon);font-size:12px;font-weight:700;">🔔 Follow-up এখন বাকি</div>':'')+(overdue(row)?'<div style="margin-top:7px;color:var(--maroon);font-size:12px;font-weight:700;">🔴 ২৪ ঘণ্টার বেশি সময় ধরে সমাধান হয়নি</div>':'');
       if(divider) body.insertBefore(box,divider); else body.appendChild(box);
       const ps=box.querySelector('.wpPayment'), pb=box.querySelector('.wpPaySave'), fi=box.querySelector('.wpFollow'), fb=box.querySelector('.wpFollowSave');
-      pb.onclick=()=>{pb.disabled=true;pb.textContent='সেভ হচ্ছে...';api('updatePaymentStatus',{id:String(row.appId||''),paymentStatus:ps.value}).then(d=>{pb.disabled=false;if(d.success){const wasV=row.paymentStatus==='ভেরিফাইড';row.paymentStatus=ps.value;pb.textContent='✓ সেভ হয়েছে';if(ps.value==='ভেরিফাইড'&&!wasV&&!box.querySelector('.wpVerWa')){const wb=document.createElement('button');wb.type='button';wb.className='wpVerWa';wb.style.cssText='margin-top:8px;width:100%;padding:10px;border:0;border-radius:8px;background:#25D366;color:#073b1a;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer;';wb.textContent='💬 WhatsApp-এ ভেরিফাই হওয়ার মেসেজ পাঠান'+(d.emailed?' (ইমেইলে গেছে ✓)':'');wb.onclick=()=>{if(!row.phone){alert('ফোন নম্বর নেই।');return;}window.open('https://wa.me/'+normalizePhone(row.phone)+'?text='+encodeURIComponent('প্রিয় '+(row.fullName||'')+',\nআবেদন নম্বর: '+(row.appId||'')+'\nআপনার আবেদনের পেমেন্ট যাচাই করা হয়েছে এবং আপনার আবেদনটি ভেরিফাই হয়েছে। আমরা কাজ শুরু করছি। ধন্যবাদ।\n— মোঃ আলামিন ইসলাম'),'_blank');};box.appendChild(wb);}setTimeout(()=>pb.textContent='পেমেন্ট সেভ',1000);refreshFiltersOnly();}else{pb.textContent='পেমেন্ট সেভ';alert(d.error||'সেভ হয়নি');}}).catch(()=>{pb.disabled=false;pb.textContent='পেমেন্ট সেভ';alert('সংযোগে সমস্যা হয়েছে।');});};
+      pb.onclick=()=>{pb.disabled=true;pb.textContent='সেভ হচ্ছে...';api('updatePaymentStatus',{id:String(row.appId||''),paymentStatus:ps.value}).then(d=>{pb.disabled=false;if(d.success){const wasV=row.paymentStatus==='ভেরিফাইড';row.paymentStatus=ps.value;pb.textContent='✓ সেভ হয়েছে';if(ps.value==='ভেরিফাইড'&&!d.emailQueued){pb.textContent='পেমেন্ট সেভ; ইমেইল Queue হয়নি';alert('পেমেন্ট স্ট্যাটাস সেভ হয়েছে, কিন্তু ইমেইল Queue করা যায়নি। আবার পেমেন্ট সেভ চাপলে Queue পুনরায় চেষ্টা হবে।');}if(ps.value==='ভেরিফাইড'&&!wasV&&!box.querySelector('.wpVerWa')){const wb=document.createElement('button');wb.type='button';wb.className='wpVerWa';wb.style.cssText='margin-top:8px;width:100%;padding:10px;border:0;border-radius:8px;background:#25D366;color:#073b1a;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer;';wb.textContent='💬 WhatsApp-এ ভেরিফাই হওয়ার মেসেজ পাঠান'+(d.emailQueued?' (ইমেইল Queue হয়েছে ✓)':'');wb.onclick=()=>{if(!row.phone){alert('ফোন নম্বর নেই।');return;}window.open('https://wa.me/'+normalizePhone(row.phone)+'?text='+encodeURIComponent('প্রিয় '+(row.fullName||'')+',\nআবেদন নম্বর: '+(row.appId||'')+'\nআপনার আবেদনের পেমেন্ট যাচাই করা হয়েছে এবং আপনার আবেদনটি ভেরিফাই হয়েছে। আমরা কাজ শুরু করছি। ধন্যবাদ।\n— মোঃ আলামিন ইসলাম'),'_blank');};box.appendChild(wb);}setTimeout(()=>pb.textContent='পেমেন্ট সেভ',1000);refreshFiltersOnly();}else{pb.textContent='পেমেন্ট সেভ';alert(d.error||'সেভ হয়নি');}}).catch(()=>{pb.disabled=false;pb.textContent='পেমেন্ট সেভ';alert('সংযোগে সমস্যা হয়েছে।');});};
       fb.onclick=()=>{fb.disabled=true;fb.textContent='সেভ হচ্ছে...';let v='';if(fi.value){const d=new Date(fi.value);if(isNaN(d.getTime())){fb.disabled=false;fb.textContent='রিমাইন্ডার সেভ';alert('তারিখ সঠিক নয়।');return;}v=d.toISOString();}api('updateFollowup',{id:String(row.appId||''),followupDate:v}).then(d=>{fb.disabled=false;if(d.success){row.followupDate=v;fb.textContent='✓ সেভ হয়েছে';setTimeout(()=>fb.textContent='রিমাইন্ডার সেভ',1000);refreshFiltersOnly();}else{fb.textContent='রিমাইন্ডার সেভ';alert(d.error||'সেভ হয়নি');}}).catch(()=>{fb.disabled=false;fb.textContent='রিমাইন্ডার সেভ';alert('সংযোগে সমস্যা হয়েছে।');});};
     });
   };
@@ -3497,7 +3520,7 @@ if(sessionStorage.getItem('adminPw')){
     const val=document.getElementById('revenueValue'), meta=document.getElementById('revenueMeta');
     if(!val||!meta) return;
     apiGet('getRevenue').then(d=>{
-      if(d.success){ val.textContent=money(d.verifiedRevenue); meta.textContent='ভেরিফাইড পেমেন্ট: '+Number(d.verifiedCount||0).toLocaleString('bn-BD')+'টি · প্রতি আবেদন '+money(d.feePerApplication); }
+      if(d.success){ val.textContent=money(d.verifiedRevenue); meta.textContent='ভেরিফাইড পেমেন্ট: '+Number(d.verifiedCount||0).toLocaleString('bn-BD')+'টি · প্রতি আবেদন '+money(d.feePerApplication)+(d.feeConfigValid===false?' · ফি সেটিং ভুল, ডিফল্ট ২০ টাকা ব্যবহৃত':''); }
       else if(d.error==='session expired'||d.error==='locked') __handleAuthIssue(d.error);
       else meta.textContent='আয়ের হিসাব লোড করা যায়নি।';
     }).catch(()=>{meta.textContent='সংযোগে সমস্যা হয়েছে।';});
@@ -3577,6 +3600,7 @@ if(sessionStorage.getItem('adminPw')){
       if(!d.success){ if(d.error==='session expired'||d.error==='locked') __handleAuthIssue(d.error); box.textContent='সারাংশ লোড করা যায়নি।'; return; }
       const bn=n=>Number(n||0).toLocaleString('bn-BD');
       let h='';
+      if(d.feeConfigValid===false) h+='<div style="margin-bottom:8px;color:var(--muted);">ফি সেটিং ভুল; ডিফল্ট ২০ টাকা ব্যবহার করা হয়েছে।</div>';
       if(!d.months||!d.months.length){ h+='<div>কোনো আবেদন নেই।</div>'; }
       else{
         h+='<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;color:var(--ink);"><tr style="text-align:left;border-bottom:1px solid var(--line);"><th style="padding:6px 4px;">মাস</th><th>আবেদন</th><th>সম্পন্ন</th><th>ভেরিফাইড</th><th>আয়</th></tr>'+
@@ -3777,14 +3801,37 @@ if(sessionStorage.getItem('adminPw')){
     // Rename current form heading without changing its existing behavior.
     const head=formCard.querySelector('div[onclick*="postFormBody"]'); if(head){const t=head.querySelector('div');if(t)t.innerHTML='<span class="secArrow">▸</span> ➕ নতুন পোস্ট';}
   }
-  window.loadScheduledPosts=function(){
+  let scheduledOffset = 0, scheduledLoadId = 0;
+  window.loadScheduledPosts=function(offset){
     const box=document.getElementById('scheduledPostsList'); if(!box) return;
+    if(Number.isSafeInteger(offset) && offset >= 0) scheduledOffset=offset;
+    const requestId=++scheduledLoadId, requestedOffset=scheduledOffset, pageSize=50;
     box.textContent='লোড হচ্ছে...';
-    apiGet('listScheduledPosts').then(d=>{
+    apiGet('listScheduledPosts',{offset:requestedOffset,limit:pageSize}).then(d=>{
+      if(requestId!==scheduledLoadId) return;
       if(!d.success){box.innerHTML='✕ '+(d.error==='network'?'সার্ভার ধীর আছে।':esc(d.error||'লোড করা যায়নি।'))+' <button type="button" onclick="loadScheduledPosts()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';return;}
-      if(!d.posts||!d.posts.length){box.innerHTML='<div style="font-size:12.5px;color:var(--muted);">এখন কোনো future scheduled post নেই।</div>';return;}
-      box.innerHTML=d.posts.map(p=>{const scheduledImage=safeHttpUrl(thumbSmall(p.imageUrl,180));return '<div style="border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:flex-start;">'+(scheduledImage?'<img src="'+esc(scheduledImage)+'" style="width:72px;height:52px;object-fit:cover;border-radius:7px;">':'<div style="width:72px;height:52px;border-radius:7px;background:rgba(127,127,127,.08);display:flex;align-items:center;justify-content:center;">📝</div>')+'<div style="flex:1;min-width:0;"><div style="font-weight:800;font-size:13.5px;">'+esc(p.title)+'</div><div style="font-size:11.5px;color:var(--muted);margin-top:3px;">'+esc(formatScheduleDisplay(p.publishAt))+' · '+esc(p.category||'সাধারণ আপডেট')+'</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;"><button type="button" onclick="editScheduledPost('+Number(p.rowIndex)+')" style="padding:6px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-weight:700;">✏️ Edit</button><button type="button" onclick="publishPostNow('+Number(p.rowIndex)+');setTimeout(loadScheduledPosts,800);" style="padding:6px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--forest);color:#fff;font-weight:700;">এখনই প্রকাশ</button><button type="button" onclick="deletePost('+Number(p.rowIndex)+');setTimeout(loadScheduledPosts,800);" style="padding:6px 10px;border:1px solid var(--maroon);border-radius:6px;background:var(--card-bg);color:var(--maroon);">Trash</button></div></div></div>';}).join('');
-    }).catch(()=>{box.innerHTML='✕ সংযোগে সমস্যা হয়েছে। <button type="button" onclick="loadScheduledPosts()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';});
+      const posts=Array.isArray(d.posts)?d.posts:[];
+      if(!posts.length && !Number(d.total||0)){box.innerHTML='<div style="font-size:12.5px;color:var(--muted);">এখন কোনো future scheduled post নেই।</div>';return;}
+      const rows=posts.map(p=>{
+        const row=Number(p.rowIndex), scheduledImage=safeHttpUrl(thumbSmall(p.imageUrl,180));
+        const stableId=String(p.id||'');
+        const canAct=Number.isSafeInteger(row)&&row>=2&&stableId&&!/^r\d+$/.test(stableId);
+        const actions=canAct
+          ? '<button type="button" data-scheduled-action="publish" data-row="'+row+'" data-id="'+esc(stableId)+'" style="padding:6px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--forest);color:#fff;font-weight:700;">এখনই প্রকাশ</button><button type="button" data-scheduled-action="delete" data-row="'+row+'" data-id="'+esc(stableId)+'" style="padding:6px 10px;border:1px solid var(--maroon);border-radius:6px;background:var(--card-bg);color:var(--maroon);">Trash</button><span style="font-size:11px;color:var(--muted);">এডিট: পোস্ট তালিকা থেকে</span>'
+          : '<span style="font-size:12px;color:var(--muted);">স্থায়ী পোস্ট ID নেই — নিরাপদ অ্যাকশন বন্ধ</span>';
+        return '<div style="border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:flex-start;">'+(scheduledImage?'<img src="'+esc(scheduledImage)+'" style="width:72px;height:52px;object-fit:cover;border-radius:7px;">':'<div style="width:72px;height:52px;border-radius:7px;background:rgba(127,127,127,.08);display:flex;align-items:center;justify-content:center;">📝</div>')+'<div style="flex:1;min-width:0;"><div style="font-weight:800;font-size:13.5px;">'+esc(p.title)+'</div><div style="font-size:11.5px;color:var(--muted);margin-top:3px;">'+esc(formatScheduleDisplay(p.publishAt))+' · '+esc(p.category||'সাধারণ আপডেট')+'</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;">'+actions+'</div></div></div>';
+      }).join('');
+      const total=Math.max(0,Number(d.total)||0), next=Number(d.nextOffset)||requestedOffset+posts.length;
+      const prev=requestedOffset>0?'<button type="button" data-scheduled-page="'+Math.max(0,requestedOffset-pageSize)+'" style="padding:7px 12px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">← আগের</button>':'';
+      const more=d.hasMore?'<button type="button" data-scheduled-page="'+next+'" style="padding:7px 12px;border:1px solid var(--line);border-radius:7px;background:var(--card-bg);color:var(--ink);">পরের →</button>':'';
+      box.innerHTML=rows+'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:10px;"><span style="font-size:12px;color:var(--muted);">মোট '+total.toLocaleString('bn-BD')+'টি · '+(requestedOffset+1).toLocaleString('bn-BD')+'–'+(requestedOffset+posts.length).toLocaleString('bn-BD')+'</span><div style="display:flex;gap:7px;">'+prev+more+'</div></div>';
+      box.querySelectorAll('[data-scheduled-page]').forEach(b=>b.addEventListener('click',()=>window.loadScheduledPosts(Number(b.dataset.scheduledPage))));
+      box.querySelectorAll('[data-scheduled-action]').forEach(b=>b.addEventListener('click',()=>{
+        const row=Number(b.dataset.row), id=String(b.dataset.id||''); if(!Number.isSafeInteger(row)||row<2||!id||/^r\d+$/.test(id))return;
+        if(b.dataset.scheduledAction==='publish'){publishPostNow(row,id);setTimeout(()=>window.loadScheduledPosts(requestedOffset),800);}
+        else if(b.dataset.scheduledAction==='delete'){deletePost(row,id);setTimeout(()=>window.loadScheduledPosts(requestedOffset),800);}
+      }));
+    }).catch(()=>{if(requestId!==scheduledLoadId)return;box.innerHTML='✕ সংযোগে সমস্যা হয়েছে। <button type="button" onclick="loadScheduledPosts()" style="margin-left:6px;padding:4px 10px;border:1px solid var(--forest);border-radius:6px;background:var(--card-bg);color:var(--forest);font-size:12.5px;">আবার চেষ্টা করুন</button>';});
   };
   window.editScheduledPost=function(rowIndex){
     if((window.__adminPostsData||{})[rowIndex]){startEditPost(rowIndex);scrollToId('postsListStandalone');return;}
@@ -4326,10 +4373,17 @@ function insertPostImage(id){
             box = document.createElement('div'); box.id = 'revBox' + row; box.style.cssText = 'margin:0 0 10px; padding:9px 11px; border:1px solid var(--line); border-radius:8px; font-size:12.5px;'; box.textContent = '⏳ লোড হচ্ছে…'; b.after(box);
             try{
               const pw = sessionStorage.getItem('adminPw') || '';
-              const d = await (await fetch(SCRIPT_URL + '?action=listRevisions&password=' + encodeURIComponent(pw) + '&id=' + encodeURIComponent(p.id) + '&_=' + Date.now(), {cache: 'no-store'})).json();
+              const response = await fetch(SCRIPT_URL, {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({__get:true,params:{action:'listRevisions',password:pw,id:p.id}}),cache:'no-store',referrerPolicy:'no-referrer'});
+              const d = await response.json();
               const rv = (d && d.revisions) || [];
-              if(!rv.length){ box.innerHTML = 'এখনো কোনো আগের ভার্সন জমা নেই। (এখন থেকে প্রতিবার লেখা বদলে সেভ করলে আগেরটা জমা থাকবে।)'; return; }
+              if(!rv.length){
+                box.innerHTML = d && d.partial
+                  ? 'সাম্প্রতিক ৩,০০০টি রেকর্ড পরীক্ষা করা হয়েছে; আরও পুরনো রেকর্ড থাকতে পারে।'
+                  : 'এখনো কোনো আগের ভার্সন জমা নেই। (এখন থেকে প্রতিবার লেখা বদলে সেভ করলে আগেরটা জমা থাকবে।)';
+                return;
+              }
               box.innerHTML = '<b>' + rv.length + 'টি আগের ভার্সন (নতুন আগে)</b>' + rv.map((x, i) => '<div style="border-top:1px solid var(--line); margin-top:6px; padding-top:6px;"><div>' + esc(new Date(x.ts).toLocaleString('bn-BD')) + ' · ' + wordsOf(x.content) + ' শব্দ</div><div style="color:var(--muted);">' + esc(plain(x.content).slice(0, 110)) + '…</div><button type="button" data-rv="' + i + '" style="' + btnSt + ' margin-top:4px;">↩ এটা বসান (তারপর সেভ চাপুন)</button></div>').join('');
+              if(d && d.partial) box.insertAdjacentHTML('beforeend','<div style="margin-top:8px;color:var(--muted);">সাম্প্রতিক ৩,০০০টি রেকর্ড পরীক্ষা করা হয়েছে; আরও পুরনো ভার্সন থাকতে পারে।</div>');
               box.querySelectorAll('button[data-rv]').forEach(bt => { bt.onclick = () => { const x = rv[Number(bt.getAttribute('data-rv'))]; if(!confirm('এই ভার্সনের লেখা এখনকার লেখার জায়গায় বসাবেন? (সেভ না চাপা পর্যন্ত কিছু বদলাবে না)')) return; const te = document.getElementById('editTitle' + row); if(te) te.value = x.title; ta.value = x.content; ta.dispatchEvent(new Event('input', {bubbles: true})); toast('↩ বসানো হয়েছে — এখন "সেভ করুন" চাপুন', 'ok'); }; });
             }catch(err){ box.textContent = '❌ আনা যায়নি: ' + err; }
           };
@@ -4881,23 +4935,25 @@ function insertPostImage(id){
     let p = $('qnPanel'); if(!p){ p = document.createElement('div'); p.id = 'qnPanel'; p.style.cssText = 'border:1.5px solid var(--line); border-radius:10px; padding:12px; margin:10px 0; background:var(--card-bg);'; const bt = $('bulkTools'); (bt.parentNode).insertBefore(p, bt.nextSibling); }
     return p;
   }
-  async function qnCall(op, row){
-    try{ return await (await fetch(SCRIPT_URL + '?action=questionAction&row=' + row + '&op=' + op + '&password=' + encodeURIComponent(pwd()) + '&_=' + Date.now(), {cache: 'no-store'})).json(); }catch(e){ return {success: false}; }
+  async function qnCall(op, q){
+    const params = {action:'questionAction', op:op, password:pwd(), qtime:q.time || '', qpost:String(q.postId || ''), qtitle:String(q.postTitle || ''), qtext:String(q.question || ''), qcontact:String(q.contact || ''), qstatus:String(q.status || ''), _:String(Date.now())};
+    try{ return await (await fetch(SCRIPT_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({__get:true, params:params})})).json(); }catch(e){ return {success:false}; }
   }
   window.__qnRun = async function(){
     const p = panel(); p.innerHTML = '<b>❓ পাঠকের প্রশ্ন</b><div style="margin-top:6px;">⏳ আনা হচ্ছে…</div>';
-    let d; try{ d = await (await fetch(SCRIPT_URL + '?action=listQuestions&password=' + encodeURIComponent(pwd()) + '&_=' + Date.now(), {cache: 'no-store'})).json(); }catch(e){ d = {success: false}; }
+    let d; try{ d = await (await fetch(SCRIPT_URL, {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({__get:true,params:{action:'listQuestions',password:pwd()}}),cache:'no-store',referrerPolicy:'no-referrer'})).json(); }catch(e){ d = {success: false}; }
     const close = '<button type="button" onclick="this.closest(\'#qnPanel\').remove()" style="' + btn + ' margin-top:10px;">✖ বন্ধ করুন</button>';
     if(!d || !d.success){ p.innerHTML = '<b>❓ পাঠকের প্রশ্ন</b><div style="color:#b3261e;margin-top:6px;">❌ আনা যায়নি। Apps Script-এ নতুন Code.txt বসিয়ে New version করেছেন কিনা দেখুন।</div>' + close; return; }
-    const qs = (Array.isArray(d.questions) ? d.questions : []).map(q => Object.assign({}, q, {_safeRow: Number(q && q.row)})).filter(q => Number.isSafeInteger(q._safeRow) && q._safeRow > 0), nw = qs.filter(q => q.status !== 'দেখা হয়েছে').length;
+    const qs = (Array.isArray(d.questions) ? d.questions : []).map(q => Object.assign({}, q)), nw = qs.filter(q => q.status !== 'দেখা হয়েছে').length;
     p.innerHTML = '<b>❓ পাঠকের প্রশ্ন</b> <span style="font-size:12px;color:var(--muted);">(নতুন ' + nw + ', মোট ' + qs.length + ')</span>' +
-      (qs.length ? qs.map(q => '<div data-r="' + q._safeRow + '" style="border-top:1px solid var(--line); padding:8px 0; font-size:13.5px;' + (q.status === 'দেখা হয়েছে' ? 'opacity:.55;' : '') + '"><div style="font-size:12px;color:var(--muted);">' + esc(q.time) + (q.postTitle ? ' · ' + esc(String(q.postTitle).slice(0, 50)) : '') + (q.contact ? ' · 📞 ' + esc(q.contact) : '') + '</div><div style="margin:4px 0; line-height:1.6;">' + esc(q.question) + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="qnCp" style="' + btn + '">📋 কপি</button><button type="button" class="qnDn" style="' + btn + '">' + (q.status === 'দেখা হয়েছে' ? '↩ আবার নতুন' : '✅ উত্তর দেওয়া হয়েছে') + '</button><button type="button" class="qnDl" style="' + btn + 'color:#b3261e;">🗑 মুছুন</button></div></div>').join('') : '<div style="margin-top:8px;color:var(--muted);">এখনো কোনো প্রশ্ন আসেনি।</div>') + '<div>' + close + '</div>';
-    const byRow = {}; qs.forEach(q => { byRow[q._safeRow] = q; });
+      (d.partial ? '<div style="margin:6px 0;color:var(--muted);">সাম্প্রতিক ২,০০০টি রেকর্ড দেখা হয়েছে; আরও পুরনো প্রশ্ন থাকতে পারে।</div>' : '') +
+      (qs.length ? qs.map((q, qi) => '<div data-r="' + qi + '" style="border-top:1px solid var(--line); padding:8px 0; font-size:13.5px;' + (q.status === 'দেখা হয়েছে' ? 'opacity:.55;' : '') + '"><div style="font-size:12px;color:var(--muted);">' + esc(q.time) + (q.postTitle ? ' · ' + esc(String(q.postTitle).slice(0, 50)) : '') + (q.contact ? ' · 📞 ' + esc(q.contact) : '') + '</div><div style="margin:4px 0; line-height:1.6;">' + esc(q.question) + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="qnCp" style="' + btn + '">📋 কপি</button><button type="button" class="qnDn" style="' + btn + '">' + (q.status === 'দেখা হয়েছে' ? '↩ আবার নতুন' : '✅ উত্তর দেওয়া হয়েছে') + '</button><button type="button" class="qnDl" style="' + btn + 'color:#b3261e;">🗑 মুছুন</button></div></div>').join('') : '<div style="margin-top:8px;color:var(--muted);">এখনো কোনো প্রশ্ন আসেনি।</div>') + '<div>' + close + '</div>';
+    const byRow = {}; qs.forEach((q, qi) => { byRow[String(qi)] = q; });
     p.querySelectorAll('[data-r]').forEach(el => {
       const r = el.getAttribute('data-r'), q = byRow[r];
       el.querySelector('.qnCp').onclick = () => { try{ __copyText(q.question, '📋 প্রশ্ন কপি হয়েছে'); }catch(_){ navigator.clipboard && navigator.clipboard.writeText(q.question); } };
-      el.querySelector('.qnDn').onclick = async () => { const x = await qnCall(q.status === 'দেখা হয়েছে' ? 'new' : 'done', r); if(x && x.success) window.__qnRun(); else alert('হয়নি, আবার চেষ্টা করুন।'); };
-      el.querySelector('.qnDl').onclick = async () => { if(!confirm('প্রশ্নটা মুছে ফেলবেন?')) return; const x = await qnCall('delete', r); if(x && x.success) window.__qnRun(); else alert('হয়নি, আবার চেষ্টা করুন।'); };
+      el.querySelector('.qnDn').onclick = async () => { const x = await qnCall(q.status === 'দেখা হয়েছে' ? 'new' : 'done', q); if(x && x.success) window.__qnRun(); else alert('হয়নি, আবার চেষ্টা করুন।'); };
+      el.querySelector('.qnDl').onclick = async () => { if(!confirm('প্রশ্নটা মুছে ফেলবেন?')) return; const x = await qnCall('delete', q); if(x && x.success) window.__qnRun(); else alert('হয়নি, আবার চেষ্টা করুন।'); };
     });
   };
   function qnBtn(){
@@ -6483,10 +6539,10 @@ function insertPostImage(id){
     get('listBlocked').then(function(d){
       if(!d.success){ box.innerHTML='<span style="color:#b3261e;">'+esc(d.error||'লোড হয়নি')+'</span>'; return; }
       if(!d.rows.length){ box.textContent='কেউ ব্লক নেই।'; return; }
-      box.innerHTML=d.rows.map(function(r){ return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line,#ddd);font-size:13px;"><div style="min-width:0;word-break:break-all;">'+(TYPES[r.type]||esc(r.type))+' <b>'+esc(String(r.value).replace(/^\'/,''))+'</b><div style="font-size:11.5px;color:var(--muted,#666);">'+esc(r.note||'')+' · '+esc(r.at||'')+'</div></div><button type="button" class="blkDel" data-row="'+r.row+'" style="'+btnBad+'">সরান</button></div>'; }).join('');
+      box.innerHTML=d.rows.map(function(r){ return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line,#ddd);font-size:13px;"><div style="min-width:0;word-break:break-all;">'+(TYPES[r.type]||esc(r.type))+' <b>'+esc(String(r.value).replace(/^'/,''))+'</b><div style="font-size:11.5px;color:var(--muted,#666);">'+esc(r.note||'')+' · '+esc(r.at||'')+'</div></div><button type="button" class="blkDel" data-type="'+esc(r.type)+'" data-value="'+esc(String(r.value).replace(/^'/,''))+'" style="'+btnBad+'">সরান</button></div>'; }).join('');
       [].forEach.call(box.querySelectorAll('.blkDel'),function(b){ b.onclick=function(){
         if(!confirm('এই ব্লক সরাবেন?')) return; b.disabled=true;
-        get('removeBlocked',{row:b.getAttribute('data-row')}).then(function(x){ if(x.success) loadBlock(); else { b.disabled=false; alert(x.error||'হয়নি'); } });
+        get('removeBlocked',{type:b.getAttribute('data-type'),value:b.getAttribute('data-value')}).then(function(x){ if(x.success) loadBlock(); else { b.disabled=false; alert(x.error||'হয়নি'); } });
       }; });
     }).catch(function(){ box.innerHTML='<span style="color:#b3261e;">সংযোগ সমস্যা।</span>'; });
   }
@@ -7279,7 +7335,18 @@ input:focus,select:focus,textarea:focus{outline:none !important;border-color:var
     if(!confirm('আগের সব আবেদনের ছবি/স্ক্রিনশট "শুধু আপনি দেখতে পারবেন" করা হবে। এরপর প্যানেল ছাড়া লিংকে ছবি খুলবে না। করবেন?')) return;
     btn.disabled=true; msg.textContent='চলছে…';
     fetch(SCRIPT_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({__get:true, params:{action:'lockOldUploads', password:pw()}})}).then(function(r){return r.json();})
-      .then(function(d){ msg.textContent=(d&&d.success)?('✅ হয়েছে। বদলেছে: '+d.changed+'টি ফাইল'):'❌ হয়নি (Code.txt নতুন ভার্শনে ডিপ্লয় করেছেন?)'; btn.disabled=false; })
+      .then(function(d){
+        if(d&&d.success){
+          msg.textContent='✅ সম্পন্ন। পরীক্ষা: '+d.attempted+'টি, নতুন করে গোপন: '+d.changed+'টি, আগে থেকেই গোপন: '+d.alreadyPrivate+'টি, ব্যর্থ: ০টি।';
+        }else if(d&&d.partial){
+          msg.textContent='⚠️ আংশিক সম্পন্ন। পরীক্ষা: '+d.attempted+'টি, নতুন করে গোপন: '+d.changed+'টি, আগে থেকেই গোপন: '+d.alreadyPrivate+'টি, ব্যর্থ: '+d.failed+'টি (ফোল্ডার/তালিকা সমস্যা: '+d.failedFolders+'টি)। আবার চালিয়ে ব্যর্থ ফাইলগুলো পুনরায় চেষ্টা করুন।';
+        }else if(d&&d.failed>0){
+          msg.textContent='❌ সম্পন্ন হয়নি। ব্যর্থ: '+d.failed+'টি (ফোল্ডার/তালিকা সমস্যা: '+d.failedFolders+'টি)। পরে আবার চেষ্টা করুন।';
+        }else{
+          msg.textContent='❌ হয়নি (Code.txt নতুন ভার্শনে ডিপ্লয় করেছেন?)';
+        }
+        btn.disabled=false;
+      })
       .catch(function(){ msg.textContent='❌ সংযোগ সমস্যা'; btn.disabled=false; });
   };
   function build(){

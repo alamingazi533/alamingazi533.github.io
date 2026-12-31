@@ -1,0 +1,137 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { createHash, createHmac } from "node:crypto";
+
+const source = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
+const secret = "isolated-question-bridge-secret-32-bytes-minimum";
+
+function extractFunction(name) {
+  const marker = "function " + name + "(";
+  const start = source.indexOf(marker);
+  assert.notEqual(start, -1, "missing candidate function " + name);
+  const open = source.indexOf("{", start);
+  let depth = 0, quote = "", escaped = false, lineComment = false, blockComment = false;
+  for (let i = open; i < source.length; i++) {
+    const c = source[i], n = source[i + 1];
+    if (lineComment) { if (c === "\n") lineComment = false; continue; }
+    if (blockComment) { if (c === "*" && n === "/") { blockComment = false; i++; } continue; }
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (c === "\\") escaped = true;
+      else if (c === quote) quote = "";
+      continue;
+    }
+    if (c === "/" && n === "/") { lineComment = true; i++; continue; }
+    if (c === "/" && n === "*") { blockComment = true; i++; continue; }
+    if (c === "'" || c === '"' || c === "\`") { quote = c; continue; }
+    if (c === "{") depth++;
+    if (c === "}" && --depth === 0) return source.slice(start, i + 1);
+  }
+  throw new Error("unterminated function " + name);
+}
+
+function makeContext({ fetchStatus = 200, fetchBody = '{"consumed":true}', fetchThrows = false } = {}) {
+  const calls = [];
+  const context = {
+    Date, JSON, String, Number, Object, Array, RegExp, isFinite,
+    PropertiesService: { getScriptProperties: () => ({
+      getProperty: key => key === "EDGE_HMAC_SECRET" ? secret :
+        key === "EDGE_QUESTION_CONSUME_URL" ? "https://edge.example.workers.dev/internal/consume-question" :
+        key === "EDGE_QUESTION_URL" ? "https://edge.example.workers.dev/api/question" : null
+    }) },
+    Utilities: {
+      DigestAlgorithm: { SHA_256: "SHA-256" },
+      Charset: { UTF_8: "utf8" },
+      computeDigest: (_algorithm, value) => [...createHash("sha256").update(String(value), "utf8").digest()].map(b => b > 127 ? b - 256 : b),
+      computeHmacSha256Signature: (message, key) => [...createHmac("sha256", String(key)).update(String(message), "utf8").digest()].map(b => b > 127 ? b - 256 : b)
+    },
+    UrlFetchApp: { fetch: (url, options) => {
+      calls.push({ url, options });
+      if (fetchThrows) throw new Error("simulated network error");
+      return { getResponseCode: () => fetchStatus, getContentText: () => fetchBody };
+    } }
+  };
+  vm.createContext(context);
+  vm.runInContext(extractFunction("verifyEdgeQuestionEnvelope_") + "\n" +
+    extractFunction("consumeQuestionNonceDurably_"), context);
+  return { context, calls };
+}
+
+function makeEnvelope(overrides = {}) {
+  const timestamp = String(Date.now());
+  const visitor = "a".repeat(64);
+  const nonce = "b".repeat(32);
+  const body = JSON.stringify({ action: "askQuestion", question: "A sufficiently long test question?" });
+  const bodyHash = createHash("sha256").update(body, "utf8").digest("hex");
+  const canonical = [timestamp, visitor, nonce, bodyHash].join("\n");
+  const signature = createHmac("sha256", secret).update(canonical, "utf8").digest("hex");
+  return { __edge: { timestamp, visitor, nonce, body, signature, ...overrides } };
+}
+
+test("Apps Script candidate accepts a correctly signed, fresh askQuestion envelope", () => {
+  const { context } = makeContext();
+  const envelope = makeEnvelope();
+  const verified = context.verifyEdgeQuestionEnvelope_(envelope);
+  assert.equal(verified.action, "askQuestion");
+  assert.equal(verified.question, "A sufficiently long test question?");
+  assert.equal("__trustedVisitor" in verified, false);
+});
+
+test("Apps Script candidate rejects modified body, visitor, nonce, signature and stale timestamp", () => {
+  const cases = [
+    makeEnvelope({ body: JSON.stringify({ action: "askQuestion", question: "tampered" }) }),
+    makeEnvelope({ visitor: "c".repeat(64) }),
+    makeEnvelope({ nonce: "d".repeat(32) }),
+    makeEnvelope({ signature: "0".repeat(64) }),
+    makeEnvelope({ timestamp: String(Date.now() - 31000) })
+  ];
+  const { context } = makeContext();
+  for (const envelope of cases) assert.equal(context.verifyEdgeQuestionEnvelope_(envelope), null);
+});
+
+test("Apps Script candidate rejects non-question actions and forged nested envelopes", () => {
+  const { context } = makeContext();
+  for (const body of [
+    JSON.stringify({ action: "updateStatus" }),
+    JSON.stringify({ action: "askQuestion", __edge: { forged: true } }),
+    "[]",
+    "not-json"
+  ]) {
+    const timestamp = String(Date.now()), visitor = "a".repeat(64), nonce = "b".repeat(32);
+    const hash = createHash("sha256").update(body, "utf8").digest("hex");
+    const signature = createHmac("sha256", secret).update([timestamp, visitor, nonce, hash].join("\n"), "utf8").digest("hex");
+    assert.equal(context.verifyEdgeQuestionEnvelope_({ __edge: { timestamp, visitor, nonce, body, signature } }), null);
+  }
+});
+
+test("Apps Script candidate consumes nonce only through same-origin Worker endpoint without redirects", () => {
+  const { context, calls } = makeContext();
+  assert.equal(context.consumeQuestionNonceDurably_(String(Date.now()), "b".repeat(32)), true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "https://edge.example.workers.dev/internal/consume-question");
+  assert.equal(calls[0].options.followRedirects, false);
+  assert.equal(JSON.parse(calls[0].options.payload).nonce, "b".repeat(32));
+});
+
+test("Apps Script candidate fails closed on nonce service redirects, errors, malformed data and network failure", () => {
+  for (const options of [
+    { fetchStatus: 302, fetchBody: '{"consumed":true}' },
+    { fetchStatus: 503, fetchBody: '{"consumed":true}' },
+    { fetchStatus: 200, fetchBody: '{"consumed":"true"}' },
+    { fetchStatus: 200, fetchBody: "not-json" },
+    { fetchThrows: true }
+  ]) {
+    const { context } = makeContext(options);
+    assert.equal(context.consumeQuestionNonceDurably_(String(Date.now()), "b".repeat(32)), false);
+  }
+});
+
+test("Apps Script candidate blocks direct unsigned askQuestion and verifies envelope before nonce consumption", () => {
+  const start = source.indexOf("function doPost_internal(e) {");
+  const end = source.indexOf("\nfunction ", start + 10);
+  const handler = source.slice(start, end);
+  assert.match(handler, /else if\s*\(data\s*&&\s*data\.action\s*===\s*"askQuestion"\)\s*\{\s*return jsonOut\(\{success:false,error:"edge_auth_required"\}\)/);
+  assert.ok(handler.indexOf("verifyEdgeQuestionEnvelope_(data)") < handler.indexOf("consumeQuestionNonceDurably_(edgeEnvelope.timestamp, edgeEnvelope.nonce)"));
+});
