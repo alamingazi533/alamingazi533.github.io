@@ -63,7 +63,7 @@ The passing run explicitly reports `SYNTHETIC_MODEL_AND_STATIC_SOURCE_ONLY`: 80 
 
 ### Release gate
 
-PR #226 remains **OPEN / Draft / unmerged**. Keep it that way while any security/runtime blocker or required test remains open. No production Apps Script, Worker, Sheets, Drive data, secrets, triggers, or live website configuration was changed. Merge/deploy only after the four findings are resolved with appropriate evidence and a separate safety review passes.
+PR #226 is already **MERGED** at `2ce17f2ffbfbf58014cc815ed33bf82fa1185588`; its merge status must not be confused with resolution of the four findings. Keep F-1183, F-1195, F-1209, and F-1210 open until their required runtime evidence is complete. Do not enable egress or deploy further Worker/Apps Script changes until the relevant findings are resolved and a separate safety review passes. No production Apps Script deployment, production Sheets/Drive data, secrets, triggers, or unrelated external settings were changed during this validation.
 
 ---
 
