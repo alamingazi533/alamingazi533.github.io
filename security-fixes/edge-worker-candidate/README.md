@@ -40,10 +40,10 @@
 Run with Node 22:
 
 ```sh
-node --test security-fixes/edge-worker-candidate/worker.test.js
+node --test security-fixes/edge-worker-candidate/*.test.js
 ```
 
-The unit suite includes a simulated 20-request concurrency test that expects exactly 15 accepted requests and 5 rate-limited requests for one visitor. The in-memory SQL mock validates candidate logic only; it does **not** replace deployed Cloudflare SQLite/Durable Object integration tests or Apps Script runtime tests.
+The unit suite includes a simulated 20-request concurrency test that expects exactly 15 accepted requests and 5 rate-limited requests for one visitor. The `apps-script-question-envelope.test.js` suite loads the exact Apps Script candidate functions into an isolated Node VM and checks signed-envelope acceptance, tamper/staleness/action rejection, direct unsigned-question blocking, one-time nonce-consumption request construction, and fail-closed network/redirect behavior. These are source-level regression tests, not a live Apps Script runtime or deployed Worker/Apps Script integration test. The in-memory SQL mock validates candidate logic only; it does **not** replace deployed Cloudflare SQLite/Durable Object integration tests or Apps Script runtime tests.
 
 ## Free-tier and operational notes
 
