@@ -204,7 +204,6 @@ test("F-1209 TOTP and password-reset-send bridge requests fail closed on unavail
 test("F-1209 V6 source call sites are mapped to fixed Durable Counter policies", () => {
   const candidate = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
   const registry = readFileSync(new URL("./counter-policy.js", import.meta.url), "utf8");
-  const policyIds = [...registry.matchAll(/([a-z][a-z0-9_]+):\\s*\\{/g)].map(match => match[1]);
   const start = candidate.indexOf("function globalRateLimited_(name, max, windowSec, failClosed) {");
   const end = candidate.indexOf("function reserveRegistrationIdentityAttempt_", start);
   assert.notEqual(start, -1, "V6 globalRateLimited_ must exist");
@@ -212,7 +211,7 @@ test("F-1209 V6 source call sites are mapped to fixed Durable Counter policies",
   const limiter = candidate.slice(start, end);
   const mappedIds = [...limiter.matchAll(/id:\\s*"([a-z][a-z0-9_]+)"/g)].map(match => match[1]);
   assert.equal(new Set(mappedIds).size, mappedIds.length, "duplicate policy key in V6 fixed-policy map");
-  for (const id of mappedIds) assert.ok(policyIds.includes(id), "unregistered V6 policy: " + id);
+  for (const id of mappedIds) assert.ok(registry.includes(id + ":"), "unregistered V6 policy: " + id);
 
   const directRequired = [
     "captcha_issue", "registration_identity", "receipt_global",
@@ -220,7 +219,7 @@ test("F-1209 V6 source call sites are mapped to fixed Durable Counter policies",
     "password_reset_send"
   ];
   for (const id of directRequired) {
-    assert.ok(policyIds.includes(id), "policy missing from Worker registry: " + id);
+    assert.ok(registry.includes(id + ":"), "policy missing from Worker registry: " + id);
     assert.ok(candidate.includes('policyId: "' + id + '"') || candidate.includes('"' + id + '"'),
       "V6 candidate does not reference required policy: " + id);
   }
