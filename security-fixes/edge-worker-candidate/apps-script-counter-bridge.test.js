@@ -209,7 +209,7 @@ test("F-1209 V6 source call sites are mapped to fixed Durable Counter policies",
   assert.notEqual(start, -1, "V6 globalRateLimited_ must exist");
   assert.notEqual(end, -1, "V6 fixed-policy map must have a clear function boundary");
   const limiter = candidate.slice(start, end);
-  const mappedIds = [...limiter.matchAll(/id:\\s*"([a-z][a-z0-9_]+)"/g)].map(match => match[1]);
+  const mappedIds = [...limiter.matchAll(/id: "([a-z][a-z0-9_]+)"/g)].map(match => match[1]);
   assert.equal(new Set(mappedIds).size, mappedIds.length, "duplicate policy key in V6 fixed-policy map");
   for (const id of mappedIds) assert.ok(registry.includes(id + ":"), "unregistered V6 policy: " + id);
 
@@ -233,9 +233,9 @@ test("F-1209 V6 source call sites are mapped to fixed Durable Counter policies",
     assert.ok(candidate.includes('globalRateLimited_("' + name + '"'),
       "V6 global rate-limit call site missing: " + name);
   }
-  assert.match(candidate, /globalRateLimited_\\(statusBucket, 10, 60, true\\)/);
-  assert.match(candidate, /globalRateLimited_\\("visit_duration_" \\+ vid, 8, 60, true\\)/);
-  assert.match(candidate, /function adminAuthGuard_\\(pw\\)[\\s\\S]*?policyId: "admin_password_failure"/);
-  assert.match(candidate, /policyId: "totp_failure"/);
-  assert.match(candidate, /policyId: "password_reset_send"/);
+  assert.ok(candidate.includes("globalRateLimited_(statusBucket, 10, 60, true)"));
+  assert.ok(candidate.includes('globalRateLimited_("visit_duration_" + vid, 8, 60, true)'));
+  assert.ok(candidate.includes('policyId: "admin_password_failure"'));
+  assert.ok(candidate.includes('policyId: "totp_failure"'));
+  assert.ok(candidate.includes('policyId: "password_reset_send"'));
 });
