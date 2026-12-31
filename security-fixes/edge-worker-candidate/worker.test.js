@@ -1409,3 +1409,70 @@ test("F-1209 Apps Script Durable Counter bridge signs pseudonymous fixed-policy 
   assert.equal(consume([{ policyId: "receipt_global", identity: "global" }]), "unavailable");
   assert.equal(fetchCalls, beforeInvalid, "invalid policy and cross-origin endpoint must not reach the Worker");
 });
+
+
+test("reader-question route reports safe metadata for an Apps Script HTML auth/error response", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(
+    "<!doctype html><title>Sign in</title>",
+    { status: 401, headers: { "content-type": "text/html; charset=utf-8" } }
+  );
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/api/question", {
+      method: "POST",
+      headers: {
+        "Origin": "https://alamingazi533.github.io",
+        "CF-Connecting-IP": "203.0.113.10",
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ action: "askQuestion", question: "isolated diagnostic test" })
+    }), {
+      EDGE_HMAC_SECRET: "test-only-secret-with-sufficient-length",
+      APPS_SCRIPT_URL: "https://script.google.com/macros/s/AbCd_123/exec",
+      ALLOWED_ORIGINS: "https://alamingazi533.github.io",
+      QUESTION_LIMITER: makeQuestionLimiterBinding()
+    });
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), {
+      error: "upstream_invalid_response",
+      upstreamStatus: 401,
+      upstreamRedirected: false,
+      upstreamContentType: "text/html",
+      upstreamHost: ""
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("reader-question route rejects a successful HTTP response that is not JSON", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(
+    "<html>unexpected response</html>",
+    { status: 200, headers: { "content-type": "text/html" } }
+  );
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/api/question", {
+      method: "POST",
+      headers: {
+        "Origin": "https://alamingazi533.github.io",
+        "CF-Connecting-IP": "203.0.113.11",
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ action: "askQuestion", question: "isolated diagnostic test" })
+    }), {
+      EDGE_HMAC_SECRET: "test-only-secret-with-sufficient-length",
+      APPS_SCRIPT_URL: "https://script.google.com/macros/s/AbCd_123/exec",
+      ALLOWED_ORIGINS: "https://alamingazi533.github.io",
+      QUESTION_LIMITER: makeQuestionLimiterBinding()
+    });
+    assert.equal(response.status, 502);
+    const result = await response.json();
+    assert.equal(result.error, "upstream_invalid_response");
+    assert.equal(result.upstreamStatus, 200);
+    assert.equal(result.upstreamContentType, "text/html");
+    assert.equal("upstreamUrl" in result, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
