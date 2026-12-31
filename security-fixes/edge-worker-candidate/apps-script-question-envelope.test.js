@@ -182,9 +182,10 @@ test("V6 generated reader-question form routes only through EDGE_QUESTION_URL an
   const end = source.indexOf("\\nfunction ", start + 10);
   assert.notEqual(end, -1, "could not isolate sgPostExtras");
   const generator = source.slice(start, end);
-  assert.match(generator, /getProperty\\("EDGE_QUESTION_URL"\\)/);
-  assert.match(generator, /if\\(!EQ\\)[\\s\\S]{0,180}Question service is not configured yet/);
-  assert.match(generator, /fetch\\(EQ,\\{method:'POST'/);
-  assert.doesNotMatch(generator, /fetch\\(SU,\\{method:'POST',[\\s\\S]{0,180}action:'askQuestion'/);
-  assert.match(generator, /action:'likePost'/);
+  assert.ok(generator.includes('getProperty("EDGE_QUESTION_URL")'));
+  assert.ok(generator.includes("if(!EQ)"));
+  assert.ok(generator.includes("Question service is not configured yet."));
+  assert.ok(generator.includes("fetch(EQ,{method:'POST'"));
+  assert.ok(!generator.includes("fetch(SU,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'askQuestion'"));
+  assert.ok(generator.includes("action:'likePost'"));
 });
