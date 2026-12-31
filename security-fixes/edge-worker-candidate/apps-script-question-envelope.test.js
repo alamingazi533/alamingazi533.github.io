@@ -189,3 +189,17 @@ test("V6 generated reader-question form routes only through EDGE_QUESTION_URL an
   assert.ok(!generator.includes("fetch(SU,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'askQuestion'"));
   assert.ok(generator.includes("action:'likePost'"));
 });
+
+test("isolated integration sentinel is property-gated and returns before any Sheet access", () => {
+  const start = source.indexOf("function doPost_internal(e) {");
+  const end = source.indexOf("\nfunction ", start + 10);
+  const handler = source.slice(start, end);
+  const sentinel = handler.indexOf('data.__integrationTest === "question-bridge-v1"');
+  const sheet = handler.indexOf("const sheet = getMainSheet()");
+  assert.ok(sentinel >= 0, "missing isolated integration sentinel");
+  assert.ok(handler.indexOf("consumeQuestionNonceDurably_(edgeEnvelope.timestamp, edgeEnvelope.nonce)") < sentinel,
+    "nonce must be consumed before test acknowledgement");
+  assert.ok(sentinel < sheet, "test acknowledgement must return before Sheet access");
+  assert.match(handler.slice(sentinel, sheet), /EDGE_INTEGRATION_TEST_MODE/);
+  assert.match(handler.slice(sentinel, sheet), /testOnly:true,nonceConsumed:true/);
+});
