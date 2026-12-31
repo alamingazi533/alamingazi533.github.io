@@ -4,9 +4,8 @@
 > - `EDGE_QUESTION_CONSUME_URL` (Worker `/internal/consume-question`)
 > - `EDGE_CAPTCHA_CONSUME_URL` (Worker `/internal/consume-captcha`)
 > - `EDGE_RATE_COUNTER_URL` (Worker `/internal/rate-counter`)
-> - `EDGE_EGRESS_URL` (Worker `/egress`)
 >
-> The current V6 source uses `verifyEdgeQuestionEnvelope_(envelope)`, `consumeQuestionNonceDurably_(timestamp, nonce)`, and validates/rejects unsigned `askQuestion` in `doPost_internal(e)`. Do not copy the legacy `unwrapTrustedEdgeQuestion_` / `EDGE_CONSUME_URL` snippets below into V6. The current V6 question path verifies the envelope and consumes the nonce inside `doPost_internal`; use the V6 source and its tests as the authoritative implementation. This document's remaining snippets are retained as historical context only until fully reconciled. Never mix revisions or apply this patch to production without a separate review.
+> The current V6 source uses `verifyEdgeQuestionEnvelope_(envelope)`, `consumeQuestionNonceDurably_(timestamp, nonce)`, and validates/rejects unsigned `askQuestion` in `doPost_internal(e)`. Its current Script Properties do **not** include `EDGE_EGRESS_URL`; egress remains disabled in the Worker. `EDGE_EGRESS_URL` and `EDGE_CONSUME_URL` below are legacy-only names. Do not copy the legacy `unwrapTrustedEdgeQuestion_` snippets or any old property list below into V6. The current V6 question path verifies the envelope and consumes the nonce inside `doPost_internal`; use the V6 source and its tests as the authoritative implementation. This document's remaining snippets are retained as historical context only until fully reconciled. Never mix revisions or apply this patch to production without a separate review.
 
 # Apps Script integration patch — edge worker candidate
 
@@ -23,167 +22,18 @@ This companion patch describes the Apps Script half of the Worker candidate. It 
 
 Never put either value in GitHub, HTML, JavaScript, query strings, logs, or a public issue.
 
-## 2. HMAC helpers, signed question envelope, and one-time replay prevention
+## 2. Legacy snippets intentionally withdrawn
 
-Add these helpers to the disposable Apps Script candidate:
+The historical HMAC, nonce, CAPTCHA, and egress code that previously appeared in this document has been removed because it belongs to a different revision and must not be copied into V6.
 
-```javascript
-function edgeHex_(bytes) {
-  return bytes.map(function (b) {
-    var n = b < 0 ? b + 256 : b;
-    return (n < 16 ? "0" : "") + n.toString(16);
-  }).join("");
-}
+For the current V6 implementation, the only source of truth is:
 
-function edgeConstantTimeEqual_(a, b) {
-  a = String(a || ""); b = String(b || "");
-  if (!/^[a-f0-9]{64}$/.test(a) || !/^[a-f0-9]{64}$/.test(b) || a.length !== b.length) return false;
-  var diff = 0;
-  for (var i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
+- `security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs`
+- `security-fixes/edge-worker-candidate/apps-script-question-envelope.test.js`
 
-function edgeSha256Hex_(value) {
-  return edgeHex_(Utilities.computeDigest(
-    Utilities.DigestAlgorithm.SHA_256, String(value), Utilities.Charset.UTF_8
-  ));
-}
+The five Script Properties listed above are the complete current edge-bridge property contract. Do not add `EDGE_EGRESS_URL` or `EDGE_CONSUME_URL`. Egress remains disabled. No Apps Script code is authorized for production use by this document.
 
-function edgeHmacHex_(message) {
-  var secret = PropertiesService.getScriptProperties().getProperty("EDGE_HMAC_SECRET");
-  if (!secret || String(secret).length < 32) throw new Error("edge secret unavailable");
-  return edgeHex_(Utilities.computeHmacSha256Signature(String(message), secret));
-}
-
-function consumeEdgeQuestionNonce_(nonce) {
-  var endpoint = PropertiesService.getScriptProperties().getProperty("EDGE_CONSUME_URL");
-  if (!endpoint || endpoint.indexOf("https://") !== 0 || !/^[a-f0-9]{32}$/.test(String(nonce))) return false;
-  var timestamp = String(Date.now());
-  var signature = edgeHmacHex_(timestamp + String.fromCharCode(10) + String(nonce));
-  try {
-    var response = UrlFetchApp.fetch(endpoint, {
-      method: "post",
-      contentType: "application/json",
-      payload: JSON.stringify({timestamp:timestamp,nonce:String(nonce),signature:signature}),
-      muteHttpExceptions: true,
-      followRedirects: false
-    });
-    if (response.getResponseCode() !== 200) return false;
-    var result = JSON.parse(response.getContentText() || "{}");
-    return result && result.consumed === true;
-  } catch (_) {
-    return false;
-  }
-}
-
-// Returns {matched:false} for ordinary requests, or a matched success/error
-// for a signed Worker envelope. A client-supplied __trustedVisitor is never trusted.
-function unwrapTrustedEdgeQuestion_(e) {
-  var outer;
-  try { outer = JSON.parse(e && e.postData ? e.postData.contents : ""); }
-  catch (_) { return {matched:false}; }
-  if (!outer || !outer.__edge) return {matched:false};
-
-  var edge = outer.__edge;
-  var timestamp = String(edge.timestamp || "");
-  var visitor = String(edge.visitor || "");
-  var nonce = String(edge.nonce || "");
-  var body = String(edge.body || "");
-  var signature = String(edge.signature || "");
-  var age = Date.now() - Number(timestamp);
-  if (!/^\d{13}$/.test(timestamp) || !/^[a-f0-9]{64}$/.test(visitor) ||
-      !/^[a-f0-9]{32}$/.test(nonce) || !Number.isFinite(age) ||
-      age < -5000 || age > 30000 || body.length > 8192) {
-    return {matched:true,ok:false};
-  }
-  var message = timestamp + "\n" + visitor + "\n" + nonce + "\n" + edgeSha256Hex_(body);
-  if (!edgeConstantTimeEqual_(edgeHmacHex_(message), signature)) {
-    return {matched:true,ok:false};
-  }
-  if (!consumeEdgeQuestionNonce_(nonce)) return {matched:true,ok:false};
-  var data;
-  try { data = JSON.parse(body); } catch (_) { return {matched:true,ok:false}; }
-  if (!data || data.action !== "askQuestion") return {matched:true,ok:false};
-  // This field is injected only after successful HMAC verification.
-  data.__trustedVisitor = visitor;
-  return {matched:true,ok:true,contents:JSON.stringify(data)};
-}
-```
-
-In the existing `doPost(e)` wrapper, after the sensitive-query check and before `doPost_internal(e)`, unwrap the envelope:
-
-```javascript
-var edgeQuestion = unwrapTrustedEdgeQuestion_(e);
-if (edgeQuestion.matched) {
-  if (!edgeQuestion.ok) return jsonOut({success:false,error:"untrusted origin"});
-  e = {
-    postData: Object.assign({}, e.postData, {contents: edgeQuestion.contents})
-  };
-} else {
-  // Strip any client-forged marker before normal dispatch.
-  try {
-    var directBody = JSON.parse(e.postData.contents);
-    if (directBody && directBody.action === "askQuestion") {
-      delete directBody.__trustedVisitor;
-      e = {postData:Object.assign({}, e.postData, {contents:JSON.stringify(directBody)})};
-    }
-  } catch (_) {}
-}
-```
-
-In the existing `if (data.action === "askQuestion")` branch, require the verified visitor marker before accepting the question:
-
-```javascript
-var trustedVisitor = String(data.__trustedVisitor || "");
-if (!/^[a-f0-9]{64}$/.test(trustedVisitor)) {
-  return jsonOut({success:false,error:"untrusted origin"});
-}
-// The Worker Durable Object has already atomically enforced the 15/hour visitor quota.
-// The signed one-time nonce was consumed above, so replaying this envelope is rejected.
-```
-
-The former CacheService reservation helper is intentionally omitted. The Worker SQLite Durable Object enforces the rolling 15/hour visitor quota, while the signed one-time nonce is consumed here to reject replay. Keep F-1209 separate for other Apps Script CacheService users.
-
-
-## 3. Durable CAPTCHA replay marker — F-1209
-
-The candidate Apps Script source now contains a durable CAPTCHA replay integration:
-
-- Set EDGE_CAPTCHA_CONSUME_URL to the exact Worker /internal/consume-captcha endpoint in the disposable Script Properties.
-- The CAPTCHA token nonce is the 16-character hexadecimal value generated by issueCaptcha_.
-- checkCaptcha_ validates the signed challenge, age, nonce format and arithmetic answer, but no longer reads the evictable capused_ ScriptCache marker.
-- consumeCaptcha_ sends the nonce to the Worker with a fresh HMAC signature. The SQLite Durable Object records it once for the six-hour CAPTCHA validity window; duplicate consumption returns false.
-- verifyAndConsumeCaptcha_ no longer holds the project-wide ScriptLock while calling the external durable store. The Durable Object serializes the one-time insert, reducing one source of ScriptLock contention.
-- Missing configuration, network failure, invalid signature, storage failure or replay all fail closed. Do not add a fallback to CacheService.
-
-This closes only the CAPTCHA replay-marker design gap in the candidate. CAPTCHA issuance rolling-window state, registration identity attempts, receipt attempts and other globalRateLimited_ buckets still use CacheService; F-1209 remains WARN / OPEN. Apps Script UrlFetchApp and Cloudflare Durable Object runtime behavior must be tested in a disposable project before any production migration.
-
-## 4. Signed egress helper for F-1183
-
-Add to the disposable Apps Script candidate:
-
-```javascript
-function checkPublicUrlThroughEdge_(url) {
-  var endpoint = PropertiesService.getScriptProperties().getProperty("EDGE_EGRESS_URL");
-  var timestamp = String(Date.now());
-  if (!endpoint || !/^https:\/\//.test(endpoint)) throw new Error("edge egress unavailable");
-  var signature = edgeHmacHex_(timestamp + "\n" + String(url));
-  var response = UrlFetchApp.fetch(endpoint, {
-    method: "post",
-    contentType: "application/json",
-    payload: JSON.stringify({timestamp:timestamp,url:String(url),signature:signature}),
-    muteHttpExceptions: true,
-    followRedirects: false
-  });
-  var result = JSON.parse(response.getContentText() || "{}");
-  if (response.getResponseCode() !== 200 || !result.success) {
-    return {code:0,error:"edge fetch blocked or unavailable"};
-  }
-  return result;
-}
-```
-
-In the candidate `checkLinks` action, replace only the direct `UrlFetchApp.fetch(u, ...)` call with `checkPublicUrlThroughEdge_(u)`, then map `code`, `redirectNotFollowed`, and `location` into the existing result object. Do not leave a fallback direct fetch path; that would bypass the egress policy.
+Before any isolated runtime test, verify the exact source revision and property names against the V6 source. Do not mix snippets from older revisions.
 
 ## 5. Front-end question route
 
