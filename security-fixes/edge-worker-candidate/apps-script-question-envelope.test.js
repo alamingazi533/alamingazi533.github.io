@@ -194,6 +194,8 @@ test("F-1195 actual doPost_internal accepts signed question only after nonce con
   const { context, calls } = makeContext();
   const rows = [];
   context.jsonOut = value => value;
+  context.authCheckValue_ = () => null;
+  context.isValidAdminToken_ = () => false;
   context.getMainSheet = () => ({});
   context.getQuestionSheet_ = () => ({
     getLastRow: () => 1,
@@ -218,6 +220,8 @@ test("F-1195 actual doPost_internal rejects direct unsigned question without sto
   const { context, calls } = makeContext();
   const rows = [];
   context.jsonOut = value => value;
+  context.authCheckValue_ = () => null;
+  context.isValidAdminToken_ = () => false;
   context.getMainSheet = () => ({});
   context.getQuestionSheet_ = () => ({
     getLastRow: () => 1,
@@ -243,6 +247,8 @@ test("F-1195 actual doPost_internal fails closed when nonce is replayed or unava
   const { context, calls } = makeContext({ fetchBody: '{"consumed":false}' });
   const rows = [];
   context.jsonOut = value => value;
+  context.authCheckValue_ = () => null;
+  context.isValidAdminToken_ = () => false;
   context.getMainSheet = () => ({});
   context.getQuestionSheet_ = () => ({
     getLastRow: () => 1,
