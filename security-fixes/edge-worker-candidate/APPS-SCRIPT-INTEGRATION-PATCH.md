@@ -1,3 +1,13 @@
+> **2026-12-31 candidate-source reconciliation (read before using anything below):** The older helper names and Script Property names in this historical patch are not the current V6 candidate contract. The source of truth is `security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs`, tested by `security-fixes/edge-worker-candidate/apps-script-question-envelope.test.js`. Its current edge properties are exactly:
+> - `EDGE_HMAC_SECRET`
+> - `EDGE_QUESTION_URL` (Worker `/api/question`)
+> - `EDGE_QUESTION_CONSUME_URL` (Worker `/internal/consume-question`)
+> - `EDGE_CAPTCHA_CONSUME_URL` (Worker `/internal/consume-captcha`)
+> - `EDGE_RATE_COUNTER_URL` (Worker `/internal/rate-counter`)
+> - `EDGE_EGRESS_URL` (Worker `/egress`)
+>
+> The current V6 source uses `verifyEdgeQuestionEnvelope_(envelope)`, `consumeQuestionNonceDurably_(timestamp, nonce)`, and validates/rejects unsigned `askQuestion` in `doPost_internal(e)`. Do not copy the legacy `unwrapTrustedEdgeQuestion_` / `EDGE_CONSUME_URL` snippets below into V6. The current V6 question path verifies the envelope and consumes the nonce inside `doPost_internal`; use the V6 source and its tests as the authoritative implementation. This document's remaining snippets are retained as historical context only until fully reconciled. Never mix revisions or apply this patch to production without a separate review.
+
 # Apps Script integration patch — edge worker candidate
 
 **Candidate patch only. Do not apply to the production Apps Script deployment.**
