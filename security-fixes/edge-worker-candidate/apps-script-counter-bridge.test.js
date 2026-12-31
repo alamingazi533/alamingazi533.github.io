@@ -239,3 +239,44 @@ test("F-1209 V6 source call sites are mapped to fixed Durable Counter policies",
   assert.ok(candidate.includes('policyId: "totp_failure"'));
   assert.ok(candidate.includes('policyId: "password_reset_send"'));
 });
+
+test("F-1210 V6 ScriptLock sections release locks and avoid outbound I/O while held", () => {
+  const candidate = readFileSync(new URL("../Candidate-V6-CAPTCHA-rate-limit.gs", import.meta.url), "utf8");
+  const lines = candidate.split("\n");
+  const acquisitions = [];
+  const forbidden = ["UrlFetchApp.fetch(", "MailApp.sendEmail(", "GmailApp.sendEmail(", "Utilities.sleep("];
+  for (let i = 0; i < lines.length; i++) {
+    const marker = "LockService.getScriptLock()";
+    const lockAt = lines[i].indexOf(marker);
+    if (lockAt < 0) continue;
+    const left = lines[i].slice(0, lockAt).trim().split(" ").filter(Boolean);
+    let name = left[left.length - 1];
+    if (name === "=") name = left[left.length - 2];
+    if (name.endsWith("=")) name = name.slice(0, -1);
+    let release = -1;
+    for (let j = i + 1; j < Math.min(lines.length, i + 151); j++) {
+      if (lines[j].includes(name + ".releaseLock()")) { release = j; break; }
+    }
+    assert.notEqual(release, -1, "unmatched ScriptLock acquisition at line " + (i + 1));
+    const sectionLines = lines.slice(i, release + 1);
+    const section = sectionLines.join("\n");
+    assert.ok(section.includes(name + ".tryLock(") || section.includes(name + ".waitLock("),
+      "lock section has no bounded acquisition at line " + (i + 1));
+    for (const token of forbidden) {
+      assert.ok(!section.includes(token), "outbound I/O or sleep while ScriptLock is held at line " + (i + 1));
+    }
+    const waits = [];
+    for (const line of sectionLines) {
+      for (const method of [".tryLock(", ".waitLock("]) {
+        const start = line.indexOf(method);
+        if (start < 0) continue;
+        const end = line.indexOf(")", start + method.length);
+        if (end > start) waits.push(Number(line.slice(start + method.length, end)));
+      }
+    }
+    assert.ok(waits.length > 0 && waits.every(ms => Number.isInteger(ms) && ms > 0 && ms <= 20000),
+      "lock wait must be bounded to 20 seconds at line " + (i + 1));
+    acquisitions.push({ name, line: i + 1 });
+  }
+  assert.ok(acquisitions.length >= 40, "unexpectedly few ScriptLock sections were audited");
+});
