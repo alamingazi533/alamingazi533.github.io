@@ -1,14 +1,49 @@
 # Active Remaining Work — PR #226
 
-Last reconciled: 2026-12-29
+Last reconciled: 2026-12-31
 PR: https://github.com/alamingazi533/alamingazi533.github.io/pull/226
 Branch: `audit/final-remediation-batch-2026-12-27`
-Verified candidate head: `d341d13f06930715d51987e16e9ba96aa64a47d9`
+Current candidate head: `a6835d901d31d347cfe49b6a21b20905c00cc9ed`
 
-This file lists unfinished work only. Completed workflow evidence is preserved in PR comments and [REMAINING-WORK-HISTORY-2026-12-29.md](./REMAINING-WORK-HISTORY-2026-12-29.md). Do not rerun completed checks unless relevant code changes or a workflow fails.
+This file lists unfinished work only. Earlier verification history is retained below. Do not rerun completed checks unless relevant code changes or a workflow fails.
 
-## Latest exact-head verification — 2026-12-29
+## Latest exact-head verification — 2026-12-31
 
+All six workflows attached to the current PR head completed **SUCCESS**:
+- Edge Worker Candidate Unit Tests — run [52835041545](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52835041545).
+- F-1210 Disposable Post Counter Concurrency — run [52835041481](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52835041481).
+- Workflow Security Policy — run [52835041493](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52835041493).
+- DevTools-throttled LCP verification — run [52835041440](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52835041440).
+- Site Safety Checks — run [52835041501](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52835041501).
+- Lighthouse performance audit — run [52835041443](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52835041443); artifact [lighthouse-performance-reports](https://github.com/alamingazi533/alamingazi533.github.io/actions/runs/52835041443), ID `18275014269`, 31,060,029 bytes, expires 2027-01-29, SHA-256 `e2f85456bc688522d2608a93074483b6ac1cfc66f60bd90d9a0a81627afbbad8`.
+
+### Latest Lighthouse results
+
+- Local homepage comparison (main → PR): mobile Performance **93 → 99**, TBT **295.2 → 60.2 ms**, LCP unchanged **1651.8 ms**; desktop Performance **100 → 100**, LCP **363 → 373.5 ms**.
+- Category mobile: alerts **100 → 98** (TBT 58 → 138 ms), monetization **100 → 98** (56 → 147 ms), recovery **100 → 100** (LCP 1119 → 1054 ms). Desktop category scores remained 100.
+- Four monitored posts: `015e8dc1` mobile LCP **5465 → 5583 ms** (+118 ms), score 80 unchanged; `53cca926` **5617 → 5598 ms** (-19 ms), score 79 → 78; `09196ce8` and `26161bc3` remained around 0.8 s / score 100.
+- Current live lab sample: homepage mobile Performance 97 / Accessibility 96, desktop 100 / 100. Category pages scored 100 Performance and 98 Accessibility on mobile and desktop.
+- Current mobile outliers: `015e8dc1` Performance 80 / simulated LCP 5.50 s; `53cca926` Performance 86 / simulated LCP 4.29 s. Their LCP element is the first article image, already high-priority, eagerly discoverable and not lazy-loaded. Do not blindly change image or content based on a single simulated run.
+- No `PAGESPEED_INSIGHTS_API_KEY` is configured, so CrUX field data was skipped. These are Lighthouse lab results only.
+
+### F-1210 disposable counter test classification
+
+The passing run explicitly reports `SYNTHETIC_MODEL_AND_STATIC_SOURCE_ONLY`: 80 concurrent modeled calls each for `trackPostView`, `trackPostClick`, and `likePost`, with final model values of 80, plus three static source contracts. It does not execute Apps Script LockService and does not close F-1210.
+
+### Active blockers
+
+1. **F-1183 — SSRF / DNS rebinding:** egress remains disabled and returns 503 before outbound fetch. DNS answer validation/IP pinning and isolated deployed transport tests are not complete.
+2. **F-1195 — reader-question identity / direct bypass:** candidate signed bridge is not deployed; real Worker→Apps Script integration, direct unsigned bypass rejection, nonce replay and trusted identity/quota behavior remain unverified.
+3. **F-1209 — durable atomic counters:** current Worker handler consults policy `failClosed` and only permits degraded success for authenticated batches where every policy is explicitly `failClosed:false`; mixed/security-sensitive batches fail closed. Node tests cover these branches. Full Apps Script call-site migration and deployed Apps Script + Cloudflare SQLite integration evidence remain outstanding.
+4. **F-1210 — ScriptLock contention:** synthetic counter model passed, but real Apps Script lock wait/hold/timeout and representative concurrent runtime evidence remain outstanding.
+
+### Release gate
+
+PR #226 remains **OPEN / Draft / unmerged**. Keep it that way while any security/runtime blocker or required test remains open. No production Apps Script, Worker, Sheets, Drive data, secrets, triggers, or live website configuration was changed. Merge/deploy only after the four findings are resolved with appropriate evidence and a separate safety review passes.
+
+---
+
+## Historical verification — 2026-12-29
 Current candidate head: `0d156a19202452ba8fba244990cfcb23eaeb4936`.
 
 All five workflows attached to this exact commit completed **SUCCESS**:
