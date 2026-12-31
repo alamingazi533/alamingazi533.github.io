@@ -149,3 +149,28 @@ test("V6 candidate exposes only the current edge bridge Script Property contract
   assert.equal(source.includes('getProperty("EDGE_CONSUME_URL")'), false);
   assert.equal(source.includes('getProperty("EDGE_EGRESS_URL")'), false);
 });
+
+const workerSource = readFileSync(new URL("./worker.js", import.meta.url), "utf8");
+
+test("Worker and V6 use the same question-envelope canonicalization and UTF-8 body hash", () => {
+  assert.match(workerSource, /sha256Hex\(raw\)/);
+  assert.match(workerSource, /timestamp\s*\+\s*"\\n"\s*\+\s*visitor\s*\+\s*"\\n"\s*\+\s*nonce\s*\+\s*"\\n"\s*\+\s*bodyHash/);
+  assert.match(source, /timestamp\s*\+\s*String\.fromCharCode\(10\)\s*\+\s*visitor\s*\+\s*String\.fromCharCode\(10\)\s*\+\s*nonce\s*\+\s*String\.fromCharCode\(10\)\s*\+\s*bodyHash/);
+  assert.match(source, /Utilities\.computeDigest\([\s\S]{0,100}DigestAlgorithm\.SHA_256,[\s\S]{0,80}Charset\.UTF_8/);
+});
+
+test("Worker and V6 use the same one-time nonce MAC and endpoint contract", () => {
+  assert.match(workerSource, /timestamp\s*\+\s*"\\n"\s*\+\s*nonce/);
+  assert.match(workerSource, /async function handleQuestionNonceConsume[\s\S]{0,1800}timestamp\s*\+\s*"\\n"\s*\+\s*nonce/);
+  assert.match(source, /String\(timestamp\)\s*\+\s*String\.fromCharCode\(10\)\s*\+\s*String\(nonce\)/);
+  assert.match(source, /EDGE_QUESTION_CONSUME_URL/);
+  assert.match(workerSource, /url\.pathname === "\/internal\/consume-question"/);
+  assert.match(source, /followRedirects:\s*false/);
+});
+
+test("Worker forwards only the signed envelope to the fixed Apps Script target", () => {
+  assert.match(workerSource, /validateAppsScriptTarget\(env\.APPS_SCRIPT_URL\)/);
+  assert.match(workerSource, /body:\s*JSON\.stringify\(envelope\)/);
+  assert.match(workerSource, /redirect:\s*"follow"/);
+  assert.match(source, /data\.action\s*===\s*"askQuestion"[\s\S]{0,100}edge_auth_required/);
+});
