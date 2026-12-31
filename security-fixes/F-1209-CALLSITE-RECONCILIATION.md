@@ -42,9 +42,9 @@ The generic helper resolves these to a fixed local map and forwards only the pol
 - The source still has five `CacheService.getScriptCache()` references (lines 3938, 4112, 5561, 5678, 5713 in this exact source). They are not all enforcement counters: line 3938 is a search-report response cache; line 4112 and line 5678 require contextual classification before any deletion; lines 5561 and 5713 are cache cleanup/invalidation operations. Do not remove these wholesale.
 - The source has 47 `LockService.getScriptLock()` references and two `getUserLock()` references. These protect multiple non-counter sheet, payment, backup, and mutation critical sections. Their presence is not proof that all rate counters still use locks, nor is it authorization to remove locks. F-1210 remains a separate contention/runtime-validation finding.
 
-## Policy behavior caveat
+## Policy behavior caveat — superseded by current Worker head
 
-The Worker policy registry includes `failClosed` metadata, but the current generic counter handler/bridge does not apply a policy-aware outage fallback. The Apps Script bridge returns `unavailable` on transport, signature, configuration, parse, or Worker errors; callers then either deny or follow their local fallback behavior. This behavior must be explicitly reconciled per policy before claiming availability semantics are preserved. Do not silently change the bridge to fail open for security-sensitive policies.
+The earlier static review above was made against an older source head and its statement that the Worker did not consult `failClosed` is stale. At PR head `a6835d901d31d347cfe49b6a21b20905c00cc9ed`, `handleAtomicCounter` computes `mayFailOpen` only when every authenticated request in the batch maps to a policy with `failClosed === false`. Current Worker tests cover low-risk analytics fail-open, sensitive and mixed-batch fail-closed behavior, and failing Durable Object paths. This corrects the Worker-side review only; it does not establish that every Apps Script call site is migrated, deployed, or integration-tested. F-1209 remains WARN / OPEN until those tasks and real isolated Apps Script/Cloudflare runtime tests pass.
 
 ## Required next steps
 
