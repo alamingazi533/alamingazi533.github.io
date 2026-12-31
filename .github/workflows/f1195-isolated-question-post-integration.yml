@@ -10,7 +10,7 @@ jobs:
     steps:
       - name: Validate isolated endpoint configuration
         env:
-          WORKER_URL: ${{ secrets.ISOLATED_QUESTION_WORKER_URL }}
+          WORKER_URL: https://alamin-security-isolated-20261230.alamingazi533.workers.dev
         run: |
           node <<'NODE'
           const raw = process.env.WORKER_URL || "";
