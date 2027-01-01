@@ -592,14 +592,34 @@ function opsWatch_() {
   try {
     const pd = JSON.parse(doGet_internal({ parameter: { action: "getPosts" } }).getContent());
     if (pd && pd.success && Array.isArray(pd.posts)) {
-      const eligible = sgEligible(pd.posts);
+      // Match syncStaticPages_ exactly: it hashes all published posts,
+      // not only the SEO-eligible subset. This prevents false pending warnings.
+      const allPublished = pd.posts.filter(function (p) {
+        return p && p.id && p.title && !p.isDraft && !p.draft;
+      });
       let hashes = null; try { hashes = JSON.parse(pr.getProperty("SG_HASHES") || ""); } catch (e3) { hashes = null; }
       if (hashes) {
-        const pending = eligible.filter(function (q) { return hashes[sgSlug(q) + ".html"] !== sgHashR(q, eligible); }).length;
+        const pending = allPublished.filter(function (q) {
+          return hashes[sgSlug(q) + ".html"] !== sgHashR(q, allPublished);
+        }).length;
         const prev = Number(pr.getProperty("PENDING_PREV") || 0);
         pr.setProperty("PENDING_PREV", String(pending));
         if (pending > 0 && prev > 0) issues.push("স্ট্যাটিক পেজ আপডেট বাকি " + pending + "টা (আগের দিনও বাকি ছিল)। অ্যাডমিনে \"সব পেজ আপডেট করুন\" চাপুন");
       }
+
+      // Never auto-delete old pages. Flag possible orphan pages for manual
+      // privacy review because they may belong to unpublished/deleted posts.
+      try {
+        const listing = ghApi_("p", "get");
+        if (listing.code === 200 && Array.isArray(listing.body)) {
+          const wanted = {};
+          allPublished.forEach(function (p) { wanted[sgSlug(p) + ".html"] = true; });
+          const orphanCount = listing.body.filter(function (f) {
+            return f && f.type === "file" && /\\.html$/i.test(f.name || "") && !wanted[f.name];
+          }).length;
+          if (orphanCount > 0) issues.push("পুরোনো/অপ্রকাশিত পোস্টের সম্ভাব্য স্ট্যাটিক পেজ " + orphanCount + "টি আছে; গোপনীয়তা যাচাই করে ম্যানুয়ালি সরান");
+        }
+      } catch (eOrphan) {}
     }
   } catch (e4) {}
   try {
