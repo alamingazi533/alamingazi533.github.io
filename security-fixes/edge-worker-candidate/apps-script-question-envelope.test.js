@@ -1,3 +1,4 @@
+// Recheck marker: isolated Worker now targets the dedicated Apps Script test deployment; the POST workflow must verify the sentinel acknowledgement.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
