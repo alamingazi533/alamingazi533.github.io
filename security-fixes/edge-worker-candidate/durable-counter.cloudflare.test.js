@@ -38,6 +38,13 @@ describe("F-1209 SQLite Durable Object lifecycle", () => {
     expect((await consume(stub, firstId)).status).toBe(200);
     expect((await consume(stub, secondId)).status).toBe(200);
 
+    // Alarm scheduling is covered independently below. Remove the pending
+    // alarm here so graceful eviction measures request draining and SQLite
+    // reconstruction only, not an unrelated scheduled-alarm lifecycle.
+    await runInDurableObject(stub, async (_instance, state) => {
+      await state.storage.deleteAlarm();
+    });
+
     // This tears down the running instance only; SQLite storage is retained.
     await evictDurableObject(stub);
 
