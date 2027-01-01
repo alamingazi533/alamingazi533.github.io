@@ -328,3 +328,31 @@ test("isolated integration sentinel rejects when disabled and never falls throug
     assert.equal(sheetAccesses, 0, "sentinel must never reach Sheet access");
   }
 });
+
+test("isolated integration sentinel rejects malformed markers before any Sheet access", () => {
+  for (const marker of ["", "question-bridge-v0", null, 7]) {
+    const { context, calls } = makeContext({ integrationMode: "on" });
+    let sheetAccesses = 0;
+    context.jsonOut = value => value;
+    context.getMainSheet = () => { sheetAccesses++; throw new Error("Sheet access must not occur"); };
+    context.getQuestionSheet_ = () => { sheetAccesses++; throw new Error("Sheet access must not occur"); };
+    vm.runInContext(extractFunction("doPost_internal"), context);
+
+    const payload = {
+      action: "askQuestion",
+      question: "Malformed isolated sentinel probe; no user submission.",
+      __integrationTest: marker
+    };
+    const body = JSON.stringify(payload);
+    const timestamp = String(Date.now()), visitor = "b".repeat(64), nonce = "d".repeat(32);
+    const bodyHash = createHash("sha256").update(body, "utf8").digest("hex");
+    const signature = createHmac("sha256", secret)
+      .update([timestamp, visitor, nonce, bodyHash].join("\n"), "utf8").digest("hex");
+    const result = context.doPost_internal({
+      postData: { contents: JSON.stringify({ __edge: { timestamp, visitor, nonce, body, signature } }) }
+    });
+    assert.equal(result.error, "integration_test_disabled");
+    assert.equal(calls.length, 1, "nonce must be consumed before rejecting the marker");
+    assert.equal(sheetAccesses, 0, "malformed marker must never reach Sheet access");
+  }
+});
