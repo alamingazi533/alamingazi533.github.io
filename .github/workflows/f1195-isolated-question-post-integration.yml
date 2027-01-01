@@ -1,5 +1,14 @@
 name: F-1195 Isolated Worker to Apps Script POST Integration
 on:
+  # Use base-branch workflow definition; job is hard-gated to PR #244 and
+  # does not check out or execute any pull-request code.
+  pull_request_target:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+    paths:
+      - "security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs"
+      - "security-fixes/edge-worker-candidate/apps-script-question-envelope.test.js"
   pull_request:
     branches:
       - main
