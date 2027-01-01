@@ -12,14 +12,18 @@ export class AtomicRateCounter {
   constructor(state) {
     this.state = state;
     this.alarmSetup = null;
-    this.ready = Promise.resolve().then(() => state.blockConcurrencyWhile(() => {
+    // Register the input gate synchronously during construction. Deferring
+    // blockConcurrencyWhile() to a microtask can let test/runtime events arrive
+    // before the schema migration has been registered, causing missing-table
+    // errors and a stuck eviction wait.
+    this.ready = state.blockConcurrencyWhile(() => {
       state.storage.sql.exec(
         "CREATE TABLE IF NOT EXISTS rate_counter_events (policy_id TEXT NOT NULL, bucket_key TEXT NOT NULL, request_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(policy_id, request_id))"
       );
       state.storage.sql.exec(
         "CREATE INDEX IF NOT EXISTS rate_counter_bucket_time ON rate_counter_events(policy_id, bucket_key, created_at)"
       );
-    }));
+    });
   }
 
   async fetch(request) {
