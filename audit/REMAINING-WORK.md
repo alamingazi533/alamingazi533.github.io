@@ -52,7 +52,7 @@ This section supersedes earlier statements below where they conflict. Older entr
 2. F-1195: PARTIALLY VERIFIED — isolated signed sentinel POST passes; direct-bypass/replay/ordinary question path remain unverified.
 3. F-1209: OPEN — deployed durable-counter bridge/runtime persistence still unverified.
 4. F-1210: RUNTIME CONTENTION OBSERVED — one valid 12-worker wave; repeat incomplete; no basis for broad lock removal.
-5. Production Apps Script changes remain gated on isolated regression coverage and a separate safety review. PR #236 remains user-owned and must not be merged or closed.
+5. Production Apps Script changes remain gated on isolated regression coverage and a separate safety review. PR #236 was merged on 2027-01-01 at `c48af67c1ff66e8751a16d20897e55a4579d0071`; its property-contract documentation change does not close any runtime finding.
 
 
 This file lists unfinished work only. Historical evidence below is retained as audit history; references that say PR #226 is open/unmerged describe earlier states and are superseded by this reconciliation. Do not rerun completed checks unless relevant code changes or a workflow fails.
