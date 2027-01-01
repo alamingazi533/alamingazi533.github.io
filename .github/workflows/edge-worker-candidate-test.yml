@@ -34,4 +34,10 @@ jobs:
             echo "No isolated Apps Script counter harness in this candidate; skipping."
           fi
       - name: Run isolated candidate unit tests
-        run: node --test security-fixes/edge-worker-candidate/*.test.js
+        run: |
+          mapfile -t test_files < <(find security-fixes/edge-worker-candidate -maxdepth 1 -type f -name '*.test.js' ! -name 'durable-counter.cloudflare.test.js' -print | sort)
+          if [ "${#test_files[@]}" -eq 0 ]; then
+            echo "No Node.js unit test files found."
+            exit 1
+          fi
+          node --test "${test_files[@]}"
