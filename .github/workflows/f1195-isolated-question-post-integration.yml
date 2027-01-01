@@ -1,5 +1,12 @@
 name: F-1195 Isolated Worker to Apps Script POST Integration
 on:
+  # The base-branch workflow runs only for pushes to the dedicated isolated-test branch.
+  push:
+    branches:
+      - test/f1195-isolated-post-integration-rebased
+    paths:
+      - "security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs"
+      - "security-fixes/edge-worker-candidate/apps-script-question-envelope.test.js"
   pull_request:
     branches:
       - main
