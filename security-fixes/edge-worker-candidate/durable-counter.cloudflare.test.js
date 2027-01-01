@@ -15,7 +15,7 @@ function counterStub(label) {
 }
 
 async function consume(stub, id, limit = 2) {
-  return stub.fetch("https://counter.test/consume", {
+  const response = await stub.fetch("https://counter.test/consume", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -27,6 +27,10 @@ async function consume(stub, id, limit = 2) {
       windowSeconds: 3600
     })
   });
+  // Fully consume the response body so the request is drained before graceful
+  // eviction; the test helper waits for in-flight requests to finish.
+  await response.arrayBuffer();
+  return response;
 }
 
 describe("F-1209 SQLite Durable Object lifecycle", () => {
