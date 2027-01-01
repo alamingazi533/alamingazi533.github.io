@@ -1,11 +1,9 @@
 name: F-1195 Isolated Worker to Apps Script POST Integration
 on:
-  # Use base-branch workflow definition; job is hard-gated to PR #244 and
-  # does not check out or execute any pull-request code.
-  pull_request_target:
+  # The base-branch workflow runs only for pushes to the dedicated isolated-test branch.
+  push:
     branches:
-      - main
-    types: [opened, synchronize, reopened]
+      - test/f1195-isolated-post-integration-rebased
     paths:
       - "security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs"
       - "security-fixes/edge-worker-candidate/apps-script-question-envelope.test.js"
