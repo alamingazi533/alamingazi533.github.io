@@ -165,3 +165,34 @@ Official references:
 The SQLite Durable Object candidate now also stores one-time CAPTCHA nonce usage for the existing 16-hex nonce in the candidate token. Apps Script validates the signed challenge and answer, then calls a signed Worker endpoint to atomically consume the nonce. Duplicate use is rejected; storage or network failure fails closed. The candidate removes the shared ScriptLock around CAPTCHA verification/consumption because the Durable Object serializes the one-time insert.
 
 This is only a partial F-1209 mitigation. CAPTCHA issuance rolling-window state, registration identity attempts, receipt-attempt counters and other CacheService buckets remain evictable or approximate. The Apps Script candidate now depends on EDGE_CAPTCHA_CONSUME_URL and EDGE_HMAC_SECRET; no production properties were added. Deployed Cloudflare SQLite behavior, Apps Script UrlFetchApp authorization, concurrency, error handling, and cleanup still require disposable runtime tests. F-1209 remains WARN / OPEN. The lock change removes one ScriptLock use but does not close F-1210.
+
+
+
+## F-1183 Cloudflare transport-boundary review — 2027-01-02
+
+This review uses the current Cloudflare Workers Fetch and Request documentation. It is a platform-capability assessment only; it does not enable egress or claim SSRF closure.
+
+### Confirmed platform behavior
+
+- Deployed Workers global `fetch()` documents automatic rejection of direct IP-literal destinations and hostnames that resolve to private, loopback, link-local, broadcast, or internal Cloudflare IP ranges. This is a valuable platform defense-in-depth control.
+- Cloudflare documents `redirect: "error"` to reject redirects, or `redirect: "manual"` to inspect them. An untrusted-URL checker must never use automatic redirect following; each redirect target would need to be parsed and subjected to the full destination policy before a separate request.
+- `resolveOverride` is not a general-purpose public-host IP-pinning API. Cloudflare documents that it only takes effect when both the URL hostname and override hostname are within the same Cloudflare zone. It therefore cannot be used to pin arbitrary user-supplied Internet hostnames to a validated public IP.
+- The public Workers Fetch API documentation does not provide an API for obtaining and then binding the exact resolved address selected for an arbitrary external hostname to the same outbound connection.
+
+### Security interpretation
+
+Cloudflare's deployed-fetch protections reduce risk, but their documented behavior alone does not demonstrate the stricter acceptance criterion in this finding: independently observe and prove the exact destination IP used by the connection, including mixed A/AAAA answers and DNS answer changes/rebinding. A local mocked fetch test cannot prove this property. Do not infer connection-time pinning from a preflight DNS lookup, a hostname allowlist, or a generic fetch success.
+
+### Decision and next gate
+
+1. Keep `POST /egress` disabled with `egress_disabled_pending_dns_pinning` and HTTP 503. Do not add a fetch fallback.
+2. Do not use `resolveOverride` as an arbitrary external-IP pinning workaround.
+3. If the existing admin link-check feature must remain, evaluate a separately isolated egress component whose network layer can resolve, validate all A/AAAA answers, connect to a selected validated address without a second DNS lookup, preserve the original TLS SNI/Host identity, and revalidate every redirect before following it. Its operator must provide connection-destination evidence. Review privacy, logging, authentication, free-tier limits, and availability before selecting any provider.
+4. If no such free-compatible component can be verified, retain the current fail-closed behavior and document the admin link-check limitation rather than weakening the boundary.
+5. A disposable deployed test matrix must cover public IPv4/IPv6, mixed public/private answers, loopback/private/link-local/metadata ranges, DNS answer changes between requests, redirect-to-private and redirect chains, timeouts, malformed answers, and upstream failures. Evidence must identify the actual connected peer address, not only DNS preflight output.
+6. Only after the deployed tests and a separate security review pass may a narrowly scoped candidate implementation be considered. Production routing and Apps Script behavior remain unchanged.
+
+Official references reviewed 2027-01-02:
+- https://developers.cloudflare.com/workers/runtime-apis/fetch/
+- https://developers.cloudflare.com/workers/runtime-apis/request/
+- https://developers.cloudflare.com/workers/configuration/compatibility-flags/
