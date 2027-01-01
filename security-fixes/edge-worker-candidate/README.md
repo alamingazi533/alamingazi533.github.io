@@ -76,3 +76,18 @@ The main site's current `site-app.js` still submits the reader-question form dir
 - The browser's existing local daily limit is a UX measure only; the server-side Worker quota remains authoritative. The Worker also requires the exact allowed site origin and the configured Durable Object binding.
 
 Until that coordinated migration and an isolated end-to-end test pass, F-1195 remains **OPEN** and the current live frontend and Apps Script route must remain compatible. This is a documented dependency, not evidence that the production route has been migrated.
+
+
+## F-1209 Durable Object lifecycle test suite
+
+The dedicated Cloudflare Workers Vitest suite is separate from the existing Node mock tests:
+
+```sh
+cd security-fixes/edge-worker-candidate
+npm install
+npm run test:do
+```
+
+It uses the local Workers runtime and the actual `AtomicRateCounter` class from this candidate. It verifies (1) a deterministic instance eviction followed by reconstruction, with both replay rejection and quota state preserved in SQLite, and (2) execution of the Durable Object alarm with synthetic expired rows removed. Test objects use unique synthetic names and isolated local storage; no deployed namespace, live account, Apps Script property, or production data is accessed.
+
+A passing Vitest run proves the class lifecycle behavior in the local Workers runtime. It does **not** by itself prove the currently deployed isolated Worker survives a Cloudflare platform restart, nor does it prove requests from separate deployed isolates share the same object. Those remain separate deployed-runtime checks.
