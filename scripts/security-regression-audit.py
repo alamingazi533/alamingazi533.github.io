@@ -234,6 +234,7 @@ check("Link checker validates malformed authorities and ports before any fetch",
     and 'authority.indexOf("@") >= 0' in link_checker
     and 'authority.charAt(0) === "["' in link_checker
     and '["80","443"].includes(port)' in link_checker
+    and 'authority.indexOf(":") >= 0' not in link_checker
     and '(protocol !== "http" && protocol !== "https")' in link_checker
     and 'destination not allowed' in link_checker
     and link_checker.find('destination not allowed') < link_checker.find('UrlFetchApp.fetch(u'),
