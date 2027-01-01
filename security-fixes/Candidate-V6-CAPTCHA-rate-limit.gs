@@ -619,7 +619,9 @@ function opsWatch_() {
               /\.html$/i.test(f.name) && !wanted[f.name];
           }).length;
           if (orphanCount > 0) issues.push("পুরোনো/অপ্রকাশিত পোস্টের সম্ভাব্য স্ট্যাটিক পেজ " + orphanCount + "টি আছে; গোপনীয়তা যাচাই করে ম্যানুয়ালি সরান");
-        } else if (listing.code !== 404) {
+        } else {
+          // A 404 is not proof that the directory is empty; it can mean the
+          // expected path is missing or unavailable. Report every non-200 result.
           issues.push("স্ট্যাটিক পেজের তালিকা যাচাই করা যায়নি (GitHub API " + listing.code + "); orphan status অনিশ্চিত");
         }
       } catch (eOrphan) {
