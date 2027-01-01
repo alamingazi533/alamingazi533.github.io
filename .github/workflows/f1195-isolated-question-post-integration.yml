@@ -19,8 +19,8 @@ permissions:
   contents: read
 jobs:
   isolated-question-post:
-    # Do not POST while installing this workflow; run only on the dedicated integration PR.
-    if: github.event_name != 'pull_request' || github.event.pull_request.number == 244
+    # This job sends only the fixed no-storage sentinel to the isolated test Worker.
+    # It never submits a real visitor question or writes to production Sheets/Drive.
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
