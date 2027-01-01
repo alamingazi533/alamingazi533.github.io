@@ -6,6 +6,7 @@ on:
       - audit/final-remediation-batch-2026-12-27
     paths:
       - "security-fixes/edge-worker-candidate/**"
+      - "security-fixes/isolated-apps-script/F-1209-ISOLATED-COUNTER-TEST.gs"
       - ".github/workflows/edge-worker-candidate-test.yml"
   pull_request:
     paths:
@@ -24,5 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Check isolated Apps Script counter harness syntax
+        run: node --check < security-fixes/isolated-apps-script/F-1209-ISOLATED-COUNTER-TEST.gs
       - name: Run isolated candidate unit tests
         run: node --test security-fixes/edge-worker-candidate/*.test.js
