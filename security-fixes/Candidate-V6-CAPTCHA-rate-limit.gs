@@ -4495,6 +4495,24 @@ function doGet_internal(e) {
     return jsonOut({success:true,revisions:revs,scannedRows:scannedRows,partial:partial,hasMore:cursor>1});
   }
 
+// Strict DNS hostname syntax guard for the existing admin link checker.
+// This rejects malformed names; it does NOT resolve or pin DNS answers and is not an SSRF boundary.
+function isValidLinkCheckHostname_(host) {
+  host = String(host || "").toLowerCase().replace(/\.$/, "");
+  if (!host || host.length > 253 || host.indexOf(".") < 1) return false;
+  if (/^(?:[0-9.]+|(?:0x[0-9a-f]+|[0-9]+)(?:\.(?:0x[0-9a-f]+|[0-9]+))*)$/i.test(host)) return false;
+  const labels = host.split(".");
+  if (labels.length < 2) return false;
+  if (labels.some(function(label) {
+    return label.length < 1 || label.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label);
+  })) return false;
+  const finalLabel = labels[labels.length - 1];
+  if (!/[a-z]/.test(finalLabel)) return false;
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
+      host.endsWith(".internal") || host.endsWith(".test") || host.endsWith(".invalid") ||
+      host.endsWith(".example") || host.endsWith(".home.arpa") || host.endsWith(".onion")) return false;
+  return true;
+}
   // ============ অ্যাডমিন: পোস্টের ভেতরের বাইরের লিংক কাজ করছে কিনা দেখা (একবারে সর্বোচ্চ ৮টা) ============
   if (p.action === "checkLinks") {
     if (p.password !== getAdminPassword()) return jsonOut({success: false, error: "wrong password"});
@@ -4517,7 +4535,7 @@ function doGet_internal(e) {
       const localHost = !host || host === "localhost" || host.endsWith(".localhost") ||
         host.endsWith(".local") || host.endsWith(".internal") ||
         host === "metadata.google.internal" || host === "metadata";
-      if (!/^[a-z0-9.-]+$/.test(host) || (port && !["80","443"].includes(port)) ||
+      if (!isValidLinkCheckHostname_(host) || (port && !["80","443"].includes(port)) ||
           (protocol !== "http" && protocol !== "https") || isIpLiteral || localHost) {
         return {url:u,code:0,error:"destination not allowed"};
       }
