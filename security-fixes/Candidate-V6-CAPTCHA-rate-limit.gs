@@ -612,14 +612,19 @@ function opsWatch_() {
       try {
         const listing = ghApi_("p", "get");
         if (listing.code === 200 && Array.isArray(listing.body)) {
-          const wanted = {};
+          const wanted = Object.create(null);
           allPublished.forEach(function (p) { wanted[sgSlug(p) + ".html"] = true; });
           const orphanCount = listing.body.filter(function (f) {
-            return f && f.type === "file" && /\.html$/i.test(f.name || "") && !wanted[f.name];
+            return f && f.type === "file" && typeof f.name === "string" &&
+              /\.html$/i.test(f.name) && !wanted[f.name];
           }).length;
           if (orphanCount > 0) issues.push("পুরোনো/অপ্রকাশিত পোস্টের সম্ভাব্য স্ট্যাটিক পেজ " + orphanCount + "টি আছে; গোপনীয়তা যাচাই করে ম্যানুয়ালি সরান");
+        } else if (listing.code !== 404) {
+          issues.push("স্ট্যাটিক পেজের তালিকা যাচাই করা যায়নি (GitHub API " + listing.code + "); orphan status অনিশ্চিত");
         }
-      } catch (eOrphan) {}
+      } catch (eOrphan) {
+        issues.push("স্ট্যাটিক পেজের তালিকা যাচাই ব্যর্থ; orphan status অনিশ্চিত");
+      }
     }
   } catch (e4) {}
   try {
