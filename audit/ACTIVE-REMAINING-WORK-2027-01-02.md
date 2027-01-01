@@ -5,7 +5,8 @@
 ## 1. Security — runtime blockers
 
 - [ ] **F-1183 (SSRF / DNS rebinding):** নিরাপদ connection-time destination IP validation/pinning, redirect revalidation এবং isolated deployed tests (IPv4/IPv6, mixed DNS answers, rebinding, redirects, timeout/failure)। পরীক্ষা শেষ না হওয়া পর্যন্ত outbound egress disabled থাকবে।
-- [ ] **F-1195 (reader question):** isolated deployment-এ unsigned direct Apps Script bypass rejection, nonce replay rejection, ordinary question flow এবং trusted visitor identity/quota আচরণ end-to-end যাচাই। ১ জানুয়ারির signed no-storage sentinel POST PASS হয়েছে; সেটি একা finding বন্ধ করে না।
+- [x] **F-1195 (reader question — isolated guard checks):** ২ জানুয়ারি isolated runtime-এ unsigned direct `askQuestion` rejection (`edge_auth_required`) এবং durable nonce one-time consume/replay rejection PASS।
+- [ ] **F-1195 remaining:** ordinary question flow এবং trusted visitor identity/quota আচরণ end-to-end যাচাই; production integration review আলাদা।
 - [ ] **F-1209 (durable atomic counters):** isolated Apps Script → Worker counter bridge-এর বাস্তব পরীক্ষা, SQLite persistence/restart, concurrent boundary, replay এবং policy semantics যাচাই। production call-site migration এর আগে সব পরীক্ষা PASS আবশ্যক।
 - [ ] **PR #256 runtime harness:** isolated Apps Script project-এ `runIsolatedF1195F1209Suite()` চালিয়ে ফলাফল সংরক্ষণ; SQLite restart/persistence test আলাদাভাবে প্রমাণ করা। PR বর্তমানে Draft/open; runtime evidence ছাড়া merge নয়।
 - [ ] **PR #253 Apps Script runtime validation:** static-page sync hash এবং orphan-page warning isolated test project-এ যাচাই; orphan page কখনো স্বয়ংক্রিয়ভাবে delete করা যাবে না। PR বর্তমানে Draft/open।
