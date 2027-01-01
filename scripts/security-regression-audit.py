@@ -234,11 +234,20 @@ check("Link checker validates malformed authorities and ports before any fetch",
     and 'authority.indexOf("@") >= 0' in link_checker
     and 'authority.charAt(0) === "["' in link_checker
     and '["80","443"].includes(port)' in link_checker
+    and 'authority.indexOf(":") >= 0' not in link_checker
     and '(protocol !== "http" && protocol !== "https")' in link_checker
     and 'destination not allowed' in link_checker
     and link_checker.find('destination not allowed') < link_checker.find('UrlFetchApp.fetch(u'),
     "reject malformed/control-character URLs, userinfo, IPv6 literals, unusual ports and non-HTTP schemes before UrlFetchApp")
 
+check("Link checker rejects malformed DNS label syntax before UrlFetchApp",
+    "function isValidLinkCheckHostname_(host)" in gs
+    and "label.length > 63" in gs
+    and "host.length > 253" in gs
+    and "!isValidLinkCheckHostname_(host)" in gs
+    and 'host.endsWith(".home.arpa")' in gs
+    and 'host.endsWith(".onion")' in gs,
+    "reject malformed, overlong and special-use DNS names before any outbound fetch")
 check("Link checker keeps DNS rebinding limitation explicit",
     'followRedirects: false' in link_checker
     and 'UrlFetchApp.fetch(u' in link_checker
