@@ -9,7 +9,9 @@
  *   EDGE_QUESTION_CONSUME_URL https://alamin-security-isolated-20261230.alamingazi533.workers.dev/internal/consume-question
  *   EDGE_INTEGRATION_TEST_MODE on
  *
- * Deploy as Web App: Execute as Me; access Anyone.
+ * Deploy as Web App: Execute as Me; access must allow unauthenticated callers.
+ * In the Apps Script manifest this is access: ANYONE_ANONYMOUS (not ANYONE,
+ * which permits logged-in Google users only).
  * Never copy production secrets or production project properties here.
  */
 
