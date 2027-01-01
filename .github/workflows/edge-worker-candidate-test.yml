@@ -11,6 +11,7 @@ on:
   pull_request:
     paths:
       - "security-fixes/edge-worker-candidate/**"
+      - "security-fixes/isolated-apps-script/F-1209-ISOLATED-COUNTER-TEST.gs"
       - ".github/workflows/edge-worker-candidate-test.yml"
 
 permissions:
@@ -26,6 +27,11 @@ jobs:
         with:
           node-version: "22"
       - name: Check isolated Apps Script counter harness syntax
-        run: node --check < security-fixes/isolated-apps-script/F-1209-ISOLATED-COUNTER-TEST.gs
+        run: |
+          if [ -f security-fixes/isolated-apps-script/F-1209-ISOLATED-COUNTER-TEST.gs ]; then
+            node --check < security-fixes/isolated-apps-script/F-1209-ISOLATED-COUNTER-TEST.gs
+          else
+            echo "No isolated Apps Script counter harness in this candidate; skipping."
+          fi
       - name: Run isolated candidate unit tests
         run: node --test security-fixes/edge-worker-candidate/*.test.js
