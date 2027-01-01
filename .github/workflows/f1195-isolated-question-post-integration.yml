@@ -42,10 +42,10 @@ jobs:
             --write-out $'\\n__HTTP_STATUS__:%{http_code}' || true)"
           status="${response##*__HTTP_STATUS__:}"
           body="${response%$'\\n__HTTP_STATUS__:'*}"
-          printf 'HTTP status: %s\\n' "${status:-unknown}"
-          printf 'Response body (max 2 KiB):\\n'
+          printf 'HTTP status: %s\n' "${status:-unknown}"
+          printf 'Response body (max 2 KiB):\n'
           printf '%s' "$body" | head -c 2048
-          printf '\\n'
+          printf '\n'
           test "$status" = "200" || { echo "FAIL: isolated Worker did not return HTTP 200"; exit 1; }
           printf '%s' "$body" | node -e '
             let raw = "";
