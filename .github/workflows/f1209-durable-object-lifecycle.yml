@@ -1,0 +1,34 @@
+name: F-1209 Durable Object lifecycle tests
+
+on:
+  pull_request:
+    paths:
+      - "security-fixes/edge-worker-candidate/**"
+      - ".github/workflows/f1209-durable-object-lifecycle.yml"
+  push:
+    branches:
+      - "test/f1209-do-eviction-alarm"
+    paths:
+      - "security-fixes/edge-worker-candidate/**"
+      - ".github/workflows/f1209-durable-object-lifecycle.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: f1209-do-lifecycle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  durable-object-lifecycle:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: security-fixes/edge-worker-candidate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund --legacy-peer-deps
+      - run: npm run test:do

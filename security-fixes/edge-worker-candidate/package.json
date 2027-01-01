@@ -1,0 +1,15 @@
+{
+  "name": "f1209-durable-object-runtime-tests",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test:do": "vitest run --config vitest.config.js"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.3.0",
+    "vitest": "^4.1.10"
+  }
+}
