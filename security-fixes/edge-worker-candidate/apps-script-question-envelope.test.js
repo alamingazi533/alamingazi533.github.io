@@ -33,14 +33,15 @@ function extractFunction(name) {
   throw new Error("unterminated function " + name);
 }
 
-function makeContext({ fetchStatus = 200, fetchBody = '{"consumed":true}', fetchThrows = false } = {}) {
+function makeContext({ fetchStatus = 200, fetchBody = '{"consumed":true}', fetchThrows = false, integrationMode = "off" } = {}) {
   const calls = [];
   const context = {
     Date, JSON, String, Number, Object, Array, RegExp, isFinite,
     PropertiesService: { getScriptProperties: () => ({
       getProperty: key => key === "EDGE_HMAC_SECRET" ? secret :
         key === "EDGE_QUESTION_CONSUME_URL" ? "https://edge.example.workers.dev/internal/consume-question" :
-        key === "EDGE_QUESTION_URL" ? "https://edge.example.workers.dev/api/question" : null
+        key === "EDGE_QUESTION_URL" ? "https://edge.example.workers.dev/api/question" :
+        key === "EDGE_INTEGRATION_TEST_MODE" ? integrationMode : null
     }) },
     Utilities: {
       DigestAlgorithm: { SHA_256: "SHA-256" },
@@ -289,4 +290,41 @@ test("isolated integration sentinel is property-gated and returns before any She
   assert.match(handler.slice(sentinel, sheet), /testOnly:true,nonceConsumed:true/);
   assert.match(handler.slice(sentinel, sheet), /hasOwnProperty\.call\(data, "__integrationTest"\)/,
     "every integration marker must be handled before the Sheet path");
+});
+
+test("isolated integration sentinel rejects when disabled and never falls through to question storage", () => {
+  for (const [integrationMode, expected] of [
+    ["off", "integration_test_disabled"],
+    ["on", null]
+  ]) {
+    const { context, calls } = makeContext({ integrationMode });
+    let sheetAccesses = 0;
+    context.jsonOut = value => value;
+    context.getMainSheet = () => { sheetAccesses++; throw new Error("Sheet access must not occur"); };
+    context.getQuestionSheet_ = () => { sheetAccesses++; throw new Error("Sheet access must not occur"); };
+    vm.runInContext(extractFunction("doPost_internal"), context);
+
+    const payload = {
+      action: "askQuestion",
+      question: "Isolated integration probe; no user submission.",
+      __integrationTest: "question-bridge-v1"
+    };
+    const body = JSON.stringify(payload);
+    const timestamp = String(Date.now()), visitor = "a".repeat(64), nonce = "c".repeat(32);
+    const bodyHash = createHash("sha256").update(body, "utf8").digest("hex");
+    const signature = createHmac("sha256", secret)
+      .update([timestamp, visitor, nonce, bodyHash].join("\n"), "utf8").digest("hex");
+    const result = context.doPost_internal({
+      postData: { contents: JSON.stringify({ __edge: { timestamp, visitor, nonce, body, signature } }) }
+    });
+
+    if (expected) assert.equal(result.error, expected);
+    else {
+      assert.equal(result.success, true);
+      assert.equal(result.testOnly, true);
+      assert.equal(result.nonceConsumed, true);
+    }
+    assert.equal(calls.length, 1, "nonce must be consumed before sentinel handling");
+    assert.equal(sheetAccesses, 0, "sentinel must never reach Sheet access");
+  }
 });
