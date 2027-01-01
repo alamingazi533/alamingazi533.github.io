@@ -615,7 +615,7 @@ function opsWatch_() {
           const wanted = {};
           allPublished.forEach(function (p) { wanted[sgSlug(p) + ".html"] = true; });
           const orphanCount = listing.body.filter(function (f) {
-            return f && f.type === "file" && /\\.html$/i.test(f.name || "") && !wanted[f.name];
+            return f && f.type === "file" && /\.html$/i.test(f.name || "") && !wanted[f.name];
           }).length;
           if (orphanCount > 0) issues.push("পুরোনো/অপ্রকাশিত পোস্টের সম্ভাব্য স্ট্যাটিক পেজ " + orphanCount + "টি আছে; গোপনীয়তা যাচাই করে ম্যানুয়ালি সরান");
         }
