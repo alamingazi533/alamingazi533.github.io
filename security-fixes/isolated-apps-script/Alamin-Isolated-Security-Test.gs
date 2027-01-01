@@ -75,7 +75,7 @@ function verifyEdgeQuestionEnvelope_(envelope) {
     var nonce = String(edge.nonce || "");
     var body = edge.body;
     var signature = String(edge.signature || "").toLowerCase();
-    if (!/^\\d{13}$/.test(timestamp) || !/^[a-f0-9]{64}$/.test(visitor) ||
+    if (!/^\d{13}$/.test(timestamp) || !/^[a-f0-9]{64}$/.test(visitor) ||
         !/^[a-f0-9]{32}$/.test(nonce) || typeof body !== "string" ||
         body.length > 8192 || !/^[a-f0-9]{64}$/.test(signature)) return null;
     var age = Date.now() - Number(timestamp);
@@ -121,7 +121,7 @@ function consumeQuestionNonceDurably_(timestamp, nonce) {
   var questionMatch = /^https:\/\/([a-z0-9.-]+)\/api\/question$/.exec(questionEndpoint);
   var secret = String(props.getProperty("EDGE_HMAC_SECRET") || "");
   if (!endpointMatch || !questionMatch || endpointMatch[1] !== questionMatch[1] ||
-      secret.length < 32 || !/^\\d{13}$/.test(String(timestamp)) ||
+      secret.length < 32 || !/^\d{13}$/.test(String(timestamp)) ||
       !/^[a-f0-9]{32}$/.test(String(nonce))) return false;
   var bytes = Utilities.computeHmacSha256Signature(
     String(timestamp) + String.fromCharCode(10) + String(nonce), secret, Utilities.Charset.UTF_8
