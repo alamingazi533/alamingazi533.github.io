@@ -84,7 +84,9 @@ function f1209Options_(config, payload) {
 }
 
 function f1209Post_(config, payload) {
-  const response = UrlFetchApp.fetch(config.endpoint, f1209Options_(config, payload));
+  const options = f1209Options_(config, payload);
+  delete options.url;
+  const response = UrlFetchApp.fetch(config.endpoint, options);
   return {
     status: response.getResponseCode(),
     body: response.getContentText()
