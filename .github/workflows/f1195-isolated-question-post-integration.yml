@@ -7,6 +7,7 @@ on:
     paths:
       - "security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs"
       - "security-fixes/edge-worker-candidate/apps-script-question-envelope.test.js"
+      - "security-fixes/isolated-apps-script/Alamin-Isolated-Security-Test.gs"
   pull_request:
     branches:
       - main
@@ -14,6 +15,7 @@ on:
       - ".github/workflows/f1195-isolated-question-post-integration.yml"
       - "security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs"
       - "security-fixes/edge-worker-candidate/apps-script-question-envelope.test.js"
+      - "security-fixes/isolated-apps-script/Alamin-Isolated-Security-Test.gs"
   workflow_dispatch:
 permissions:
   contents: read
