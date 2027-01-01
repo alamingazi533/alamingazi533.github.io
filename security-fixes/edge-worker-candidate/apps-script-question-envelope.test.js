@@ -1,3 +1,4 @@
+// Recheck marker: isolated Worker now targets the dedicated Apps Script test deployment; the POST workflow must verify the sentinel acknowledgement.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -32,14 +33,15 @@ function extractFunction(name) {
   throw new Error("unterminated function " + name);
 }
 
-function makeContext({ fetchStatus = 200, fetchBody = '{"consumed":true}', fetchThrows = false } = {}) {
+function makeContext({ fetchStatus = 200, fetchBody = '{"consumed":true}', fetchThrows = false, integrationMode = "off" } = {}) {
   const calls = [];
   const context = {
     Date, JSON, String, Number, Object, Array, RegExp, isFinite,
     PropertiesService: { getScriptProperties: () => ({
       getProperty: key => key === "EDGE_HMAC_SECRET" ? secret :
         key === "EDGE_QUESTION_CONSUME_URL" ? "https://edge.example.workers.dev/internal/consume-question" :
-        key === "EDGE_QUESTION_URL" ? "https://edge.example.workers.dev/api/question" : null
+        key === "EDGE_QUESTION_URL" ? "https://edge.example.workers.dev/api/question" :
+        key === "EDGE_INTEGRATION_TEST_MODE" ? integrationMode : null
     }) },
     Utilities: {
       DigestAlgorithm: { SHA_256: "SHA-256" },
@@ -272,12 +274,85 @@ test("isolated integration sentinel is property-gated and returns before any She
   const start = source.indexOf("function doPost_internal(e) {");
   const end = source.indexOf("\nfunction ", start + 10);
   const handler = source.slice(start, end);
-  const sentinel = handler.indexOf('data.__integrationTest === "question-bridge-v1"');
+  const sentinel = handler.indexOf('Object.prototype.hasOwnProperty.call(data, "__integrationTest")');
   const sheet = handler.indexOf("const sheet = getMainSheet()");
   assert.ok(sentinel >= 0, "missing isolated integration sentinel");
   assert.ok(handler.indexOf("consumeQuestionNonceDurably_(edgeEnvelope.timestamp, edgeEnvelope.nonce)") < sentinel,
     "nonce must be consumed before test acknowledgement");
   assert.ok(sentinel < sheet, "test acknowledgement must return before Sheet access");
   assert.match(handler.slice(sentinel, sheet), /EDGE_INTEGRATION_TEST_MODE/);
+  assert.match(handler.slice(sentinel, sheet), /integration_test_disabled/);
+  const guardedSection = handler.slice(sentinel, sheet);
+  assert.ok(guardedSection.includes('data.__integrationTest !== "question-bridge-v1"'),
+    "sentinel value must be checked");
+  assert.ok(guardedSection.includes('return jsonOut({success:false,error:"integration_test_disabled"});'),
+    "disabled or malformed markers must return before any normal request path");
   assert.match(handler.slice(sentinel, sheet), /testOnly:true,nonceConsumed:true/);
+  assert.match(handler.slice(sentinel, sheet), /hasOwnProperty\.call\(data, "__integrationTest"\)/,
+    "every integration marker must be handled before the Sheet path");
+});
+
+test("isolated integration sentinel rejects when disabled and never falls through to question storage", () => {
+  for (const [integrationMode, expected] of [
+    ["off", "integration_test_disabled"],
+    ["on", null]
+  ]) {
+    const { context, calls } = makeContext({ integrationMode });
+    let sheetAccesses = 0;
+    context.jsonOut = value => value;
+    context.getMainSheet = () => { sheetAccesses++; throw new Error("Sheet access must not occur"); };
+    context.getQuestionSheet_ = () => { sheetAccesses++; throw new Error("Sheet access must not occur"); };
+    vm.runInContext(extractFunction("doPost_internal"), context);
+
+    const payload = {
+      action: "askQuestion",
+      question: "Isolated integration probe; no user submission.",
+      __integrationTest: "question-bridge-v1"
+    };
+    const body = JSON.stringify(payload);
+    const timestamp = String(Date.now()), visitor = "a".repeat(64), nonce = "c".repeat(32);
+    const bodyHash = createHash("sha256").update(body, "utf8").digest("hex");
+    const signature = createHmac("sha256", secret)
+      .update([timestamp, visitor, nonce, bodyHash].join("\n"), "utf8").digest("hex");
+    const result = context.doPost_internal({
+      postData: { contents: JSON.stringify({ __edge: { timestamp, visitor, nonce, body, signature } }) }
+    });
+
+    if (expected) assert.equal(result.error, expected);
+    else {
+      assert.equal(result.success, true);
+      assert.equal(result.testOnly, true);
+      assert.equal(result.nonceConsumed, true);
+    }
+    assert.equal(calls.length, 1, "nonce must be consumed before sentinel handling");
+    assert.equal(sheetAccesses, 0, "sentinel must never reach Sheet access");
+  }
+});
+
+test("isolated integration sentinel rejects malformed markers before any Sheet access", () => {
+  for (const marker of ["", "question-bridge-v0", null, 7]) {
+    const { context, calls } = makeContext({ integrationMode: "on" });
+    let sheetAccesses = 0;
+    context.jsonOut = value => value;
+    context.getMainSheet = () => { sheetAccesses++; throw new Error("Sheet access must not occur"); };
+    context.getQuestionSheet_ = () => { sheetAccesses++; throw new Error("Sheet access must not occur"); };
+    vm.runInContext(extractFunction("doPost_internal"), context);
+
+    const payload = {
+      action: "askQuestion",
+      question: "Malformed isolated sentinel probe; no user submission.",
+      __integrationTest: marker
+    };
+    const body = JSON.stringify(payload);
+    const timestamp = String(Date.now()), visitor = "b".repeat(64), nonce = "d".repeat(32);
+    const bodyHash = createHash("sha256").update(body, "utf8").digest("hex");
+    const signature = createHmac("sha256", secret)
+      .update([timestamp, visitor, nonce, bodyHash].join("\n"), "utf8").digest("hex");
+    const result = context.doPost_internal({
+      postData: { contents: JSON.stringify({ __edge: { timestamp, visitor, nonce, body, signature } }) }
+    });
+    assert.equal(result.error, "integration_test_disabled");
+    assert.equal(calls.length, 1, "nonce must be consumed before rejecting the marker");
+    assert.equal(sheetAccesses, 0, "malformed marker must never reach Sheet access");
+  }
 });

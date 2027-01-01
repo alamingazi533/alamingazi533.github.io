@@ -1,8 +1,59 @@
 # Active Remaining Work — Post-merge security validation
 
-Last reconciled: 2026-12-31 (Bangladesh time)
+Last reconciled: 2027-01-01 (Bangladesh time)
 PR #226: https://github.com/alamingazi533/alamingazi533.github.io/pull/226 — **MERGED** at `2ce17f2ffbfbf58014cc815ed33bf82fa1185588`.
-Default branch: `main`; verified HEAD equals the merge commit above. Candidate branch `audit/final-remediation-batch-2026-12-27` is now one merge commit behind `main`.
+PR #244: https://github.com/alamingazi533/alamingazi533.github.io/pull/244 — **MERGED** at `b008b2ecc2e9ae5af02fe82064dfc561c392be85`.
+PR #250: https://github.com/alamingazi533/alamingazi533.github.io/pull/250 — **MERGED** at `3702f110d07b5929ed84a85545f23f34f2e8961f`.
+Default branch: `main`; verified HEAD `3702f110d07b5929ed84a85545f23f34f2e8961f`.
+
+## Latest runtime evidence and active blockers — 2027-01-01
+
+This section supersedes earlier statements below where they conflict. Older entries are retained as historical evidence, not current status.
+
+### F-1195 — isolated Worker → Apps Script POST integration
+
+- A dedicated, no-storage Apps Script receiver was deployed in the isolated test project; its GET smoke test returned the expected isolated-question-bridge-test response.
+- The isolated Cloudflare Worker was updated to call that dedicated deployment URL. The deployed Worker retained its EDGE_HMAC_SECRET binding and both Durable Object bindings; deployment completed at 100% traffic.
+- A real signed Worker → Apps Script POST using the question-bridge-v1 test sentinel returned HTTP 200 with {success:true,testOnly:true,nonceConsumed:true}. The response included the expected allowed origin.
+- Verified: signed POST reached Apps Script, HMAC envelope was accepted, nonce consumption succeeded, and the test-only branch returned before any Sheets/Drive/Gmail handler access.
+- Not yet verified: ordinary question persistence, unsigned direct Apps Script bypass rejection at runtime, replay rejection through the deployed public route, and trusted visitor identity/quota behavior. The sentinel test is deliberately no-storage and does not close F-1195.
+- No production Apps Script project, Sheet, Drive data, or production deployment was changed.
+
+### F-1210 — actual ScriptLock contention harness
+
+- A disposable, blank Apps Script project was used; the harness made no Sheets, Drive, MailApp, UrlFetchApp, production URL, or user-data calls.
+- One measured wave completed 12/12 workers, with 0 lock timeouts, 0 errors, 11 workers waiting at least 50 ms, total measured lock wait 1,237 ms, maximum 331 ms, and average 103 ms. This is actual Apps Script ScriptLock contention evidence, not the synthetic Node model.
+- A second wave was collected too early and returned INCOMPLETE_WAIT_AND_COLLECT_AGAIN; it is not a passing repeat and must not be counted as one.
+- The harness cleanup function subsequently completed successfully. Do not rerun or recreate the harness unless new evidence shows leftover triggers/properties.
+- Disposition: representative lock contention was observed and measured in an isolated runtime. A single wave does not establish production request contention, timeout rate under representative load, or justify removing ScriptLock. Keep code changes conservative; do not mechanically replace ScriptLock with UserLock.
+
+### F-1209 — durable atomic counters
+
+- The isolated Worker contains the SQLite Durable Object counter implementation and fixed-policy authenticated internal route; source/unit tests cover atomic batch behavior and fail-closed policy handling.
+- The V6 candidate includes an Apps Script signed bridge and migrated candidate call sites. However, a complete deployed Apps Script → Worker /internal/rate-counter runtime test, SQLite persistence/restart test, and full policy-semantic reconciliation are not established by the question-bridge sentinel test.
+- Disposition: candidate implementation only; do not claim F-1209 closed or change production call sites until the separate counter bridge is tested end-to-end in a disposable environment.
+
+### F-1183 — SSRF / DNS rebinding
+
+- Isolated Worker egress remains deliberately disabled and fails closed with egress_disabled_pending_dns_pinning.
+- Connection-time destination IP pinning, redirect revalidation, and deployed mixed-answer/rebinding tests are not complete.
+- Disposition: keep egress disabled. Do not enable outbound fetch based only on hostname validation or pre-resolution.
+
+### V6 ScriptLock source review — safe disposition
+
+- Review found long critical sections in registration, including Drive upload while the project-wide ScriptLock is held. This lock also protects duplicate recheck and application-row creation.
+- Post counters (trackPostView, trackPostClick, likePost) retain ScriptLock around atomic read/modify/write. Existing synthetic tests do not justify weakening this protection.
+- No safe production lock rewrite has been demonstrated. Moving uploads outside the lock requires a staged-upload/cleanup design and duplicate-race regression tests; do not implement by simply releasing the lock earlier.
+- No Apps Script production source, deployment, properties, triggers, Sheets, or Drive records were changed during this review.
+
+### Current release gate
+
+1. F-1183: OPEN — egress remains disabled.
+2. F-1195: PARTIALLY VERIFIED — isolated signed sentinel POST passes; direct-bypass/replay/ordinary question path remain unverified.
+3. F-1209: OPEN — deployed durable-counter bridge/runtime persistence still unverified.
+4. F-1210: RUNTIME CONTENTION OBSERVED — one valid 12-worker wave; repeat incomplete; no basis for broad lock removal.
+5. Production Apps Script changes remain gated on isolated regression coverage and a separate safety review. PR #236 was merged on 2027-01-01 at `c48af67c1ff66e8751a16d20897e55a4579d0071`; its property-contract documentation change does not close any runtime finding.
+
 
 This file lists unfinished work only. Historical evidence below is retained as audit history; references that say PR #226 is open/unmerged describe earlier states and are superseded by this reconciliation. Do not rerun completed checks unless relevant code changes or a workflow fails.
 
