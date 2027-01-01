@@ -64,3 +64,15 @@ The exact current candidate uses **two separate Durable Object bindings** in `wr
 Both class migrations are declared in the same file (`v1` and `v2`). Do not configure only `QUESTION_LIMITER` when testing F-1209; the Worker returns HTTP 503 if `RATE_COUNTER` is absent. The Apps Script bridge reads exactly `EDGE_RATE_COUNTER_URL` and `EDGE_HMAC_SECRET` from Script Properties. The F-1209 Worker endpoint is exactly `/internal/rate-counter` on the candidate Worker origin. The `EDGE_EGRESS_URL`, `EDGE_CONSUME_URL`, `EDGE_CAPTCHA_CONSUME_URL`, `EDGE_QUESTION_URL`, and `EDGE_QUESTION_CONSUME_URL` names belong to separate helper paths/revisions and are not substitutes for `EDGE_RATE_COUNTER_URL`.
 
 This section is authoritative for the current `wrangler.toml`, `worker.js`, and `AppsScript-Durable-Counter-Bridge-CANDIDATE.gs` files. Bindings and properties remain candidate-only; none should be added to production before the isolated integration and safety reviews pass.
+
+
+## Main-site reader-question route dependency (verified 2026-12-31)
+
+The main site's current `site-app.js` still submits the reader-question form directly to the Apps Script `SCRIPT_URL` using an unsigned `askQuestion` POST. This is a separate frontend from the generated post-page JavaScript described above. Therefore:
+
+- Do **not** enable the Apps Script direct-unsigned-`askQuestion` rejection on a deployment serving the current main site until `site-app.js` has been migrated to the production Worker `/api/question` route.
+- Do **not** point the live site at the isolated test Worker: that Worker forwards only to its isolated Apps Script deployment and is not a production backend.
+- The production migration must be coordinated: deploy and validate the production Worker/Apps Script bridge first, update `site-app.js` to send the same JSON question payload to the exact production Worker URL, validate CORS/preflight and success/error response handling, and retain a tested rollback path. Only then may direct unsigned Apps Script question requests be rejected.
+- The browser's existing local daily limit is a UX measure only; the server-side Worker quota remains authoritative. The Worker also requires the exact allowed site origin and the configured Durable Object binding.
+
+Until that coordinated migration and an isolated end-to-end test pass, F-1195 remains **OPEN** and the current live frontend and Apps Script route must remain compatible. This is a documented dependency, not evidence that the production route has been migrated.

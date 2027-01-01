@@ -1,3 +1,4 @@
+// Recheck marker: isolated Worker now targets the dedicated Apps Script test deployment; the POST workflow must verify the sentinel acknowledgement.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -32,14 +33,15 @@ function extractFunction(name) {
   throw new Error("unterminated function " + name);
 }
 
-function makeContext({ fetchStatus = 200, fetchBody = '{"consumed":true}', fetchThrows = false } = {}) {
+function makeContext({ fetchStatus = 200, fetchBody = '{"consumed":true}', fetchThrows = false, integrationMode = "off" } = {}) {
   const calls = [];
   const context = {
     Date, JSON, String, Number, Object, Array, RegExp, isFinite,
     PropertiesService: { getScriptProperties: () => ({
       getProperty: key => key === "EDGE_HMAC_SECRET" ? secret :
         key === "EDGE_QUESTION_CONSUME_URL" ? "https://edge.example.workers.dev/internal/consume-question" :
-        key === "EDGE_QUESTION_URL" ? "https://edge.example.workers.dev/api/question" : null
+        key === "EDGE_QUESTION_URL" ? "https://edge.example.workers.dev/api/question" :
+        key === "EDGE_INTEGRATION_TEST_MODE" ? integrationMode : null
     }) },
     Utilities: {
       DigestAlgorithm: { SHA_256: "SHA-256" },
@@ -142,6 +144,7 @@ test("V6 candidate exposes only the current edge bridge Script Property contract
   assert.deepEqual(actual, [
     "EDGE_CAPTCHA_CONSUME_URL",
     "EDGE_HMAC_SECRET",
+    "EDGE_INTEGRATION_TEST_MODE",
     "EDGE_QUESTION_CONSUME_URL",
     "EDGE_QUESTION_URL",
     "EDGE_RATE_COUNTER_URL"
@@ -188,4 +191,168 @@ test("V6 generated reader-question form routes only through EDGE_QUESTION_URL an
   assert.ok(generator.includes("fetch(EQ,{method:'POST'"));
   assert.ok(!generator.includes("fetch(SU,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'askQuestion'"));
   assert.ok(generator.includes("action:'likePost'"));
+});
+
+test("F-1195 actual doPost_internal accepts signed question only after nonce consumption", () => {
+  const { context, calls } = makeContext();
+  const rows = [];
+  context.jsonOut = value => value;
+  context.authCheckValue_ = () => null;
+  context.isValidAdminToken_ = () => false;
+  context.getMainSheet = () => ({});
+  context.getQuestionSheet_ = () => ({
+    getLastRow: () => 1,
+    appendRow: row => rows.push(row)
+  });
+  context.sanitizeRow = row => row;
+  context.isLikelySpamComment = () => false;
+  context.mailQuotaOk_ = () => false;
+  vm.runInContext(extractFunction("doPost_internal"), context);
+
+  const envelope = makeEnvelope();
+  const result = context.doPost_internal({
+    postData: { contents: JSON.stringify(envelope) }
+  });
+  assert.equal(result.success, true);
+  assert.equal(calls.length, 1, "nonce must be consumed exactly once");
+  assert.equal(rows.length, 1, "question must be stored exactly once");
+  assert.equal(rows[0][3], "A sufficiently long test question?");
+});
+
+test("F-1195 actual doPost_internal rejects direct unsigned question without storage or nonce call", () => {
+  const { context, calls } = makeContext();
+  const rows = [];
+  context.jsonOut = value => value;
+  context.authCheckValue_ = () => null;
+  context.isValidAdminToken_ = () => false;
+  context.getMainSheet = () => ({});
+  context.getQuestionSheet_ = () => ({
+    getLastRow: () => 1,
+    appendRow: row => rows.push(row)
+  });
+  context.sanitizeRow = row => row;
+  context.isLikelySpamComment = () => false;
+  context.mailQuotaOk_ = () => false;
+  vm.runInContext(extractFunction("doPost_internal"), context);
+
+  const result = context.doPost_internal({
+    postData: { contents: JSON.stringify({
+      action: "askQuestion",
+      question: "A sufficiently long unsigned question?"
+    }) }
+  });
+  assert.equal(result.error, "edge_auth_required");
+  assert.equal(calls.length, 0, "unsigned request must not call nonce service");
+  assert.equal(rows.length, 0, "unsigned request must not reach question storage");
+});
+
+test("F-1195 actual doPost_internal fails closed when nonce is replayed or unavailable", () => {
+  const { context, calls } = makeContext({ fetchBody: '{"consumed":false}' });
+  const rows = [];
+  context.jsonOut = value => value;
+  context.authCheckValue_ = () => null;
+  context.isValidAdminToken_ = () => false;
+  context.getMainSheet = () => ({});
+  context.getQuestionSheet_ = () => ({
+    getLastRow: () => 1,
+    appendRow: row => rows.push(row)
+  });
+  context.sanitizeRow = row => row;
+  context.isLikelySpamComment = () => false;
+  context.mailQuotaOk_ = () => false;
+  vm.runInContext(extractFunction("doPost_internal"), context);
+
+  const result = context.doPost_internal({
+    postData: { contents: JSON.stringify(makeEnvelope()) }
+  });
+  assert.equal(result.error, "edge_nonce_invalid_or_unavailable");
+  assert.equal(calls.length, 1);
+  assert.equal(rows.length, 0, "replayed nonce must not reach question storage");
+});
+
+test("isolated integration sentinel is property-gated and returns before any Sheet access", () => {
+  const start = source.indexOf("function doPost_internal(e) {");
+  const end = source.indexOf("\nfunction ", start + 10);
+  const handler = source.slice(start, end);
+  const sentinel = handler.indexOf('Object.prototype.hasOwnProperty.call(data, "__integrationTest")');
+  const sheet = handler.indexOf("const sheet = getMainSheet()");
+  assert.ok(sentinel >= 0, "missing isolated integration sentinel");
+  assert.ok(handler.indexOf("consumeQuestionNonceDurably_(edgeEnvelope.timestamp, edgeEnvelope.nonce)") < sentinel,
+    "nonce must be consumed before test acknowledgement");
+  assert.ok(sentinel < sheet, "test acknowledgement must return before Sheet access");
+  assert.match(handler.slice(sentinel, sheet), /EDGE_INTEGRATION_TEST_MODE/);
+  assert.match(handler.slice(sentinel, sheet), /integration_test_disabled/);
+  const guardedSection = handler.slice(sentinel, sheet);
+  assert.ok(guardedSection.includes('data.__integrationTest !== "question-bridge-v1"'),
+    "sentinel value must be checked");
+  assert.ok(guardedSection.includes('return jsonOut({success:false,error:"integration_test_disabled"});'),
+    "disabled or malformed markers must return before any normal request path");
+  assert.match(handler.slice(sentinel, sheet), /testOnly:true,nonceConsumed:true/);
+  assert.match(handler.slice(sentinel, sheet), /hasOwnProperty\.call\(data, "__integrationTest"\)/,
+    "every integration marker must be handled before the Sheet path");
+});
+
+test("isolated integration sentinel rejects when disabled and never falls through to question storage", () => {
+  for (const [integrationMode, expected] of [
+    ["off", "integration_test_disabled"],
+    ["on", null]
+  ]) {
+    const { context, calls } = makeContext({ integrationMode });
+    let sheetAccesses = 0;
+    context.jsonOut = value => value;
+    context.getMainSheet = () => { sheetAccesses++; throw new Error("Sheet access must not occur"); };
+    context.getQuestionSheet_ = () => { sheetAccesses++; throw new Error("Sheet access must not occur"); };
+    vm.runInContext(extractFunction("doPost_internal"), context);
+
+    const payload = {
+      action: "askQuestion",
+      question: "Isolated integration probe; no user submission.",
+      __integrationTest: "question-bridge-v1"
+    };
+    const body = JSON.stringify(payload);
+    const timestamp = String(Date.now()), visitor = "a".repeat(64), nonce = "c".repeat(32);
+    const bodyHash = createHash("sha256").update(body, "utf8").digest("hex");
+    const signature = createHmac("sha256", secret)
+      .update([timestamp, visitor, nonce, bodyHash].join("\n"), "utf8").digest("hex");
+    const result = context.doPost_internal({
+      postData: { contents: JSON.stringify({ __edge: { timestamp, visitor, nonce, body, signature } }) }
+    });
+
+    if (expected) assert.equal(result.error, expected);
+    else {
+      assert.equal(result.success, true);
+      assert.equal(result.testOnly, true);
+      assert.equal(result.nonceConsumed, true);
+    }
+    assert.equal(calls.length, 1, "nonce must be consumed before sentinel handling");
+    assert.equal(sheetAccesses, 0, "sentinel must never reach Sheet access");
+  }
+});
+
+test("isolated integration sentinel rejects malformed markers before any Sheet access", () => {
+  for (const marker of ["", "question-bridge-v0", null, 7]) {
+    const { context, calls } = makeContext({ integrationMode: "on" });
+    let sheetAccesses = 0;
+    context.jsonOut = value => value;
+    context.getMainSheet = () => { sheetAccesses++; throw new Error("Sheet access must not occur"); };
+    context.getQuestionSheet_ = () => { sheetAccesses++; throw new Error("Sheet access must not occur"); };
+    vm.runInContext(extractFunction("doPost_internal"), context);
+
+    const payload = {
+      action: "askQuestion",
+      question: "Malformed isolated sentinel probe; no user submission.",
+      __integrationTest: marker
+    };
+    const body = JSON.stringify(payload);
+    const timestamp = String(Date.now()), visitor = "b".repeat(64), nonce = "d".repeat(32);
+    const bodyHash = createHash("sha256").update(body, "utf8").digest("hex");
+    const signature = createHmac("sha256", secret)
+      .update([timestamp, visitor, nonce, bodyHash].join("\n"), "utf8").digest("hex");
+    const result = context.doPost_internal({
+      postData: { contents: JSON.stringify({ __edge: { timestamp, visitor, nonce, body, signature } }) }
+    });
+    assert.equal(result.error, "integration_test_disabled");
+    assert.equal(calls.length, 1, "nonce must be consumed before rejecting the marker");
+    assert.equal(sheetAccesses, 0, "malformed marker must never reach Sheet access");
+  }
 });

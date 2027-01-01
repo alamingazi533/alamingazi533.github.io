@@ -1,0 +1,69 @@
+name: F-1195 Isolated Worker to Apps Script POST Integration
+on:
+  # The base-branch workflow runs only for pushes to the dedicated isolated-test branch.
+  push:
+    branches:
+      - test/f1195-isolated-post-integration-rebased
+    paths:
+      - "security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs"
+      - "security-fixes/edge-worker-candidate/apps-script-question-envelope.test.js"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/f1195-isolated-question-post-integration.yml"
+      - "security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs"
+      - "security-fixes/edge-worker-candidate/apps-script-question-envelope.test.js"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-question-post:
+    # Do not POST while installing this workflow; run only on the dedicated integration PR.
+    if: github.event_name != 'pull_request' || github.event.pull_request.number == 244
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Validate isolated endpoint configuration
+        env:
+          WORKER_URL: https://alamin-security-isolated-20261230.alamingazi533.workers.dev
+        run: |
+          node <<'NODE'
+          const raw = process.env.WORKER_URL || "";
+          let u;
+          try { u = new URL(raw); } catch { throw new Error("Invalid isolated Worker URL"); }
+          if (u.protocol !== "https:" || u.hostname !== "alamin-security-isolated-20261230.alamingazi533.workers.dev" ||
+              u.pathname !== "/" || u.search || u.hash || u.username || u.password) {
+            throw new Error("Worker URL must be the isolated workers.dev origin only");
+          }
+          NODE
+      - name: POST a no-storage integration sentinel and report bounded diagnostics
+        env:
+          WORKER_URL: https://alamin-security-isolated-20261230.alamingazi533.workers.dev
+        run: |
+          set -euo pipefail
+          response="$(curl --silent --show-error --max-time 25 --request POST "${WORKER_URL}/api/question" \
+            --header 'Origin: https://alamingazi533.github.io' \
+            --header 'Content-Type: application/json' \
+            --data '{"action":"askQuestion","question":"Isolated integration probe; no user submission.","__integrationTest":"question-bridge-v1"}' \
+            --write-out $'\n__HTTP_STATUS__:%{http_code}' || true)"
+          status="${response##*__HTTP_STATUS__:}"
+          body="${response%$'\n__HTTP_STATUS__:'*}"
+          printf 'HTTP status: %s\n' "${status:-unknown}"
+          printf 'Response body (max 2 KiB):\n'
+          printf '%s' "$body" | head -c 2048
+          printf '\n'
+          test "$status" = "200" || { echo "FAIL: isolated Worker did not return HTTP 200"; exit 1; }
+          printf '%s' "$body" | node -e '
+            let raw = "";
+            process.stdin.setEncoding("utf8");
+            process.stdin.on("data", chunk => raw += chunk);
+            process.stdin.on("end", () => {
+              let data;
+              try { data = JSON.parse(raw); } catch { throw new Error("Worker returned non-JSON response"); }
+              if (data.success !== true || data.testOnly !== true || data.nonceConsumed !== true) {
+                throw new Error("Integration sentinel was not acknowledged; refusing to mark PASS");
+              }
+              process.stdout.write("PASS: isolated Worker POST reached Apps Script; signed envelope accepted; nonce consumed; no Sheet write path taken.\n");
+            });
+          '

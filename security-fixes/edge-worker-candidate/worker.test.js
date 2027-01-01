@@ -1476,3 +1476,83 @@ test("reader-question route rejects a successful HTTP response that is not JSON"
     globalThis.fetch = originalFetch;
   }
 });
+
+test("reader-question route fails closed on HTTP 200 quota denial or malformed quota response", async () => {
+  const originalFetch = globalThis.fetch;
+  let outboundCalls = 0;
+  globalThis.fetch = async () => {
+    outboundCalls++;
+    return new Response(JSON.stringify({ success: true }), { status: 200 });
+  };
+  try {
+    for (const quotaBody of ['{"allowed":false}', "not-json", "{}"]) {
+      const response = await worker.fetch(new Request("https://worker.test/api/question", {
+        method: "POST",
+        headers: {
+          "Origin": "https://alamingazi533.github.io",
+          "CF-Connecting-IP": "203.0.113.21",
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({ action: "askQuestion", question: "A sufficiently long question?" })
+      }), {
+        EDGE_HMAC_SECRET: "test-only-secret-with-sufficient-length",
+        APPS_SCRIPT_URL: "https://script.google.com/macros/s/AbCd_123/exec",
+        ALLOWED_ORIGINS: "https://alamingazi533.github.io",
+        QUESTION_LIMITER: {
+          idFromName(name) { return name; },
+          get() { return { async fetch() { return new Response(quotaBody, { status: 200 }); } }; }
+        }
+      });
+      assert.equal(response.status, 503);
+      assert.equal((await response.json()).error, "quota_unavailable");
+    }
+    assert.equal(outboundCalls, 0, "Apps Script must not be contacted when quota is not explicitly allowed");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("F-1183 valid signed public destinations remain disabled and never invoke outbound fetch", async () => {
+  const originalFetch = globalThis.fetch;
+  let outboundCalls = 0;
+  globalThis.fetch = async () => {
+    outboundCalls++;
+    throw new Error("outbound fetch must remain unreachable");
+  };
+  try {
+    const secret = "f1183-regression-secret-with-at-least-32-bytes";
+    const timestamp = String(Date.now());
+    const url = "https://public.example/path";
+    const signature = await hmacHex(secret, timestamp + "\n" + url);
+    const response = await worker.fetch(new Request("https://worker.test/egress", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ timestamp, url, signature })
+    }), { EDGE_HMAC_SECRET: secret });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), {
+      success: false,
+      code: 0,
+      error: "egress_disabled_pending_dns_pinning"
+    });
+    assert.equal(outboundCalls, 0, "valid signatures must not enable unpinned outbound requests");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("F-1183 rejects invalid and private destinations before the disabled-egress response", async () => {
+  const secret = "f1183-regression-secret-with-at-least-32-bytes";
+  for (const url of ["http://127.0.0.1/", "http://10.0.0.1/", "file:///etc/passwd"]) {
+    const timestamp = String(Date.now());
+    const signature = await hmacHex(secret, timestamp + "\n" + url);
+    const response = await worker.fetch(new Request("https://worker.test/egress", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ timestamp, url, signature })
+    }), { EDGE_HMAC_SECRET: secret });
+    assert.equal(response.status, 400, url);
+    assert.equal((await response.json()).error, "destination_not_allowed");
+  }
+});
