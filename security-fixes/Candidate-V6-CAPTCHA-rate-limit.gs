@@ -2701,6 +2701,16 @@ function doPost_internal(e) {
       return jsonOut({success:false,error:"edge_nonce_invalid_or_unavailable"});
     }
     data = verifiedQuestion;
+    // Any integration-test marker must terminate here: never let a disabled or
+    // malformed sentinel fall through into normal question storage.
+    if (Object.prototype.hasOwnProperty.call(data, "__integrationTest")) {
+      if (data.__integrationTest !== "question-bridge-v1" ||
+          PropertiesService.getScriptProperties().getProperty("EDGE_INTEGRATION_TEST_MODE") !== "on") {
+        return jsonOut({success:false,error:"integration_test_disabled"});
+      }
+      // Nonce was consumed above; acknowledge without touching Sheets.
+      return jsonOut({success:true,testOnly:true,nonceConsumed:true});
+    }
   } else if (data && data.action === "askQuestion") {
     return jsonOut({success:false,error:"edge_auth_required"});
   }
