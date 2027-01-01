@@ -1348,6 +1348,11 @@ check("Admin Sync All reports partial completion when remaining pages cannot be 
     and 'success:false' in admin_sync_code,
     "F-1239: adminSyncAll must not report success when pending pages remain and the retry trigger could not be created")
 
+
+check("Orphan-page health check reports every unavailable GitHub listing, including 404",
+    '} else {\\n          // A 404 is not proof that the directory is empty; it can mean the\\n          // expected path is missing or unavailable. Report every non-200 result.\\n          issues.push("স্ট্যাটিক পেজের তালিকা যাচাই করা যায়নি (GitHub API " + listing.code + "); orphan status অনিশ্চিত");\\n        }'.replace("\\n", "\n") in gs,
+    "an unavailable GitHub directory listing must be reported as uncertain; 404 must never be treated as an empty directory")
+
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
     print(f"{'PASS' if ok else 'FAIL'}: {name}")
