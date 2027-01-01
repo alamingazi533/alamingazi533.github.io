@@ -280,6 +280,9 @@ test("isolated integration sentinel is property-gated and returns before any She
   assert.ok(sentinel < sheet, "test acknowledgement must return before Sheet access");
   assert.match(handler.slice(sentinel, sheet), /EDGE_INTEGRATION_TEST_MODE/);
   assert.match(handler.slice(sentinel, sheet), /integration_test_disabled/);
+  assert.match(handler.slice(sentinel, sheet),
+    /data\\.__integrationTest\\s*!==\\s*"question-bridge-v1"[\\s\\S]*?return jsonOut\\(\\{success:false,error:"integration_test_disabled"\\}\\)/,
+    "disabled or malformed markers must return before any normal request path");
   assert.match(handler.slice(sentinel, sheet), /testOnly:true,nonceConsumed:true/);
   assert.match(handler.slice(sentinel, sheet), /hasOwnProperty\.call\(data, "__integrationTest"\)/,
     "every integration marker must be handled before the Sheet path");
