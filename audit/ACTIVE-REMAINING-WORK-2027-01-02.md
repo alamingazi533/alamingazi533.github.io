@@ -7,8 +7,11 @@
 - [ ] **F-1183 (SSRF / DNS rebinding):** নিরাপদ connection-time destination IP validation/pinning, redirect revalidation এবং isolated deployed tests (IPv4/IPv6, mixed DNS answers, rebinding, redirects, timeout/failure)। পরীক্ষা শেষ না হওয়া পর্যন্ত outbound egress disabled থাকবে।
 - [x] **F-1195 (reader question — isolated guard checks):** ২ জানুয়ারি isolated runtime-এ unsigned direct `askQuestion` rejection (`edge_auth_required`) এবং durable nonce one-time consume/replay rejection PASS।
 - [ ] **F-1195 remaining:** ordinary question flow এবং trusted visitor identity/quota আচরণ end-to-end যাচাই; production integration review আলাদা।
-- [ ] **F-1209 (durable atomic counters):** isolated Apps Script → Worker counter bridge-এর বাস্তব পরীক্ষা, SQLite persistence/restart, concurrent boundary, replay এবং policy semantics যাচাই। production call-site migration এর আগে সব পরীক্ষা PASS আবশ্যক।
-- [ ] **PR #256 runtime harness:** isolated Apps Script project-এ `runIsolatedF1195F1209Suite()` চালিয়ে ফলাফল সংরক্ষণ; SQLite restart/persistence test আলাদাভাবে প্রমাণ করা। PR বর্তমানে Draft/open; runtime evidence ছাড়া merge নয়।
+- [x] **F-1209 isolated runtime bridge:** ২ জানুয়ারি isolated Apps Script → Worker-এ sequential/concurrent boundary, replay, atomic batch এবং invalid HMAC tests PASS।
+- [x] **F-1209 SQLite storage readback:** isolated `AtomicRateCounter` SQLite namespace/object-এ `rate_counter_events` টেবিল পাওয়া গেছে; দুইটি পৃথক read-only SQL request-এ একই ১১টি committed event/১১টি unique request ID পাওয়া গেছে; SQLite export সফল (256,006-byte ZIP response)। কোনো write, eviction বা deployment করা হয়নি।
+- [ ] **F-1209 remaining:** object eviction/restart-এর পর readback, expiry/alarm behavior এবং deployed cross-isolate runtime প্রমাণ; production call-site migration-এর আগে সব পরীক্ষা PASS আবশ্যক।
+- [x] **PR #256 runtime harness:** isolated Apps Script project-এ `runIsolatedF1195F1209Suite()` চালানো হয়েছে; F-1195 guard ও F-1209 counter assertions PASS।
+- [ ] **PR #256 remaining:** eviction/restart, expiry/alarm এবং cross-isolate checks সম্পন্ন করা। PR বর্তমানে Draft/open; বাকি evidence ও safety review ছাড়া merge নয়।
 - [ ] **PR #253 Apps Script runtime validation:** static-page sync hash এবং orphan-page warning isolated test project-এ যাচাই; orphan page কখনো স্বয়ংক্রিয়ভাবে delete করা যাবে না। PR বর্তমানে Draft/open।
 - [ ] **Admin server-side security review:** Apps Script server-side authorization, Sheet/Drive permissions, admin session enforcement এবং 2FA configuration বাস্তবে যাচাই; কোনো দুর্বলতা পাওয়া গেলে safe remediation + regression tests।
 
