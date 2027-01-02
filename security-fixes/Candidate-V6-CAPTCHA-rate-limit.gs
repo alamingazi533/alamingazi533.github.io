@@ -5995,7 +5995,7 @@ function verifyBackupFolder_(bname) {
   let manifest;
   try { manifest = JSON.parse(manifestIt.next().getBlob().getDataAsString("UTF-8")); }
   catch (me) { throw new Error("Backup Manifest পড়া যাচ্ছে না"); }
-  if (!manifest || manifest.version !== 1 || manifest.backup !== String(bname) || !Array.isArray(manifest.files) || !Array.isArray(manifest.requiredCsv)) {
+  if (!manifest || (manifest.version !== 1 && manifest.version !== 2) || manifest.backup !== String(bname) || !Array.isArray(manifest.files) || !Array.isArray(manifest.requiredCsv)) {
     throw new Error("Backup Manifest-এর গঠন সঠিক নয়");
   }
   const out = [], missing = [], unreadable = [], mismatched = [];
@@ -6025,11 +6025,12 @@ function verifyBackupFolder_(bname) {
     }
   });
   const required = names.every(function(n){ return manifest.requiredCsv.indexOf(n) !== -1; });
+  const missingArtifacts = Array.isArray(manifest.missingArtifacts) ? manifest.missingArtifacts.slice() : [];
   const verified = required && missing.length===0 && unreadable.length===0 && mismatched.length===0 &&
-    (!manifest.missingSheets || manifest.missingSheets.length===0);
+    (!manifest.missingSheets || manifest.missingSheets.length===0) && missingArtifacts.length===0;
   return {success:verified, backup:String(bname), checked:names.length,
     passed:out.filter(function(x){return x.readable && x.checksumMatch;}).length, missing:missing, unreadable:unreadable,
-    checksumMismatch:mismatched, items:out, verified:verified, legacy:false};
+    missingArtifacts:missingArtifacts, checksumMismatch:mismatched, items:out, verified:verified, legacy:false};
 }
 
 // ============ ব্যাকআপ থেকে নতুন ট্যাবে ফেরানো ============
