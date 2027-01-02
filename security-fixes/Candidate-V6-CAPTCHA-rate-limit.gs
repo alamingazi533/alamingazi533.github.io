@@ -626,9 +626,14 @@ function opsWatch_() {
         }
       } catch (eOrphan) {
         issues.push("স্ট্যাটিক পেজের তালিকা যাচাই ব্যর্থ; orphan status অনিশ্চিত");
+      } else {
+        // Do not silently mark site health as clean when the post source is unavailable or malformed.
+        issues.push("পোস্ট তালিকা যাচাই করা যায়নি; স্ট্যাটিক পেজ ও orphan status অনিশ্চিত");
       }
     }
-  } catch (e4) {}
+  } catch (e4) {
+    issues.push("পোস্ট তালিকা পড়তে বা parse করতে ব্যর্থ; স্ট্যাটিক পেজ ও orphan status অনিশ্চিত");
+  }
   try {
     const last = pr.getProperty("BACKUP_LAST"); const t = last ? Date.parse(last) : 0;
     if (t && Date.now() - t > 3 * 86400000) issues.push("৩ দিনের বেশি হলো ব্যাকআপ হয়নি");
