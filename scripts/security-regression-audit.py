@@ -1355,7 +1355,7 @@ check("Orphan-page health check reports every unavailable GitHub listing, includ
 check("Post-source failures are surfaced by the site health monitor",
     'issues.push("পোস্ট তালিকা যাচাই করা যায়নি; স্ট্যাটিক পেজ ও orphan status অনিশ্চিত")' in gs
     and 'issues.push("পোস্ট তালিকা পড়তে বা parse করতে ব্যর্থ; স্ট্যাটিক পেজ ও orphan status অনিশ্চিত")' in gs
-    and 'catch (e4) {\\n    issues.push(' in gs,
+    and 'catch (e4) {\n    issues.push(' in gs,
     "opsWatch_ must warn when getPosts returns invalid data or throws/JSON parsing fails; it must not silently swallow health-monitor failures")
 
 
