@@ -45,7 +45,7 @@ function runBackupRestoreDisposableTests_() {
   function uniqueBackupName_(suffix) {
     return "Backup_" + Utilities.formatDate(new Date(), "Asia/Dhaka", "yyyy-MM-dd_HH-mm-ss") + "_" + suffix;
   }
-  function makeBackup_(suffix, csvText, manifestOptions) {
+  function makeBackup_(suffix, csvText, manifestOptions, skipManifest) {
     var name = uniqueBackupName_(suffix);
     var folder = root.createFolder(name);
     var file = folder.createFile(Utilities.newBlob(csvText, "text/csv", "Main.csv"));
@@ -67,7 +67,7 @@ function runBackupRestoreDisposableTests_() {
     if (manifestOptions) {
       Object.keys(manifestOptions).forEach(function(k) { manifest[k] = manifestOptions[k]; });
     }
-    folder.createFile(Utilities.newBlob(JSON.stringify(manifest), "application/json", "backup-manifest.json"));
+    if (!skipManifest) folder.createFile(Utilities.newBlob(JSON.stringify(manifest), "application/json", "backup-manifest.json"));
     return {name:name, folder:folder, file:file};
   }
 
@@ -84,7 +84,7 @@ function runBackupRestoreDisposableTests_() {
     assert_("verified CSV preview parses", preview.success === true && preview.rows === 2 && preview.columns === 2,
       "expected 2 data rows and 2 columns");
 
-    var tampered = makeBackup_("tampered", "id,title\n999,Changed\n");
+    var tampered = makeBackup_("tampered", "id,title\n999,Changed\n", null, true);
     var tamperedManifest = {
       version:2,
       backup:tampered.name,
