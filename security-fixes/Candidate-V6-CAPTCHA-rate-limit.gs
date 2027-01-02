@@ -631,7 +631,6 @@ function opsWatch_() {
         // Do not silently mark site health as clean when the post source is unavailable or malformed.
         issues.push("পোস্ট তালিকা যাচাই করা যায়নি; স্ট্যাটিক পেজ ও orphan status অনিশ্চিত");
       }
-    }
   } catch (e4) {
     issues.push("পোস্ট তালিকা পড়তে বা parse করতে ব্যর্থ; স্ট্যাটিক পেজ ও orphan status অনিশ্চিত");
   }
