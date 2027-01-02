@@ -626,7 +626,8 @@ function opsWatch_() {
         }
       } catch (eOrphan) {
         issues.push("স্ট্যাটিক পেজের তালিকা যাচাই ব্যর্থ; orphan status অনিশ্চিত");
-      } else {
+      }
+    } else {
         // Do not silently mark site health as clean when the post source is unavailable or malformed.
         issues.push("পোস্ট তালিকা যাচাই করা যায়নি; স্ট্যাটিক পেজ ও orphan status অনিশ্চিত");
       }
