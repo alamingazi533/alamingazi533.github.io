@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 admin = (ROOT / "admin.html").read_text(encoding="utf-8")
 workflow = (ROOT / ".github/workflows/site-validation.yml").read_text(encoding="utf-8")
 candidate = (ROOT / "security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs").read_text(encoding="utf-8")
+test_harness = (ROOT / "security-fixes/backup-restore-tests/BackupRestoreDisposableTest.gs").read_text(encoding="utf-8")
 
 checks = []
 
@@ -157,6 +158,33 @@ check(
     "(manifest.version !== 1 && manifest.version !== 2)" in candidate
     and "missingArtifacts.length===0" in candidate,
     "manifest v2 must remain verifiable and any declared missing artifact must keep verification false",
+)
+
+check(
+    "Disposable runtime test is gated to a named test folder and exact spreadsheet",
+    'BACKUP_RESTORE_TEST_MODE' in test_harness
+    and 'BACKUP_RESTORE_TEST_FOLDER_ID' in test_harness
+    and 'BACKUP_RESTORE_TEST_SPREADSHEET_ID' in test_harness
+    and 'BACKUP-RESTORE-TEST-ONLY' in test_harness
+    and 'String(ss.getId()) !== expectedSpreadsheetId' in test_harness,
+    "runtime test must refuse to run unless both the disposable Drive folder and active spreadsheet IDs match explicit test properties",
+)
+check(
+    "Disposable runtime test covers valid, tampered, partial, legacy, and repeat-restore cases",
+    all(term in test_harness for term in [
+        'verifyBackupSheetIntegrity_', 'inspectBackupSheet_', 'restoreBackupSheet_',
+        'tampered CSV checksum is blocked', 'manifest-declared missing artifact is blocked',
+        'manifest-free legacy backup is blocked', 'restore creates separate staging tabs',
+        'restored synthetic values match source'
+    ]),
+    "the manual Apps Script runtime rehearsal must exercise checksum pass/fail, partial and legacy blocking, and isolated staging restore",
+)
+check(
+    "Backup root override cannot silently point to the production backup folder",
+    'BACKUP_RESTORE_TEST_FOLDER_ID' in candidate
+    and 'BACKUP-RESTORE-TEST-ONLY' in candidate
+    and 'DriveApp.getFolderById(String(testFolderId))' in candidate,
+    "the optional override must accept only the explicitly named disposable test folder; unset it in production",
 )
 
 failed = [item for item in checks if not item[1]]
