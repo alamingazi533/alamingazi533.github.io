@@ -462,6 +462,17 @@ function getTrashSheet_() {
 function csvEscape_(v) { return '"' + String(v == null ? "" : v).replace(/"/g,'""') + '"'; }
 // ব্যাকআপের মূল ফোল্ডার: "সাইট এর সকল ফাইল" (পুরনো "Site Backups" থাকলে নাম বদলে নেয়, ভেতরের ব্যাকআপ হারায় না)
 function backupRoot_() {
+  // Dedicated override is accepted only for an explicitly named disposable test folder.
+  // Leave BACKUP_RESTORE_TEST_FOLDER_ID unset in the production Apps Script project.
+  const testFolderId = PropertiesService.getScriptProperties().getProperty("BACKUP_RESTORE_TEST_FOLDER_ID");
+  if (testFolderId) {
+    const testFolder = DriveApp.getFolderById(String(testFolderId));
+    if (!testFolder || testFolder.getName() !== "BACKUP-RESTORE-TEST-ONLY") {
+      throw new Error("নিরাপত্তার জন্য test backup root অবশ্যই BACKUP-RESTORE-TEST-ONLY নামে হতে হবে");
+    }
+    testFolder.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
+    return testFolder;
+  }
   const NEW = "সাইট এর সকল ফাইল";
   let it = DriveApp.getFoldersByName(NEW);
   if (it.hasNext()) {
