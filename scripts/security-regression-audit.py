@@ -1352,6 +1352,12 @@ check("Orphan-page health check reports every unavailable GitHub listing, includ
     '} else {\\n          // A 404 is not proof that the directory is empty; it can mean the\\n          // expected path is missing or unavailable. Report every non-200 result.\\n          issues.push("স্ট্যাটিক পেজের তালিকা যাচাই করা যায়নি (GitHub API " + listing.code + "); orphan status অনিশ্চিত");\\n        }'.replace("\\n", "\n") in gs,
     "an unavailable GitHub directory listing must be reported as uncertain; 404 must never be treated as an empty directory")
 
+check("Post-source failures are surfaced by the site health monitor",
+    'issues.push("পোস্ট তালিকা যাচাই করা যায়নি; স্ট্যাটিক পেজ ও orphan status অনিশ্চিত")' in gs
+    and 'issues.push("পোস্ট তালিকা পড়তে বা parse করতে ব্যর্থ; স্ট্যাটিক পেজ ও orphan status অনিশ্চিত")' in gs
+    and 'catch (e4) {\\n    issues.push(' in gs,
+    "opsWatch_ must warn when getPosts returns invalid data or throws/JSON parsing fails; it must not silently swallow health-monitor failures")
+
 
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
