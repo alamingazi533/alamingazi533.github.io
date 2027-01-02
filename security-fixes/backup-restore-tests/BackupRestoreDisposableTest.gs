@@ -42,8 +42,10 @@ function runBackupRestoreDisposableTests_() {
     results.push({name:name, pass:!!condition, detail:String(detail || "")});
     if (!condition) throw new Error("FAIL: " + name + (detail ? " — " + detail : ""));
   }
-  function uniqueBackupName_(suffix) {
-    return "Backup_" + Utilities.formatDate(new Date(), "Asia/Dhaka", "yyyy-MM-dd_HH-mm-ss") + "_" + suffix;
+  var backupSequence = 0;
+  function uniqueBackupName_() {
+    backupSequence++;
+    return "Backup_" + Utilities.formatDate(new Date(), "Asia/Dhaka", "yyyy-MM-dd_HH-mm-ss") + "_" + backupSequence;
   }
   function makeBackup_(suffix, csvText, manifestOptions, skipManifest) {
     var name = uniqueBackupName_(suffix);
