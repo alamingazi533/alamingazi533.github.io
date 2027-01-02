@@ -508,12 +508,12 @@ check("Backup preview is size-bounded and restricted to known sheets",
     and 'p.password !== getAdminPassword()' in gs,
     "F-1148/F-1153/F-1154: preview must enforce a size limit, sheet allowlist, and admin authentication")
 check("Backup restore verifies manifest integrity and uses bounded staging writes",
-    'record.sha256 !== backupSha256Hex_(backupFile.getBlob().getBytes())' in gs
-    and 'backupFile.getSize()' in gs
-    and 'const tab = "Restore_" + sname + "_"' in gs
+    'verifyBackupSheetIntegrity_(bname,sname)' in gs
+    and 'record.sha256 !== hash' in gs
+    and 'Number(record.size) !== size' in gs
     and 'sh.getRange(1, 1, data.length, w).setNumberFormat("@")' in gs
     and 'for (let st = 0; st < data.length; st += 500)' in gs,
-    "F-1156–F-1158/F-1165/F-1166: restore must verify selected CSV integrity and stage text-formatted writes in bounded chunks")
+    "F-1156–F-1158/F-1165/F-1166: restore must verify the selected CSV SHA-256 and stage text-formatted writes in bounded chunks")
 check("Backup pruning follows successful verification only",
     'if (check && check.verified === true) pruneOldBackups_(4)' in gs
     and 'if (check && check.verified === true)' in gs,
@@ -894,11 +894,13 @@ check("Backup preview path is read-only and rejects oversized preview files",
     and 'return { success:true, backup:String(bname)' in gs,
     "F-1155: preview helper must inspect bounded backup content without modifying spreadsheet state")
 
-check("Backup restore creates a separate text-formatted staging tab in bounded chunks",
-    'const tab = "Restore_" + sname + "_" + Utilities.formatDate' in gs
+check("Backup restore creates a collision-safe separate text-formatted staging tab in bounded chunks",
+    'LockService.getScriptLock()' in gs
+    and 'const base="Restore_" + sname + "_" + stamp + "_" + Utilities.getUuid()' in gs
+    and 'ss.getSheetByName(tab)' in gs
     and 'sh.getRange(1, 1, data.length, w).setNumberFormat("@");' in gs
     and 'for (let st = 0; st < data.length; st += 500)' in gs,
-    "F-1157: restore must stage data separately, preserve text formatting, and write in bounded chunks")
+    "F-1157: restore must allocate a unique staging tab, preserve text formatting, and write in bounded chunks")
 
 check("CAPTCHA issuance endpoint returns an explicit throttling outcome",
     'if (!reserveCaptchaIssue_())' in gs
