@@ -592,16 +592,48 @@ function opsWatch_() {
   try {
     const pd = JSON.parse(doGet_internal({ parameter: { action: "getPosts" } }).getContent());
     if (pd && pd.success && Array.isArray(pd.posts)) {
-      const eligible = sgEligible(pd.posts);
+      // Match syncStaticPages_ exactly: it hashes all published posts,
+      // not only the SEO-eligible subset. This prevents false pending warnings.
+      const allPublished = pd.posts.filter(function (p) {
+        return p && p.id && p.title && !p.isDraft && !p.draft;
+      });
       let hashes = null; try { hashes = JSON.parse(pr.getProperty("SG_HASHES") || ""); } catch (e3) { hashes = null; }
       if (hashes) {
-        const pending = eligible.filter(function (q) { return hashes[sgSlug(q) + ".html"] !== sgHashR(q, eligible); }).length;
+        const pending = allPublished.filter(function (q) {
+          return hashes[sgSlug(q) + ".html"] !== sgHashR(q, allPublished);
+        }).length;
         const prev = Number(pr.getProperty("PENDING_PREV") || 0);
         pr.setProperty("PENDING_PREV", String(pending));
         if (pending > 0 && prev > 0) issues.push("স্ট্যাটিক পেজ আপডেট বাকি " + pending + "টা (আগের দিনও বাকি ছিল)। অ্যাডমিনে \"সব পেজ আপডেট করুন\" চাপুন");
       }
-    }
-  } catch (e4) {}
+
+      // Never auto-delete old pages. Flag possible orphan pages for manual
+      // privacy review because they may belong to unpublished/deleted posts.
+      try {
+        const listing = ghApi_("p", "get");
+        if (listing.code === 200 && Array.isArray(listing.body)) {
+          const wanted = Object.create(null);
+          allPublished.forEach(function (p) { wanted[sgSlug(p) + ".html"] = true; });
+          const orphanCount = listing.body.filter(function (f) {
+            return f && f.type === "file" && typeof f.name === "string" &&
+              /\.html$/i.test(f.name) && !wanted[f.name];
+          }).length;
+          if (orphanCount > 0) issues.push("পুরোনো/অপ্রকাশিত পোস্টের সম্ভাব্য স্ট্যাটিক পেজ " + orphanCount + "টি আছে; গোপনীয়তা যাচাই করে ম্যানুয়ালি সরান");
+        } else {
+          // A 404 is not proof that the directory is empty; it can mean the
+          // expected path is missing or unavailable. Report every non-200 result.
+          issues.push("স্ট্যাটিক পেজের তালিকা যাচাই করা যায়নি (GitHub API " + listing.code + "); orphan status অনিশ্চিত");
+        }
+      } catch (eOrphan) {
+        issues.push("স্ট্যাটিক পেজের তালিকা যাচাই ব্যর্থ; orphan status অনিশ্চিত");
+      }
+    } else {
+        // Do not silently mark site health as clean when the post source is unavailable or malformed.
+        issues.push("পোস্ট তালিকা যাচাই করা যায়নি; স্ট্যাটিক পেজ ও orphan status অনিশ্চিত");
+      }
+  } catch (e4) {
+    issues.push("পোস্ট তালিকা পড়তে বা parse করতে ব্যর্থ; স্ট্যাটিক পেজ ও orphan status অনিশ্চিত");
+  }
   try {
     const last = pr.getProperty("BACKUP_LAST"); const t = last ? Date.parse(last) : 0;
     if (t && Date.now() - t > 3 * 86400000) issues.push("৩ দিনের বেশি হলো ব্যাকআপ হয়নি");
