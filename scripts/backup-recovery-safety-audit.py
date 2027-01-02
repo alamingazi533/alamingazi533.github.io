@@ -11,6 +11,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 admin = (ROOT / "admin.html").read_text(encoding="utf-8")
 workflow = (ROOT / ".github/workflows/site-validation.yml").read_text(encoding="utf-8")
+candidate = (ROOT / "security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs").read_text(encoding="utf-8")
 
 checks = []
 
@@ -102,6 +103,54 @@ check(
     "Third-party workflow actions are pinned to immutable commit SHAs",
     bool(re.search(r"(?m)^\s+uses:\s*[^#\n]+@[0-9a-f]{40}\s+#", workflow)),
     "external actions should use full commit SHAs rather than mutable tags",
+)
+
+check(
+    "Backup manifest records per-sheet row/column counts, schema hash, and source revision",
+    '"sheets:sheetMeta"' in candidate
+    and '"schemaSha256:backupSha256Hex_' in candidate
+    and '"sourceRevision:sourceRevision || null"' in candidate,
+    "manifest v2 must contain non-sensitive per-sheet schema metadata and the captured Git revision",
+)
+check(
+    "Incomplete backup fails closed before recording backup success",
+    'if (missingSheetsAfterUpload.length > 0 || (zipRequired && !githubZipIncluded))' in candidate
+    and 'throw new Error("ব্যাকআপ অসম্পূর্ণ—সফল হিসেবে গণ্য করা হয়নি। "' in candidate,
+    "a missing required sheet or required GitHub ZIP must not be reported as a successful backup",
+)
+preview_start = candidate.find('if (p.action === "previewBackupSheet")')
+preview_end = candidate.find('if (p.action === "verifyBackup")', preview_start)
+preview_action = candidate[preview_start:preview_end] if preview_start >= 0 and preview_end > preview_start else ""
+check(
+    "Backup preview verifies the selected CSV SHA-256 before exposing preview data",
+    "verifyBackupSheetIntegrity_(bname,sname)" in preview_action
+    and "integrityVerified:true" in preview_action
+    and "x.integrityVerified!==true" in admin,
+    "preview must verify manifest + selected file checksum, and the UI must require the verified response",
+)
+check(
+    "Legacy manifest-free backups are blocked from preview and restore",
+    'if (!manifestIt.hasNext()) throw new Error("পুরোনো Manifest-বিহীন ব্যাকআপ Preview/Restore বন্ধ' in candidate
+    and 'backup_restore_legacy' not in candidate[candidate.find("function restoreBackupSheet_"):candidate.find("// ============ Bing/Yandex", candidate.find("function restoreBackupSheet_"))],
+    "legacy backups without a manifest must not proceed through preview or restore",
+)
+restore_start = candidate.find("function restoreBackupSheet_")
+restore_end = candidate.find("// ============ Bing/Yandex", restore_start)
+restore_fn = candidate[restore_start:restore_end] if restore_start >= 0 and restore_end > restore_start else ""
+check(
+    "Restore re-verifies checksum and allocates a collision-safe staging tab",
+    "verifyBackupSheetIntegrity_(bname,sname)" in restore_fn
+    and "LockService.getScriptLock()" in restore_fn
+    and "ss.getSheetByName(tab)" in restore_fn
+    and "Utilities.getUuid()" in restore_fn
+    and "ss.insertSheet(tab)" in restore_fn,
+    "restore must fail before writing when integrity is uncertain and must never reuse a staging-tab name",
+)
+check(
+    "Whole-backup verification accepts v1/v2 manifests and fails on missing required artifacts",
+    "(manifest.version !== 1 && manifest.version !== 2)" in candidate
+    and "missingArtifacts.length===0" in candidate,
+    "manifest v2 must remain verifiable and any declared missing artifact must keep verification false",
 )
 
 failed = [item for item in checks if not item[1]]
