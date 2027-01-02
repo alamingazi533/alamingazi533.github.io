@@ -25,6 +25,7 @@ jobs:
           node --check site-app.js
           node --check receipt-qr-fallback.js
           node --check seo-admin-tools.js
+          node --check security-fixes/Candidate-V6-CAPTCHA-rate-limit.gs
           node scripts/seo-index-classifier-test.js
           python scripts/performance-layout-regression.py
           python scripts/site-app-lazy-loading-regression.py
