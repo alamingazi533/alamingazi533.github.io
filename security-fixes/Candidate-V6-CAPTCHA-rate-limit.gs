@@ -5991,7 +5991,7 @@ function verifyBackupFolder_(bname) {
   const manifestIt = folder.getFilesByName("backup-manifest.json");
   if (!manifestIt.hasNext()) {
     return {success:false, backup:String(bname), checked:names.length, passed:0, missing:names.slice(), unreadable:[],
-      verified:false, legacy:true, error:"পুরোনো ব্যাকআপে SHA-256 Manifest নেই; ফাইলগুলো আলাদাভাবে Preview করা যাবে, কিন্তু Integrity নিশ্চিত নয়"};
+      verified:false, legacy:true, error:"পুরোনো ব্যাকআপে SHA-256 Manifest নেই; নিরাপত্তার জন্য Preview ও Restore বন্ধ"};
   }
   let manifest;
   try { manifest = JSON.parse(manifestIt.next().getBlob().getDataAsString("UTF-8")); }
