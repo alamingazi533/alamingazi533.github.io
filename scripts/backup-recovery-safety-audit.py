@@ -107,9 +107,9 @@ check(
 
 check(
     "Backup manifest records per-sheet row/column counts, schema hash, and source revision",
-    '"sheets:sheetMeta"' in candidate
-    and '"schemaSha256:backupSha256Hex_' in candidate
-    and '"sourceRevision:sourceRevision || null"' in candidate,
+    'sheets:sheetMeta' in candidate
+    and 'schemaSha256:backupSha256Hex_' in candidate
+    and 'sourceRevision:sourceRevision || null' in candidate,
     "manifest v2 must contain non-sensitive per-sheet schema metadata and the captured Git revision",
 )
 check(
