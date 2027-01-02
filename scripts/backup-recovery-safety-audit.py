@@ -138,6 +138,12 @@ restore_start = candidate.find("function restoreBackupSheet_")
 restore_end = candidate.find("// ============ Bing/Yandex", restore_start)
 restore_fn = candidate[restore_start:restore_end] if restore_start >= 0 and restore_end > restore_start else ""
 check(
+    "Legacy backup verification message matches the Preview/Restore block",
+    'Preview ও Restore বন্ধ' in candidate
+    and 'আলাদাভাবে Preview করা যাবে' not in candidate,
+    "the UI/API must not tell users a manifest-free legacy backup can be previewed when that path is blocked",
+)
+check(
     "Restore re-verifies checksum and allocates a collision-safe staging tab",
     "verifyBackupSheetIntegrity_(bname,sname)" in restore_fn
     and "LockService.getScriptLock()" in restore_fn
