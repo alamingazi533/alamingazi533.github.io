@@ -890,7 +890,7 @@ check("Status-message endpoint enforces bounded offset and limit pagination",
 
 check("Backup preview path is read-only and rejects oversized preview files",
     'if (previewOnly && (!isFinite(fileSize) || fileSize > 3 * 1024 * 1024))' in gs
-    and 'const csvText = file.getBlob().getDataAsString("UTF-8");' in gs
+    and 'const csvText = typeof verifiedCsvText === "string" ? verifiedCsvText : file.getBlob().getDataAsString("UTF-8");' in gs
     and 'return { success:true, backup:String(bname)' in gs,
     "F-1155: preview helper must inspect bounded backup content without modifying spreadsheet state")
 
