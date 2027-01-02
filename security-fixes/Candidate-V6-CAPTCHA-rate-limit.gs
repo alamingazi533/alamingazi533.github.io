@@ -483,18 +483,33 @@ function backupRoot_() {
 function createSiteBackup_(opts) {
   const names=["Main","Posts","Reviews","Comments","Subscribers","Visits","AdminActivity","Trash"];
   const sheets=[getMainSheet(),getPostSheet(),getReviewSheet(),getCommentSheet(),getSubscribeSheet(),getVisitSheet(),getAdminActivitySheet_(),getTrashSheet_()];
-  const csvs=[]; let fpSrc="";
+  const csvs=[]; const sheetMeta=[]; let fpSrc="", sourceRevision="";
   for(let i=0;i<sheets.length;i++){
-    const sh=sheets[i]; if(!sh){csvs.push(null);continue;}
+    const sh=sheets[i];
+    if(!sh){
+      csvs.push(null);
+      sheetMeta.push({sheet:names[i],available:false,rows:0,columns:0,schemaSha256:null});
+      continue;
+    }
     const values=sh.getDataRange().getDisplayValues();
     const csv=values.map(function(row){return row.map(csvEscape_).join(',');}).join('\n');
     csvs.push(csv);
+    const columns=values.reduce(function(m,row){return Math.max(m,row.length);},0);
+    const header=values.length?values[0]:[];
+    sheetMeta.push({sheet:names[i],available:true,rows:Math.max(0,values.length-1),columns:columns,
+      schemaSha256:backupSha256Hex_(Utilities.newBlob(JSON.stringify(header)).getBytes())});
     // সব শিটের কনটেন্ট fingerprint-এ থাকবে; Visits/AdminActivity বাদ দিলে পুরোনো ডেটা ব্যাকআপে আটকে যেতে পারে।
     fpSrc+=names[i]+":"+csv.length+":"+Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,csv))+"|";
   }
   try {
     const tk0 = PropertiesService.getScriptProperties().getProperty("GITHUB_TOKEN");
-    if (tk0) { const hr = UrlFetchApp.fetch("https://api.github.com/repos/" + GITHUB_REPO_ + "/commits/HEAD", { headers: { Authorization: "Bearer " + tk0, Accept: "application/vnd.github.sha" }, muteHttpExceptions: true }); if (hr.getResponseCode()===200) fpSrc+="gh:"+hr.getContentText().trim(); }
+    if (tk0) {
+      const hr = UrlFetchApp.fetch("https://api.github.com/repos/" + GITHUB_REPO_ + "/commits/HEAD", { headers: { Authorization: "Bearer " + tk0, Accept: "application/vnd.github.sha" }, muteHttpExceptions: true });
+      if (hr.getResponseCode()===200) {
+        const revision=String(hr.getContentText()||"").trim();
+        if (/^[0-9a-f]{40}$/i.test(revision)) { sourceRevision=revision; fpSrc+="gh:"+revision; }
+      }
+    }
   } catch (eH) {}
   const fp = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,fpSrc));
   const prp = PropertiesService.getScriptProperties();
@@ -540,12 +555,25 @@ function createSiteBackup_(opts) {
       manifestFiles.push({name:mf.getName(), size:mf.getSize(), sha256:backupSha256Hex_(mb)});
     }
     const missingSheets = names.filter(function(n, i){ return csvs[i] === null; });
-    const manifest = {version:1, created:new Date().toISOString(), backup:folder.getName(),
-      requiredCsv:names, missingSheets:missingSheets, files:manifestFiles};
+    const missingArtifacts = missingSheets.map(function(n){return n+".csv";});
+    if (zipRequired && !githubZipIncluded) missingArtifacts.push("github-site-files.zip");
+    const manifest = {version:2, created:new Date().toISOString(), backup:folder.getName(),
+      requiredCsv:names, missingSheets:missingSheets, sheets:sheetMeta,
+      sourceRevision:sourceRevision || null, githubZipRequired:zipRequired,
+      githubZipIncluded:githubZipIncluded, githubZipError:githubZipError || null,
+      missingArtifacts:missingArtifacts, files:manifestFiles};
     folder.createFile(Utilities.newBlob(JSON.stringify(manifest, null, 2), "application/json", "backup-manifest.json"));
   } catch (manifestErr) {
     logAdminActivity_("backup_manifest_error", String(manifestErr).slice(0,180));
     throw new Error("ব্যাকআপ Manifest তৈরি হয়নি; এই ব্যাকআপ যাচাইকৃত নয়");
+  }
+  const missingSheetsAfterUpload = names.filter(function(n, i){ return csvs[i] === null; });
+  if (missingSheetsAfterUpload.length > 0 || (zipRequired && !githubZipIncluded)) {
+    const reasons = [];
+    if (missingSheetsAfterUpload.length) reasons.push("শিট অনুপস্থিত: " + missingSheetsAfterUpload.join(", "));
+    if (zipRequired && !githubZipIncluded) reasons.push("GitHub ZIP ব্যাকআপ ব্যর্থ: " + (githubZipError || "অজানা ত্রুটি"));
+    logAdminActivity_("backup_incomplete", folder.getName() + " / " + reasons.join("; "));
+    throw new Error("ব্যাকআপ অসম্পূর্ণ—সফল হিসেবে গণ্য করা হয়নি। " + reasons.join("; "));
   }
   const backupCreatedAt = new Date().toISOString();
   try {
@@ -4824,8 +4852,13 @@ function configuredApplicationFee_() {
   }
   if (p.action === "previewBackupSheet") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
-    try { return jsonOut(inspectBackupSheet_(String(p.backup||""), String(p.sheet||""), true)); }
-    catch (eP) { return jsonOut({success:false,error:String(eP && eP.message || eP).slice(0,150)}); }
+    try {
+      const bname=String(p.backup||""), sname=String(p.sheet||"");
+      const integrity=verifyBackupSheetIntegrity_(bname,sname);
+      const preview=inspectBackupSheet_(bname,sname,true);
+      return jsonOut(Object.assign(preview,{integrityVerified:true,sha256:integrity.sha256,
+        sourceRevision:integrity.sourceRevision || null}));
+    } catch (eP) { return jsonOut({success:false,error:String(eP && eP.message || eP).slice(0,150)}); }
   }
   if (p.action === "verifyBackup") {
     if (p.password !== getAdminPassword()) return jsonOut({success:false,error:"wrong password"});
@@ -5898,6 +5931,36 @@ function backupSheetFile_(bname, sname) {
   return files.next();
 }
 
+function verifyBackupSheetIntegrity_(bname, sname) {
+  const backupFile = backupSheetFile_(bname, sname);
+  const root = backupRoot_(), folders = root.getFoldersByName(String(bname));
+  if (!folders.hasNext()) throw new Error("এই ব্যাকআপ পাওয়া যায়নি");
+  const folder = folders.next(), manifestIt = folder.getFilesByName("backup-manifest.json");
+  if (!manifestIt.hasNext()) throw new Error("পুরোনো Manifest-বিহীন ব্যাকআপ Preview/Restore বন্ধ; Integrity নিশ্চিত করা যায় না");
+  let manifest;
+  try { manifest = JSON.parse(manifestIt.next().getBlob().getDataAsString("UTF-8")); }
+  catch (e) { throw new Error("Backup Manifest পড়া যাচ্ছে না; Preview/Restore বন্ধ"); }
+  if (!manifest || (manifest.version !== 1 && manifest.version !== 2) ||
+      manifest.backup !== String(bname) || !Array.isArray(manifest.files) ||
+      !Array.isArray(manifest.requiredCsv)) throw new Error("Backup Manifest-এর গঠন সঠিক নয়");
+  if (manifest.missingSheets && manifest.missingSheets.length) {
+    throw new Error("অসম্পূর্ণ ব্যাকআপ; Preview/Restore বন্ধ: " + manifest.missingSheets.join(", "));
+  }
+  if (manifest.missingArtifacts && manifest.missingArtifacts.length) {
+    throw new Error("ব্যাকআপে প্রয়োজনীয় ফাইল অনুপস্থিত; Preview/Restore বন্ধ");
+  }
+  if (manifest.requiredCsv.indexOf(String(sname)) === -1) throw new Error("Manifest-এ এই শিটটি নেই");
+  const record = manifest.files.filter(function(x){return x && x.name === String(sname)+".csv";})[0];
+  if (!record) throw new Error("Manifest-এ CSV checksum record নেই");
+  const bytes = backupFile.getBlob().getBytes(), size = backupFile.getSize();
+  const hash = backupSha256Hex_(bytes);
+  if (Number(record.size) !== size || record.sha256 !== hash) {
+    throw new Error("ব্যাকআপের SHA-256 মেলেনি; Preview/Restore বন্ধ করা হয়েছে");
+  }
+  return {verified:true,sha256:hash,sourceRevision:manifest.sourceRevision || null,
+    rows:manifest.sheets && manifest.sheets.filter(function(x){return x.sheet===sname;})[0]};
+}
+
 function inspectBackupSheet_(bname, sname, previewOnly) {
   const file = backupSheetFile_(bname, sname);
   const fileSize = file.getSize();
@@ -5995,26 +6058,30 @@ function restoreBackupSheet_(bname, sname) {
   const files = backupFolder.getFilesByName(sname + ".csv");
   if (!files.hasNext()) throw new Error(sname + ".csv পাওয়া যায়নি");
   const backupFile = files.next();
-  const manifestIt = backupFolder.getFilesByName("backup-manifest.json");
-  if (manifestIt.hasNext()) {
-    let manifest;
-    try { manifest = JSON.parse(manifestIt.next().getBlob().getDataAsString("UTF-8")); }
-    catch (manifestErr) { throw new Error("Backup Manifest পড়া যাচ্ছে না; Restore বন্ধ"); }
-    const record = manifest && Array.isArray(manifest.files) ? manifest.files.filter(function(x){return x && x.name === sname + ".csv";})[0] : null;
-    if (!record || Number(record.size) !== backupFile.getSize() || record.sha256 !== backupSha256Hex_(backupFile.getBlob().getBytes())) {
-      throw new Error("ব্যাকআপের SHA-256 মেলেনি; Restore বন্ধ করা হয়েছে");
-    }
-  } else {
-    // পুরোনো ব্যাকআপে Manifest নেই: staging tab-এ Restore চলবে, তবে এটি checksum-verified নয়।
-    logAdminActivity_("backup_restore_legacy", bname + " / " + sname + " (no manifest)");
-  }
+  // Legacy and partial backups are blocked; only manifest-verified CSV data may be staged.
+  verifyBackupSheetIntegrity_(bname,sname);
   const rows = csvParse_(backupFile.getBlob().getDataAsString("UTF-8"));
   if (!rows.length) throw new Error("ফাইল খালি");
   const w = rows.reduce(function (m, r) { return Math.max(m, r.length); }, 1);
   const data = rows.map(function (r) { const x = r.slice(); while (x.length < w) x.push(""); return x; });
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const tab = "Restore_" + sname + "_" + Utilities.formatDate(new Date(), "Asia/Dhaka", "MMdd_HHmm");
-  const sh = ss.insertSheet(tab);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) throw new Error("Restore tab তৈরি করার জন্য নিরাপদ Lock পাওয়া যায়নি; কোনো ডেটা লেখা হয়নি");
+  let tab="", sh=null;
+  try {
+    const stamp=Utilities.formatDate(new Date(), "Asia/Dhaka", "MMdd_HHmmss");
+    const base="Restore_" + sname + "_" + stamp + "_" + Utilities.getUuid().replace(/-/g,"").slice(0,8);
+    tab=base;
+    let suffix=1;
+    while (ss.getSheetByName(tab)) {
+      tab=base + "_" + suffix;
+      suffix++;
+      if (suffix > 100) throw new Error("নতুন Restore tab-এর অনন্য নাম তৈরি করা যায়নি");
+    }
+    sh=ss.insertSheet(tab);
+  } finally {
+    lock.releaseLock();
+  }
   sh.getRange(1, 1, data.length, w).setNumberFormat("@");
   for (let st = 0; st < data.length; st += 500) {
     const part = data.slice(st, st + 500);
