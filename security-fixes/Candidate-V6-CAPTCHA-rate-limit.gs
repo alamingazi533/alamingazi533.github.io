@@ -4855,7 +4855,7 @@ function configuredApplicationFee_() {
     try {
       const bname=String(p.backup||""), sname=String(p.sheet||"");
       const integrity=verifyBackupSheetIntegrity_(bname,sname);
-      const preview=inspectBackupSheet_(bname,sname,true);
+      const preview=inspectBackupSheet_(bname,sname,true,integrity.csvText);
       return jsonOut(Object.assign(preview,{integrityVerified:true,sha256:integrity.sha256,
         sourceRevision:integrity.sourceRevision || null}));
     } catch (eP) { return jsonOut({success:false,error:String(eP && eP.message || eP).slice(0,150)}); }
@@ -5952,20 +5952,21 @@ function verifyBackupSheetIntegrity_(bname, sname) {
   if (manifest.requiredCsv.indexOf(String(sname)) === -1) throw new Error("Manifest-এ এই শিটটি নেই");
   const record = manifest.files.filter(function(x){return x && x.name === String(sname)+".csv";})[0];
   if (!record) throw new Error("Manifest-এ CSV checksum record নেই");
-  const bytes = backupFile.getBlob().getBytes(), size = backupFile.getSize();
+  const blob = backupFile.getBlob(), bytes = blob.getBytes(), size = backupFile.getSize();
   const hash = backupSha256Hex_(bytes);
+  const csvText = blob.getDataAsString("UTF-8");
   if (Number(record.size) !== size || record.sha256 !== hash) {
     throw new Error("ব্যাকআপের SHA-256 মেলেনি; Preview/Restore বন্ধ করা হয়েছে");
   }
-  return {verified:true,sha256:hash,sourceRevision:manifest.sourceRevision || null,
+  return {verified:true,sha256:hash,csvText:csvText,sourceRevision:manifest.sourceRevision || null,
     rows:manifest.sheets && manifest.sheets.filter(function(x){return x.sheet===sname;})[0]};
 }
 
-function inspectBackupSheet_(bname, sname, previewOnly) {
+function inspectBackupSheet_(bname, sname, previewOnly, verifiedCsvText) {
   const file = backupSheetFile_(bname, sname);
   const fileSize = file.getSize();
   if (previewOnly && (!isFinite(fileSize) || fileSize > 3 * 1024 * 1024)) throw new Error("CSV ফাইল ৩ MB-এর বেশি; Preview সীমার কারণে পড়া বন্ধ করা হয়েছে।");
-  const csvText = file.getBlob().getDataAsString("UTF-8");
+  const csvText = typeof verifiedCsvText === "string" ? verifiedCsvText : file.getBlob().getDataAsString("UTF-8");
   if (!String(csvText || "").trim()) throw new Error("CSV ফাইল খালি");
   const rows = csvParse_(csvText);
   if (!rows.length || !rows[0] || !rows[0].some(function(v){ return String(v || "").trim(); })) {
@@ -6060,8 +6061,8 @@ function restoreBackupSheet_(bname, sname) {
   if (!files.hasNext()) throw new Error(sname + ".csv পাওয়া যায়নি");
   const backupFile = files.next();
   // Legacy and partial backups are blocked; only manifest-verified CSV data may be staged.
-  verifyBackupSheetIntegrity_(bname,sname);
-  const rows = csvParse_(backupFile.getBlob().getDataAsString("UTF-8"));
+  const integrity = verifyBackupSheetIntegrity_(bname,sname);
+  const rows = csvParse_(integrity.csvText);
   if (!rows.length) throw new Error("ফাইল খালি");
   const w = rows.reduce(function (m, r) { return Math.max(m, r.length); }, 1);
   const data = rows.map(function (r) { const x = r.slice(); while (x.length < w) x.push(""); return x; });
